@@ -527,6 +527,24 @@ static BOOL CALLBACK FindFrameProc(HWND hwnd, LPARAM lParam)
     return TRUE;
 }
 
+/* File Manager does not show hidden folders unless told to, nor what is in them. */
+static BOOL IsInHiddenFolder(const WCHAR *pszPath)
+{
+    WCHAR szPath[MAX_PATH];
+
+    lstrcpynW(szPath, pszPath, MAX_PATH);
+    while (!PathIsRootW(szPath))
+    {
+        DWORD dwAttrs = GetFileAttributesW(szPath);
+
+        if (dwAttrs != INVALID_FILE_ATTRIBUTES && (dwAttrs & FILE_ATTRIBUTE_HIDDEN))
+            return TRUE;
+        if (!PathRemoveFileSpecW(szPath))
+            break;
+    }
+    return FALSE;
+}
+
 static BOOL Start(const WCHAR *pszWork)
 {
     static WCHAR s_szCommand[2 * MAX_PATH + 16];
@@ -618,6 +636,12 @@ int main(void)
     }
 
     setvbuf(stdout, NULL, _IONBF, 0);
+    if (IsInHiddenFolder(szWork))
+    {
+        printf("The work folder is hidden, or lies in a hidden folder, and File Manager does not\n"
+            "show those. Give another one with --work.\n");
+        return 2;
+    }
     if (!Start(szWork))
     {
         printf("File Manager could not be started for the tests\n");
