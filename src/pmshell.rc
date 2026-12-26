@@ -1,0 +1,67 @@
+/*
+ * PMSHELL.RC
+ *   The resources of PMShell that do not depend on the language. The
+ *   words are in lang\, one file per language.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include <windows.h>
+#include <commctrl.h>
+#include "resource.h"
+#include "version.h"
+
+/* Icons. The first one is the icon of the program file. */
+IDI_APP     ICON    "icons\\pmshell.ico"
+IDI_GROUP   ICON    "icons\\pmgroup.ico"
+
+/* Version 6 of the common controls, and DPI awareness. */
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "pmshell.exe.manifest"
+
+/* The keys. They are the same in every language. */
+IDA_ACCELS ACCELERATORS
+{
+    VK_RETURN,  IDM_FILE_OPEN,          VIRTKEY
+    VK_RETURN,  IDM_FILE_OPENADMIN,     VIRTKEY, CONTROL, SHIFT
+    VK_RETURN,  IDM_FILE_PROPS,         VIRTKEY, ALT
+    VK_F7,      IDM_FILE_MOVE,          VIRTKEY
+    VK_F8,      IDM_FILE_COPY,          VIRTKEY
+    VK_DELETE,  IDM_FILE_DELETE,        VIRTKEY
+    "N",        IDM_FILE_NEW_ITEM,      VIRTKEY, CONTROL
+    "N",        IDM_FILE_NEW_GROUP,     VIRTKEY, CONTROL, SHIFT
+    "F",        IDM_FILE_FIND,          VIRTKEY, CONTROL
+    "R",        IDM_FILE_RUN,           VIRTKEY, CONTROL
+    VK_F5,      IDM_FILE_REFRESH,       VIRTKEY
+    VK_F5,      IDM_WINDOW_CASCADE,     VIRTKEY, SHIFT
+    VK_F4,      IDM_WINDOW_TILE,        VIRTKEY, SHIFT
+    VK_F6,      IDM_WINDOW_GROUPS,      VIRTKEY
+    VK_F1,      IDM_HELP_KEYS,          VIRTKEY
+}
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     VER_NUMBERS
+PRODUCTVERSION  VER_NUMBERS
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "FileDescription",    VER_FILEDESCRIPTION
+            VALUE "FileVersion",        VER_STRING
+            VALUE "InternalName",       VER_PRODUCTNAME
+            VALUE "LegalCopyright",     VER_COPYRIGHT
+            VALUE "OriginalFilename",   VER_ORIGINALFILENAME
+            VALUE "ProductName",        VER_PRODUCTNAME
+            VALUE "ProductVersion",     VER_STRING
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x0409, 1200
+    }
+}
+
+#include "lang\\en-US.rc"

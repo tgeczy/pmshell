@@ -1,0 +1,156 @@
+/*
+ * EN-US.RC
+ *   The words of PMShell in English: menus, dialogs and messages.
+ *
+ *   In every dialog a label stands directly before the control it
+ *   names. A screen reader takes the name of a box from the label that
+ *   comes before it, and Alt with the underlined letter goes to the
+ *   control that follows the label.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+/* ---- Menus ---- */
+
+IDM_MAIN MENU
+{
+    POPUP "&File"
+    {
+        POPUP "&New"
+        {
+            MENUITEM "Program &Group...\tCtrl+Shift+N",     IDM_FILE_NEW_GROUP
+            MENUITEM "Program &Item...\tCtrl+N",            IDM_FILE_NEW_ITEM
+        }
+        MENUITEM SEPARATOR
+        MENUITEM "&Open\tEnter",                            IDM_FILE_OPEN
+        MENUITEM "Open as &Administrator\tCtrl+Shift+Enter", IDM_FILE_OPENADMIN
+        MENUITEM "&Move...\tF7",                            IDM_FILE_MOVE
+        MENUITEM "&Copy...\tF8",                            IDM_FILE_COPY
+        MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
+        MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
+        MENUITEM SEPARATOR
+        MENUITEM "&Find\tCtrl+F",                           IDM_FILE_FIND
+        MENUITEM "&Run...\tCtrl+R",                         IDM_FILE_RUN
+        MENUITEM "R&efresh\tF5",                            IDM_FILE_REFRESH
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit\tAlt+F4",                           IDM_FILE_EXIT
+    }
+    POPUP "&Options"
+    {
+        MENUITEM "&Minimize on Use",                        IDM_OPTIONS_MINONRUN
+        MENUITEM "&Save Settings on Exit",                  IDM_OPTIONS_SAVEONEXIT
+        MENUITEM SEPARATOR
+        MENUITEM "Save Settings &Now",                      IDM_OPTIONS_SAVENOW
+    }
+    POPUP "&Window"
+    {
+        MENUITEM "&Groups...\tF6",                          IDM_WINDOW_GROUPS
+        MENUITEM SEPARATOR
+        MENUITEM "&Cascade\tShift+F5",                      IDM_WINDOW_CASCADE
+        MENUITEM "&Tile\tShift+F4",                         IDM_WINDOW_TILE
+        MENUITEM "&Arrange Icons",                          IDM_WINDOW_ARRANGEICONS
+    }
+    POPUP "&Help"
+    {
+        MENUITEM "&Keyboard Commands\tF1",                  IDM_HELP_KEYS
+        MENUITEM SEPARATOR
+        MENUITEM "&About PMShell",                          IDM_HELP_ABOUT
+    }
+}
+
+/* The menu of an item: the Applications key, Shift+F10 or the right button. */
+IDM_ITEMMENU MENU
+{
+    POPUP ""
+    {
+        MENUITEM "&Open\tEnter",                            IDM_FILE_OPEN
+        MENUITEM "Open as &Administrator\tCtrl+Shift+Enter", IDM_FILE_OPENADMIN
+        MENUITEM SEPARATOR
+        MENUITEM "&Move...\tF7",                            IDM_FILE_MOVE
+        MENUITEM "&Copy...\tF8",                            IDM_FILE_COPY
+        MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
+        MENUITEM SEPARATOR
+        MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
+    }
+}
+
+/* ---- Dialogs ---- */
+
+DLG_NEWGROUP DIALOGEX 0, 0, 220, 60
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Program Group"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "Group &name:", -1, 7, 10, 50, 8
+    EDITTEXT        IDC_NAME, 60, 7, 153, 14, ES_AUTOHSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 109, 39, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 163, 39, 50, 14
+}
+
+DLG_NEWITEM DIALOGEX 0, 0, 270, 80
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Program Item"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&Name:", -1, 7, 10, 56, 8
+    EDITTEXT        IDC_NAME, 66, 7, 197, 14, ES_AUTOHSCROLL
+    LTEXT           "&Command line:", -1, 7, 29, 56, 8
+    EDITTEXT        IDC_COMMAND, 66, 26, 143, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Browse...", IDC_BROWSE, 213, 26, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 159, 59, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 213, 59, 50, 14
+}
+
+DLG_PICKGROUP DIALOGEX 0, 0, 200, 170
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Move Program Item"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&To group:", IDC_GROUPSLABEL, 7, 7, 186, 8
+    LISTBOX         IDC_GROUPS, 7, 18, 186, 124, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    DEFPUSHBUTTON   "OK", IDOK, 89, 149, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 143, 149, 50, 14
+}
+
+/* ---- Messages ---- */
+
+STRINGTABLE
+{
+    IDS_APPTITLE        "PMShell"
+    IDS_MAINGROUP       "Main"
+    IDS_RESULTSTITLE    "Search Results"
+    IDS_FINDLABEL       "Find:"
+    IDS_FINDNAME        "Find a program"
+    IDS_FINDCUE         "Type a name, then press Enter"
+    IDS_MOVETITLE       "Move Program Item"
+    IDS_COPYTITLE       "Copy Program Item"
+    IDS_KEYSTITLE       "PMShell Keyboard Commands"
+    IDS_ABOUT           "A Program Manager for the Start Menu, made to work with a screen reader. Based on Program Manager II by Vortesys."
+    IDS_FINDSTATUS      "%s, 1 of %d"
+    IDS_FINDNOMATCH     "No match"
+    IDS_GROUPSBUTTON    "Show all groups, F6"
+    IDS_GROUPSTITLE     "Program Groups"
+    IDS_GROUPSLABEL     "&Groups:"
+    IDS_GROUPCURRENT    "%s, current"
+    IDS_GROUPOPEN       "%s, open"
+    IDS_GROUPMINIMIZED  "%s, minimized"
+    IDS_ICONNAME        "%s, minimized group"
+    IDS_BROWSEFILTER    "Programs|*.exe;*.com;*.bat;*.cmd;*.lnk|All files|*.*|"
+
+    IDS_NOITEM          "No program item is selected. Open a group and choose an item first."
+    IDS_NOGROUP         "Open the group you want to work in first."
+    IDS_NOOTHERGROUP    "There is no other group to put the item in."
+    IDS_BADNAME         "A name cannot be empty, cannot end in a period, and cannot contain any of these characters:\n\\ / : * ? "" < > |"
+    IDS_NOCOMMAND       "Type the command line of the program, or choose Browse to look for it."
+    IDS_GROUPEXISTS     "There is already a group named %s."
+    IDS_ITEMEXISTS      "There is already an item named %s in the group %s."
+    IDS_CREATEFAIL      "%s could not be created."
+    IDS_CONFIRMDELETE   "Delete the item %s from the group %s?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
+    IDS_FINDEMPTY       "Type part of a program's name first."
+    IDS_FINDNONE        "No program has ""%s"" in its name."
+
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nF5: read the Start Menu again\nF1: this list\nAlt+F4: exit"
+}

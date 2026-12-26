@@ -1,0 +1,37 @@
+/*
+ * SETTINGS.H
+ *   What PMShell remembers between runs. It is kept in a plain text
+ *   file, PMSHELL.INI in the user's application data, never in the
+ *   registry.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+typedef struct PMSETTINGS {
+    BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
+    BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
+    BOOL fHavePlacement;    /* wpFrame holds a remembered place */
+    WINDOWPLACEMENT wpFrame;
+} PMSETTINGS;
+
+extern PMSETTINGS g_settings;
+
+/*
+ * Keeps the settings in a file of the caller's choosing instead of the
+ * user's own. The tests use this. Call it before Settings_Load.
+ */
+void Settings_SetFile(const WCHAR *pszFile);
+
+void Settings_Load(void);
+void Settings_SaveOptions(void);
+void Settings_SaveFramePlacement(HWND hwndFrame);
+
+/* How a group window was left: one of GS_*. */
+int  Settings_GetGroupState(const WCHAR *pszRel);
+
+/* Forgets every group's state, to write them afresh. */
+void Settings_ClearGroupStates(void);
+void Settings_SetGroupState(const WCHAR *pszRel, int nState);

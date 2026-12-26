@@ -1,0 +1,241 @@
+/*
+ * STARTMENU.C
+ *   The Start Menu as the store of the groups.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "startmenu.h"
+#include "util.h"
+
+/* The two Programs folders that are read as one. */
+enum { ROOT_USER, ROOT_COMMON, ROOT_COUNT };
+
+#define NAME_CCH    260
+
+static WCHAR s_szRoots[ROOT_COUNT][MAX_PATH];
+static BOOL  s_fRootsGiven;     /* StartMenu_SetRoots chose the folders */
+
+void StartMenu_SetRoots(const WCHAR *pszUserRoot, const WCHAR *pszCommonRoot)
+{
+    Str_Copy(s_szRoots[ROOT_USER], MAX_PATH, pszUserRoot ? pszUserRoot : L"");
+    Str_Copy(s_szRoots[ROOT_COMMON], MAX_PATH, pszCommonRoot ? pszCommonRoot : L"");
+    s_fRootsGiven = TRUE;
+}
+
+void StartMenu_Init(void)
+{
+    if (s_fRootsGiven)
+        return;
+
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROGRAMS, NULL, SHGFP_TYPE_CURRENT, s_szRoots[ROOT_USER])))
+        s_szRoots[ROOT_USER][0] = L'\0';
+
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_COMMON_PROGRAMS, NULL, SHGFP_TYPE_CURRENT, s_szRoots[ROOT_COMMON])))
+        s_szRoots[ROOT_COMMON][0] = L'\0';
+}
+
+/* ---- Reading ---- */
+
+static BOOL IsDots(const WCHAR *pszName)
+{
+    return pszName[0] == L'.' &&
+        (pszName[1] == L'\0' || (pszName[1] == L'.' && pszName[2] == L'\0'));
+}
+
+/* A folder that becomes a group. Links to other folders are not followed. */
+static BOOL IsGroupFolder(const WIN32_FIND_DATAW *pfd)
+{
+    return (pfd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+        !(pfd->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+        !IsDots(pfd->cFileName);
+}
+
+/* A file that becomes an item. Hidden files such as desktop.ini are not. */
+static BOOL IsItemFile(const WIN32_FIND_DATAW *pfd)
+{
+    return !(pfd->dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN)) &&
+        lstrcmpiW(pfd->cFileName, L"desktop.ini") != 0;
+}
+
+/* The name the shell shows for a file or folder: translated, no ".lnk". */
+static void GetDisplayName(const WCHAR *pszPath, const WCHAR *pszFallback, WCHAR *pszOut, UINT cchOut)
+{
+    SHFILEINFOW sfi;
+
+    if (SHGetFileInfoW(pszPath, 0, &sfi, sizeof(sfi), SHGFI_DISPLAYNAME) && sfi.szDisplayName[0] != L'\0')
+        Str_Copy(pszOut, cchOut, sfi.szDisplayName);
+    else
+        Str_Copy(pszOut, cchOut, pszFallback);
+}
+
+static void AddItemFile(PMGROUP *pg, const WCHAR *pszDir, const WCHAR *pszFile)
+{
+    WCHAR szPath[MAX_PATH];
+    WCHAR szName[NAME_CCH];
+
+    Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFile);
+    GetDisplayName(szPath, pszFile, szName, ARRAYSIZE(szName));
+    Model_AddItem(pg, szName, szPath);
+}
+
+/* The group of a folder; both Programs folders share one group per folder. */
+static PMGROUP *GetGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName)
+{
+    PMGROUP *pg = Model_FindGroup(pm, pszRel);
+
+    return pg ? pg : Model_AddGroup(pm, pszRel, pszName);
+}
+
+static void ScanFolder(PMMODEL *pm, int iRoot, const WCHAR *pszRel, const WCHAR *pszName);
+
+/* Goes into a folder below pszDir. A nested group is named "Parent, Child". */
+static void ScanSubfolder(PMMODEL *pm, int iRoot, const WCHAR *pszRel, const WCHAR *pszName,
+    const WCHAR *pszDir, const WCHAR *pszFolder)
+{
+    WCHAR szPath[MAX_PATH];
+    WCHAR szChildRel[MAX_PATH];
+    WCHAR szShown[NAME_CCH];
+    WCHAR szChildName[NAME_CCH];
+
+    Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFolder);
+    Path_Join(szChildRel, ARRAYSIZE(szChildRel), pszRel, pszFolder);
+    GetDisplayName(szPath, pszFolder, szShown, ARRAYSIZE(szShown));
+
+    if (pszRel[0] == L'\0')
+        Str_Copy(szChildName, ARRAYSIZE(szChildName), szShown);
+    else
+        wnsprintfW(szChildName, ARRAYSIZE(szChildName), L"%s, %s", pszName, szShown);
+
+    ScanFolder(pm, iRoot, szChildRel, szChildName);
+}
+
+/*
+ * Reads one folder and everything below it. A folder is a group when it
+ * holds items, or when it is empty; a folder that only holds other
+ * folders is not, its folders are.
+ */
+static void ScanFolder(PMMODEL *pm, int iRoot, const WCHAR *pszRel, const WCHAR *pszName)
+{
+    WCHAR szDir[MAX_PATH];
+    WCHAR szPattern[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE hFind;
+    PMGROUP *pg = NULL;
+    BOOL fHasFolders = FALSE;
+
+    Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pszRel);
+    Path_Join(szPattern, ARRAYSIZE(szPattern), szDir, L"*");
+
+    hFind = FindFirstFileW(szPattern, &fd);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return;
+
+    do
+    {
+        if (IsGroupFolder(&fd))
+        {
+            fHasFolders = TRUE;
+            ScanSubfolder(pm, iRoot, pszRel, pszName, szDir, fd.cFileName);
+        }
+        else if (IsItemFile(&fd))
+        {
+            if (pg == NULL)
+                pg = GetGroup(pm, pszRel, pszName);
+
+            if (pg != NULL)
+                AddItemFile(pg, szDir, fd.cFileName);
+        }
+    } while (FindNextFileW(hFind, &fd));
+
+    FindClose(hFind);
+
+    if (pg == NULL && (!fHasFolders || pszRel[0] == L'\0'))
+        GetGroup(pm, pszRel, pszName);
+}
+
+void StartMenu_Scan(PMMODEL *pm)
+{
+    WCHAR szMain[NAME_CCH];
+    int iRoot;
+    UINT i;
+
+    Str_Copy(szMain, ARRAYSIZE(szMain), Str_Load(IDS_MAINGROUP));
+
+    for (iRoot = 0; iRoot < ROOT_COUNT; iRoot++)
+    {
+        if (s_szRoots[iRoot][0] != L'\0')
+            ScanFolder(pm, iRoot, L"", szMain);
+    }
+
+    for (i = 0; i < pm->cGroups; i++)
+        Model_SortItems(pm->ppGroups[i], 0);
+
+    Model_SortGroups(pm);
+}
+
+void StartMenu_RescanGroup(PMGROUP *pg)
+{
+    int iRoot;
+
+    Model_ClearItems(pg);
+
+    for (iRoot = 0; iRoot < ROOT_COUNT; iRoot++)
+    {
+        WCHAR szDir[MAX_PATH];
+        WCHAR szPattern[MAX_PATH];
+        WIN32_FIND_DATAW fd;
+        HANDLE hFind;
+
+        if (s_szRoots[iRoot][0] == L'\0')
+            continue;
+
+        Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pg->pszRel);
+        Path_Join(szPattern, ARRAYSIZE(szPattern), szDir, L"*");
+
+        hFind = FindFirstFileW(szPattern, &fd);
+        if (hFind == INVALID_HANDLE_VALUE)
+            continue;
+
+        do
+        {
+            if (IsItemFile(&fd))
+                AddItemFile(pg, szDir, fd.cFileName);
+        } while (FindNextFileW(hFind, &fd));
+
+        FindClose(hFind);
+    }
+
+    Model_SortItems(pg, 0);
+}
+
+/* ---- Writing ---- */
+
+static BOOL EnsureFolder(const WCHAR *pszDir)
+{
+    int nResult = SHCreateDirectoryExW(NULL, pszDir, NULL);
+
+    return nResult == ERROR_SUCCESS || nResult == ERROR_ALREADY_EXISTS || nResult == ERROR_FILE_EXISTS;
+}
+
+BOOL StartMenu_GetUserFolder(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
+{
+    if (s_szRoots[ROOT_USER][0] == L'\0')
+        return FALSE;
+
+    Path_Join(pszOut, cchOut, s_szRoots[ROOT_USER], pg->pszRel);
+    return EnsureFolder(pszOut);
+}
+
+BOOL StartMenu_CreateGroupFolder(const WCHAR *pszRel)
+{
+    WCHAR szDir[MAX_PATH];
+
+    if (s_szRoots[ROOT_USER][0] == L'\0')
+        return FALSE;
+
+    Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[ROOT_USER], pszRel);
+    return EnsureFolder(szDir);
+}

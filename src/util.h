@@ -1,0 +1,47 @@
+/*
+ * UTIL.H
+ *   Small helpers: memory, strings, paths and message boxes.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+/* Memory from the process heap. New memory is always zeroed. */
+void  *Mem_Alloc(SIZE_T cb);
+void  *Mem_Realloc(void *pv, SIZE_T cb);
+void   Mem_Free(void *pv);
+
+/*
+ * Copies or appends a string into a buffer of cchDest characters. The
+ * result is cut short if it does not fit, and always ends in a zero.
+ */
+void   Str_Copy(WCHAR *pszDest, UINT cchDest, const WCHAR *pszSrc);
+void   Str_Cat(WCHAR *pszDest, UINT cchDest, const WCHAR *pszSrc);
+
+/* A heap copy of a string; free it with Mem_Free. */
+WCHAR *Str_Dup(const WCHAR *psz);
+
+/* A string resource. The text stays valid for the next few calls. */
+const WCHAR *Str_Load(UINT ids);
+
+/* pszDir + '\' + pszName. Either part may be empty. */
+void   Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName);
+
+/* TRUE if the name can be a file or folder name. Trims it in place. */
+BOOL   Path_IsValidName(WCHAR *pszName);
+
+/*
+ * Splits a command line into the program, which is copied out without
+ * its quotes, and the arguments, which are returned. A line that names
+ * an existing file as it stands is all program, even with spaces and no
+ * quotes around it.
+ */
+const WCHAR *Path_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram);
+
+/*
+ * A message box with the program's title. The string resource may hold
+ * one or two %s; pszArg1 and pszArg2 fill them.
+ */
+int    Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags);

@@ -1,0 +1,680 @@
+/*
+ * FIXTURE.C
+ *   What the tests stand on: a Start Menu of their own, PMShell on a
+ *   desktop nobody sees, a keyboard, and stand-ins for the outside.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "fixture.h"
+#include "app.h"
+#include "group.h"
+#include "search.h"
+#include "settings.h"
+#include "startmenu.h"
+#include "sysint.h"
+#include "util.h"
+#include "workspace.h"
+
+#include <oleacc.h>
+
+#define TEXT_BUFFERS        8
+#define TEXT_BUFFER_CCH     1024
+#define PUMP_LIMIT          100000
+#define DIALOG_POLL_MS      20
+
+OUTSIDE g_outside;
+
+static WCHAR       s_szRoot[MAX_PATH];      /* the folder of this run */
+static HDESK       s_hDesktop;
+static const char *s_pszWhyNot = "";
+static BOOL        s_fAppStarted;
+
+static void (*s_pfnInDialog)(HWND hwndDlg);  /* what to do in the next dialog */
+static BOOL s_fDialogCameUp;
+
+/* ---- Small helpers ---- */
+
+/* A buffer for a returned string; good until eight more strings are asked for. */
+static WCHAR *NextBuffer(void)
+{
+    static WCHAR s_szBuffers[TEXT_BUFFERS][TEXT_BUFFER_CCH];
+    static UINT  s_iNext;
+    WCHAR *psz = s_szBuffers[s_iNext];
+
+    s_iNext = (s_iNext + 1) % TEXT_BUFFERS;
+    psz[0] = L'\0';
+    return psz;
+}
+
+const WCHAR *Fixture_Path(const WCHAR *pszRelative)
+{
+    WCHAR *pszPath = NextBuffer();
+
+    Path_Join(pszPath, MAX_PATH, s_szRoot, pszRelative);
+    return pszPath;
+}
+
+BOOL Fixture_Exists(const WCHAR *pszRelative)
+{
+    return GetFileAttributesW(Fixture_Path(pszRelative)) != INVALID_FILE_ATTRIBUTES;
+}
+
+BOOL Fixture_MakeFile(const WCHAR *pszRelative)
+{
+    HANDLE hFile = CreateFileW(Fixture_Path(pszRelative), GENERIC_WRITE, 0, NULL,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+
+    if (hFile == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    CloseHandle(hFile);
+    return TRUE;
+}
+
+static void MakeFolder(const WCHAR *pszRelative)
+{
+    SHCreateDirectoryExW(NULL, Fixture_Path(pszRelative), NULL);
+}
+
+/* Removes a folder and all that is in it. */
+static void RemoveTree(const WCHAR *pszDir)
+{
+    WCHAR szPattern[MAX_PATH];
+    WCHAR szPath[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE hFind;
+
+    Path_Join(szPattern, ARRAYSIZE(szPattern), pszDir, L"*");
+    hFind = FindFirstFileW(szPattern, &fd);
+
+    if (hFind != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            if (lstrcmpW(fd.cFileName, L".") == 0 || lstrcmpW(fd.cFileName, L"..") == 0)
+                continue;
+
+            Path_Join(szPath, ARRAYSIZE(szPath), pszDir, fd.cFileName);
+
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            {
+                RemoveTree(szPath);
+            }
+            else
+            {
+                SetFileAttributesW(szPath, FILE_ATTRIBUTE_NORMAL);
+                DeleteFileW(szPath);
+            }
+        } while (FindNextFileW(hFind, &fd));
+
+        FindClose(hFind);
+    }
+
+    RemoveDirectoryW(pszDir);
+}
+
+/* ---- The Start Menu of the tests ---- */
+
+void Fixture_BuildStartMenu(void)
+{
+    RemoveTree(Fixture_Path(L"user"));
+    RemoveTree(Fixture_Path(L"common"));
+
+    MakeFolder(L"user\\Accessories");
+    MakeFolder(L"user\\Empty");
+    MakeFolder(L"user\\Games");
+    MakeFolder(L"user\\Tools\\Deep");
+    MakeFolder(L"common\\Accessories");
+    MakeFolder(L"common\\Shared");
+
+    Fixture_MakeFile(L"user\\Calculator.lnk");
+    Fixture_MakeFile(L"user\\Notepad.lnk");
+    Fixture_MakeFile(L"user\\Paint.lnk");
+    Fixture_MakeFile(L"user\\Accessories\\Character Map.lnk");
+    Fixture_MakeFile(L"user\\Accessories\\Notes Helper.lnk");
+    Fixture_MakeFile(L"user\\Accessories\\Snipping Tool.lnk");
+    Fixture_MakeFile(L"user\\Games\\Minesweeper.lnk");
+    Fixture_MakeFile(L"user\\Games\\Solitaire.lnk");
+    Fixture_MakeFile(L"user\\Tools\\Deep\\Probe.lnk");
+    Fixture_MakeFile(L"common\\Common Pad.lnk");
+    Fixture_MakeFile(L"common\\Accessories\\Wordpad.lnk");
+    Fixture_MakeFile(L"common\\Shared\\Shared Notes.lnk");
+
+    /* A hidden file such as Windows keeps in its folders; it is not an item. */
+    Fixture_MakeFile(L"user\\Accessories\\desktop.ini");
+    SetFileAttributesW(Fixture_Path(L"user\\Accessories\\desktop.ini"),
+        FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
+}
+
+/* ---- Stand-ins for the outside ---- */
+
+static int StandInShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags)
+{
+    int nAnswer = g_outside.nAnswer;
+
+    (void)hwndOwner;
+    (void)pszTitle;
+    (void)uFlags;
+
+    g_outside.cMessages++;
+    Str_Copy(g_outside.szMessage, ARRAYSIZE(g_outside.szMessage), pszText);
+    g_outside.nAnswer = IDOK;
+    return nAnswer;
+}
+
+static BOOL StandInLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+{
+    (void)hwndOwner;
+
+    g_outside.cLaunches++;
+    Str_Copy(g_outside.szLaunched, ARRAYSIZE(g_outside.szLaunched), pszPath);
+    g_outside.fAsAdministrator = fAsAdministrator;
+    return TRUE;
+}
+
+/* Does the operation plainly, with no Recycle Bin and no window. */
+static BOOL StandInFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszToFolder)
+{
+    WCHAR szTarget[MAX_PATH];
+
+    (void)hwndOwner;
+
+    g_outside.cFileOperations++;
+    g_outside.nOperation = nOperation;
+    Str_Copy(g_outside.szFile, ARRAYSIZE(g_outside.szFile), pszFile);
+    Str_Copy(g_outside.szToFolder, ARRAYSIZE(g_outside.szToFolder), pszToFolder ? pszToFolder : L"");
+
+    if (nOperation == FILEOP_DELETE)
+        return DeleteFileW(pszFile);
+
+    Path_Join(szTarget, ARRAYSIZE(szTarget), pszToFolder, PathFindFileNameW(pszFile));
+
+    if (nOperation == FILEOP_MOVE)
+        return MoveFileW(pszFile, szTarget);
+
+    return CopyFileW(pszFile, szTarget, TRUE);
+}
+
+static void StandInShowProperties(HWND hwndOwner, const WCHAR *pszPath)
+{
+    (void)hwndOwner;
+
+    g_outside.cProperties++;
+    Str_Copy(g_outside.szProperties, ARRAYSIZE(g_outside.szProperties), pszPath);
+}
+
+static void StandInShowRunDialog(HWND hwndOwner)
+{
+    (void)hwndOwner;
+    g_outside.cRunDialogs++;
+}
+
+static void StandInShowAbout(HWND hwndOwner)
+{
+    (void)hwndOwner;
+    g_outside.cAboutBoxes++;
+}
+
+/* ---- Dialogs ---- */
+
+static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szClass[16];
+
+    GetClassNameW(hwnd, szClass, ARRAYSIZE(szClass));
+
+    if (IsWindowVisible(hwnd) && lstrcmpW(szClass, L"#32770") == 0)
+    {
+        *(HWND *)lParam = hwnd;
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/*
+ * Ticks all through the run, also while a dialog has stopped the
+ * program, which is the point: this is the only code that runs then.
+ * A dialog a test announced is handed to the test. One that nobody
+ * announced is cancelled and counted, so that it cannot hang the run.
+ */
+static VOID CALLBACK DialogTimerProc(HWND hwndUnused, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
+{
+    static BOOL s_fInside;
+    HWND hwndDlg = NULL;
+
+    (void)hwndUnused;
+    (void)uMsg;
+    (void)idTimer;
+    (void)dwTime;
+
+    if (s_fInside)
+        return;
+
+    EnumThreadWindows(GetCurrentThreadId(), FindDialogProc, (LPARAM)&hwndDlg);
+    if (hwndDlg == NULL)
+        return;
+
+    s_fInside = TRUE;
+
+    if (s_pfnInDialog != NULL)
+    {
+        void (*pfnInDialog)(HWND) = s_pfnInDialog;
+
+        s_pfnInDialog = NULL;
+        s_fDialogCameUp = TRUE;
+        pfnInDialog(hwndDlg);
+    }
+    else
+    {
+        g_outside.cStrayDialogs++;
+        Dialog_Press(hwndDlg, IDCANCEL);
+    }
+
+    s_fInside = FALSE;
+}
+
+void OnNextDialog(void (*pfnInDialog)(HWND hwndDlg))
+{
+    s_pfnInDialog = pfnInDialog;
+    s_fDialogCameUp = FALSE;
+}
+
+BOOL DialogCameUp(void)
+{
+    BOOL fCameUp = s_fDialogCameUp;
+
+    s_pfnInDialog = NULL;
+    s_fDialogCameUp = FALSE;
+    return fCameUp;
+}
+
+void Dialog_Press(HWND hwndDlg, int idButton)
+{
+    SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(idButton, BN_CLICKED), (LPARAM)GetDlgItem(hwndDlg, idButton));
+}
+
+void Dialog_SetText(HWND hwndDlg, int idControl, const WCHAR *pszText)
+{
+    SetDlgItemTextW(hwndDlg, idControl, pszText);
+}
+
+BOOL Dialog_HasEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
+{
+    return SendDlgItemMessageW(hwndDlg, idList, LB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)pszEntry) != LB_ERR;
+}
+
+BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
+{
+    LRESULT iEntry = SendDlgItemMessageW(hwndDlg, idList, LB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)pszEntry);
+
+    if (iEntry == LB_ERR)
+        return FALSE;
+
+    SendDlgItemMessageW(hwndDlg, idList, LB_SETCURSEL, (WPARAM)iEntry, 0);
+    return TRUE;
+}
+
+const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList)
+{
+    WCHAR *pszEntry = NextBuffer();
+    LRESULT iEntry = SendDlgItemMessageW(hwndDlg, idList, LB_GETCURSEL, 0, 0);
+
+    if (iEntry != LB_ERR &&
+        SendDlgItemMessageW(hwndDlg, idList, LB_GETTEXTLEN, (WPARAM)iEntry, 0) < TEXT_BUFFER_CCH)
+        SendDlgItemMessageW(hwndDlg, idList, LB_GETTEXT, (WPARAM)iEntry, (LPARAM)pszEntry);
+
+    return pszEntry;
+}
+
+int Dialog_EntryCount(HWND hwndDlg, int idList)
+{
+    return (int)SendDlgItemMessageW(hwndDlg, idList, LB_GETCOUNT, 0, 0);
+}
+
+/* ---- The keyboard ---- */
+
+void Pump(void)
+{
+    MSG msg;
+    int cMessages = 0;
+
+    while (cMessages++ < PUMP_LIMIT && PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
+        App_ProcessMessage(&msg);
+}
+
+/*
+ * The accelerators and the program's own key handling ask Windows which
+ * modifier keys are down, and Windows answers from the state kept for
+ * this thread. Setting that state is what "holding Ctrl" means here.
+ */
+static void HoldModifiers(UINT fModifiers)
+{
+    BYTE abKeys[256];
+
+    GetKeyboardState(abKeys);
+    abKeys[VK_CONTROL] = (fModifiers & WITH_CTRL) ? 0x80 : 0;
+    abKeys[VK_SHIFT] = (fModifiers & WITH_SHIFT) ? 0x80 : 0;
+    abKeys[VK_MENU] = (fModifiers & WITH_ALT) ? 0x80 : 0;
+    SetKeyboardState(abKeys);
+}
+
+void Key(UINT vkKey, UINT fModifiers)
+{
+    HWND hwnd = GetFocus();
+    BOOL fAlt = (fModifiers & WITH_ALT) != 0;
+    LPARAM lParam = 1 | ((LPARAM)MapVirtualKeyW(vkKey, MAPVK_VK_TO_VSC) << 16);
+
+    if (hwnd == NULL)
+        hwnd = g_hwndFrame;
+    if (fAlt)
+        lParam |= (LPARAM)1 << 29;
+
+    HoldModifiers(fModifiers);
+
+    PostMessageW(hwnd, fAlt ? WM_SYSKEYDOWN : WM_KEYDOWN, vkKey, lParam);
+    Pump();
+
+    /* The release goes to the window that got the press, if it is still there. */
+    if (IsWindow(hwnd))
+    {
+        PostMessageW(hwnd, fAlt ? WM_SYSKEYUP : WM_KEYUP, vkKey, lParam | ((LPARAM)3 << 30));
+        Pump();
+    }
+
+    HoldModifiers(0);
+}
+
+void Type(const WCHAR *pszText)
+{
+    for (; *pszText != L'\0'; pszText++)
+    {
+        HWND hwnd = GetFocus();
+
+        PostMessageW(hwnd ? hwnd : g_hwndFrame, WM_CHAR, *pszText, 1);
+        Pump();
+    }
+}
+
+/* ---- Looking ---- */
+
+const WCHAR *Focus(void)
+{
+    HWND hwnd = GetFocus();
+    WCHAR *pszWhere = NextBuffer();
+    UINT i;
+
+    if (hwnd == NULL)
+        return L"nowhere";
+    if (hwnd == g_hwndMDI)
+        return L"workspace";
+    if (hwnd == GetDlgItem(g_hwndFrame, IDC_FINDTEXT))
+        return L"find box";
+    if (hwnd == GetDlgItem(g_hwndFrame, IDM_WINDOW_GROUPS))
+        return L"groups button";
+
+    if (Results() != NULL && hwnd == Results()->hwndList)
+        return L"list of results";
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        if (hwnd == g_model.ppGroups[i]->hwndList)
+        {
+            wnsprintfW(pszWhere, TEXT_BUFFER_CCH, L"list of %s", g_model.ppGroups[i]->pszName);
+            return pszWhere;
+        }
+    }
+
+    return L"elsewhere";
+}
+
+PMGROUP *Group(const WCHAR *pszName)
+{
+    UINT i;
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        if (lstrcmpW(g_model.ppGroups[i]->pszName, pszName) == 0)
+            return g_model.ppGroups[i];
+    }
+
+    return NULL;
+}
+
+PMGROUP *Results(void)
+{
+    HWND hwnd = FindWindowExW(g_hwndMDI, NULL, L"PMShellGroup", Str_Load(IDS_RESULTSTITLE));
+
+    return hwnd ? (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA) : NULL;
+}
+
+const WCHAR *ActiveGroup(void)
+{
+    const PMGROUP *pg = Workspace_GetActive();
+
+    return pg ? pg->pszName : L"";
+}
+
+int ListCount(const PMGROUP *pg)
+{
+    if (pg == NULL || pg->hwndList == NULL)
+        return -1;
+
+    return ListView_GetItemCount(pg->hwndList);
+}
+
+const WCHAR *ListItem(const PMGROUP *pg, int iItem)
+{
+    WCHAR *pszText = NextBuffer();
+    LVITEMW lvi;
+
+    if (pg == NULL || pg->hwndList == NULL || iItem < 0)
+        return pszText;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.iSubItem = 0;
+    lvi.pszText = pszText;
+    lvi.cchTextMax = TEXT_BUFFER_CCH;
+    SendMessageW(pg->hwndList, LVM_GETITEMTEXTW, (WPARAM)iItem, (LPARAM)&lvi);
+
+    return pszText;
+}
+
+const WCHAR *SelectedItem(void)
+{
+    const PMGROUP *pg = Workspace_GetActive();
+
+    if (pg == NULL || pg->hwndList == NULL)
+        return L"";
+
+    return ListItem(pg, ListView_GetNextItem(pg->hwndList, -1, LVNI_SELECTED));
+}
+
+static const WCHAR *WindowText(HWND hwnd)
+{
+    WCHAR *pszText = NextBuffer();
+
+    if (hwnd != NULL)
+        GetWindowTextW(hwnd, pszText, TEXT_BUFFER_CCH);
+
+    return pszText;
+}
+
+const WCHAR *FindBoxText(void)
+{
+    return WindowText(GetDlgItem(g_hwndFrame, IDC_FINDTEXT));
+}
+
+const WCHAR *FindBoxStatus(void)
+{
+    /* The status line is the static control that follows the box. */
+    return WindowText(FindWindowExW(g_hwndFrame, GetDlgItem(g_hwndFrame, IDC_FINDTEXT), L"Static", NULL));
+}
+
+const WCHAR *AccessibleName(HWND hwnd)
+{
+    WCHAR *pszName = NextBuffer();
+    IAccessible *pAccessible = NULL;
+    VARIANT varSelf;
+    BSTR bstrName = NULL;
+
+    if (hwnd == NULL ||
+        FAILED(AccessibleObjectFromWindow(hwnd, (DWORD)OBJID_CLIENT, &IID_IAccessible, (void **)&pAccessible)))
+        return pszName;
+
+    varSelf.vt = VT_I4;
+    varSelf.lVal = CHILDID_SELF;
+
+    if (SUCCEEDED(IAccessible_get_accName(pAccessible, varSelf, &bstrName)) && bstrName != NULL)
+    {
+        Str_Copy(pszName, TEXT_BUFFER_CCH, bstrName);
+        SysFreeString(bstrName);
+    }
+
+    IAccessible_Release(pAccessible);
+    return pszName;
+}
+
+/* ---- Setting up ---- */
+
+const char *Fixture_WhyNot(void)
+{
+    return s_pszWhyNot;
+}
+
+const WCHAR *Fixture_Folder(void)
+{
+    return s_szRoot;
+}
+
+BOOL Fixture_Begin(const WCHAR *pszWorkDir)
+{
+    WCHAR szWorkDir[MAX_PATH];
+    WCHAR szName[64];
+    static SYSINT s_standIns = {
+        StandInShowMessage,
+        StandInLaunch,
+        StandInFileOperation,
+        StandInShowProperties,
+        StandInShowRunDialog,
+        StandInShowAbout,
+    };
+
+    wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
+
+    /*
+     * The desktop first, before this thread owns any window. Without it
+     * the tests would open PMShell in front of the user and take the
+     * keyboard, so without it they do not run at all.
+     */
+    s_hDesktop = CreateDesktopW(szName, NULL, NULL, 0, GENERIC_ALL, NULL);
+    if (s_hDesktop == NULL || !SetThreadDesktop(s_hDesktop))
+    {
+        s_pszWhyNot = "no hidden desktop could be made";
+        return FALSE;
+    }
+
+    /* Where to work: the folder the caller named, else the system's temp folder. */
+    if (pszWorkDir != NULL)
+    {
+        if (GetFullPathNameW(pszWorkDir, ARRAYSIZE(szWorkDir), szWorkDir, NULL) == 0)
+        {
+            s_pszWhyNot = "the work folder that was given is not a usable path";
+            return FALSE;
+        }
+    }
+    else if (GetTempPathW(ARRAYSIZE(szWorkDir), szWorkDir) == 0)
+    {
+        s_pszWhyNot = "the system has no temp folder; give one with --work";
+        return FALSE;
+    }
+
+    /*
+     * A folder of our own inside it. Only this one is ever removed, so a
+     * wrong work folder can cost nothing that was there before.
+     */
+    Path_Join(s_szRoot, ARRAYSIZE(s_szRoot), szWorkDir, szName);
+    if (GetFileAttributesW(s_szRoot) != INVALID_FILE_ATTRIBUTES)
+    {
+        s_pszWhyNot = "the folder of this run exists already";
+        return FALSE;
+    }
+
+    SHCreateDirectoryExW(NULL, s_szRoot, NULL);
+    if (GetFileAttributesW(s_szRoot) == INVALID_FILE_ATTRIBUTES)
+    {
+        s_pszWhyNot = "the folder of this run could not be made in the work folder";
+        return FALSE;
+    }
+
+    g_hInst = GetModuleHandleW(NULL);
+    g_sysint = s_standIns;
+    g_outside.nAnswer = IDOK;
+
+    StartMenu_SetRoots(Fixture_Path(L"user"), Fixture_Path(L"common"));
+    Settings_SetFile(Fixture_Path(L"pmshell.ini"));
+    Fixture_BuildStartMenu();
+
+    return TRUE;
+}
+
+BOOL Fixture_StartApp(void)
+{
+    if (!App_Init())
+    {
+        s_pszWhyNot = "App_Init failed";
+        return FALSE;
+    }
+
+    s_fAppStarted = TRUE;
+    SetTimer(NULL, 0, DIALOG_POLL_MS, DialogTimerProc);
+    SetActiveWindow(g_hwndFrame);
+    Pump();
+    return TRUE;
+}
+
+void Fixture_End(BOOL fKeepFolder)
+{
+    if (s_fAppStarted)
+    {
+        /* Closing must not write the windows of the tests into any settings. */
+        g_settings.fSaveOnExit = FALSE;
+        App_Shutdown();
+    }
+
+    if (!fKeepFolder && s_szRoot[0] != L'\0')
+        RemoveTree(s_szRoot);
+}
+
+void Fixture_Reset(void)
+{
+    PMGROUP *pgMain;
+    UINT i;
+
+    DialogCameUp();
+    Fixture_BuildStartMenu();
+
+    g_settings.fMinOnRun = FALSE;
+    Workspace_Reload(NULL);
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        PMGROUP *pg = g_model.ppGroups[i];
+
+        if (pg->pszRel[0] != L'\0' && pg->hwnd != NULL && !IsIconic(pg->hwnd))
+            ShowWindow(pg->hwnd, SW_MINIMIZE);
+    }
+
+    SetActiveWindow(g_hwndFrame);
+
+    pgMain = Group(Str_Load(IDS_MAINGROUP));
+    if (pgMain != NULL)
+        Workspace_OpenGroup(pgMain, 0);
+
+    Pump();
+
+    ZeroMemory(&g_outside, sizeof(g_outside));
+    g_outside.nAnswer = IDOK;
+}

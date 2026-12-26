@@ -1,0 +1,173 @@
+/*
+ * SETTINGS.C
+ *   What PMShell remembers between runs, in PMSHELL.INI.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "settings.h"
+#include "model.h"
+#include "util.h"
+
+PMSETTINGS g_settings;
+
+static WCHAR s_szIniFile[MAX_PATH];
+
+/* A settings file larger than this is not ours to rewrite. */
+#define SETTINGS_FILE_MAX   (1024 * 1024)
+
+static const WCHAR c_szSettings[] = L"Settings";
+static const WCHAR c_szGroups[]   = L"Groups";
+
+/* The group of Programs itself has no folder name; this stands for it. */
+static const WCHAR c_szMainKey[]  = L"*";
+
+static void WriteInt(const WCHAR *pszSection, const WCHAR *pszKey, int nValue)
+{
+    WCHAR szValue[16];
+
+    wnsprintfW(szValue, ARRAYSIZE(szValue), L"%d", nValue);
+    WritePrivateProfileStringW(pszSection, pszKey, szValue, s_szIniFile);
+}
+
+static int ReadInt(const WCHAR *pszSection, const WCHAR *pszKey, int nDefault)
+{
+    return (int)GetPrivateProfileIntW(pszSection, pszKey, nDefault, s_szIniFile);
+}
+
+static const WCHAR *GroupKey(const WCHAR *pszRel)
+{
+    return pszRel[0] != L'\0' ? pszRel : c_szMainKey;
+}
+
+/* The two bytes a Unicode text file starts with. */
+static const BYTE c_abUnicodeMark[] = { 0xFF, 0xFE };
+
+/* Writes text that is in the old 8-bit code page back as Unicode. */
+static void RewriteAsUnicode(HANDLE hFile, DWORD cbFile)
+{
+    char *pchOld = Mem_Alloc(cbFile);
+    WCHAR *pszNew = Mem_Alloc((SIZE_T)cbFile * sizeof(WCHAR));
+    DWORD cbDone;
+    int cch;
+
+    if (pchOld != NULL && pszNew != NULL &&
+        SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == 0 &&
+        ReadFile(hFile, pchOld, cbFile, &cbDone, NULL) && cbDone == cbFile)
+    {
+        cch = MultiByteToWideChar(CP_ACP, 0, pchOld, (int)cbFile, pszNew, (int)cbFile);
+
+        SetFilePointer(hFile, 0, NULL, FILE_BEGIN);
+        WriteFile(hFile, c_abUnicodeMark, sizeof(c_abUnicodeMark), &cbDone, NULL);
+        WriteFile(hFile, pszNew, (DWORD)cch * sizeof(WCHAR), &cbDone, NULL);
+        SetEndOfFile(hFile);
+    }
+
+    Mem_Free(pchOld);
+    Mem_Free(pszNew);
+}
+
+/*
+ * Windows keeps a settings file in the old 8-bit code page unless the
+ * file already starts as Unicode. Group names are folder names and can
+ * hold any letter, so a new file is started with the Unicode mark, and
+ * a file from before this was done is written over as Unicode once.
+ */
+static void EnsureUnicodeFile(const WCHAR *pszFile)
+{
+    BYTE abStart[sizeof(c_abUnicodeMark)];
+    DWORD cbFile, cbDone;
+    HANDLE hFile = CreateFileW(pszFile, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, NULL);
+
+    if (hFile == INVALID_HANDLE_VALUE)
+        return;
+
+    cbFile = GetFileSize(hFile, NULL);
+
+    if (cbFile == 0)
+        WriteFile(hFile, c_abUnicodeMark, sizeof(c_abUnicodeMark), &cbDone, NULL);
+    else if (cbFile != INVALID_FILE_SIZE && cbFile < SETTINGS_FILE_MAX &&
+        ReadFile(hFile, abStart, sizeof(abStart), &cbDone, NULL) &&
+        (cbDone != sizeof(abStart) || abStart[0] != c_abUnicodeMark[0] || abStart[1] != c_abUnicodeMark[1]))
+        RewriteAsUnicode(hFile, cbFile);
+
+    CloseHandle(hFile);
+}
+
+void Settings_SetFile(const WCHAR *pszFile)
+{
+    Str_Copy(s_szIniFile, ARRAYSIZE(s_szIniFile), pszFile);
+}
+
+void Settings_Load(void)
+{
+    WCHAR szDir[MAX_PATH];
+    RECT *prc = &g_settings.wpFrame.rcNormalPosition;
+
+    /* The user's own file, unless Settings_SetFile named another. */
+    if (s_szIniFile[0] == L'\0' &&
+        SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_APPDATA, NULL, SHGFP_TYPE_CURRENT, szDir)))
+    {
+        Path_Join(s_szIniFile, ARRAYSIZE(s_szIniFile), szDir, L"PMShell");
+        CreateDirectoryW(s_szIniFile, NULL);
+        Str_Cat(s_szIniFile, ARRAYSIZE(s_szIniFile), L"\\pmshell.ini");
+    }
+
+    if (s_szIniFile[0] != L'\0')
+        EnsureUnicodeFile(s_szIniFile);
+
+    g_settings.fMinOnRun = ReadInt(c_szSettings, L"MinimizeOnUse", FALSE);
+    g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
+
+    prc->left = ReadInt(c_szSettings, L"Left", 0);
+    prc->top = ReadInt(c_szSettings, L"Top", 0);
+    prc->right = ReadInt(c_szSettings, L"Right", 0);
+    prc->bottom = ReadInt(c_szSettings, L"Bottom", 0);
+
+    g_settings.wpFrame.length = sizeof(WINDOWPLACEMENT);
+    g_settings.wpFrame.showCmd = ReadInt(c_szSettings, L"Maximized", FALSE) ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+    g_settings.fHavePlacement = (prc->right > prc->left && prc->bottom > prc->top);
+}
+
+void Settings_SaveOptions(void)
+{
+    WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun);
+    WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit);
+}
+
+void Settings_SaveFramePlacement(HWND hwndFrame)
+{
+    WINDOWPLACEMENT wp;
+
+    wp.length = sizeof(wp);
+    if (!GetWindowPlacement(hwndFrame, &wp))
+        return;
+
+    WriteInt(c_szSettings, L"Left", wp.rcNormalPosition.left);
+    WriteInt(c_szSettings, L"Top", wp.rcNormalPosition.top);
+    WriteInt(c_szSettings, L"Right", wp.rcNormalPosition.right);
+    WriteInt(c_szSettings, L"Bottom", wp.rcNormalPosition.bottom);
+    WriteInt(c_szSettings, L"Maximized", IsZoomed(hwndFrame));
+}
+
+int Settings_GetGroupState(const WCHAR *pszRel)
+{
+    /* Until the user says otherwise the first group is open, the rest are icons. */
+    int nDefault = (pszRel[0] == L'\0') ? GS_NORMAL : GS_MINIMIZED;
+    int nState = ReadInt(c_szGroups, GroupKey(pszRel), nDefault);
+
+    return (nState >= GS_MINIMIZED && nState <= GS_MAXIMIZED) ? nState : nDefault;
+}
+
+void Settings_ClearGroupStates(void)
+{
+    WritePrivateProfileStringW(c_szGroups, NULL, NULL, s_szIniFile);
+}
+
+void Settings_SetGroupState(const WCHAR *pszRel, int nState)
+{
+    WriteInt(c_szGroups, GroupKey(pszRel), nState);
+}

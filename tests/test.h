@@ -1,0 +1,50 @@
+/*
+ * TEST.H
+ *   The whole test framework: run a test, check a condition, compare two
+ *   values. PMShell needs no library, and neither do its tests.
+ *
+ *   A test is a function with no arguments whose name says what must be
+ *   true, in words: enter_starts_the_selected_item. It is run with RUN
+ *   and reports through the CHECK macros. A failed check does not stop
+ *   the test; every failure is printed with its file and line.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+#include "pmshell.h"
+
+/* Runs one test and prints "ok" or "FAIL" with its name. */
+#define RUN(fnTest)                 Test_Run(#fnTest, fnTest)
+
+/* The condition must hold. */
+#define CHECK(condition)            Test_Check((condition) ? TRUE : FALSE, #condition, __FILE__, __LINE__)
+
+/* Two strings must be the same, letter for letter. */
+#define CHECK_STR(actual, expected) Test_CheckStr((actual), (expected), #actual, __FILE__, __LINE__)
+
+/* Two whole numbers must be the same. */
+#define CHECK_INT(actual, expected) Test_CheckInt((long)(actual), (long)(expected), #actual, __FILE__, __LINE__)
+
+void Test_Run(const char *pszName, void (*pfnTest)(void));
+void Test_Check(BOOL fHolds, const char *pszWhat, const char *pszFile, int nLine);
+void Test_CheckStr(const WCHAR *pszActual, const WCHAR *pszExpected, const char *pszWhat, const char *pszFile, int nLine);
+void Test_CheckInt(long nActual, long nExpected, const char *pszWhat, const char *pszFile, int nLine);
+
+/* Prints a heading before a group of tests. */
+void Test_Suite(const char *pszTitle);
+
+/* Prints the totals; returns the number of tests that failed. */
+int  Test_Summary(void);
+
+/* The suites, one per file. */
+void Tests_Util(void);
+void Tests_Model(void);
+void Tests_StartMenu(void);
+void Tests_Settings(void);
+void Tests_Lists(void);
+void Tests_Groups(void);
+void Tests_Search(void);
+void Tests_Toolbar(void);

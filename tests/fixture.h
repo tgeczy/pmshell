@@ -1,0 +1,186 @@
+/*
+ * FIXTURE.H
+ *   What the tests stand on.
+ *
+ *   A Start Menu of their own, made in the folder of the run, so that no
+ *   test reads or changes a real one:
+ *
+ *       user\                        common\
+ *         Calculator.lnk               Common Pad.lnk
+ *         Notepad.lnk                  Accessories\
+ *         Paint.lnk                      Wordpad.lnk
+ *         Accessories\                 Shared\
+ *           Character Map.lnk            Shared Notes.lnk
+ *           Notes Helper.lnk
+ *           Snipping Tool.lnk
+ *           desktop.ini  (hidden)
+ *         Empty\
+ *         Games\
+ *           Minesweeper.lnk
+ *           Solitaire.lnk
+ *         Tools\
+ *           Deep\
+ *             Probe.lnk
+ *
+ *   which PMShell shows as six groups: Main (Calculator, Common Pad,
+ *   Notepad, Paint), Accessories (Character Map, Notes Helper, Snipping
+ *   Tool, Wordpad), Empty, Games, Shared and "Tools, Deep".
+ *
+ *   PMShell itself, running on a desktop nobody sees, and a keyboard:
+ *   Key and Type put key presses through App_ProcessMessage, the same
+ *   path a real key takes. Nothing is sent to the real keyboard.
+ *
+ *   And stand-ins for what reaches outside PMShell: starting a program,
+ *   the shell's file operations, message boxes. They note what was asked
+ *   and do the harmless part of it.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+#include "pmshell.h"
+#include "model.h"
+
+/* ---- Setting up ---- */
+
+/*
+ * Makes the hidden desktop, the stand-ins and the folder the tests work
+ * in. No folder is fixed in the code: pszWorkDir is where the caller
+ * wants the tests to work, or NULL for the temp folder of the system.
+ * The tests make one folder of their own inside it, named after this
+ * run, and that folder is the only thing they ever write to or remove.
+ */
+BOOL Fixture_Begin(const WCHAR *pszWorkDir);
+
+/* Starts PMShell on the hidden desktop. */
+BOOL Fixture_StartApp(void);
+
+/* Why one of the two above returned FALSE. */
+const char *Fixture_WhyNot(void);
+
+/* Closes PMShell and removes the folder of this run, unless it is to be kept. */
+void Fixture_End(BOOL fKeepFolder);
+
+/* The folder of this run. */
+const WCHAR *Fixture_Folder(void);
+
+/* Makes the Start Menu of the tests afresh on disk. */
+void Fixture_BuildStartMenu(void);
+
+/*
+ * Before each test of the running program: a fresh Start Menu, read
+ * again; Main open and current with the keyboard on its first item;
+ * every other group minimized; the search box empty; nothing noted.
+ */
+void Fixture_Reset(void);
+
+/* A path in the folder of this run, for example Fixture_Path(L"user\\Games"). */
+const WCHAR *Fixture_Path(const WCHAR *pszRelative);
+
+/* Makes an empty file; TRUE if a file is there afterwards. */
+BOOL Fixture_MakeFile(const WCHAR *pszRelative);
+
+/* TRUE if the file or folder exists. */
+BOOL Fixture_Exists(const WCHAR *pszRelative);
+
+/* ---- The keyboard ---- */
+
+#define WITH_CTRL   1
+#define WITH_SHIFT  2
+#define WITH_ALT    4
+
+/* Presses and releases one key, with the modifiers held. */
+void Key(UINT vkKey, UINT fModifiers);
+
+/* Types text into whatever has the keyboard. */
+void Type(const WCHAR *pszText);
+
+/* Lets PMShell work through every message that is waiting. */
+void Pump(void);
+
+/* ---- Looking ---- */
+
+/*
+ * Where the keyboard is, in words: "list of Main", "workspace" (the MDI
+ * client, when the current group is minimized), "find box",
+ * "groups button", or "elsewhere".
+ */
+const WCHAR *Focus(void);
+
+/* The group with this name as the user reads it, or NULL. */
+PMGROUP *Group(const WCHAR *pszName);
+
+/* The window of the search results as a group, or NULL if it is not shown. */
+PMGROUP *Results(void);
+
+/* The name of the current group, or "" if there is none. */
+const WCHAR *ActiveGroup(void);
+
+/* The text of the selected item in the current group's list, or "". */
+const WCHAR *SelectedItem(void);
+
+/* The number of items in a group's list, or -1 if the list is not made yet. */
+int ListCount(const PMGROUP *pg);
+
+/* The text of item iItem in a group's list. */
+const WCHAR *ListItem(const PMGROUP *pg, int iItem);
+
+/* The text in the search box, and on the status line beside it. */
+const WCHAR *FindBoxText(void);
+const WCHAR *FindBoxStatus(void);
+
+/* The name a screen reader is given for a window, through MSAA. */
+const WCHAR *AccessibleName(HWND hwnd);
+
+/* ---- Dialogs ---- */
+
+/*
+ * A dialog stops the program until it is closed, so a test says first
+ * what is to be done in it: the function is called once the next dialog
+ * is open, and must close it, with Dialog_Press(hwndDlg, IDOK) or
+ * IDCANCEL.
+ */
+void OnNextDialog(void (*pfnInDialog)(HWND hwndDlg));
+
+/* TRUE if the dialog announced with OnNextDialog came up and was handled. */
+BOOL DialogCameUp(void);
+
+void Dialog_Press(HWND hwndDlg, int idButton);
+void Dialog_SetText(HWND hwndDlg, int idControl, const WCHAR *pszText);
+
+/* Selects the list entry with exactly this text; FALSE if there is none. */
+BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry);
+
+/* The text of the selected list entry, and the number of entries. */
+const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList);
+int  Dialog_EntryCount(HWND hwndDlg, int idList);
+BOOL Dialog_HasEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry);
+
+/* ---- What PMShell asked of the outside ---- */
+
+typedef struct OUTSIDE {
+    int   cMessages;                /* message boxes shown */
+    WCHAR szMessage[1024];          /* the text of the last one */
+    int   nAnswer;                  /* what the next box answers; IDOK to begin with */
+
+    int   cLaunches;                /* programs started */
+    WCHAR szLaunched[MAX_PATH];     /* the last one */
+    BOOL  fAsAdministrator;
+
+    int   cFileOperations;          /* moves, copies and deletes */
+    int   nOperation;               /* the last one: FILEOP_* */
+    WCHAR szFile[MAX_PATH];
+    WCHAR szToFolder[MAX_PATH];
+
+    int   cProperties;              /* property sheets shown */
+    WCHAR szProperties[MAX_PATH];
+
+    int   cRunDialogs;
+    int   cAboutBoxes;
+
+    int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
+} OUTSIDE;
+
+extern OUTSIDE g_outside;

@@ -1,0 +1,365 @@
+/*
+ * GROUP.C
+ *   One group window: an MDI child that holds a standard list view of
+ *   the group's items.
+ *
+ *   The keyboard always rests on the list, never on the MDI child
+ *   around it: a child window with the focus swallows the arrow keys
+ *   and gives a screen reader nothing to read. A minimized group has no
+ *   list to show and Windows gives a minimized window no keyboard; there
+ *   the MDI client holds it, and the workspace lends the client the
+ *   group's name so that the user still hears where they are.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "group.h"
+#include "a11y.h"
+#include "workspace.h"
+
+static const WCHAR c_szGroupClass[] = L"PMShellGroup";
+
+/* ---- The list ---- */
+
+/* The system's own list of large icons; every group list shares it. */
+static HIMAGELIST GetSystemImageList(void)
+{
+    SHFILEINFOW sfi;
+
+    return (HIMAGELIST)SHGetFileInfoW(L".lnk", FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi),
+        SHGFI_SYSICONINDEX | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
+}
+
+static int GetIconIndex(const WCHAR *pszPath)
+{
+    SHFILEINFOW sfi;
+
+    if (!SHGetFileInfoW(pszPath, 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX | SHGFI_LARGEICON))
+        return 0;
+
+    return sfi.iIcon;
+}
+
+static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
+{
+    RECT rc;
+    HWND hwndList;
+
+    GetClientRect(hwndGroup, &rc);
+
+    hwndList = CreateWindowExW(0, WC_LISTVIEWW, pg->pszName,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP |
+        LVS_ICON | LVS_SINGLESEL | LVS_AUTOARRANGE | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS,
+        0, 0, rc.right, rc.bottom, hwndGroup, (HMENU)(UINT_PTR)IDC_GROUPLIST, g_hInst, NULL);
+
+    if (hwndList == NULL)
+        return NULL;
+
+    ListView_SetExtendedListViewStyle(hwndList, LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+    ListView_SetImageList(hwndList, GetSystemImageList(), LVSIL_NORMAL);
+    A11y_SetName(hwndList, pg->pszName);
+
+    return hwndList;
+}
+
+/*
+ * Makes the list and puts the items into it. This waits until the group
+ * is first opened: a list and three hundred icons at start would be
+ * work, and windows for a screen reader to take note of, spent on groups
+ * that stay minimized.
+ */
+static void Populate(PMGROUP *pg)
+{
+    UINT i;
+
+    if (pg->fPopulated || pg->hwnd == NULL)
+        return;
+
+    if (pg->hwndList == NULL)
+        pg->hwndList = CreateList(pg->hwnd, pg);
+    if (pg->hwndList == NULL)
+        return;
+
+    pg->fPopulated = TRUE;
+    SendMessageW(pg->hwndList, WM_SETREDRAW, FALSE, 0);
+
+    for (i = 0; i < pg->cItems; i++)
+    {
+        LVITEMW lvi;
+
+        lvi.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
+        lvi.iItem = (int)i;
+        lvi.iSubItem = 0;
+        lvi.pszText = pg->pItems[i].pszName;
+        lvi.iImage = GetIconIndex(pg->pItems[i].pszPath);
+        lvi.lParam = (LPARAM)i;
+
+        ListView_InsertItem(pg->hwndList, &lvi);
+    }
+
+    SendMessageW(pg->hwndList, WM_SETREDRAW, TRUE, 0);
+    A11y_EnsureListSelection(pg->hwndList);
+}
+
+/* ---- Messages ---- */
+
+static BOOL OnCreate(HWND hwnd, const CREATESTRUCTW *pcs)
+{
+    const MDICREATESTRUCTW *pmcs = (const MDICREATESTRUCTW *)pcs->lpCreateParams;
+    PMGROUP *pg = (PMGROUP *)pmcs->lParam;
+
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)pg);
+
+    pg->hwnd = hwnd;
+    pg->hwndList = NULL;
+    pg->fPopulated = FALSE;
+
+    return TRUE;
+}
+
+static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
+{
+    /* A group that starts minimized is first told a size as if it were open. */
+    if (nType == SIZE_MINIMIZED || IsIconic(pg->hwnd))
+    {
+        /* The list is hidden with its window; do not leave the keyboard on it. */
+        if (pg->hwndList != NULL && GetFocus() == pg->hwndList)
+            SetFocus(g_hwndMDI);
+        Workspace_DescribeActive();
+        return;
+    }
+
+    Populate(pg);
+    if (pg->hwndList == NULL)
+        return;
+
+    MoveWindow(pg->hwndList, 0, 0, cx, cy, TRUE);
+
+    /* Opened from its icon: the keyboard moves from the MDI client to the list. */
+    if (GetFocus() == g_hwndMDI && Workspace_GetActive() == pg)
+        SetFocus(pg->hwndList);
+    Workspace_DescribeActive();
+}
+
+static void OnContextMenu(PMGROUP *pg, LPARAM lParam)
+{
+    POINT pt;
+    HMENU hMenu;
+
+    if (IsIconic(pg->hwnd))
+        return;
+
+    pt.x = GET_X_LPARAM(lParam);
+    pt.y = GET_Y_LPARAM(lParam);
+
+    /* From the keyboard there is no mouse position: use the selected item. */
+    if (lParam == -1)
+    {
+        RECT rc;
+        int iItem = GroupWnd_GetSelection(pg);
+
+        pt.x = pt.y = 0;
+        if (iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
+        {
+            pt.x = (rc.left + rc.right) / 2;
+            pt.y = (rc.top + rc.bottom) / 2;
+        }
+        ClientToScreen(pg->hwndList, &pt);
+    }
+
+    hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(IDM_ITEMMENU));
+    if (hMenu == NULL)
+        return;
+
+    /* The frame owns the menu, so its commands arrive where all commands do. */
+    TrackPopupMenu(GetSubMenu(hMenu, 0), TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_hwndFrame, NULL);
+    DestroyMenu(hMenu);
+}
+
+static void OnNotify(const NMHDR *pnmh)
+{
+    if (pnmh->idFrom != IDC_GROUPLIST)
+        return;
+
+    switch (pnmh->code)
+    {
+    case LVN_ITEMACTIVATE:
+        /* A double click. The Enter key is an accelerator and never gets here. */
+        PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_OPEN, 0);
+        break;
+
+    case LVN_KEYDOWN:
+        A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
+        break;
+    }
+}
+
+static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    PMGROUP *pg = (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+
+    switch (uMsg)
+    {
+    case WM_CREATE:
+        if (!OnCreate(hwnd, (const CREATESTRUCTW *)lParam))
+            return -1;
+        break;
+
+    case WM_SIZE:
+        if (pg != NULL)
+            OnSize(pg, (UINT)wParam, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+        break;
+
+    case WM_SETFOCUS:
+        DefMDIChildProcW(hwnd, uMsg, wParam, lParam);
+        if (pg != NULL && !IsIconic(hwnd))
+            GroupWnd_TakeFocus(pg);
+        return 0;
+
+    case WM_MDIACTIVATE:
+        /* lParam is the window that becomes the current one. */
+        if ((HWND)lParam == hwnd)
+            Workspace_DescribeActive();
+        break;
+
+    case WM_NOTIFY:
+        OnNotify((const NMHDR *)lParam);
+        break;
+
+    case WM_CONTEXTMENU:
+        if (pg != NULL)
+            OnContextMenu(pg, lParam);
+        return 0;
+
+    case WM_CLOSE:
+        /* A group is never closed, only put away as an icon. Search results go. */
+        if (pg != NULL && pg->fResults)
+        {
+            PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_FINDCLOSE, 0);
+            return 0;
+        }
+
+        /*
+         * The MDI client would now make the next group current. The user
+         * stays on the one they put away, and hears its name.
+         */
+        ShowWindow(hwnd, SW_MINIMIZE);
+        SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)hwnd, 0);
+        return 0;
+
+    case WM_DESTROY:
+        if (pg != NULL)
+        {
+            if (pg->hwndList != NULL)
+                A11y_ClearName(pg->hwndList);
+            pg->hwnd = NULL;
+            pg->hwndList = NULL;
+            pg->fPopulated = FALSE;
+        }
+        break;
+    }
+
+    return DefMDIChildProcW(hwnd, uMsg, wParam, lParam);
+}
+
+/* ---- For the rest of the program ---- */
+
+BOOL GroupWnd_Register(void)
+{
+    WNDCLASSEXW wc;
+
+    ZeroMemory(&wc, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = GroupWndProc;
+    wc.hInstance = g_hInst;
+    wc.hIcon = LoadIconW(g_hInst, MAKEINTRESOURCEW(IDI_GROUP));
+    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+    wc.lpszClassName = c_szGroupClass;
+
+    return RegisterClassExW(&wc) != 0;
+}
+
+HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
+{
+    MDICREATESTRUCTW mcs;
+
+    ZeroMemory(&mcs, sizeof(mcs));
+    mcs.szClass = c_szGroupClass;
+    mcs.szTitle = pg->pszName;
+    mcs.hOwner = g_hInst;
+    mcs.x = mcs.y = mcs.cx = mcs.cy = CW_USEDEFAULT;
+    mcs.style = fMinimized ? WS_MINIMIZE : 0;
+    mcs.lParam = (LPARAM)pg;
+
+    return (HWND)SendMessageW(g_hwndMDI, WM_MDICREATE, 0, (LPARAM)&mcs);
+}
+
+int GroupWnd_GetState(const PMGROUP *pg)
+{
+    if (pg->hwnd == NULL || IsIconic(pg->hwnd))
+        return GS_MINIMIZED;
+
+    return IsZoomed(pg->hwnd) ? GS_MAXIMIZED : GS_NORMAL;
+}
+
+int GroupWnd_GetSelection(const PMGROUP *pg)
+{
+    if (pg->hwnd == NULL || IsIconic(pg->hwnd) || !pg->fPopulated)
+        return -1;
+
+    return ListView_GetNextItem(pg->hwndList, -1, LVNI_SELECTED);
+}
+
+void GroupWnd_Select(PMGROUP *pg, int iItem)
+{
+    if (pg->hwnd == NULL || IsIconic(pg->hwnd))
+        return;
+
+    Populate(pg);
+    if (pg->hwndList != NULL)
+        A11y_SelectListItem(pg->hwndList, iItem);
+}
+
+void GroupWnd_Refresh(PMGROUP *pg)
+{
+    int iItem;
+
+    if (pg->hwnd == NULL)
+        return;
+
+    iItem = GroupWnd_GetSelection(pg);
+
+    if (pg->hwndList != NULL)
+        ListView_DeleteAllItems(pg->hwndList);
+    pg->fPopulated = FALSE;
+
+    if (!IsIconic(pg->hwnd))
+    {
+        Populate(pg);
+        if (pg->hwndList != NULL)
+            A11y_SelectListItem(pg->hwndList, iItem);
+    }
+}
+
+void GroupWnd_TakeFocus(PMGROUP *pg)
+{
+    if (pg->hwnd == NULL)
+        return;
+
+    /* A minimized window cannot hold the keyboard; the MDI client does. */
+    if (IsIconic(pg->hwnd))
+    {
+        SetFocus(g_hwndMDI);
+        return;
+    }
+
+    Populate(pg);
+    if (pg->hwndList == NULL)
+        return;
+
+    A11y_EnsureListSelection(pg->hwndList);
+    SetFocus(pg->hwndList);
+}

@@ -1,0 +1,32 @@
+/*
+ * GROUP.H
+ *   One group window: an MDI child that holds a standard list view of
+ *   the group's items.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+#include "model.h"
+
+BOOL GroupWnd_Register(void);
+
+/* Makes the window of a group, minimized or open. */
+HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized);
+
+/* GS_* as the window stands now. */
+int  GroupWnd_GetState(const PMGROUP *pg);
+
+/* Index of the selected item, or -1 if the group is an icon or empty. */
+int  GroupWnd_GetSelection(const PMGROUP *pg);
+
+/* Selects an item, if the group is open. */
+void GroupWnd_Select(PMGROUP *pg, int iItem);
+
+/* Fills the list again after the group's items changed. */
+void GroupWnd_Refresh(PMGROUP *pg);
+
+/* Puts the keyboard on the list, or for a minimized group on the MDI client. */
+void GroupWnd_TakeFocus(PMGROUP *pg);

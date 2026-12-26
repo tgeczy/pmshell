@@ -1,0 +1,104 @@
+/*
+ * RESOURCE.H
+ *   Resource identifiers of PMShell.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+/* Icons */
+#define IDI_APP                 1
+#define IDI_GROUP               2
+
+/* Menus and accelerators */
+#define IDM_MAIN                100
+#define IDM_ITEMMENU            101
+#define IDA_ACCELS              102
+
+/* File menu */
+#define IDM_FILE_NEW_GROUP      111
+#define IDM_FILE_NEW_ITEM       112
+#define IDM_FILE_OPEN           113
+#define IDM_FILE_OPENADMIN      114
+#define IDM_FILE_MOVE           115
+#define IDM_FILE_COPY           116
+#define IDM_FILE_DELETE         117
+#define IDM_FILE_PROPS          118
+#define IDM_FILE_FIND           119
+#define IDM_FILE_RUN            120
+#define IDM_FILE_REFRESH        121
+#define IDM_FILE_EXIT           122
+#define IDM_FILE_FINDCLOSE      123     /* no menu entry: leaves the search results */
+
+/* Options menu */
+#define IDM_OPTIONS_MINONRUN    131
+#define IDM_OPTIONS_SAVEONEXIT  132
+#define IDM_OPTIONS_SAVENOW     133
+
+/* Window menu; the MDI client appends the groups from CHILDSTART on */
+#define IDM_WINDOW_CASCADE      151
+#define IDM_WINDOW_TILE         152
+#define IDM_WINDOW_ARRANGEICONS 153
+#define IDM_WINDOW_GROUPS       154
+#define IDM_WINDOW_CHILDSTART   5000
+#define IDM_WINDOW_CHILDEND     5999
+
+/* Help menu */
+#define IDM_HELP_KEYS           171
+#define IDM_HELP_ABOUT          172
+
+/* Position of the Window menu on the menu bar */
+#define MENUPOS_WINDOW          2
+
+/* Dialogs */
+#define DLG_NEWGROUP            200
+#define DLG_NEWITEM             201
+#define DLG_PICKGROUP           202
+
+/* Controls */
+#define IDC_GROUPLIST           1000
+#define IDC_NAME                1001
+#define IDC_COMMAND             1002
+#define IDC_BROWSE              1003
+#define IDC_GROUPS              1004
+#define IDC_GROUPSLABEL         1006
+#define IDC_FINDTEXT            1005
+
+/* Timers of the frame */
+#define IDT_FINDSTATUS          1
+
+/* Strings */
+#define IDS_APPTITLE            1
+#define IDS_MAINGROUP           2
+#define IDS_RESULTSTITLE        3
+#define IDS_FINDLABEL           4
+#define IDS_FINDNAME            5
+#define IDS_FINDCUE             6
+#define IDS_MOVETITLE           7
+#define IDS_COPYTITLE           8
+#define IDS_KEYSTITLE           9
+#define IDS_ABOUT               10
+#define IDS_BROWSEFILTER        11
+#define IDS_ICONNAME            12
+#define IDS_FINDSTATUS          13
+#define IDS_FINDNOMATCH         14
+#define IDS_GROUPSTITLE         15
+#define IDS_GROUPSLABEL         16
+#define IDS_GROUPCURRENT        17
+#define IDS_GROUPOPEN           18
+#define IDS_GROUPMINIMIZED      19
+#define IDS_GROUPSBUTTON        31
+#define IDS_NOITEM              20
+#define IDS_NOGROUP             21
+#define IDS_NOOTHERGROUP        22
+#define IDS_BADNAME             23
+#define IDS_NOCOMMAND           24
+#define IDS_GROUPEXISTS         25
+#define IDS_ITEMEXISTS          26
+#define IDS_CREATEFAIL          27
+#define IDS_CONFIRMDELETE       28
+#define IDS_FINDEMPTY           29
+#define IDS_FINDNONE            30
+#define IDS_KEYS                40

@@ -1,0 +1,70 @@
+# Builds PMShell with GCC for Windows (MinGW-w64, for example w64devkit).
+# Run "make" in this folder. The result is build/pmshell.exe.
+#
+# The program is linked without the C runtime library, so the one file
+# is all there is: nothing to install beside it.
+
+CC      = gcc
+WINDRES = windres
+
+SRC   = src
+OUT   = build
+EXE   = $(OUT)/pmshell.exe
+
+SOURCES = $(wildcard $(SRC)/*.c)
+OBJECTS = $(patsubst $(SRC)/%.c,$(OUT)/%.o,$(SOURCES)) $(OUT)/pmshell.res.o
+HEADERS = $(wildcard $(SRC)/*.h)
+
+CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -ffreestanding
+LDFLAGS = -nostdlib -mwindows -s -Wl,--entry,$(ENTRY)
+LIBS    = -lkernel32 -luser32 -lgdi32 -lshell32 -lshlwapi -lcomctl32 \
+          -lcomdlg32 -lole32 -loleacc -luuid -lgcc
+
+# A 32-bit build names the entry point the way the stdcall convention does.
+ifneq (,$(findstring i686,$(shell $(CC) -dumpmachine)))
+ENTRY = _PMShellEntry@0
+else
+ENTRY = PMShellEntry
+endif
+
+all: $(EXE)
+
+$(EXE): $(OBJECTS)
+	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
+
+$(OUT)/%.o: $(SRC)/%.c $(HEADERS) | $(OUT)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(OUT)/pmshell.res.o: $(SRC)/pmshell.rc $(SRC)/lang/en-US.rc $(HEADERS) | $(OUT)
+	$(WINDRES) -I $(SRC) -o $@ $<
+
+$(OUT):
+	mkdir -p $(OUT)
+
+# The tests: PMShell's own modules, without its entry point, and the
+# files in tests/, as one console program. It is linked with the C
+# runtime, which the tests may use though PMShell does not.
+#
+#   make test                    builds the tests and runs them
+#   make test TEST_WORK=folder   lets them work in a folder of your choosing
+#
+# The tests write only inside a folder of their own, which they make in
+# TEST_WORK and remove when they are done.
+
+TEST_WORK    = $(OUT)
+TEST_EXE     = $(OUT)/pmshell_tests.exe
+TEST_SOURCES = $(filter-out $(SRC)/main.c $(SRC)/nocrt.c,$(SOURCES)) $(wildcard tests/*.c)
+TEST_HEADERS = $(HEADERS) $(wildcard tests/*.h)
+TEST_CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -I$(SRC)
+TEST_LIBS    = -lshell32 -lshlwapi -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -loleacc -luuid -lgdi32
+
+test: $(TEST_EXE)
+	$(TEST_EXE) --work $(TEST_WORK)
+
+$(TEST_EXE): $(TEST_SOURCES) $(TEST_HEADERS) $(OUT)/pmshell.res.o | $(OUT)
+	$(CC) $(TEST_CFLAGS) -mconsole -o $@ $(TEST_SOURCES) $(OUT)/pmshell.res.o $(TEST_LIBS)
+
+clean:
+	rm -rf $(OUT)
+
+.PHONY: all test clean

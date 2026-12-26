@@ -1,0 +1,195 @@
+/*
+ * TEST_STARTMENU.C
+ *   Reading the Start Menu into groups and items. The Start Menu read
+ *   here is the one the fixture makes; fixture.h draws it.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "startmenu.h"
+
+static PMMODEL s_model;
+
+/* Reads the fixture's Start Menu afresh into s_model. */
+static void Scan(void)
+{
+    Model_Free(&s_model);
+    Fixture_BuildStartMenu();
+    StartMenu_Scan(&s_model);
+}
+
+static PMGROUP *Find(const WCHAR *pszName)
+{
+    UINT i;
+
+    for (i = 0; i < s_model.cGroups; i++)
+    {
+        if (lstrcmpW(s_model.ppGroups[i]->pszName, pszName) == 0)
+            return s_model.ppGroups[i];
+    }
+
+    return NULL;
+}
+
+static void every_folder_is_a_group_and_main_comes_first(void)
+{
+    Scan();
+
+    CHECK_INT(s_model.cGroups, 6);
+    CHECK_STR(s_model.ppGroups[0]->pszName, L"Main");
+    CHECK_STR(s_model.ppGroups[1]->pszName, L"Accessories");
+    CHECK_STR(s_model.ppGroups[2]->pszName, L"Empty");
+    CHECK_STR(s_model.ppGroups[3]->pszName, L"Games");
+    CHECK_STR(s_model.ppGroups[4]->pszName, L"Shared");
+    CHECK_STR(s_model.ppGroups[5]->pszName, L"Tools, Deep");
+}
+
+static void loose_shortcuts_of_both_start_menus_make_up_main(void)
+{
+    PMGROUP *pg;
+
+    Scan();
+    pg = Find(L"Main");
+
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+
+    CHECK_INT(pg->cItems, 4);
+    CHECK_STR(pg->pItems[0].pszName, L"Calculator");
+    CHECK_STR(pg->pItems[1].pszName, L"Common Pad");
+    CHECK_STR(pg->pItems[2].pszName, L"Notepad");
+    CHECK_STR(pg->pItems[3].pszName, L"Paint");
+    CHECK_STR(pg->pItems[1].pszPath, Fixture_Path(L"common\\Common Pad.lnk"));
+}
+
+/* Accessories exists for the user and for all users; it is one group. */
+static void the_same_folder_in_both_start_menus_is_one_group(void)
+{
+    PMGROUP *pg;
+
+    Scan();
+    pg = Find(L"Accessories");
+
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+
+    CHECK_INT(pg->cItems, 4);
+    CHECK_STR(pg->pItems[0].pszName, L"Character Map");
+    CHECK_STR(pg->pItems[3].pszName, L"Wordpad");
+}
+
+static void a_hidden_file_is_not_an_item(void)
+{
+    PMGROUP *pg;
+    UINT i;
+
+    Scan();
+    pg = Find(L"Accessories");
+
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+
+    for (i = 0; i < pg->cItems; i++)
+        CHECK(StrStrIW(pg->pItems[i].pszName, L"desktop") == NULL);
+}
+
+/* Tools holds only the folder Deep: Deep is the group, named after both. */
+static void a_folder_of_folders_is_no_group_but_its_folders_are(void)
+{
+    PMGROUP *pg;
+
+    Scan();
+
+    CHECK(Find(L"Tools") == NULL);
+
+    pg = Find(L"Tools, Deep");
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+
+    CHECK_STR(pg->pszRel, L"Tools\\Deep");
+    CHECK_INT(pg->cItems, 1);
+    CHECK_STR(pg->pItems[0].pszName, L"Probe");
+}
+
+/* A group the user has just made has nothing in it yet and must still show. */
+static void an_empty_folder_is_an_empty_group(void)
+{
+    PMGROUP *pg;
+
+    Scan();
+    pg = Find(L"Empty");
+
+    CHECK(pg != NULL);
+    if (pg != NULL)
+        CHECK_INT(pg->cItems, 0);
+}
+
+static void reading_one_group_again_picks_up_a_new_shortcut(void)
+{
+    PMGROUP *pg;
+
+    Scan();
+    pg = Find(L"Games");
+
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+
+    CHECK(Fixture_MakeFile(L"user\\Games\\Chess.lnk"));
+    StartMenu_RescanGroup(pg);
+
+    CHECK_INT(pg->cItems, 3);
+    CHECK_STR(pg->pItems[0].pszName, L"Chess");
+}
+
+/* Shared lives only in the Start Menu of all users; a copy goes to the user's own. */
+static void the_users_folder_of_a_group_is_made_when_it_is_first_needed(void)
+{
+    WCHAR szFolder[MAX_PATH];
+    PMGROUP *pg;
+
+    Scan();
+    pg = Find(L"Shared");
+
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+
+    CHECK(!Fixture_Exists(L"user\\Shared"));
+    CHECK(StartMenu_GetUserFolder(pg, szFolder, ARRAYSIZE(szFolder)));
+    CHECK_STR(szFolder, Fixture_Path(L"user\\Shared"));
+    CHECK(Fixture_Exists(L"user\\Shared"));
+}
+
+static void a_new_group_is_a_new_folder_in_the_users_start_menu(void)
+{
+    Scan();
+
+    CHECK(StartMenu_CreateGroupFolder(L"Work"));
+    CHECK(Fixture_Exists(L"user\\Work"));
+    CHECK(!Fixture_Exists(L"common\\Work"));
+}
+
+void Tests_StartMenu(void)
+{
+    Test_Suite("Reading the Start Menu");
+
+    RUN(every_folder_is_a_group_and_main_comes_first);
+    RUN(loose_shortcuts_of_both_start_menus_make_up_main);
+    RUN(the_same_folder_in_both_start_menus_is_one_group);
+    RUN(a_hidden_file_is_not_an_item);
+    RUN(a_folder_of_folders_is_no_group_but_its_folders_are);
+    RUN(an_empty_folder_is_an_empty_group);
+    RUN(reading_one_group_again_picks_up_a_new_shortcut);
+    RUN(the_users_folder_of_a_group_is_made_when_it_is_first_needed);
+    RUN(a_new_group_is_a_new_folder_in_the_users_start_menu);
+
+    Model_Free(&s_model);
+}

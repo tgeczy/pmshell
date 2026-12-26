@@ -1,0 +1,61 @@
+/*
+ * MODEL.H
+ *   The groups and their items, as plain data. Nothing here knows about
+ *   windows or about where the groups come from.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+/* How a group window is shown. */
+#define GS_MINIMIZED    0
+#define GS_NORMAL       1
+#define GS_MAXIMIZED    2
+
+struct PMGROUP;
+
+/* One program item: a shortcut file. */
+typedef struct PMITEM {
+    WCHAR  *pszName;        /* the name the user reads */
+    WCHAR  *pszPath;        /* full path of the shortcut file */
+    struct PMGROUP *pgHome; /* in a list of search results: the group the item lives in */
+} PMITEM;
+
+/* One program group: a folder of the Start Menu. */
+typedef struct PMGROUP {
+    WCHAR  *pszName;        /* the name the user reads */
+    WCHAR  *pszRel;         /* folder path below Programs; "" is Programs itself */
+    PMITEM *pItems;
+    UINT    cItems;
+    UINT    cItemsAlloc;
+    int     nState;         /* GS_* the window starts in */
+    HWND    hwnd;           /* the group window, once it exists */
+    HWND    hwndList;       /* its list of items */
+    BOOL    fPopulated;     /* the list holds the items */
+    BOOL    fResults;       /* this is the list of search results, not a folder */
+} PMGROUP;
+
+/* All groups. The pointers stay valid until Model_Free. */
+typedef struct PMMODEL {
+    PMGROUP **ppGroups;
+    UINT      cGroups;
+    UINT      cGroupsAlloc;
+} PMMODEL;
+
+/* The groups the program shows. */
+extern PMMODEL g_model;
+
+PMGROUP *Model_AddGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName);
+PMGROUP *Model_FindGroup(const PMMODEL *pm, const WCHAR *pszRel);
+int      Model_IndexOfGroup(const PMMODEL *pm, const PMGROUP *pg);
+void     Model_SortGroups(PMMODEL *pm);
+void     Model_Free(PMMODEL *pm);
+
+BOOL     Model_AddItem(PMGROUP *pg, const WCHAR *pszName, const WCHAR *pszPath);
+int      Model_FindItemByPath(const PMGROUP *pg, const WCHAR *pszPath);
+void     Model_ClearItems(PMGROUP *pg);
+
+/* Puts the items from iFirst to the end in order of name. */
+void     Model_SortItems(PMGROUP *pg, UINT iFirst);

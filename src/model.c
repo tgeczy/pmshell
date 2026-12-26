@@ -1,0 +1,204 @@
+/*
+ * MODEL.C
+ *   The groups and their items, as plain data.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "model.h"
+#include "util.h"
+
+#define GROUPS_GROW     32
+#define ITEMS_GROW      16
+
+PMMODEL g_model;
+
+/* ---- Groups ---- */
+
+PMGROUP *Model_AddGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName)
+{
+    PMGROUP *pg;
+
+    if (pm->cGroups == pm->cGroupsAlloc)
+    {
+        UINT cNew = pm->cGroupsAlloc + GROUPS_GROW;
+        PMGROUP **ppNew = Mem_Realloc(pm->ppGroups, cNew * sizeof(PMGROUP *));
+
+        if (ppNew == NULL)
+            return NULL;
+
+        pm->ppGroups = ppNew;
+        pm->cGroupsAlloc = cNew;
+    }
+
+    pg = Mem_Alloc(sizeof(PMGROUP));
+    if (pg == NULL)
+        return NULL;
+
+    pg->pszRel = Str_Dup(pszRel);
+    pg->pszName = Str_Dup(pszName);
+    pg->nState = GS_MINIMIZED;
+
+    if (pg->pszRel == NULL || pg->pszName == NULL)
+    {
+        Mem_Free(pg->pszRel);
+        Mem_Free(pg->pszName);
+        Mem_Free(pg);
+        return NULL;
+    }
+
+    pm->ppGroups[pm->cGroups++] = pg;
+    return pg;
+}
+
+PMGROUP *Model_FindGroup(const PMMODEL *pm, const WCHAR *pszRel)
+{
+    UINT i;
+
+    for (i = 0; i < pm->cGroups; i++)
+    {
+        if (lstrcmpiW(pm->ppGroups[i]->pszRel, pszRel) == 0)
+            return pm->ppGroups[i];
+    }
+
+    return NULL;
+}
+
+int Model_IndexOfGroup(const PMMODEL *pm, const PMGROUP *pg)
+{
+    UINT i;
+
+    for (i = 0; i < pm->cGroups; i++)
+    {
+        if (pm->ppGroups[i] == pg)
+            return (int)i;
+    }
+
+    return -1;
+}
+
+/* The group of Programs itself goes first, the others follow by name. */
+static int CompareGroups(const PMGROUP *pgA, const PMGROUP *pgB)
+{
+    BOOL fRootA = (pgA->pszRel[0] == L'\0');
+    BOOL fRootB = (pgB->pszRel[0] == L'\0');
+
+    if (fRootA != fRootB)
+        return fRootA ? -1 : 1;
+
+    return StrCmpLogicalW(pgA->pszName, pgB->pszName);
+}
+
+void Model_SortGroups(PMMODEL *pm)
+{
+    UINT i, j;
+
+    /* Insertion sort: a few dozen groups, and it keeps equal names in order. */
+    for (i = 1; i < pm->cGroups; i++)
+    {
+        PMGROUP *pg = pm->ppGroups[i];
+
+        for (j = i; j > 0 && CompareGroups(pm->ppGroups[j - 1], pg) > 0; j--)
+            pm->ppGroups[j] = pm->ppGroups[j - 1];
+
+        pm->ppGroups[j] = pg;
+    }
+}
+
+void Model_Free(PMMODEL *pm)
+{
+    UINT i;
+
+    for (i = 0; i < pm->cGroups; i++)
+    {
+        PMGROUP *pg = pm->ppGroups[i];
+
+        Model_ClearItems(pg);
+        Mem_Free(pg->pItems);
+        Mem_Free(pg->pszRel);
+        Mem_Free(pg->pszName);
+        Mem_Free(pg);
+    }
+
+    Mem_Free(pm->ppGroups);
+    pm->ppGroups = NULL;
+    pm->cGroups = 0;
+    pm->cGroupsAlloc = 0;
+}
+
+/* ---- Items ---- */
+
+BOOL Model_AddItem(PMGROUP *pg, const WCHAR *pszName, const WCHAR *pszPath)
+{
+    PMITEM *pi;
+
+    if (pg->cItems == pg->cItemsAlloc)
+    {
+        UINT cNew = pg->cItemsAlloc + ITEMS_GROW;
+        PMITEM *pNew = Mem_Realloc(pg->pItems, cNew * sizeof(PMITEM));
+
+        if (pNew == NULL)
+            return FALSE;
+
+        pg->pItems = pNew;
+        pg->cItemsAlloc = cNew;
+    }
+
+    pi = &pg->pItems[pg->cItems];
+    pi->pszName = Str_Dup(pszName);
+    pi->pszPath = Str_Dup(pszPath);
+    pi->pgHome = NULL;
+
+    if (pi->pszName == NULL || pi->pszPath == NULL)
+    {
+        Mem_Free(pi->pszName);
+        Mem_Free(pi->pszPath);
+        return FALSE;
+    }
+
+    pg->cItems++;
+    return TRUE;
+}
+
+int Model_FindItemByPath(const PMGROUP *pg, const WCHAR *pszPath)
+{
+    UINT i;
+
+    for (i = 0; i < pg->cItems; i++)
+    {
+        if (lstrcmpiW(pg->pItems[i].pszPath, pszPath) == 0)
+            return (int)i;
+    }
+
+    return -1;
+}
+
+void Model_ClearItems(PMGROUP *pg)
+{
+    UINT i;
+
+    for (i = 0; i < pg->cItems; i++)
+    {
+        Mem_Free(pg->pItems[i].pszName);
+        Mem_Free(pg->pItems[i].pszPath);
+    }
+
+    pg->cItems = 0;
+}
+
+void Model_SortItems(PMGROUP *pg, UINT iFirst)
+{
+    UINT i, j;
+
+    for (i = iFirst + 1; i < pg->cItems; i++)
+    {
+        PMITEM item = pg->pItems[i];
+
+        for (j = i; j > iFirst && StrCmpLogicalW(pg->pItems[j - 1].pszName, item.pszName) > 0; j--)
+            pg->pItems[j] = pg->pItems[j - 1];
+
+        pg->pItems[j] = item;
+    }
+}

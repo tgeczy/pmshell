@@ -1,0 +1,303 @@
+/*
+ * FRAME.C
+ *   The main window: the menu, the bar under it and the MDI client that
+ *   holds the group windows. Every command of the program arrives here.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "frame.h"
+#include "dialogs.h"
+#include "itemops.h"
+#include "search.h"
+#include "settings.h"
+#include "sysint.h"
+#include "toolbar.h"
+#include "util.h"
+#include "workspace.h"
+
+#define FRAME_CX_DEFAULT    800
+#define FRAME_CY_DEFAULT    600
+#define IDC_MDICLIENT       1
+
+static const WCHAR c_szFrameClass[] = L"PMShellFrame";
+
+/* Where the keyboard was when the frame last stopped being the active window. */
+static HWND s_hwndLastFocus;
+
+/* ---- Settings ---- */
+
+static void UpdateOptionChecks(HWND hwnd)
+{
+    HMENU hMenu = GetMenu(hwnd);
+
+    CheckMenuItem(hMenu, IDM_OPTIONS_MINONRUN, g_settings.fMinOnRun ? MF_CHECKED : MF_UNCHECKED);
+    CheckMenuItem(hMenu, IDM_OPTIONS_SAVEONEXIT, g_settings.fSaveOnExit ? MF_CHECKED : MF_UNCHECKED);
+}
+
+static void ToggleOption(HWND hwnd, BOOL *pfOption)
+{
+    *pfOption = !*pfOption;
+    Settings_SaveOptions();
+    UpdateOptionChecks(hwnd);
+}
+
+/* Remembers where the frame is and how each group window stands. */
+static void SaveWindows(HWND hwnd)
+{
+    Settings_SaveFramePlacement(hwnd);
+    Workspace_SaveStates();
+}
+
+/* ---- Commands ---- */
+
+/* A group picked from the Window menu is opened, not only made current. */
+static LRESULT OnWindowMenuChoice(HWND hwnd, WPARAM wParam, LPARAM lParam)
+{
+    LRESULT lResult = DefFrameProcW(hwnd, g_hwndMDI, WM_COMMAND, wParam, lParam);
+    PMGROUP *pg = Workspace_GetActive();
+
+    if (pg != NULL)
+        Workspace_OpenGroup(pg, -1);
+
+    return lResult;
+}
+
+/* F6: the list of all groups, and on to the one the user chooses. */
+static void ShowGroupList(HWND hwnd)
+{
+    PMGROUP *pg = Dlg_ChooseGroup(hwnd, Workspace_GetActive());
+
+    if (pg != NULL)
+        Workspace_OpenGroup(pg, -1);
+}
+
+/* TRUE if the command was one of ours. */
+static BOOL OnCommand(HWND hwnd, UINT id)
+{
+    switch (id)
+    {
+    case IDM_FILE_NEW_GROUP:    Groups_New(hwnd);                   break;
+    case IDM_FILE_NEW_ITEM:     Items_New(hwnd);                    break;
+    case IDM_FILE_OPEN:         Items_Open(hwnd, FALSE);            break;
+    case IDM_FILE_OPENADMIN:    Items_Open(hwnd, TRUE);             break;
+    case IDM_FILE_MOVE:         Items_MoveOrCopy(hwnd, TRUE);       break;
+    case IDM_FILE_COPY:         Items_MoveOrCopy(hwnd, FALSE);      break;
+    case IDM_FILE_DELETE:       Items_Delete(hwnd);                 break;
+    case IDM_FILE_PROPS:        Items_Properties(hwnd);             break;
+    case IDM_FILE_FIND:         Search_Focus();                     break;
+    case IDM_FILE_FINDCLOSE:    Search_Cancel();                    break;
+    case IDM_FILE_RUN:          g_sysint.ShowRunDialog(hwnd);       break;
+    case IDM_FILE_REFRESH:      Workspace_Reload(NULL);             break;
+    case IDM_FILE_EXIT:         SendMessageW(hwnd, WM_CLOSE, 0, 0); break;
+
+    case IDM_OPTIONS_MINONRUN:   ToggleOption(hwnd, &g_settings.fMinOnRun);   break;
+    case IDM_OPTIONS_SAVEONEXIT: ToggleOption(hwnd, &g_settings.fSaveOnExit); break;
+    case IDM_OPTIONS_SAVENOW:    SaveWindows(hwnd);                           break;
+
+    case IDM_WINDOW_GROUPS:       ShowGroupList(hwnd);                                         break;
+    case IDM_WINDOW_CASCADE:      SendMessageW(g_hwndMDI, WM_MDICASCADE, 0, 0);                break;
+    case IDM_WINDOW_TILE:         SendMessageW(g_hwndMDI, WM_MDITILE, MDITILE_HORIZONTAL, 0);  break;
+    case IDM_WINDOW_ARRANGEICONS: SendMessageW(g_hwndMDI, WM_MDIICONARRANGE, 0, 0);            break;
+
+    case IDM_HELP_KEYS:
+        g_sysint.ShowMessage(hwnd, Str_Load(IDS_KEYS), Str_Load(IDS_KEYSTITLE), MB_OK);
+        break;
+
+    case IDM_HELP_ABOUT:
+        g_sysint.ShowAbout(hwnd);
+        break;
+
+    default:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+/* ---- Messages ---- */
+
+static BOOL OnCreate(HWND hwnd)
+{
+    CLIENTCREATESTRUCT ccs;
+
+    g_hwndFrame = hwnd;
+
+    /* The MDI client keeps the list of groups at the end of the Window menu. */
+    ccs.hWindowMenu = GetSubMenu(GetMenu(hwnd), MENUPOS_WINDOW);
+    ccs.idFirstChild = IDM_WINDOW_CHILDSTART;
+
+    g_hwndMDI = CreateWindowExW(WS_EX_CLIENTEDGE, L"MDICLIENT", NULL,
+        WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL,
+        0, 0, 0, 0, hwnd, (HMENU)(UINT_PTR)IDC_MDICLIENT, g_hInst, &ccs);
+
+    if (g_hwndMDI == NULL || !Toolbar_Create(hwnd))
+        return FALSE;
+
+    UpdateOptionChecks(hwnd);
+    return TRUE;
+}
+
+/*
+ * Windows gives the keyboard to the frame itself whenever the frame
+ * becomes active again, after a dialog or after another program. The
+ * frame hands it back to the control that had it, so that the user
+ * returns to where they were; failing that, to the current group.
+ */
+static void RestoreFocus(HWND hwnd)
+{
+    HWND hwndLast = s_hwndLastFocus;
+
+    s_hwndLastFocus = NULL;
+
+    if (hwndLast != NULL && IsWindow(hwndLast) && IsChild(hwnd, hwndLast) &&
+        IsWindowVisible(hwndLast) && IsWindowEnabled(hwndLast))
+        SetFocus(hwndLast);
+    else
+        Workspace_FocusActive();
+}
+
+/* The bar lies across the top; the MDI client takes the rest. */
+static void OnSize(int cx, int cy)
+{
+    int cyBar = Toolbar_Layout(cx);
+
+    MoveWindow(g_hwndMDI, 0, cyBar, cx, max(0, cy - cyBar), TRUE);
+}
+
+static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    switch (uMsg)
+    {
+    case WM_CREATE:
+        return OnCreate(hwnd) ? 0 : -1;
+
+    case WM_SIZE:
+        /* Not passed on: the default would lay the MDI client over the bar. */
+        if (wParam != SIZE_MINIMIZED)
+            OnSize(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+        return 0;
+
+    case WM_ACTIVATE:
+        /* Losing the active state: note where the keyboard is, to come back to. */
+        if (LOWORD(wParam) == WA_INACTIVE)
+        {
+            HWND hwndFocus = GetFocus();
+
+            if (hwndFocus != NULL && IsChild(hwnd, hwndFocus))
+                s_hwndLastFocus = hwndFocus;
+        }
+        break;
+
+    case WM_SETFOCUS:
+        /* The frame never keeps the keyboard. */
+        RestoreFocus(hwnd);
+        return 0;
+
+    case WM_COMMAND:
+    {
+        UINT id = LOWORD(wParam);
+
+        if (id >= IDM_WINDOW_CHILDSTART && id <= IDM_WINDOW_CHILDEND)
+            return OnWindowMenuChoice(hwnd, wParam, lParam);
+
+        if (Search_OnCommand(id, HIWORD(wParam)) || OnCommand(hwnd, id))
+            return 0;
+        break;
+    }
+
+    case WM_TIMER:
+        if (Search_OnTimer((UINT_PTR)wParam))
+            return 0;
+        break;
+
+    case WM_ENDSESSION:
+        if (wParam && g_settings.fSaveOnExit)
+            SaveWindows(hwnd);
+        return 0;
+
+    case WM_CLOSE:
+        if (g_settings.fSaveOnExit)
+            SaveWindows(hwnd);
+        DestroyWindow(hwnd);
+        return 0;
+
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    }
+
+    return DefFrameProcW(hwnd, g_hwndMDI, uMsg, wParam, lParam);
+}
+
+/* ---- For the rest of the program ---- */
+
+BOOL Frame_ActivatePrevious(void)
+{
+    HWND hwnd = FindWindowW(c_szFrameClass, NULL);
+
+    if (hwnd == NULL)
+        return FALSE;
+
+    if (IsIconic(hwnd))
+        ShowWindow(hwnd, SW_RESTORE);
+
+    SetForegroundWindow(hwnd);
+    return TRUE;
+}
+
+BOOL Frame_Create(void)
+{
+    WNDCLASSEXW wc;
+    RECT rcClient;
+
+    ZeroMemory(&wc, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = FrameWndProc;
+    wc.hInstance = g_hInst;
+    wc.hIcon = LoadIconW(g_hInst, MAKEINTRESOURCEW(IDI_APP));
+    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszMenuName = MAKEINTRESOURCEW(IDM_MAIN);
+    wc.lpszClassName = c_szFrameClass;
+
+    if (!RegisterClassExW(&wc))
+        return FALSE;
+
+    /* Made hidden: the groups are put in before anyone sees or hears it. */
+    if (CreateWindowExW(0, c_szFrameClass, Str_Load(IDS_APPTITLE),
+        WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+        CW_USEDEFAULT, CW_USEDEFAULT, FRAME_CX_DEFAULT, FRAME_CY_DEFAULT,
+        NULL, NULL, g_hInst, NULL) == NULL)
+        return FALSE;
+
+    /*
+     * A hidden window is not told its size, and the group windows take
+     * theirs from the MDI client. So the frame is put where it was left
+     * and laid out now, or the first groups would be made for a client
+     * of no size at all.
+     */
+    if (g_settings.fHavePlacement)
+    {
+        const RECT *prc = &g_settings.wpFrame.rcNormalPosition;
+
+        SetWindowPos(g_hwndFrame, NULL, prc->left, prc->top,
+            prc->right - prc->left, prc->bottom - prc->top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    GetClientRect(g_hwndFrame, &rcClient);
+    OnSize(rcClient.right, rcClient.bottom);
+    return TRUE;
+}
+
+void Frame_Show(void)
+{
+    if (g_settings.fHavePlacement)
+        SetWindowPlacement(g_hwndFrame, &g_settings.wpFrame);
+    else
+        ShowWindow(g_hwndFrame, SW_SHOWNORMAL);
+
+    UpdateWindow(g_hwndFrame);
+}

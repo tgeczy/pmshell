@@ -1,0 +1,362 @@
+/*
+ * SEARCH.C
+ *   The search box on the bar under the menu, and the window of its
+ *   results.
+ *
+ *   The results window is made when the user leaves the box for it, with
+ *   Enter, Tab or the down arrow, and not while they type: a new MDI
+ *   child takes the keyboard, and a search box that loses the keyboard
+ *   at the first letter is no search box. Once the window is there it
+ *   follows the typing.
+ *
+ *   What the search has found is told at once all the same: a status
+ *   line beside the box shows the best match and how many there are, and
+ *   a screen reader reads it out a moment after the typing stops.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "search.h"
+#include "a11y.h"
+#include "group.h"
+#include "util.h"
+#include "workspace.h"
+
+#define GAP             4
+#define LABEL_WIDTH     40
+#define BOX_WIDTH       260
+#define TEXT_CCH        128
+#define STATUS_CCH      (2 * MAX_PATH + 32)
+
+/* How long the typing must rest before the status is told, in milliseconds. */
+#define STATUS_DELAY    400
+
+static HWND    s_hwndLabel;
+static HWND    s_hwndBox;
+static HWND    s_hwndStatus;
+static PMGROUP s_results;       /* the group of the results; fResults is set */
+static HWND    s_hwndBefore;    /* the group that was current before them */
+static BOOL    s_fBusy;         /* our own change of the box: do not react */
+
+/* ---- The results ---- */
+
+static void GetText(WCHAR *pszText, UINT cchText)
+{
+    GetWindowTextW(s_hwndBox, pszText, (int)cchText);
+    StrTrimW(pszText, L" \t");
+}
+
+/* Adds the items that match to the results, named "Item, Group". */
+static void AddMatches(const WCHAR *pszText, BOOL fAtStart)
+{
+    int cchText = lstrlenW(pszText);
+    UINT iGroup, iItem;
+
+    for (iGroup = 0; iGroup < g_model.cGroups; iGroup++)
+    {
+        PMGROUP *pg = g_model.ppGroups[iGroup];
+
+        for (iItem = 0; iItem < pg->cItems; iItem++)
+        {
+            const PMITEM *pi = &pg->pItems[iItem];
+            BOOL fStarts = (StrCmpNIW(pi->pszName, pszText, cchText) == 0);
+            WCHAR szName[2 * MAX_PATH];
+
+            if (fStarts != fAtStart || StrStrIW(pi->pszName, pszText) == NULL)
+                continue;
+
+            /* A comma, not brackets: a screen reader reads brackets out. */
+            wnsprintfW(szName, ARRAYSIZE(szName), L"%s, %s", pi->pszName, pg->pszName);
+            if (Model_AddItem(&s_results, szName, pi->pszPath))
+                s_results.pItems[s_results.cItems - 1].pgHome = pg;
+        }
+    }
+}
+
+/*
+ * Collects every item whose name holds the text. The names that begin
+ * with it come first, then the names that hold it further in.
+ */
+static void BuildResults(const WCHAR *pszText)
+{
+    UINT cAtStart;
+
+    Model_ClearItems(&s_results);
+
+    AddMatches(pszText, TRUE);
+    Model_SortItems(&s_results, 0);
+    cAtStart = s_results.cItems;
+
+    AddMatches(pszText, FALSE);
+    Model_SortItems(&s_results, cAtStart);
+}
+
+/* Shows a status text; if it is news, has a screen reader read it out. */
+static void SetStatus(const WCHAR *pszStatus)
+{
+    WCHAR szOld[STATUS_CCH];
+
+    GetWindowTextW(s_hwndStatus, szOld, ARRAYSIZE(szOld));
+    if (lstrcmpW(szOld, pszStatus) == 0)
+        return;
+
+    SetWindowTextW(s_hwndStatus, pszStatus);
+    if (pszStatus[0] != L'\0')
+        A11y_AnnounceStatus(s_hwndStatus);
+}
+
+/* The typing has rested: tell the best match, as "Item, Group, 1 of 7". */
+static void TellStatus(void)
+{
+    WCHAR szText[TEXT_CCH];
+    WCHAR szStatus[STATUS_CCH];
+
+    /* Only for someone who is still in the box. */
+    if (GetFocus() != s_hwndBox)
+        return;
+
+    GetText(szText, ARRAYSIZE(szText));
+    if (szText[0] == L'\0')
+    {
+        SetStatus(L"");
+        return;
+    }
+
+    /* A results window that is shown is up to date already. */
+    if (s_results.hwnd == NULL)
+        BuildResults(szText);
+
+    if (s_results.cItems == 0)
+    {
+        SetStatus(Str_Load(IDS_FINDNOMATCH));
+        return;
+    }
+
+    wnsprintfW(szStatus, ARRAYSIZE(szStatus), Str_Load(IDS_FINDSTATUS),
+        s_results.pItems[0].pszName, (int)s_results.cItems);
+    SetStatus(szStatus);
+}
+
+static void RemoveResults(void)
+{
+    if (s_results.hwnd != NULL)
+        SendMessageW(g_hwndMDI, WM_MDIDESTROY, (WPARAM)s_results.hwnd, 0);
+
+    Model_ClearItems(&s_results);
+}
+
+/* Enter, Tab or the down arrow in the box: show the results and go there. */
+static void GoToResults(void)
+{
+    WCHAR szText[TEXT_CCH];
+
+    GetText(szText, ARRAYSIZE(szText));
+    if (szText[0] == L'\0')
+    {
+        Msg_Show(g_hwndFrame, IDS_FINDEMPTY, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+        SetFocus(s_hwndBox);
+        return;
+    }
+
+    BuildResults(szText);
+    if (s_results.cItems == 0)
+    {
+        Msg_Show(g_hwndFrame, IDS_FINDNONE, szText, NULL, MB_OK | MB_ICONINFORMATION);
+        SetFocus(s_hwndBox);
+        return;
+    }
+
+    if (s_results.hwnd == NULL)
+    {
+        s_hwndBefore = (HWND)SendMessageW(g_hwndMDI, WM_MDIGETACTIVE, 0, 0);
+        GroupWnd_Create(&s_results, FALSE);
+    }
+    else
+    {
+        GroupWnd_Refresh(&s_results);
+    }
+
+    Workspace_OpenGroup(&s_results, 0);
+}
+
+/* ---- For the rest of the program ---- */
+
+BOOL Search_Create(HWND hwndFrame, HFONT hFont)
+{
+    /* The label comes first, so that the box right after it takes its name. */
+    s_hwndLabel = CreateWindowExW(0, L"STATIC", Str_Load(IDS_FINDLABEL),
+        WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE | SS_NOPREFIX,
+        0, 0, 0, 0, hwndFrame, NULL, g_hInst, NULL);
+
+    s_hwndBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", NULL,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+        0, 0, 0, 0, hwndFrame, (HMENU)(UINT_PTR)IDC_FINDTEXT, g_hInst, NULL);
+
+    s_hwndStatus = CreateWindowExW(0, L"STATIC", NULL,
+        WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE | SS_NOPREFIX | SS_ENDELLIPSIS,
+        0, 0, 0, 0, hwndFrame, NULL, g_hInst, NULL);
+
+    if (s_hwndLabel == NULL || s_hwndBox == NULL || s_hwndStatus == NULL)
+        return FALSE;
+
+    SendMessageW(s_hwndLabel, WM_SETFONT, (WPARAM)hFont, FALSE);
+    SendMessageW(s_hwndBox, WM_SETFONT, (WPARAM)hFont, FALSE);
+    SendMessageW(s_hwndStatus, WM_SETFONT, (WPARAM)hFont, FALSE);
+    SendMessageW(s_hwndBox, EM_LIMITTEXT, TEXT_CCH - 1, 0);
+    SendMessageW(s_hwndBox, EM_SETCUEBANNER, FALSE, (LPARAM)Str_Load(IDS_FINDCUE));
+    A11y_SetName(s_hwndBox, Str_Load(IDS_FINDNAME));
+
+    s_results.pszName = Str_Dup(Str_Load(IDS_RESULTSTITLE));
+    s_results.pszRel = Str_Dup(L"");
+    s_results.fResults = TRUE;
+
+    return s_results.pszName != NULL && s_results.pszRel != NULL;
+}
+
+void Search_Layout(int x, int y, int cx, int cy)
+{
+    int cxBox = min(BOX_WIDTH, max(0, cx - LABEL_WIDTH - GAP));
+    int xBox = x + LABEL_WIDTH + GAP;
+    int xStatus = xBox + cxBox + 2 * GAP;
+
+    MoveWindow(s_hwndLabel, x, y, LABEL_WIDTH, cy, TRUE);
+    MoveWindow(s_hwndBox, xBox, y, cxBox, cy, TRUE);
+    MoveWindow(s_hwndStatus, xStatus, y, max(0, x + cx - xStatus), cy, TRUE);
+}
+
+void Search_Focus(void)
+{
+    SetFocus(s_hwndBox);
+    SendMessageW(s_hwndBox, EM_SETSEL, 0, -1);
+}
+
+BOOL Search_HasFocus(void)
+{
+    return GetFocus() == s_hwndBox;
+}
+
+void Search_Cancel(void)
+{
+    BOOL fHadFocus = (GetFocus() != NULL);
+
+    s_fBusy = TRUE;
+    SetWindowTextW(s_hwndBox, L"");
+    s_fBusy = FALSE;
+
+    KillTimer(g_hwndFrame, IDT_FINDSTATUS);
+    SetWindowTextW(s_hwndStatus, L"");
+
+    RemoveResults();
+
+    if (s_hwndBefore != NULL && IsWindow(s_hwndBefore))
+        SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)s_hwndBefore, 0);
+    s_hwndBefore = NULL;
+
+    if (fHadFocus)
+        Workspace_FocusActive();
+}
+
+void Search_Update(void)
+{
+    WCHAR szText[TEXT_CCH];
+    BOOL fInBox = (GetFocus() == s_hwndBox);
+
+    if (s_results.hwnd == NULL)
+        return;
+
+    GetText(szText, ARRAYSIZE(szText));
+    if (szText[0] == L'\0')
+    {
+        RemoveResults();
+
+        /* Removing a window moves the keyboard; the typing goes on in the box. */
+        if (fInBox)
+            SetFocus(s_hwndBox);
+        return;
+    }
+
+    BuildResults(szText);
+    GroupWnd_Refresh(&s_results);
+}
+
+BOOL Search_OnCommand(UINT id, UINT uCode)
+{
+    if (id != IDC_FINDTEXT)
+        return FALSE;
+
+    if (uCode == EN_CHANGE && !s_fBusy)
+    {
+        Search_Update();
+
+        /* Each letter starts the wait afresh, so fast typing is told once. */
+        SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
+    }
+
+    return TRUE;
+}
+
+BOOL Search_OnTimer(UINT_PTR idTimer)
+{
+    if (idTimer != IDT_FINDSTATUS)
+        return FALSE;
+
+    KillTimer(g_hwndFrame, IDT_FINDSTATUS);
+    TellStatus();
+    return TRUE;
+}
+
+int Search_PreTranslate(const MSG *pmsg)
+{
+    HWND hwndFocus = GetFocus();
+
+    /* Alt+Enter in the box is not Properties of an item nobody is looking at. */
+    if (pmsg->message == WM_SYSKEYDOWN && pmsg->wParam == VK_RETURN && hwndFocus == s_hwndBox)
+        return KEY_NOACCEL;
+
+    if (pmsg->message != WM_KEYDOWN)
+        return KEY_NORMAL;
+
+    if (hwndFocus == s_hwndBox)
+    {
+        BOOL fCtrl = (GetKeyState(VK_CONTROL) < 0);
+
+        switch (pmsg->wParam)
+        {
+        case VK_RETURN:
+        case VK_DOWN:
+            GoToResults();
+            return KEY_CONSUMED;
+
+        case VK_TAB:
+            if (fCtrl)
+                break;      /* Ctrl+Tab still moves between the groups */
+
+            /* With nothing typed, Tab goes on round to the group's list. */
+            if (GetWindowTextLengthW(s_hwndBox) == 0)
+                Workspace_FocusActive();
+            else
+                GoToResults();
+            return KEY_CONSUMED;
+
+        case VK_ESCAPE:
+            Search_Cancel();
+            return KEY_CONSUMED;
+
+        case VK_DELETE:
+        case VK_F7:
+        case VK_F8:
+            /* Delete edits the text; none of these acts on the group behind. */
+            return KEY_NOACCEL;
+        }
+    }
+    else if (pmsg->wParam == VK_ESCAPE && s_results.hwnd != NULL &&
+        (hwndFocus == s_results.hwndList || hwndFocus == s_results.hwnd))
+    {
+        Search_Cancel();
+        return KEY_CONSUMED;
+    }
+
+    return KEY_NORMAL;
+}

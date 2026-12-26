@@ -1,0 +1,126 @@
+/*
+ * UTIL.C
+ *   Small helpers: memory, strings, paths and message boxes.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "util.h"
+#include "sysint.h"
+
+#define STR_BUFFERS     4
+#define STR_BUFFER_CCH  1536
+
+void *Mem_Alloc(SIZE_T cb)
+{
+    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, cb);
+}
+
+void *Mem_Realloc(void *pv, SIZE_T cb)
+{
+    if (pv == NULL)
+        return Mem_Alloc(cb);
+
+    return HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, pv, cb);
+}
+
+void Mem_Free(void *pv)
+{
+    if (pv != NULL)
+        HeapFree(GetProcessHeap(), 0, pv);
+}
+
+void Str_Copy(WCHAR *pszDest, UINT cchDest, const WCHAR *pszSrc)
+{
+    if (cchDest > 0)
+        lstrcpynW(pszDest, pszSrc, (int)cchDest);
+}
+
+void Str_Cat(WCHAR *pszDest, UINT cchDest, const WCHAR *pszSrc)
+{
+    UINT cchUsed = (UINT)lstrlenW(pszDest);
+
+    if (cchUsed < cchDest)
+        Str_Copy(pszDest + cchUsed, cchDest - cchUsed, pszSrc);
+}
+
+WCHAR *Str_Dup(const WCHAR *psz)
+{
+    UINT cch = (UINT)lstrlenW(psz) + 1;
+    WCHAR *pszNew = Mem_Alloc(cch * sizeof(WCHAR));
+
+    if (pszNew != NULL)
+        Str_Copy(pszNew, cch, psz);
+
+    return pszNew;
+}
+
+const WCHAR *Str_Load(UINT ids)
+{
+    static WCHAR s_szBuffers[STR_BUFFERS][STR_BUFFER_CCH];
+    static UINT  s_iNext;
+    WCHAR *psz = s_szBuffers[s_iNext];
+
+    s_iNext = (s_iNext + 1) % STR_BUFFERS;
+
+    if (LoadStringW(g_hInst, ids, psz, STR_BUFFER_CCH) == 0)
+        psz[0] = L'\0';
+
+    return psz;
+}
+
+void Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName)
+{
+    Str_Copy(pszOut, cchOut, pszDir);
+
+    if (pszName[0] == L'\0')
+        return;
+
+    if (pszOut[0] != L'\0' && pszOut[lstrlenW(pszOut) - 1] != L'\\')
+        Str_Cat(pszOut, cchOut, L"\\");
+
+    Str_Cat(pszOut, cchOut, pszName);
+}
+
+BOOL Path_IsValidName(WCHAR *pszName)
+{
+    int cch;
+
+    StrTrimW(pszName, L" \t");
+    cch = lstrlenW(pszName);
+
+    if (cch == 0 || pszName[cch - 1] == L'.')
+        return FALSE;
+
+    return StrPBrkW(pszName, L"\\/:*?\"<>|") == NULL;
+}
+
+const WCHAR *Path_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram)
+{
+    const WCHAR *pszArgs = L"";
+
+    Str_Copy(pszProgram, cchProgram, pszCommand);
+
+    if (!PathFileExistsW(pszProgram))
+    {
+        pszArgs = PathGetArgsW(pszCommand);
+        PathRemoveArgsW(pszProgram);
+    }
+
+    PathUnquoteSpacesW(pszProgram);
+    return pszArgs;
+}
+
+int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags)
+{
+    static WCHAR s_szText[STR_BUFFER_CCH + 2 * MAX_PATH];
+    const WCHAR *pszFormat = Str_Load(idsText);
+    const WCHAR *pszTitle = Str_Load(IDS_APPTITLE);
+
+    wnsprintfW(s_szText, ARRAYSIZE(s_szText), pszFormat,
+        pszArg1 ? pszArg1 : L"", pszArg2 ? pszArg2 : L"");
+
+    return g_sysint.ShowMessage(hwndOwner, s_szText, pszTitle, uFlags);
+}
