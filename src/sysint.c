@@ -10,6 +10,7 @@
 
 #include "pmshell.h"
 #include "sysint.h"
+#include "logonreg.h"
 #include "util.h"
 
 /* shell32 exports the Run dialog by number only. */
@@ -209,6 +210,65 @@ static BOOL RealLeaveWindows(int nHow)
     return FALSE;
 }
 
+/* ---- Being the shell ---- */
+
+static BOOL RealStartCommand(const WCHAR *pszCommand)
+{
+    static WCHAR s_szCommand[1024];
+    static WCHAR s_szProgram[1024];
+    WCHAR szFolder[MAX_PATH];
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    SHELLEXECUTEINFOW sei;
+
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder)))
+        szFolder[0] = L'\0';
+
+    Str_Copy(s_szCommand, ARRAYSIZE(s_szCommand), pszCommand);
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+
+    if (CreateProcessW(NULL, s_szCommand, NULL, NULL, FALSE, 0, NULL, szFolder[0] ? szFolder : NULL, &si, &pi))
+    {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return TRUE;
+    }
+
+    /* The shell knows more: documents, registered names, programs that ask for elevation. */
+    ZeroMemory(&sei, sizeof(sei));
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_FLAG_NO_UI;
+    sei.lpParameters = Path_SplitCommand(pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
+    sei.lpFile = s_szProgram;
+    sei.lpDirectory = szFolder;
+    sei.nShow = SW_SHOWNORMAL;
+    return ShellExecuteExW(&sei);
+}
+
+static void RealShellIsReady(void)
+{
+    HANDLE hEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"ShellDesktopSwitchEvent");
+
+    if (hEvent != NULL)
+    {
+        SetEvent(hEvent);
+        CloseHandle(hEvent);
+    }
+}
+
+/* A global atom outlives the program that adds it, and goes when the user signs out. */
+static BOOL RealIsFirstTimeInSession(void)
+{
+    static const WCHAR c_szMark[] = L"PMShell has started the startup programs";
+
+    if (GlobalFindAtomW(c_szMark) != 0)
+        return FALSE;
+
+    GlobalAddAtomW(c_szMark);
+    return TRUE;
+}
+
 SYSINT g_sysint = {
     RealShowMessage,
     RealLaunch,
@@ -219,4 +279,11 @@ SYSINT g_sysint = {
     RealIsShell,
     RealCanLeaveWindows,
     RealLeaveWindows,
+    LogonReg_GetShell,
+    LogonReg_SetShell,
+    LogonReg_GetRunCommand,
+    LogonReg_IsStartupItemOn,
+    RealStartCommand,
+    RealShellIsReady,
+    RealIsFirstTimeInSession,
 };

@@ -9,17 +9,29 @@
 #include "pmshell.h"
 #include "app.h"
 #include "frame.h"
+#include "shell.h"
 
 static int Run(void)
 {
+    BOOL fShell = Shell_WasAsked();
     MSG msg;
 
     /* One PMShell is enough: a second start brings the first forward. */
     if (Frame_ActivatePrevious())
         return 0;
 
+    if (fShell)
+        Shell_Arriving();
+
     if (!App_Init())
+    {
+        if (fShell)
+            Shell_GiveUp();
         return 1;
+    }
+
+    if (fShell)
+        Shell_Arrived();
 
     while (GetMessageW(&msg, NULL, 0, 0) > 0)
         App_ProcessMessage(&msg);

@@ -64,6 +64,21 @@ typedef struct SYSINT {
      * No test may ever reach the real one.
      */
     BOOL (*LeaveWindows)(int nHow);
+
+    /* The registry's part in signing in; logonreg.h says what each does. */
+    BOOL (*GetShell)(WCHAR *pszOut, UINT cchOut);
+    BOOL (*SetShell)(const WCHAR *pszCommand);
+    BOOL (*GetRunCommand)(UINT iCommand, WCHAR *pszOut, UINT cchOut);
+    BOOL (*IsStartupItemOn)(BOOL fCommon, const WCHAR *pszFileName);
+
+    /* Starts a command line as it stands, without a word if it fails. */
+    BOOL (*StartCommand)(const WCHAR *pszCommand);
+
+    /* Tells Windows that the shell is up. */
+    void (*ShellIsReady)(void);
+
+    /* TRUE the first time it is asked after a sign-in, whichever PMShell asks. */
+    BOOL (*IsFirstTimeInSession)(void);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

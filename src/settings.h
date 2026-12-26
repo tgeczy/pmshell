@@ -13,6 +13,7 @@
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
+    BOOL fShellKept;        /* the user has said to keep PMShell as the shell */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
 } PMSETTINGS;

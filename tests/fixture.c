@@ -234,6 +234,52 @@ static BOOL StandInLeaveWindows(int nHow)
     return !g_outside.fExitFails;
 }
 
+static BOOL StandInGetShell(WCHAR *pszOut, UINT cchOut)
+{
+    Str_Copy(pszOut, cchOut, g_outside.szShell);
+    return pszOut[0] != L'\0';
+}
+
+static BOOL StandInSetShell(const WCHAR *pszCommand)
+{
+    if (pszCommand != NULL && g_outside.fShellRefused)
+        return FALSE;
+
+    Str_Copy(g_outside.szShell, ARRAYSIZE(g_outside.szShell), pszCommand ? pszCommand : L"");
+    return TRUE;
+}
+
+static BOOL StandInGetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut)
+{
+    if (iCommand >= ARRAYSIZE(g_outside.apszRun) || g_outside.apszRun[iCommand] == NULL)
+        return FALSE;
+
+    Str_Copy(pszOut, cchOut, g_outside.apszRun[iCommand]);
+    return TRUE;
+}
+
+static BOOL StandInIsStartupItemOn(BOOL fCommon, const WCHAR *pszFileName)
+{
+    (void)fCommon;
+    return lstrcmpiW(pszFileName, g_outside.szSwitchedOff) != 0;
+}
+
+static BOOL StandInStartCommand(const WCHAR *pszCommand)
+{
+    g_outside.cStarted++;
+    Str_Copy(g_outside.szStarted, ARRAYSIZE(g_outside.szStarted), pszCommand);
+    return TRUE;
+}
+
+static void StandInShellIsReady(void)
+{
+}
+
+static BOOL StandInIsFirstTimeInSession(void)
+{
+    return !g_outside.fNotFirstTime;
+}
+
 /* ---- Dialogs ---- */
 
 static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
@@ -580,6 +626,13 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsShell,
         StandInCanLeaveWindows,
         StandInLeaveWindows,
+        StandInGetShell,
+        StandInSetShell,
+        StandInGetRunCommand,
+        StandInIsStartupItemOn,
+        StandInStartCommand,
+        StandInShellIsReady,
+        StandInIsFirstTimeInSession,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

@@ -24,7 +24,7 @@ static const struct {
 
 /* The radio buttons, in the order of LOGONCHOICE. */
 #define IDC_LOGON_FIRST     IDC_LOGON_EXPLORER
-#define IDC_LOGON_LAST      IDC_LOGON_PMSHELL
+#define IDC_LOGON_LAST      IDC_LOGON_SHELL
 
 static LOGONCHOICE ReadLogonChoice(HWND hwndDlg)
 {
@@ -44,6 +44,41 @@ static void Fill(HWND hwndDlg)
         CheckDlgButton(hwndDlg, c_aChecks[i].idControl, *c_aChecks[i].pfSetting ? BST_CHECKED : BST_UNCHECKED);
 
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
+    EnableWindow(GetDlgItem(hwndDlg, IDC_LOGON_SHELL), Logon_CanBeShell());
+}
+
+/* PMShell in place of Explorer: says what will happen, and how to get back. */
+static BOOL MaySetShell(HWND hwndDlg)
+{
+    if (!Logon_IsOnFixedDrive())
+    {
+        Msg_Show(hwndDlg, IDS_SHELLDRIVE, NULL, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
+
+    return Msg_Show(hwndDlg, IDS_SHELLCONFIRM, NULL, NULL, MB_OKCANCEL | MB_ICONINFORMATION) == IDOK;
+}
+
+/* A choice that is refused falls back to the one that needs the least. */
+static BOOL SetLogonChoice(HWND hwndDlg, LOGONCHOICE choice)
+{
+    if (choice == LOGON_SHELL && !MaySetShell(hwndDlg))
+        return FALSE;
+
+    /* Each time it is chosen it is on trial again. */
+    g_settings.fShellKept = FALSE;
+
+    if (Logon_SetChoice(choice))
+        return TRUE;
+
+    if (choice == LOGON_SHELL && Logon_SetChoice(LOGON_PMSHELL))
+    {
+        Msg_Show(hwndDlg, IDS_SHELLFALLBACK, NULL, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return TRUE;
+    }
+
+    Msg_Show(hwndDlg, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+    return FALSE;
 }
 
 /* FALSE if something could not be done; the user has been told and may try again. */
@@ -54,11 +89,8 @@ static BOOL Apply(HWND hwndDlg)
 
     if (choice != Logon_GetChoice())
     {
-        if (!Logon_SetChoice(choice))
-        {
-            Msg_Show(hwndDlg, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+        if (!SetLogonChoice(hwndDlg, choice))
             return FALSE;
-        }
 
         /* The Startup group has gained or lost an item. */
         Workspace_Reload(NULL);

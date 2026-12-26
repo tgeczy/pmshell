@@ -15,6 +15,7 @@
 #include "search.h"
 #include "settings.h"
 #include "settingsdlg.h"
+#include "shell.h"
 #include "sysint.h"
 #include "toolbar.h"
 #include "util.h"
@@ -47,19 +48,18 @@ static void ToggleOption(HWND hwnd, BOOL *pfOption)
 }
 
 /*
- * Exit Windows is on the File menu only while PMShell is the shell. Beside
- * Explorer it would be a second way to do what the Start button does.
+ * Beside Explorer the File menu ends with Exit. When PMShell is the shell
+ * there is nothing to exit to, and Exit Windows stands in its place.
  */
-static void UpdateExitWindowsItem(HWND hwnd)
+static void UpdateExitItem(HWND hwnd)
 {
     HMENU hMenu = GetMenu(hwnd);
-    BOOL fThere = GetMenuState(hMenu, IDM_FILE_EXITWINDOWS, MF_BYCOMMAND) != (UINT)-1;
     BOOL fShell = g_sysint.IsShell();
+    UINT idOld = fShell ? IDM_FILE_EXIT : IDM_FILE_EXITWINDOWS;
 
-    if (fShell && !fThere)
-        InsertMenuW(hMenu, IDM_FILE_EXIT, MF_BYCOMMAND | MF_STRING, IDM_FILE_EXITWINDOWS, Str_Load(IDS_EXITWINDOWS));
-    else if (!fShell && fThere)
-        DeleteMenu(hMenu, IDM_FILE_EXITWINDOWS, MF_BYCOMMAND);
+    if (GetMenuState(hMenu, idOld, MF_BYCOMMAND) != (UINT)-1)
+        ModifyMenuW(hMenu, idOld, MF_BYCOMMAND | MF_STRING, fShell ? IDM_FILE_EXITWINDOWS : IDM_FILE_EXIT,
+            Str_Load(fShell ? IDS_EXITWINDOWS : IDS_EXITITEM));
 }
 
 /* Remembers where the frame is and how each group window stands. */
@@ -237,7 +237,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     }
 
     case WM_INITMENU:
-        UpdateExitWindowsItem(hwnd);
+        UpdateExitItem(hwnd);
         break;
 
     case WM_TIMER:
@@ -250,7 +250,18 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             SaveWindows(hwnd);
         return 0;
 
+    case WM_HOTKEY:
+        Shell_OnHotKey((int)wParam);
+        return 0;
+
     case WM_CLOSE:
+        /* Without its shell the session would be an empty screen. */
+        if (g_sysint.IsShell())
+        {
+            ExitWin_Ask(hwnd);
+            return 0;
+        }
+
         if (g_settings.fSaveOnExit)
             SaveWindows(hwnd);
         DestroyWindow(hwnd);

@@ -121,6 +121,7 @@ void Settings_Load(void)
 
     g_settings.fMinOnRun = ReadInt(c_szSettings, L"MinimizeOnUse", FALSE);
     g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
+    g_settings.fShellKept = ReadInt(c_szSettings, L"ShellKept", FALSE);
 
     prc->left = ReadInt(c_szSettings, L"Left", 0);
     prc->top = ReadInt(c_szSettings, L"Top", 0);
@@ -136,6 +137,7 @@ void Settings_SaveOptions(void)
 {
     WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun);
     WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit);
+    WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
 }
 
 void Settings_SaveFramePlacement(HWND hwndFrame)

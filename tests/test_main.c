@@ -248,6 +248,7 @@ int main(void)
     Tests_Toolbar();
     Tests_ExitWin();
     Tests_SettingsDlg();
+    Tests_Shell();
 
     cFailed = Test_Summary();
     Fixture_End(options.fKeep);

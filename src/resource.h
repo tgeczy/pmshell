@@ -75,6 +75,7 @@
 #define IDC_SAVEONEXIT          1009
 #define IDC_LOGON_EXPLORER      1010    /* these follow each other */
 #define IDC_LOGON_PMSHELL       1011
+#define IDC_LOGON_SHELL         1012
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -113,6 +114,11 @@
 #define IDS_FINDNONE            30
 #define IDS_EXITFAIL            32
 #define IDS_LOGONFAIL           33
+#define IDS_SHELLCONFIRM        34
+#define IDS_SHELLKEEP           35
+#define IDS_SHELLFALLBACK       36
+#define IDS_SHELLDRIVE          37
+#define IDS_EXITITEM            38
 #define IDS_KEYS                40
 #define IDS_EXITWINDOWS         49
 #define IDS_EXIT_SHUTDOWN       50

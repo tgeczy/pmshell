@@ -113,6 +113,7 @@ every other group minimized.
 | `test_toolbar.c` | The bar, the Tab key, and commands of the menu |
 | `test_exitwin.c` | Exit Windows, and the way to File Manager |
 | `test_settingsdlg.c` | The Settings dialog, and what starts at sign-in |
+| `test_shell.c` | PMShell in place of Explorer |
 
 ## The stand-ins
 

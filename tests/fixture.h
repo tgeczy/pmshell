@@ -186,6 +186,14 @@ typedef struct OUTSIDE {
     BOOL  fExitFails;               /* the next one is refused */
     BOOL  fNoSleep;                 /* a computer that can neither sleep nor hibernate */
 
+    WCHAR szShell[MAX_PATH + 16];   /* the user's own shell, "" for Explorer */
+    BOOL  fShellRefused;            /* no shell of one's own may be set */
+    const WCHAR *apszRun[4];        /* the Run keys; an empty one is switched off */
+    WCHAR szSwitchedOff[MAX_PATH];  /* an item of a Startup folder that is */
+    int   cStarted;                 /* command lines started */
+    WCHAR szStarted[MAX_PATH];      /* the last one */
+    BOOL  fNotFirstTime;            /* the startup programs have been started before */
+
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
 } OUTSIDE;
 

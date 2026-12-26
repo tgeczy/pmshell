@@ -8,8 +8,9 @@ program item. It is one small program file, written in plain C against the
 Windows API. Beside it goes `winfile.exe`, the File Manager of old Windows,
 made to speak. Neither needs anything installed.
 
-This is an early version. It runs beside Explorer as an ordinary program. It
-does not replace the Windows shell yet; see "Not done yet" below.
+This is an early version. It runs beside Explorer as an ordinary program, or
+in place of Explorer if you choose that; read "In place of Explorer" below
+before you do.
 
 ## What it does
 
@@ -23,14 +24,51 @@ does not replace the Windows shell yet; see "Not done yet" below.
 - A search bar under the menu finds a program in any group.
 - When PMShell is the shell in place of Explorer, Exit Windows on the File
   menu shuts down, restarts, signs out, locks, sleeps or hibernates, after
-  asking which. Beside Explorer it is not shown.
+  asking which. Beside Explorer the menu has a plain Exit there.
 - File Manager shows folders and files, and connects network drives (Disk
   menu). A screen reader gets the name of every folder, file and drive, and
   whether a folder is open.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
-- Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. Nothing
-  is written to the registry.
+- Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
+  registry is written to for one thing only: PMShell in place of Explorer.
+
+## In place of Explorer
+
+F3 has three choices for what starts when you sign in:
+
+- **Explorer**: Windows as it comes.
+- **Explorer, then PMShell (after logon)**: PMShell is put in your Startup
+  group.
+- **PMShell in place of Explorer (integrated)**: PMShell is the shell. There is
+  no taskbar, no desktop, no Start button and no notification area.
+
+The third is for your account only and needs no administrator rights. It is on
+trial the first time you sign in: PMShell asks whether to keep it, and any
+answer but Yes brings Explorer back at once.
+
+As the shell, PMShell starts the programs that start with Windows, answers
+Windows+R, and has Exit Windows on the File menu and on Alt+F4.
+
+**The way back.** Choose Explorer on F3 and sign out. If PMShell cannot start,
+Explorer is the shell again at the next sign-in, because PMShell gives the
+place back each time it starts and takes it again only once it is up. If you
+ever have no shell at all, for example because `pmshell.exe` was moved or
+deleted, press Ctrl+Shift+Esc for Task Manager, choose Run new task on its
+File menu and type `explorer.exe`. To make that last, run this as well:
+
+    reg delete "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" /v Shell /f
+
+**With a screen reader**, put a shortcut to it in your Startup group first. In our
+trial on Windows 7, NVDA did not start by itself without Explorer, although it
+was set to. Shortcut keys such as Ctrl+Alt+N belong to Explorer and do not work
+without it either. Windows+R does: type `nvda` there to start NVDA. And if the
+first sign-in is silent, press Enter: the trial question is then answered with
+No, and Explorer comes back.
+
+**What has been tried.** PMShell has been the shell of a real Windows 7. On
+Windows 8, 10 and 11 it uses the same setting, but nobody has signed in with it
+there yet. Try it first on a computer you can do without for an hour.
 
 ## Keys
 
@@ -70,18 +108,19 @@ Everywhere:
 | Ctrl+N | New program item |
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |
+| Windows+R | The same from any program, when PMShell is in place of Explorer |
 | Ctrl+E | File Manager |
 | F3 | Settings, and what starts when you sign in |
 | F5 | Read the Start Menu again |
 | F1 | The list of keys |
-| Alt+F4 | Exit |
+| Alt+F4 | Exit; in place of Explorer, Exit Windows |
 
 ## Building
 
 PMShell needs no library beyond what Windows itself provides, and it is
 linked without the C runtime library. (File Manager has the runtime linked in.) It calls nothing newer than Windows
 XP offers, so that it can be built for old versions of Windows as well; so
-far it has only been run on Windows 11.
+far it has been run on Windows 7 and Windows 11.
 
 With Microsoft's compiler, from a Developer Command Prompt:
 
@@ -99,7 +138,7 @@ together: PMShell looks for File Manager beside itself.
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 102 tests of PMShell's logic
+Either builds one plain C program and runs it: 110 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -126,6 +165,9 @@ thing:
 | `settingsdlg.c` | The Settings dialog |
 | `logon.c` | What starts when the user signs in |
 | `shortcut.c` | Writing shortcut files |
+| `shell.c` | PMShell in place of Explorer |
+| `startup.c` | Starting the programs that start with Windows |
+| `logonreg.c` | What the registry holds about signing in |
 | `startmenu.c` | Reading and writing the Start Menu |
 | `model.c` | Groups and items as plain data |
 | `settings.c` | The settings file |
@@ -137,10 +179,10 @@ thing:
 
 ## Not done yet
 
-- PMShell as the shell of Windows in place of Explorer, as a third choice
-  on F3.
-- The duties of a shell: starting the programs that start with Windows, and
-  whatever else Explorer does that would be missed.
+- In place of Explorer: a notification area, the programs of the RunOnce keys
+  (they wait until Explorer runs again), shortcut keys of shortcuts, and any
+  of Explorer's other Windows key combinations.
+- PMShell in place of Explorer on Windows XP; the choice is greyed there.
 - Apps from the Microsoft Store, which have no shortcut in the Start Menu.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.

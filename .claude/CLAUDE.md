@@ -38,7 +38,8 @@ errors in both builds, so a change is done when both compile and pass.
   tests can stand in for it.
 - **Every message** goes through `App_ProcessMessage`, in the program and in
   the tests alike.
-- **Settings** go in `pmshell.ini`, never in the registry.
+- **Settings** go in `pmshell.ini`, never in the registry. The one exception is the
+  user's `Shell` value, and only `src/logonreg.c` touches the registry.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
   runtime, and its code is changed as little as possible. What we add goes in files
   of ours, like `wfa11y.c`.

@@ -50,3 +50,4 @@ void Tests_Search(void);
 void Tests_Toolbar(void);
 void Tests_ExitWin(void);
 void Tests_SettingsDlg(void);
+void Tests_Shell(void);

@@ -35,11 +35,13 @@ static void exit_windows_is_on_the_menu_only_for_the_shell(void)
     CHECK(MenuHasExitWindows());
     CHECK(MenuHasExitWindows());
     GetMenuStringW(GetMenu(g_hwndFrame), IDM_FILE_EXITWINDOWS, szText, ARRAYSIZE(szText), MF_BYCOMMAND);
-    CHECK_STR(szText, L"Exit &Windows...");
+    CHECK_STR(szText, L"E&xit Windows...\tAlt+F4");
+    CHECK(GetMenuState(GetMenu(g_hwndFrame), IDM_FILE_EXIT, MF_BYCOMMAND) == (UINT)-1);
 
     /* Once, and gone again when Explorer is back. */
     g_outside.fIsShell = FALSE;
     CHECK(!MenuHasExitWindows());
+    CHECK(GetMenuState(GetMenu(g_hwndFrame), IDM_FILE_EXIT, MF_BYCOMMAND) != (UINT)-1);
 }
 
 static WCHAR s_szFirst[64];
