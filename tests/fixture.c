@@ -280,6 +280,36 @@ static BOOL StandInIsFirstTimeInSession(void)
     return !g_outside.fNotFirstTime;
 }
 
+static BOOL StandInTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
+{
+    (void)vkKey;
+    g_outside.fModifiersTaken[idHotKey] = fTake ? fModifiers : 0;
+    return TRUE;
+}
+
+static BOOL StandInIsKeyDown(UINT vkKey)
+{
+    return vkKey == VK_MENU && g_outside.fAltDown;
+}
+
+static void StandInSwitchTo(HWND hwnd)
+{
+    g_outside.cSwitches++;
+    g_outside.hwndSwitchedTo = hwnd;
+}
+
+static BOOL StandInSetFolderOpener(const WCHAR *pszProgram)
+{
+    Str_Copy(g_outside.szFolderOpener, ARRAYSIZE(g_outside.szFolderOpener), pszProgram ? pszProgram : L"");
+    return TRUE;
+}
+
+static BOOL StandInSetRunName(const WCHAR *pszProgram)
+{
+    Str_Copy(g_outside.szRunName, ARRAYSIZE(g_outside.szRunName), pszProgram ? pszProgram : L"");
+    return TRUE;
+}
+
 /* ---- Dialogs ---- */
 
 static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
@@ -633,6 +663,11 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInStartCommand,
         StandInShellIsReady,
         StandInIsFirstTimeInSession,
+    StandInTakeHotKey,
+    StandInIsKeyDown,
+    StandInSwitchTo,
+    StandInSetFolderOpener,
+    StandInSetRunName,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

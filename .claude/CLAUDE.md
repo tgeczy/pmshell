@@ -38,11 +38,15 @@ errors in both builds, so a change is done when both compile and pass.
   tests can stand in for it.
 - **Every message** goes through `App_ProcessMessage`, in the program and in
   the tests alike.
-- **Settings** go in `pmshell.ini`, never in the registry. The one exception is the
-  user's `Shell` value, and only `src/logonreg.c` touches the registry.
+- **Settings** go in `pmshell.ini`, never in the registry. The exceptions are what
+  Windows has to know, for this user only: the `Shell` value (`src/logonreg.c`), and
+  what opens folders and the name `pmshell` (`src/openreg.c`). No other file touches
+  the registry, and all of it is undone when Explorer is chosen again.
+- **Keys that work in every program** are taken through `g_sysint.TakeHotKey`, never
+  directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
   runtime, and its code is changed as little as possible. What we add goes in files
-  of ours, like `wfa11y.c`.
+  of ours, like `wfa11y.c` and `wfmenu.c`.
 - **Nothing that ends the session is ever run from a test or a probe**: sign out,
   shut down, restart, sleep. A hidden desktop does not hold it back.
 

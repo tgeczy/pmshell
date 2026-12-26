@@ -30,8 +30,13 @@ before you do.
   whether a folder is open.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
+- The Applications key on a file in File Manager has Open With, and the whole
+  menu Windows has for the file, with 7-Zip and whatever else has added to it.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
-  registry is written to for one thing only: PMShell in place of Explorer.
+  registry is written to only for what Windows itself has to know, and only for
+  your account: that PMShell is the shell, that folders open in File Manager
+  while it is, and what the name `pmshell` stands for in the Run dialog. All of
+  it goes when you choose Explorer again.
 
 ## In place of Explorer
 
@@ -41,23 +46,46 @@ F3 has three choices for what starts when you sign in:
 - **Explorer, then PMShell (after logon)**: PMShell is put in your Startup
   group.
 - **PMShell in place of Explorer (integrated)**: PMShell is the shell. There is
-  no taskbar, no desktop, no Start button and no notification area.
+  no taskbar, no desktop and no Start button.
 
 The third is for your account only and needs no administrator rights. It is on
 trial the first time you sign in: PMShell asks whether to keep it, and any
 answer but Yes brings Explorer back at once.
 
-As the shell, PMShell starts the programs that start with Windows, answers
-Windows+R, and has Exit Windows on the File menu and on Alt+F4.
+As the shell, PMShell starts the programs that start with Windows, has Exit
+Windows on the File menu and on Alt+F4, and does these things that Explorer
+did:
+
+- **Alt+Tab** opens a list of the open windows. The list has the keyboard while
+  you hold Alt, and a window comes to the front only when you let go. So you can
+  pass over a game that takes hold of the keyboard whenever it is in front.
+- **Folders open in File Manager**: `c:\` typed in the Run dialog, or a folder
+  another program asks Windows to open. If you have set a file manager of your
+  own for folders, that is left alone.
+- **The notification area** is a list, on Windows+B: every program that has put
+  its icon there, by name.
+- **Balloons** come up in the corner of the screen, and a screen reader reads
+  them out. The last twenty can be read again with Windows+N. The newer kind of
+  notification, the toast, belongs to Explorer and does not come.
+
+Windows itself goes on answering Windows+L, which locks the computer, and
+Ctrl+Shift+Esc for Task Manager.
 
 **The way back.** Choose Explorer on F3 and sign out. If PMShell cannot start,
 Explorer is the shell again at the next sign-in, because PMShell gives the
 place back each time it starts and takes it again only once it is up. If you
 ever have no shell at all, for example because `pmshell.exe` was moved or
 deleted, press Ctrl+Shift+Esc for Task Manager, choose Run new task on its
-File menu and type `explorer.exe`. To make that last, run this as well:
+File menu and type `explorer.exe`. To make that last, run these as well; the
+last two give folders back to Explorer:
 
     reg delete "HKCU\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" /v Shell /f
+    reg delete HKCU\Software\Classes\Directory\shell\open /f
+    reg delete HKCU\Software\Classes\Drive\shell\open /f
+
+If PMShell itself was ended, type `pmshell` in the same place (Windows 7 and
+later): it comes back as the shell. Restart PMShell on the Help menu does the
+same while it runs.
 
 **With a screen reader**, put a shortcut to it in your Startup group first. In our
 trial on Windows 7, NVDA did not start by itself without Explorer, although it
@@ -66,9 +94,10 @@ without it either. Windows+R does: type `nvda` there to start NVDA. And if the
 first sign-in is silent, press Enter: the trial question is then answered with
 No, and Explorer comes back.
 
-**What has been tried.** PMShell has been the shell of a real Windows 7. On
-Windows 8, 10 and 11 it uses the same setting, but nobody has signed in with it
-there yet. Try it first on a computer you can do without for an hour.
+**What has been tried.** PMShell has been the shell of a real Windows 7 and a
+real Windows 11. On Windows 8 and 10 it uses the same setting, but nobody has
+signed in with it there yet. Try it first on a computer you can do without for
+an hour.
 
 ## Keys
 
@@ -108,12 +137,22 @@ Everywhere:
 | Ctrl+N | New program item |
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |
-| Windows+R | The same from any program, when PMShell is in place of Explorer |
 | Ctrl+E | File Manager |
 | F3 | Settings, and what starts when you sign in |
 | F5 | Read the Start Menu again |
 | F1 | The list of keys |
 | Alt+F4 | Exit; in place of Explorer, Exit Windows |
+
+In every program, when PMShell is in place of Explorer:
+
+| Key | What it does |
+|---|---|
+| Alt+Tab, Alt+Shift+Tab | The list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
+| Ctrl+Alt+Tab | The same list, which stays until Enter or Escape |
+| Windows+B | The icons of the notification area. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
+| Windows+N | The last notifications. Enter does what a click on the balloon would have done |
+| Windows+R | Run a command |
+| Windows+E | File Manager |
 
 ## Building
 
@@ -138,7 +177,7 @@ together: PMShell looks for File Manager beside itself.
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 110 tests of PMShell's logic
+Either builds one plain C program and runs it: 128 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -166,22 +205,31 @@ thing:
 | `logon.c` | What starts when the user signs in |
 | `shortcut.c` | Writing shortcut files |
 | `shell.c` | PMShell in place of Explorer |
+| `hotkeys.c` | The keys that work in every program |
+| `switcher.c` | The list of open windows, Alt+Tab |
+| `tasks.c` | Which windows belong in that list |
+| `tray.c` | The notification area: where programs send their icons |
+| `notify.c` | Balloons, and the last ones there were |
+| `traydlg.c` | The lists on Windows+B and Windows+N |
 | `startup.c` | Starting the programs that start with Windows |
 | `logonreg.c` | What the registry holds about signing in |
+| `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell` |
 | `startmenu.c` | Reading and writing the Start Menu |
 | `model.c` | Groups and items as plain data |
 | `settings.c` | The settings file |
 | `a11y.c` | What a screen reader needs from a plain list |
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
 | `util.c` | Memory, strings, paths, message boxes |
-| `nocrt.c` | The two routines a compiler needs when there is no C runtime |
+| `nocrt.c` | The few routines a compiler needs when there is no C runtime |
 | `lang\en-US.rc` | Every word the program shows |
 
 ## Not done yet
 
-- In place of Explorer: a notification area, the programs of the RunOnce keys
-  (they wait until Explorer runs again), shortcut keys of shortcuts, and any
-  of Explorer's other Windows key combinations.
+- In place of Explorer: the icons that are Explorer's own (volume, network,
+  battery, clock), toasts, the programs of the RunOnce keys (they wait until
+  Explorer runs again), shortcut keys of shortcuts, and Explorer's other
+  Windows key combinations.
+- "Show in folder" in some programs calls Explorer by name and still gets it.
 - PMShell in place of Explorer on Windows XP; the choice is greyed there.
 - Apps from the Microsoft Store, which have no shortcut in the Start Menu.
 - The dialogs of File Manager have not been gone through with a screen reader,
@@ -199,8 +247,8 @@ Manager by bhuebschen. No code was taken from it.
 
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
-Added here: `wfa11y.c`, which gives a screen reader its names, the few lines
-that call it, three small corrections for GCC, a `Makefile` and the tests.
+Added here: `wfa11y.c`, which gives a screen reader its names, `wfmenu.c`, which
+has Open With and the Windows menu of a file, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code
 was taken from it.

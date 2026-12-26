@@ -34,5 +34,11 @@ BOOL Logon_IsOnFixedDrive(void);
 /* Names this PMShell as the user's shell, and nothing else. */
 BOOL Logon_SetShell(void);
 
+/* As the shell: folders open in File Manager from now on, if it is there, and "pmshell" can be typed. */
+void Logon_TakeNames(void);
+
+/* The command line that starts this PMShell, as the shell or not. */
+BOOL Logon_GetCommand(BOOL fShell, WCHAR *pszOut, UINT cchOut);
+
 /* FALSE if it could not be done; then everything is as it was. */
 BOOL Logon_SetChoice(LOGONCHOICE choice);

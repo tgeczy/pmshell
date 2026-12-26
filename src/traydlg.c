@@ -1,0 +1,164 @@
+/*
+ * TRAYDLG.C
+ *   The two lists of the notification area. Both are the same dialog:
+ *   a list, and buttons for what can be done with the entry.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "traydlg.h"
+#include "notify.h"
+#include "tray.h"
+#include "util.h"
+
+#define ENTRY_CCH   400
+
+/* The dialog that is open; there is never more than one. */
+static HWND s_hwndDlg;
+static BOOL s_fNotes;       /* it lists the notifications, not the icons */
+
+static void AddEntry(HWND hwndList, const WCHAR *pszText, DWORD idIcon)
+{
+    int iEntry = ListBox_AddString(hwndList, pszText);
+
+    if (iEntry >= 0)
+        ListBox_SetItemData(hwndList, iEntry, idIcon);
+}
+
+static void FillWithIcons(HWND hwndList)
+{
+    WCHAR szName[ENTRY_CCH];
+    const TRAYICON *pti;
+    UINT i;
+
+    for (i = 0; (pti = Tray_Get(i)) != NULL; i++)
+    {
+        Tray_GetName(pti, szName, ARRAYSIZE(szName));
+        AddEntry(hwndList, szName, pti->idIcon);
+    }
+}
+
+static void FillWithNotes(HWND hwndList)
+{
+    WCHAR szEntry[ENTRY_CCH];
+    const NOTE *pn;
+    UINT i;
+
+    for (i = 0; (pn = Notify_Get(i)) != NULL; i++)
+    {
+        Str_Copy(szEntry, ARRAYSIZE(szEntry), pn->szTitle);
+        if (szEntry[0] != L'\0')
+            Str_Cat(szEntry, ARRAYSIZE(szEntry), L": ");
+        Str_Cat(szEntry, ARRAYSIZE(szEntry), pn->szText);
+        AddEntry(hwndList, szEntry, pn->idIcon);
+    }
+}
+
+static void OnInit(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    if (s_fNotes)
+    {
+        SetWindowTextW(hwndDlg, Str_Load(IDS_NOTESTITLE));
+        ShowWindow(GetDlgItem(hwndDlg, IDC_TRAYMENU), SW_HIDE);
+        FillWithNotes(hwndList);
+    }
+    else
+    {
+        FillWithIcons(hwndList);
+    }
+
+    /* An empty list reads as nothing at all. */
+    if (ListBox_GetCount(hwndList) == 0)
+        AddEntry(hwndList, Str_Load(s_fNotes ? IDS_NONOTES : IDS_NOICONS), 0);
+
+    ListBox_SetCurSel(hwndList, 0);
+    s_hwndDlg = hwndDlg;
+    SetForegroundWindow(hwndDlg);
+}
+
+static void Choose(HWND hwndDlg, int nAction)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+    int iEntry = ListBox_GetCurSel(hwndList);
+
+    /* Told before the dialog closes: only a program in front may let another come there. */
+    if (iEntry >= 0)
+        Tray_Tell((DWORD)ListBox_GetItemData(hwndList, iEntry), s_fNotes ? TRAY_BALLOONCLICK : nAction);
+
+    EndDialog(hwndDlg, IDOK);
+}
+
+static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    (void)lParam;
+
+    switch (uMsg)
+    {
+    case WM_INITDIALOG:
+        OnInit(hwndDlg);
+        return TRUE;
+
+    case WM_CONTEXTMENU:
+        if ((HWND)wParam != GetDlgItem(hwndDlg, IDC_TRAYLIST))
+            break;
+        Choose(hwndDlg, TRAY_MENU);
+        return TRUE;
+
+    case WM_COMMAND:
+        switch (LOWORD(wParam))
+        {
+        case IDC_TRAYLIST:
+            if (HIWORD(wParam) != LBN_DBLCLK)
+                break;
+            Choose(hwndDlg, TRAY_DOUBLECLICK);
+            return TRUE;
+
+        case IDOK:
+            /* Ctrl+Enter is the double click some programs wait for. */
+            Choose(hwndDlg, GetKeyState(VK_CONTROL) < 0 ? TRAY_DOUBLECLICK : TRAY_CLICK);
+            return TRUE;
+
+        case IDC_TRAYMENU:
+            Choose(hwndDlg, TRAY_MENU);
+            return TRUE;
+
+        case IDCANCEL:
+            EndDialog(hwndDlg, IDCANCEL);
+            return TRUE;
+        }
+        break;
+
+    case WM_DESTROY:
+        s_hwndDlg = NULL;
+        break;
+    }
+
+    return FALSE;
+}
+
+/* No owner: it may be asked for in any program, with PMShell minimized. */
+static void Show(BOOL fNotes)
+{
+    if (s_hwndDlg != NULL)
+    {
+        SetForegroundWindow(s_hwndDlg);
+        return;
+    }
+
+    s_fNotes = fNotes;
+    DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_TRAY), NULL, TrayDlgProc, 0);
+}
+
+void TrayDlg_ShowIcons(void)
+{
+    Show(FALSE);
+}
+
+void TrayDlg_ShowNotes(void)
+{
+    Show(TRUE);
+}

@@ -1,0 +1,116 @@
+/*
+ * OPENREG.C
+ *   How Windows finds our two programs, for this user.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "openreg.h"
+#include "util.h"
+
+/*
+ * Files that are folders, and drives. Not the wider class "Folder", which
+ * also has Control Panel and other places that have no path to open.
+ */
+static const WCHAR *const c_apszClasses[] = { L"Directory", L"Drive" };
+
+/* The names that the Run dialog and Task Manager know without a folder. */
+static const WCHAR c_szRunName[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pmshell.exe";
+
+static const WCHAR c_szOpen[] = L"open";
+static const WCHAR c_szOurs[] = L"winfile.exe";
+
+static void ClassKey(WCHAR *pszOut, UINT cchOut, const WCHAR *pszClass, const WCHAR *pszRest)
+{
+    Str_Copy(pszOut, cchOut, L"Software\\Classes\\");
+    Str_Cat(pszOut, cchOut, pszClass);
+    Str_Cat(pszOut, cchOut, pszRest);
+}
+
+static BOOL GetText(const WCHAR *pszKey, WCHAR *pszOut, UINT cchOut)
+{
+    DWORD cb = cchOut * sizeof(WCHAR);
+
+    pszOut[0] = L'\0';
+    return SHGetValueW(HKEY_CURRENT_USER, pszKey, NULL, NULL, pszOut, &cb) == ERROR_SUCCESS && pszOut[0] != L'\0';
+}
+
+static BOOL SetText(const WCHAR *pszKey, const WCHAR *pszText)
+{
+    return SHSetValueW(HKEY_CURRENT_USER, pszKey, NULL, REG_SZ, pszText,
+        (DWORD)(lstrlenW(pszText) + 1) * sizeof(WCHAR)) == ERROR_SUCCESS;
+}
+
+/* Takes away what SetClass wrote, and nothing else. */
+static void ClearClass(const WCHAR *pszClass)
+{
+    WCHAR szKey[MAX_PATH];
+    WCHAR szCommand[MAX_PATH + 16];
+
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open\\command");
+    if (!GetText(szKey, szCommand, ARRAYSIZE(szCommand)) || StrStrIW(szCommand, c_szOurs) == NULL)
+        return;
+
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open");
+    SHDeleteKeyW(HKEY_CURRENT_USER, szKey);
+
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
+    SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
+
+    /* These two go only if they are empty now. */
+    SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"");
+    SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
+}
+
+static BOOL SetClass(const WCHAR *pszClass, const WCHAR *pszProgram)
+{
+    WCHAR szShellKey[MAX_PATH];
+    WCHAR szCommandKey[MAX_PATH];
+    WCHAR szCommand[MAX_PATH + 16];
+
+    ClassKey(szShellKey, ARRAYSIZE(szShellKey), pszClass, L"\\shell");
+    ClassKey(szCommandKey, ARRAYSIZE(szCommandKey), pszClass, L"\\shell\\open\\command");
+
+    if (GetText(szShellKey, szCommand, ARRAYSIZE(szCommand)) ||
+        GetText(szCommandKey, szCommand, ARRAYSIZE(szCommand)))
+        return FALSE;
+
+    Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), pszProgram);
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" \"%1\"");
+
+    /* The command first: a default that leads nowhere would open nothing at all. */
+    return SetText(szCommandKey, szCommand) && SetText(szShellKey, c_szOpen);
+}
+
+BOOL OpenReg_SetRunName(const WCHAR *pszProgram)
+{
+    LSTATUS lResult;
+
+    if (pszProgram != NULL)
+        return SetText(c_szRunName, pszProgram);
+
+    lResult = SHDeleteKeyW(HKEY_CURRENT_USER, c_szRunName);
+    return lResult == ERROR_SUCCESS || lResult == ERROR_FILE_NOT_FOUND;
+}
+
+BOOL OpenReg_SetFolderOpener(const WCHAR *pszProgram)
+{
+    BOOL fDone = TRUE;
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_apszClasses); i++)
+    {
+        ClearClass(c_apszClasses[i]);
+
+        if (pszProgram != NULL && !SetClass(c_apszClasses[i], pszProgram))
+            fDone = FALSE;
+    }
+
+    /* Programs that run already keep a note of who opens what. */
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
+    return fDone;
+}

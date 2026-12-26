@@ -79,6 +79,19 @@ typedef struct SYSINT {
 
     /* TRUE the first time it is asked after a sign-in, whichever PMShell asks. */
     BOOL (*IsFirstTimeInSession)(void);
+
+    /* Takes a key for the frame in every program, or gives it back. */
+    BOOL (*TakeHotKey)(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake);
+
+    /* TRUE while the key is held down, whichever program has the keyboard. */
+    BOOL (*IsKeyDown)(UINT vkKey);
+
+    /* Brings another program's window to the front, also a minimized one. */
+    void (*SwitchTo)(HWND hwnd);
+
+    /* How Windows finds our programs; openreg.h says what each does. */
+    BOOL (*SetFolderOpener)(const WCHAR *pszProgram);
+    BOOL (*SetRunName)(const WCHAR *pszProgram);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

@@ -14,7 +14,9 @@
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
+#include "switcher.h"
 #include "toolbar.h"
+#include "tray.h"
 #include "workspace.h"
 
 HINSTANCE g_hInst;
@@ -50,8 +52,12 @@ BOOL App_Init(void)
 
 void App_ProcessMessage(MSG *pmsg)
 {
-    int nKey = Toolbar_PreTranslate(pmsg);
+    int nKey;
 
+    if (Switcher_PreTranslate(pmsg))
+        return;
+
+    nKey = Toolbar_PreTranslate(pmsg);
     if (nKey == KEY_NORMAL)
         nKey = Search_PreTranslate(pmsg);
 
@@ -73,6 +79,8 @@ void App_ProcessMessage(MSG *pmsg)
 
 void App_Shutdown(void)
 {
+    Tray_Stop();
+
     if (g_hwndFrame != NULL && IsWindow(g_hwndFrame))
         DestroyWindow(g_hwndFrame);
 

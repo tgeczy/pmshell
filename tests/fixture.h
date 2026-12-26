@@ -194,6 +194,13 @@ typedef struct OUTSIDE {
     WCHAR szStarted[MAX_PATH];      /* the last one */
     BOOL  fNotFirstTime;            /* the startup programs have been started before */
 
+    UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
+    BOOL  fAltDown;
+    int   cSwitches;                /* windows brought to the front */
+    HWND  hwndSwitchedTo;           /* the last one */
+    WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */
+    WCHAR szRunName[MAX_PATH];      /* what "pmshell" starts, "" for nothing */
+
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
 } OUTSIDE;
 

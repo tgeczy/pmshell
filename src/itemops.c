@@ -86,16 +86,25 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator)
         Launch(hwndOwner, sel.pi->pszPath, fAsAdministrator);
 }
 
+BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szFolder[MAX_PATH];
+    DWORD cch = GetModuleFileNameW(NULL, szFolder, ARRAYSIZE(szFolder));
+
+    if (cch == 0 || cch >= ARRAYSIZE(szFolder))
+        return FALSE;
+
+    PathRemoveFileSpecW(szFolder);
+    Path_Join(pszOut, cchOut, szFolder, L"winfile.exe");
+    return TRUE;
+}
+
 void Items_OpenFileManager(HWND hwndOwner)
 {
     WCHAR szPath[MAX_PATH];
 
-    if (GetModuleFileNameW(NULL, szPath, ARRAYSIZE(szPath)) == 0)
-        return;
-
-    PathRemoveFileSpecW(szPath);
-    Path_Join(szPath, ARRAYSIZE(szPath), szPath, L"winfile.exe");
-    Launch(hwndOwner, szPath, FALSE);
+    if (Items_GetFileManager(szPath, ARRAYSIZE(szPath)))
+        Launch(hwndOwner, szPath, FALSE);
 }
 
 /* ---- Move, copy, delete, properties ---- */

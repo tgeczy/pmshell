@@ -1,0 +1,29 @@
+/*
+ * HOTKEYS.H
+ *   The keys that work in every program when PMShell is the shell, and
+ *   that Explorer would have answered. Windows itself still answers
+ *   Windows+L and Ctrl+Shift+Esc.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+/* What WM_HOTKEY says was pressed. */
+enum {
+    HOTKEY_RUN = 1,
+    HOTKEY_FILEMANAGER,
+    HOTKEY_SWITCH,
+    HOTKEY_SWITCHBACK,
+    HOTKEY_SWITCHSTAY,
+    HOTKEY_TRAYICONS,
+    HOTKEY_TRAYNOTES,
+    HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
+};
+
+/* Takes the keys, or gives them back. */
+void HotKeys_Take(BOOL fTake);
+
+/* Does what the key is for. */
+void HotKeys_On(int idHotKey);

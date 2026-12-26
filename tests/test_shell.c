@@ -9,6 +9,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "itemops.h"
 #include "logon.h"
 #include "settings.h"
 #include "shell.h"
@@ -93,6 +94,81 @@ static void windows_r_opens_the_run_dialog(void)
     CHECK_INT(g_outside.cRunDialogs, 1);
 }
 
+/* The tests have no File Manager beside them unless one is made. */
+static void MakeFileManager(WCHAR *pszOut, BOOL *pfMade)
+{
+    HANDLE hFile;
+
+    Items_GetFileManager(pszOut, MAX_PATH);
+    hFile = CreateFileW(pszOut, GENERIC_WRITE, 0, NULL, CREATE_NEW, 0, NULL);
+    *pfMade = hFile != INVALID_HANDLE_VALUE;
+    if (*pfMade)
+        CloseHandle(hFile);
+}
+
+static void folders_open_in_file_manager_only_while_pmshell_is_kept(void)
+{
+    WCHAR szFileManager[MAX_PATH];
+    BOOL fMade;
+
+    MakeFileManager(szFileManager, &fMade);
+
+    SignIn(FALSE, IDNO);
+    CHECK_STR(g_outside.szFolderOpener, L"");
+
+    SignIn(TRUE, IDOK);
+    CHECK_STR(g_outside.szFolderOpener, szFileManager);
+
+    Shell_Arriving();
+    CHECK_STR(g_outside.szFolderOpener, L"");
+
+    SignIn(TRUE, IDOK);
+    CHECK(Logon_SetChoice(LOGON_EXPLORER));
+    CHECK_STR(g_outside.szFolderOpener, L"");
+
+    if (fMade)
+        DeleteFileW(szFileManager);
+}
+
+static void typing_pmshell_starts_the_shell_again(void)
+{
+    WCHAR szSelf[MAX_PATH];
+
+    GetModuleFileNameW(NULL, szSelf, ARRAYSIZE(szSelf));
+    SignIn(TRUE, IDOK);
+    CHECK_STR(g_outside.szRunName, szSelf);
+
+    /* It was ended in Task Manager and typed there: no /shell on the command line. */
+    g_outside.fIsShell = TRUE;
+    CHECK(Shell_WasAsked());
+
+    /* Beside Explorer it is an ordinary program, whatever the next sign-in brings. */
+    g_outside.fIsShell = FALSE;
+    CHECK(!Shell_WasAsked());
+
+    CHECK(Logon_SetChoice(LOGON_EXPLORER));
+    CHECK_STR(g_outside.szRunName, L"");
+    g_outside.fIsShell = TRUE;
+    CHECK(!Shell_WasAsked());
+}
+
+static void restart_starts_the_same_pmshell_once(void)
+{
+    WCHAR szCommand[MAX_PATH + 16];
+
+    Fixture_Reset();
+    Shell_RestartIfWanted();
+    CHECK_INT(g_outside.cStarted, 0);
+
+    g_outside.fIsShell = TRUE;
+    CHECK(Logon_GetCommand(TRUE, szCommand, ARRAYSIZE(szCommand)));
+    Shell_WantRestart();
+    Shell_RestartIfWanted();
+    Shell_RestartIfWanted();
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK_STR(g_outside.szStarted, szCommand);
+}
+
 static void Cancel(HWND hwndDlg)
 {
     Dialog_Press(hwndDlg, IDCANCEL);
@@ -162,6 +238,9 @@ void Tests_Shell(void)
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
     RUN(windows_r_opens_the_run_dialog);
+    RUN(typing_pmshell_starts_the_shell_again);
+    RUN(restart_starts_the_same_pmshell_once);
+    RUN(folders_open_in_file_manager_only_while_pmshell_is_kept);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
     RUN(choosing_it_explains_first_and_starts_a_trial);
     RUN(when_it_is_refused_pmshell_opens_after_logon);

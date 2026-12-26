@@ -1,8 +1,8 @@
 /*
  * LOGONREG.H
  *   What the registry holds about signing in: which program is the user's
- *   shell, and which programs start with Windows. The one place where
- *   PMShell reads or writes the registry; reached through g_sysint only.
+ *   shell, and which programs start with Windows. Reached through
+ *   g_sysint only. The registry's other part is in openreg.h.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder

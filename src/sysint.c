@@ -11,6 +11,7 @@
 #include "pmshell.h"
 #include "sysint.h"
 #include "logonreg.h"
+#include "openreg.h"
 #include "util.h"
 
 /* shell32 exports the Run dialog by number only. */
@@ -269,6 +270,28 @@ static BOOL RealIsFirstTimeInSession(void)
     return TRUE;
 }
 
+static BOOL RealTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
+{
+    return fTake ? RegisterHotKey(g_hwndFrame, idHotKey, fModifiers, vkKey) : UnregisterHotKey(g_hwndFrame, idHotKey);
+}
+
+static BOOL RealIsKeyDown(UINT vkKey)
+{
+    return GetAsyncKeyState((int)vkKey) < 0;
+}
+
+/* A window with a dialog open is reached through the dialog. */
+static void RealSwitchTo(HWND hwnd)
+{
+    HWND hwndPopup = GetLastActivePopup(hwnd);
+
+    if (hwndPopup != NULL && IsWindowVisible(hwndPopup) && IsWindowEnabled(hwndPopup))
+        hwnd = hwndPopup;
+
+    /* Restores a minimized window as well, also one of a program with more rights than ours. */
+    SwitchToThisWindow(hwnd, TRUE);
+}
+
 SYSINT g_sysint = {
     RealShowMessage,
     RealLaunch,
@@ -286,4 +309,9 @@ SYSINT g_sysint = {
     RealStartCommand,
     RealShellIsReady,
     RealIsFirstTimeInSession,
+    RealTakeHotKey,
+    RealIsKeyDown,
+    RealSwitchTo,
+    OpenReg_SetFolderOpener,
+    OpenReg_SetRunName,
 };

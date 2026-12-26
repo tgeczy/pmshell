@@ -11,6 +11,7 @@
 #include "frame.h"
 #include "dialogs.h"
 #include "exitwin.h"
+#include "hotkeys.h"
 #include "itemops.h"
 #include "search.h"
 #include "settings.h"
@@ -134,6 +135,13 @@ static BOOL OnCommand(HWND hwnd, UINT id)
         g_sysint.ShowMessage(hwnd, Str_Load(IDS_KEYS), Str_Load(IDS_KEYSTITLE), MB_OK);
         break;
 
+    case IDM_HELP_RESTART:
+        if (g_settings.fSaveOnExit)
+            SaveWindows(hwnd);
+        Shell_WantRestart();
+        DestroyWindow(hwnd);
+        break;
+
     case IDM_HELP_ABOUT:
         g_sysint.ShowAbout(hwnd);
         break;
@@ -251,7 +259,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_HOTKEY:
-        Shell_OnHotKey((int)wParam);
+        HotKeys_On((int)wParam);
         return 0;
 
     case WM_CLOSE:

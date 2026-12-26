@@ -15,6 +15,9 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator);
 /* Opens File Manager, the program file that lies beside PMShell's own. */
 void Items_OpenFileManager(HWND hwndOwner);
 
+/* Where that is. */
+BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut);
+
 /* Moves or copies the selected item to a group the user picks. */
 void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove);
 

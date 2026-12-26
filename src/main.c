@@ -37,6 +37,7 @@ static int Run(void)
         App_ProcessMessage(&msg);
 
     App_Shutdown();
+    Shell_RestartIfWanted();
     return (int)msg.wParam;
 }
 

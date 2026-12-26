@@ -14,7 +14,10 @@
 
 #pragma once
 
-/* TRUE if Windows started this PMShell as its shell. */
+/*
+ * TRUE if this PMShell is to be the shell: Windows started it as that, or
+ * the user started it again by hand after the shell had ended.
+ */
 BOOL Shell_WasAsked(void);
 
 /* First of all, before the program is brought up. */
@@ -26,5 +29,6 @@ void Shell_Arrived(void);
 /* When PMShell could not be brought up: Explorer takes over at once. */
 void Shell_GiveUp(void);
 
-/* The frame passes on the keys that work in every program; Windows+R is one. */
-void Shell_OnHotKey(int idHotKey);
+/* Help, Restart PMShell: asked for while it runs, and done as its last act. */
+void Shell_WantRestart(void);
+void Shell_RestartIfWanted(void);

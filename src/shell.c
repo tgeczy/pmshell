@@ -8,45 +8,36 @@
 
 #include "pmshell.h"
 #include "shell.h"
+#include "hotkeys.h"
 #include "logon.h"
 #include "settings.h"
 #include "startup.h"
 #include "sysint.h"
+#include "tray.h"
 #include "util.h"
-
-#define HOTKEY_RUN      1
 
 static const WCHAR c_szExplorer[] = L"explorer.exe";
 
+static BOOL s_fRestart;
+
 BOOL Shell_WasAsked(void)
 {
-    return lstrcmpiW(PathGetArgsW(GetCommandLineW()), LOGON_SHELLSWITCH) == 0;
+    if (lstrcmpiW(PathGetArgsW(GetCommandLineW()), LOGON_SHELLSWITCH) == 0)
+        return TRUE;
+
+    /* Started by hand, say from Task Manager, in a session whose shell has ended. */
+    return g_sysint.IsShell() && Logon_GetChoice() == LOGON_SHELL;
 }
 
 void Shell_Arriving(void)
 {
     g_sysint.SetShell(NULL);
+    g_sysint.SetFolderOpener(NULL);
 }
 
 void Shell_GiveUp(void)
 {
     g_sysint.StartCommand(c_szExplorer);
-}
-
-/* The keys Explorer would have answered in every program. */
-static void TakeHotKeys(BOOL fTake)
-{
-    if (fTake)
-        RegisterHotKey(g_hwndFrame, HOTKEY_RUN, MOD_WIN, 'R');
-    else
-        UnregisterHotKey(g_hwndFrame, HOTKEY_RUN);
-}
-
-void Shell_OnHotKey(int idHotKey)
-{
-    /* No owner: the dialog of a minimized window would be hidden with it. */
-    if (idHotKey == HOTKEY_RUN)
-        g_sysint.ShowRunDialog(NULL);
 }
 
 /* After the first sign-in as the shell. No answer but Yes keeps it. */
@@ -60,7 +51,13 @@ void Shell_Arrived(void)
 {
     /* Windows 8 and later show the desktop when the shell says it is there. */
     g_sysint.ShellIsReady();
-    TakeHotKeys(TRUE);
+    HotKeys_Take(TRUE);
+
+    /* Before the startup programs, which bring their icons. */
+    Tray_Start();
+
+    /* Started again from another program, it would stay behind that one. */
+    SetForegroundWindow(g_hwndFrame);
 
     /* A shell that is started again in the same session must not start them twice. */
     if (g_sysint.IsFirstTimeInSession())
@@ -68,7 +65,9 @@ void Shell_Arrived(void)
 
     if (!g_settings.fShellKept && !AskToKeep())
     {
-        TakeHotKeys(FALSE);
+        HotKeys_Take(FALSE);
+        Tray_Stop();
+        g_sysint.SetRunName(NULL);
         g_sysint.StartCommand(c_szExplorer);
         return;
     }
@@ -78,4 +77,24 @@ void Shell_Arrived(void)
 
     if (!Logon_SetShell())
         Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+    else
+        Logon_TakeNames();
+}
+
+void Shell_WantRestart(void)
+{
+    s_fRestart = TRUE;
+}
+
+void Shell_RestartIfWanted(void)
+{
+    WCHAR szCommand[MAX_PATH + 16];
+    BOOL fShell = g_sysint.IsShell();
+
+    if (!s_fRestart)
+        return;
+
+    s_fRestart = FALSE;
+    if ((!Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) || !g_sysint.StartCommand(szCommand)) && fShell)
+        Shell_GiveUp();
 }

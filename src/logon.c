@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "logon.h"
+#include "itemops.h"
 #include "shortcut.h"
 #include "startmenu.h"
 #include "sysint.h"
@@ -24,16 +25,34 @@ static BOOL GetStartupShortcut(WCHAR *pszOut, UINT cchOut)
     return TRUE;
 }
 
-/* This program's own file, in quotes if it needs them. */
-static BOOL GetOwnCommand(WCHAR *pszOut, UINT cchOut)
+static BOOL GetOwnFile(WCHAR *pszOut, UINT cchOut)
 {
     DWORD cch = GetModuleFileNameW(NULL, pszOut, cchOut);
 
-    if (cch == 0 || cch >= cchOut)
+    return cch != 0 && cch < cchOut;
+}
+
+BOOL Logon_GetCommand(BOOL fShell, WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szFile[MAX_PATH];
+
+    if (!GetOwnFile(szFile, ARRAYSIZE(szFile) - 2))
         return FALSE;
 
-    PathQuoteSpacesW(pszOut);
+    PathQuoteSpacesW(szFile);
+    Str_Copy(pszOut, cchOut, szFile);
+    if (fShell)
+        Str_Cat(pszOut, cchOut, L" " LOGON_SHELLSWITCH);
     return TRUE;
+}
+
+/* "pmshell", typed in the Run dialog or in Task Manager, starts this one. */
+static void TakeRunName(void)
+{
+    WCHAR szFile[MAX_PATH];
+
+    if (GetOwnFile(szFile, ARRAYSIZE(szFile)))
+        g_sysint.SetRunName(szFile);
 }
 
 BOOL Logon_CanBeShell(void)
@@ -61,11 +80,17 @@ BOOL Logon_SetShell(void)
 {
     WCHAR szCommand[MAX_PATH + 16];
 
-    if (!GetOwnCommand(szCommand, MAX_PATH))
-        return FALSE;
+    return Logon_GetCommand(TRUE, szCommand, ARRAYSIZE(szCommand)) && g_sysint.SetShell(szCommand);
+}
 
-    Str_Cat(szCommand, ARRAYSIZE(szCommand), L" " LOGON_SHELLSWITCH);
-    return g_sysint.SetShell(szCommand);
+void Logon_TakeNames(void)
+{
+    WCHAR szFileManager[MAX_PATH];
+
+    TakeRunName();
+
+    if (Items_GetFileManager(szFileManager, ARRAYSIZE(szFileManager)) && PathFileExistsW(szFileManager))
+        g_sysint.SetFolderOpener(szFileManager);
 }
 
 LOGONCHOICE Logon_GetChoice(void)
@@ -89,11 +114,19 @@ BOOL Logon_SetChoice(LOGONCHOICE choice)
     if (choice == LOGON_SHELL ? !Logon_SetShell() : !g_sysint.SetShell(NULL))
         return FALSE;
 
+    /* As the shell, PMShell takes them once it is up. */
+    g_sysint.SetFolderOpener(NULL);
+
+    if (choice == LOGON_EXPLORER)
+        g_sysint.SetRunName(NULL);
+    else
+        TakeRunName();
+
     if (!GetStartupShortcut(szLinkFile, ARRAYSIZE(szLinkFile)))
         return FALSE;
 
     if (choice != LOGON_PMSHELL)
         return DeleteFileW(szLinkFile) || GetLastError() == ERROR_FILE_NOT_FOUND;
 
-    return GetOwnCommand(szProgram, ARRAYSIZE(szProgram)) && Shortcut_Create(szLinkFile, szProgram);
+    return Logon_GetCommand(FALSE, szProgram, ARRAYSIZE(szProgram)) && Shortcut_Create(szLinkFile, szProgram);
 }

@@ -1,0 +1,308 @@
+/*
+ * TEST_TRAY.C
+ *   The notification area when PMShell is the shell. The icons are put
+ *   there with Shell_NotifyIcon itself, which looks for a notification
+ *   area on the desktop of the tests and finds ours; the program they
+ *   belong to is a window of the tests that writes down what it is told.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "hotkeys.h"
+#include "notify.h"
+#include "tray.h"
+
+#define WM_ICON     (WM_APP + 7)
+
+static HWND s_hwndProgram;
+static UINT s_auTold[16];       /* the events the program got, in order */
+static UINT s_cTold;
+
+static LRESULT CALLBACK ProgramWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (uMsg == WM_ICON)
+    {
+        if (s_cTold < ARRAYSIZE(s_auTold))
+            s_auTold[s_cTold++] = LOWORD(lParam);
+        return 0;
+    }
+
+    return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+static BOOL Told(UINT uEvent)
+{
+    UINT i;
+
+    for (i = 0; i < s_cTold; i++)
+    {
+        if (s_auTold[i] == uEvent)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static BOOL Ask(DWORD dwMessage, UINT uID, const WCHAR *pszTip)
+{
+    NOTIFYICONDATAW nid;
+
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = s_hwndProgram;
+    nid.uID = uID;
+    nid.uFlags = NIF_MESSAGE | NIF_TIP;
+    nid.uCallbackMessage = WM_ICON;
+    lstrcpynW(nid.szTip, pszTip, ARRAYSIZE(nid.szTip));
+    return Shell_NotifyIconW(dwMessage, &nid);
+}
+
+static BOOL Balloon(UINT uID, const WCHAR *pszTitle, const WCHAR *pszText)
+{
+    NOTIFYICONDATAW nid;
+
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = s_hwndProgram;
+    nid.uID = uID;
+    nid.uFlags = NIF_INFO;
+    nid.dwInfoFlags = NIIF_INFO;
+    lstrcpynW(nid.szInfoTitle, pszTitle, ARRAYSIZE(nid.szInfoTitle));
+    lstrcpynW(nid.szInfo, pszText, ARRAYSIZE(nid.szInfo));
+    return Shell_NotifyIconW(NIM_MODIFY, &nid);
+}
+
+static void Begin(void)
+{
+    static BOOL s_fRegistered;
+    WNDCLASSW wc;
+
+    Fixture_Reset();
+    Tray_Stop();
+    CHECK(Tray_Start());
+
+    if (!s_fRegistered)
+    {
+        ZeroMemory(&wc, sizeof(wc));
+        wc.lpfnWndProc = ProgramWndProc;
+        wc.lpszClassName = L"PMShellTestProgram";
+        s_fRegistered = RegisterClassW(&wc) != 0;
+    }
+
+    s_hwndProgram = CreateWindowExW(0, L"PMShellTestProgram", NULL, WS_POPUP, 0, 0, 0, 0, NULL, NULL, NULL, NULL);
+    s_cTold = 0;
+}
+
+static void End(void)
+{
+    if (IsWindow(s_hwndProgram))
+        DestroyWindow(s_hwndProgram);
+    Tray_Stop();
+    Pump();
+}
+
+static const WCHAR *Name(UINT iIcon)
+{
+    static WCHAR s_szName[256];
+    const TRAYICON *pti = Tray_Get(iIcon);
+
+    s_szName[0] = L'\0';
+    if (pti != NULL)
+        Tray_GetName(pti, s_szName, ARRAYSIZE(s_szName));
+    return s_szName;
+}
+
+static void programs_put_their_icons_with_us(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail: 3 new"));
+    CHECK(Ask(NIM_ADD, 2, L"Two\nlines"));
+    CHECK(!Ask(NIM_ADD, 1, L"The same again"));
+    CHECK_STR(Name(0), L"Mail: 3 new");
+    CHECK_STR(Name(1), L"Two lines");
+
+    CHECK(Ask(NIM_MODIFY, 1, L"Mail"));
+    CHECK_STR(Name(0), L"Mail");
+    CHECK(!Ask(NIM_MODIFY, 9, L"Nobody"));
+
+    CHECK(Ask(NIM_DELETE, 1, L""));
+    CHECK_STR(Name(0), L"Two lines");
+    CHECK(Tray_Get(1) == NULL);
+
+    CHECK(Ask(NIM_ADD, 3, L""));
+    CHECK_STR(Name(1), L"pmshell_tests");
+    End();
+}
+
+static void icons_of_a_program_that_is_gone_go_too(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Short life"));
+    DestroyWindow(s_hwndProgram);
+    CHECK(Tray_Get(0) == NULL);
+    End();
+}
+
+static void a_request_that_makes_no_sense_is_refused(void)
+{
+    HWND hwndTray;
+    COPYDATASTRUCT cds;
+    BYTE ab[64];
+
+    Begin();
+    hwndTray = FindWindowW(L"Shell_TrayWnd", NULL);
+    FillMemory(ab, sizeof(ab), 0xFF);
+    cds.dwData = 1;
+    cds.lpData = ab;
+    cds.cbData = 8;
+    CHECK_INT(SendMessageW(hwndTray, WM_COPYDATA, 0, (LPARAM)&cds), 0);
+    cds.cbData = sizeof(ab);
+    CHECK_INT(SendMessageW(hwndTray, WM_COPYDATA, 0, (LPARAM)&cds), 0);
+    CHECK_INT(SendMessageW(hwndTray, WM_COPYDATA, 0, 0), 0);
+    CHECK(Tray_Get(0) == NULL);
+    End();
+}
+
+/* ---- Windows+B ---- */
+
+static WCHAR s_szEntry[256];
+static BOOL  s_fListFocused;
+
+static void Look(HWND hwndDlg)
+{
+    lstrcpynW(s_szEntry, Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), ARRAYSIZE(s_szEntry));
+    s_fListFocused = GetFocus() == GetDlgItem(hwndDlg, IDC_TRAYLIST);
+}
+
+static void LookAndClose(HWND hwndDlg)
+{
+    Look(hwndDlg);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void LookAndOpen(HWND hwndDlg)
+{
+    Look(hwndDlg);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void AskForMenu(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    SendMessageW(hwndList, WM_CONTEXTMENU, (WPARAM)hwndList, -1);
+}
+
+static void Open(int idHotKey, void (*pfnInDialog)(HWND hwndDlg))
+{
+    OnNextDialog(pfnInDialog);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, (WPARAM)idHotKey, 0);
+    CHECK(DialogCameUp());
+    Pump();
+}
+
+static void windows_b_lists_the_icons_and_enter_clicks(void)
+{
+    Begin();
+    Open(HOTKEY_TRAYICONS, LookAndClose);
+    CHECK_STR(s_szEntry, L"No icons");
+    CHECK(s_fListFocused);
+
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    Open(HOTKEY_TRAYICONS, LookAndOpen);
+    CHECK_STR(s_szEntry, L"Mail");
+    CHECK_INT(s_cTold, 2);
+    CHECK_INT(s_auTold[0], WM_LBUTTONDOWN);
+    CHECK_INT(s_auTold[1], WM_LBUTTONUP);
+    End();
+}
+
+static void the_applications_key_asks_for_the_icons_menu(void)
+{
+    NOTIFYICONDATAW nid;
+
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    Open(HOTKEY_TRAYICONS, AskForMenu);
+    CHECK_INT(s_cTold, 2);
+    CHECK(Told(WM_RBUTTONUP));
+
+    /* A newer program is told more, and in another order. */
+    ZeroMemory(&nid, sizeof(nid));
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = s_hwndProgram;
+    nid.uID = 1;
+    nid.uVersion = 4;
+    CHECK(Shell_NotifyIconW(NIM_SETVERSION, &nid));
+    s_cTold = 0;
+    Open(HOTKEY_TRAYICONS, AskForMenu);
+    CHECK(Told(WM_CONTEXTMENU));
+    End();
+}
+
+/* ---- Balloons ---- */
+
+static HWND Tip(void)
+{
+    HWND hwnd = NULL;
+
+    while ((hwnd = FindWindowExW(NULL, hwnd, TOOLTIPS_CLASSW, NULL)) != NULL)
+    {
+        if (IsWindowVisible(hwnd) && (GetWindowLongW(hwnd, GWL_STYLE) & TTS_BALLOON))
+            return hwnd;
+    }
+
+    return NULL;
+}
+
+static void WaitForTip(void)
+{
+    Sleep(40);
+    Pump();
+}
+
+static void a_balloon_is_shown_and_can_be_read_again(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    CHECK(Balloon(1, L"New mail", L"From Anna"));
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    CHECK(StrStrW(AccessibleName(Tip()), L"From Anna") != NULL);
+    CHECK(StrStrW(AccessibleName(Tip()), L"New mail") != NULL);
+    CHECK(Told(WM_USER + 2));
+
+    /* The next one takes its place. */
+    CHECK(Balloon(1, L"", L"From Bela"));
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"From Bela") != NULL);
+
+    /* The newest first; Enter is a click on the balloon. */
+    s_cTold = 0;
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK_STR(s_szEntry, L"From Bela");
+    CHECK(Told(WM_USER + 5));
+    CHECK_STR(Notify_Get(1)->szTitle, L"New mail");
+    CHECK_STR(Notify_Get(1)->szText, L"From Anna");
+
+    /* A program can take its balloon back. */
+    CHECK(Balloon(1, L"", L""));
+    Pump();
+    CHECK(Tip() == NULL);
+    End();
+}
+
+void Tests_Tray(void)
+{
+    Test_Suite("The notification area");
+
+    RUN(programs_put_their_icons_with_us);
+    RUN(icons_of_a_program_that_is_gone_go_too);
+    RUN(a_request_that_makes_no_sense_is_refused);
+    RUN(windows_b_lists_the_icons_and_enter_clicks);
+    RUN(the_applications_key_asks_for_the_icons_menu);
+    RUN(a_balloon_is_shown_and_can_be_read_again);
+}

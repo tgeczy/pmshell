@@ -51,6 +51,7 @@
 /* Help menu */
 #define IDM_HELP_KEYS           171
 #define IDM_HELP_ABOUT          172
+#define IDM_HELP_RESTART        173
 
 /* Position of the Window menu on the menu bar */
 #define MENUPOS_WINDOW          2
@@ -61,6 +62,7 @@
 #define DLG_PICKGROUP           202
 #define DLG_EXITWIN             203
 #define DLG_SETTINGS            204
+#define DLG_TRAY                205
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -76,6 +78,8 @@
 #define IDC_LOGON_EXPLORER      1010    /* these follow each other */
 #define IDC_LOGON_PMSHELL       1011
 #define IDC_LOGON_SHELL         1012
+#define IDC_TRAYLIST            1013
+#define IDC_TRAYMENU            1014
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -127,3 +131,7 @@
 #define IDS_EXIT_LOCK           53
 #define IDS_EXIT_SLEEP          54
 #define IDS_EXIT_HIBERNATE      55
+#define IDS_SWITCHERNAME        56
+#define IDS_NOTESTITLE          57
+#define IDS_NOICONS             58
+#define IDS_NONOTES             59

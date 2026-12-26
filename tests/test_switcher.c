@@ -1,0 +1,242 @@
+/*
+ * TEST_SWITCHER.C
+ *   Alt+Tab and the other keys PMShell answers in every program when it
+ *   is the shell. The keys arrive as Windows would report them; the
+ *   other programs are plain windows of our own.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "hotkeys.h"
+#include "logon.h"
+
+static HWND s_hwndAlpha, s_hwndBeta;
+
+static HWND OpenWindow(const WCHAR *pszTitle, DWORD dwExStyle)
+{
+    return CreateWindowExW(dwExStyle, L"STATIC", pszTitle, WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        0, 0, 100, 100, NULL, NULL, NULL, NULL);
+}
+
+/* PMShell in front, then Beta, then Alpha; Alt is held. */
+static void OpenPrograms(void)
+{
+    Fixture_Reset();
+    s_hwndAlpha = OpenWindow(L"Alpha", 0);
+    s_hwndBeta = OpenWindow(L"Beta", 0);
+    SetActiveWindow(g_hwndFrame);
+    Pump();
+    g_outside.fAltDown = TRUE;
+}
+
+static void ClosePrograms(void)
+{
+    DestroyWindow(s_hwndAlpha);
+    DestroyWindow(s_hwndBeta);
+    Pump();
+}
+
+static void Press(int idHotKey)
+{
+    SendMessageW(g_hwndFrame, WM_HOTKEY, (WPARAM)idHotKey, 0);
+    Pump();
+}
+
+static HWND List(void)
+{
+    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
+
+    return hwnd ? FindWindowExW(hwnd, NULL, L"TaskSwitcherWnd", NULL) : NULL;
+}
+
+static const WCHAR *Selected(void)
+{
+    static WCHAR s_szText[256];
+    HWND hwndList = List();
+
+    s_szText[0] = L'\0';
+    if (hwndList != NULL)
+    {
+        LVITEMW lvi;
+
+        ZeroMemory(&lvi, sizeof(lvi));
+        lvi.pszText = s_szText;
+        lvi.cchTextMax = ARRAYSIZE(s_szText);
+        SendMessageW(hwndList, LVM_GETITEMTEXTW,
+            (WPARAM)ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED), (LPARAM)&lvi);
+    }
+    return s_szText;
+}
+
+/* Holds Alt long enough for the list to show. */
+static void Hold(void)
+{
+    Sleep(130);
+    Pump();
+}
+
+/* What happens to the list when Alt is let go. */
+static void LetAltGo(void)
+{
+    HWND hwnd = GetFocus();
+
+    g_outside.fAltDown = FALSE;
+    PostMessageW(hwnd, WM_SYSKEYUP, VK_MENU, (LPARAM)0xC0380001);
+    Pump();
+}
+
+static void alt_tab_opens_a_list_on_the_window_before(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCH);
+    Hold();
+    CHECK(IsWindowVisible(List()));
+    CHECK(GetFocus() == List());
+    CHECK_STR(AccessibleName(List()), L"Open windows");
+    CHECK_STR(Selected(), L"Beta");
+    CHECK_INT(ListView_GetItemCount(List()), 3);
+    LetAltGo();
+    ClosePrograms();
+}
+
+static void no_window_comes_to_the_front_until_alt_is_let_go(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCH);
+    Press(HOTKEY_SWITCH);
+    CHECK_STR(Selected(), L"Alpha");
+    CHECK_INT(g_outside.cSwitches, 0);
+    CHECK(GetFocus() == List());
+
+    LetAltGo();
+    CHECK(List() == NULL);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == s_hwndAlpha);
+    ClosePrograms();
+}
+
+static void it_goes_round_both_ways(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCHBACK);
+    Hold();
+    CHECK_STR(Selected(), L"Alpha");
+    Press(HOTKEY_SWITCH);
+    CHECK_STR(Selected(), L"PMShell");
+    Press(HOTKEY_SWITCHBACK);
+    CHECK_STR(Selected(), L"Alpha");
+
+    Key(VK_UP, WITH_ALT);
+    CHECK_STR(Selected(), L"Beta");
+    Key(VK_DOWN, WITH_ALT);
+    CHECK_STR(Selected(), L"Alpha");
+    Key(VK_HOME, WITH_ALT);
+    CHECK_STR(Selected(), L"PMShell");
+    Key(VK_END, WITH_ALT);
+    CHECK_STR(Selected(), L"Alpha");
+    LetAltGo();
+    ClosePrograms();
+}
+
+static void a_quick_tap_goes_to_the_window_before_without_a_list(void)
+{
+    OpenPrograms();
+    g_outside.fAltDown = FALSE;
+    Press(HOTKEY_SWITCH);
+    CHECK(List() == NULL);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == s_hwndBeta);
+
+    /* Let go just after: the list was made, but nobody got to hear of it. */
+    g_outside.fAltDown = TRUE;
+    Press(HOTKEY_SWITCH);
+    CHECK(!IsWindowVisible(List()));
+    CHECK(GetFocus() != List());
+    g_outside.fAltDown = FALSE;
+    Hold();
+    CHECK(List() == NULL);
+    CHECK_INT(g_outside.cSwitches, 2);
+    ClosePrograms();
+}
+
+static void escape_leaves_you_where_you_were(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCH);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCHCANCEL], MOD_ALT);
+    Press(HOTKEY_SWITCHCANCEL);
+    CHECK(List() == NULL);
+    CHECK(g_outside.hwndSwitchedTo != s_hwndAlpha && g_outside.hwndSwitchedTo != s_hwndBeta);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCHCANCEL], 0);
+    ClosePrograms();
+}
+
+static void with_ctrl_the_list_waits_for_enter(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCHSTAY);
+    LetAltGo();
+    CHECK(List() != NULL);
+    Key(VK_TAB, 0);
+    CHECK_STR(Selected(), L"Alpha");
+    Key(VK_RETURN, 0);
+    CHECK(List() == NULL);
+    CHECK(g_outside.hwndSwitchedTo == s_hwndAlpha);
+    CHECK_INT(g_outside.cLaunches, 0);
+    ClosePrograms();
+}
+
+static void what_is_no_program_is_not_listed(void)
+{
+    HWND hwndTool, hwndNoName, hwndDialog;
+
+    OpenPrograms();
+    hwndTool = OpenWindow(L"Tool", WS_EX_TOOLWINDOW);
+    hwndNoName = OpenWindow(L"", 0);
+    hwndDialog = CreateWindowExW(0, L"STATIC", L"Dialog", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, s_hwndAlpha, NULL, NULL, NULL);
+    Press(HOTKEY_SWITCH);
+    CHECK_INT(ListView_GetItemCount(List()), 3);
+    LetAltGo();
+    DestroyWindow(hwndDialog);
+    DestroyWindow(hwndNoName);
+    DestroyWindow(hwndTool);
+    ClosePrograms();
+}
+
+static void windows_e_opens_file_manager(void)
+{
+    Fixture_Reset();
+    Press(HOTKEY_FILEMANAGER);
+    CHECK_INT(g_outside.cLaunches, 1);
+    CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
+}
+
+static void the_keys_are_taken_and_given_back(void)
+{
+    Fixture_Reset();
+    HotKeys_Take(TRUE);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], MOD_ALT);
+    HotKeys_Take(FALSE);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], 0);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], 0);
+}
+
+void Tests_Switcher(void)
+{
+    Test_Suite("Keys in every program");
+
+    RUN(alt_tab_opens_a_list_on_the_window_before);
+    RUN(no_window_comes_to_the_front_until_alt_is_let_go);
+    RUN(it_goes_round_both_ways);
+    RUN(a_quick_tap_goes_to_the_window_before_without_a_list);
+    RUN(escape_leaves_you_where_you_were);
+    RUN(with_ctrl_the_list_waits_for_enter);
+    RUN(what_is_no_program_is_not_listed);
+    RUN(windows_e_opens_file_manager);
+    RUN(the_keys_are_taken_and_given_back);
+}

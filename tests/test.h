@@ -51,3 +51,5 @@ void Tests_Toolbar(void);
 void Tests_ExitWin(void);
 void Tests_SettingsDlg(void);
 void Tests_Shell(void);
+void Tests_Switcher(void);
+void Tests_Tray(void);
