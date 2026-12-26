@@ -242,9 +242,6 @@ by Vortesys (Brady McDermott), under the MIT License. The icons, the way to
 the system's Run dialog and the starting point of the frame and its menus are
 from there; the rest was written anew for this fork.
 
-Showing the Start Menu's folders as groups is an idea from the Program
-Manager by bhuebschen. No code was taken from it.
-
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfmenu.c`, which
@@ -252,6 +249,29 @@ has Open With and the Windows menu of a file, the few lines that call them, thre
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code
 was taken from it.
+
+### Projects we learned from
+
+Little of what a shell has to do for Windows is written down by Microsoft. Many
+people worked it out before us and put their work on GitHub, and PMShell would
+not run as it does without them. These were read for research and ideas; no
+code was lifted from any of them:
+
+- [Cairo Desktop](https://github.com/cairoshell/cairoshell) and its library
+  [ManagedShell](https://github.com/cairoshell/ManagedShell): a whole desktop in
+  place of Explorer, and what Windows and its programs expect of one.
+- [explorer7](https://github.com/world-windows-federation/explorer7): Windows 7's
+  Explorer on today's Windows, and how modern apps can run without the modern
+  Explorer.
+- [ExplorerPatcher](https://github.com/valinet/ExplorerPatcher): an Alt+Tab that
+  is a plain list, which a screen reader can read.
+- [wexplorer-rs](https://github.com/sha3shaboon/wexplorer-rs) and
+  [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
+  with no Explorer at all.
+- [Program Manager by bhuebschen](https://github.com/bhuebschen/Program-Manager):
+  the Start Menu's folders as groups.
+
+Thank you to everyone who worked on them.
 
 ## License
 

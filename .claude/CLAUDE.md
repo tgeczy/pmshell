@@ -64,8 +64,10 @@ errors in both builds, so a change is done when both compile and pass.
 - A new or changed key: update the key tables in `README.md` as well.
 - A new source file: add it to the table in `README.md`. Both builds pick up
   `src/*.c` and `tests/*.c` by themselves.
-- No code is taken from Windows NT's Program Manager or from bhuebschen's; see
-  "Where it comes from" in `README.md`. Keep the Vortesys copyright lines.
+- No code is taken from Windows NT's Program Manager or from the projects listed
+  under "Projects we learned from" in `README.md`: they are there for facts and
+  ideas. A project that teaches us something is added to that list. Keep the
+  Vortesys copyright lines.
 
 ## Notes
 
