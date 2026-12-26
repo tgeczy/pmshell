@@ -226,6 +226,19 @@ static void the_keys_are_taken_and_given_back(void)
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], 0);
 }
 
+/* Before Windows 11 24H2 the list is part of Windows, and a good one. */
+static void a_list_that_windows_has_itself_is_left_alone(void)
+{
+    Fixture_Reset();
+    g_outside.fHasSwitcher = TRUE;
+    HotKeys_Take(TRUE);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], 0);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCHBACK], 0);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCHSTAY], 0);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
+    HotKeys_Take(FALSE);
+}
+
 void Tests_Switcher(void)
 {
     Test_Suite("Keys in every program");
@@ -239,4 +252,5 @@ void Tests_Switcher(void)
     RUN(what_is_no_program_is_not_listed);
     RUN(windows_e_opens_file_manager);
     RUN(the_keys_are_taken_and_given_back);
+    RUN(a_list_that_windows_has_itself_is_left_alone);
 }

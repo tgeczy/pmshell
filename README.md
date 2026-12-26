@@ -58,7 +58,9 @@ did:
 
 - **Alt+Tab** opens a list of the open windows. The list has the keyboard while
   you hold Alt, and a window comes to the front only when you let go. So you can
-  pass over a game that takes hold of the keyboard whenever it is in front.
+  pass over a game that takes hold of the keyboard whenever it is in front. This
+  is for Windows 11 24H2 and later. Older versions of Windows have a list of
+  their own that works without Explorer, and there it stays.
 - **Folders open in File Manager**: `c:\` typed in the Run dialog, or a folder
   another program asks Windows to open. If you have set a file manager of your
   own for folders, that is left alone.
@@ -147,7 +149,7 @@ In every program, when PMShell is in place of Explorer:
 
 | Key | What it does |
 |---|---|
-| Alt+Tab, Alt+Shift+Tab | The list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
+| Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
 | Ctrl+Alt+Tab | The same list, which stays until Enter or Escape |
 | Windows+B | The icons of the notification area. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done |
@@ -177,7 +179,7 @@ together: PMShell looks for File Manager beside itself.
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 131 tests of PMShell's logic
+Either builds one plain C program and runs it: 133 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -208,6 +210,7 @@ thing:
 | `hotkeys.c` | The keys that work in every program |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
+| `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `tray.c` | The notification area: where programs send their icons |
 | `notify.c` | Balloons, and the last ones there were |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
@@ -219,7 +222,7 @@ thing:
 | `settings.c` | The settings file |
 | `a11y.c` | What a screen reader needs from a plain list |
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
-| `util.c` | Memory, strings, paths, message boxes |
+| `util.c` | Memory, strings, paths, windows, message boxes |
 | `nocrt.c` | The few routines a compiler needs when there is no C runtime |
 | `lang\en-US.rc` | Every word the program shows |
 

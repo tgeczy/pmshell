@@ -292,6 +292,11 @@ static BOOL StandInIsKeyDown(UINT vkKey)
     return vkKey == VK_MENU && g_outside.fAltDown;
 }
 
+static BOOL StandInHasSwitcher(void)
+{
+    return g_outside.fHasSwitcher;
+}
+
 static void StandInSwitchTo(HWND hwnd)
 {
     g_outside.cSwitches++;
@@ -663,11 +668,12 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInStartCommand,
         StandInShellIsReady,
         StandInIsFirstTimeInSession,
-    StandInTakeHotKey,
-    StandInIsKeyDown,
-    StandInSwitchTo,
-    StandInSetFolderOpener,
-    StandInSetRunName,
+        StandInTakeHotKey,
+        StandInIsKeyDown,
+        StandInHasSwitcher,
+        StandInSwitchTo,
+        StandInSetFolderOpener,
+        StandInSetRunName,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

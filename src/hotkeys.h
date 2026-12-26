@@ -2,7 +2,7 @@
  * HOTKEYS.H
  *   The keys that work in every program when PMShell is the shell, and
  *   that Explorer would have answered. Windows itself still answers
- *   Windows+L and Ctrl+Shift+Esc.
+ *   Windows+L and Ctrl+Shift+Esc, and before Windows 11 24H2 Alt+Tab.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder

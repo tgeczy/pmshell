@@ -12,7 +12,6 @@
 #include "util.h"
 
 #include <stddef.h>
-#include <tlhelp32.h>
 
 /* What WM_COPYDATA says it carries. The other kinds are about the taskbar, which there is none of. */
 #define COPYDATA_NOTIFYICON     1
@@ -296,40 +295,16 @@ const TRAYICON *Tray_Get(UINT iIcon)
     return NULL;
 }
 
-static void GetProgramName(HWND hwnd, WCHAR *pszOut, UINT cchOut)
-{
-    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    DWORD idProcess = 0;
-    PROCESSENTRY32W pe;
-    BOOL fMore;
-
-    pszOut[0] = L'\0';
-    if (hSnapshot == INVALID_HANDLE_VALUE)
-        return;
-
-    GetWindowThreadProcessId(hwnd, &idProcess);
-    pe.dwSize = sizeof(pe);
-
-    for (fMore = Process32FirstW(hSnapshot, &pe); fMore; fMore = Process32NextW(hSnapshot, &pe))
-    {
-        if (pe.th32ProcessID == idProcess)
-        {
-            Str_Copy(pszOut, cchOut, pe.szExeFile);
-            PathRemoveExtensionW(pszOut);
-            break;
-        }
-    }
-
-    CloseHandle(hSnapshot);
-}
-
 void Tray_GetName(const TRAYICON *pti, WCHAR *pszOut, UINT cchOut)
 {
     WCHAR *psz;
 
     Str_Copy(pszOut, cchOut, pti->szTip);
     if (pszOut[0] == L'\0')
-        GetProgramName(pti->hwnd, pszOut, cchOut);
+    {
+        Window_GetProgram(pti->hwnd, pszOut, cchOut);
+        PathRemoveExtensionW(pszOut);
+    }
 
     /* A tip may have several lines; a list entry has one. */
     for (psz = pszOut; *psz != L'\0'; psz++)

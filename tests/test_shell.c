@@ -9,10 +9,12 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "apphost.h"
 #include "itemops.h"
 #include "logon.h"
 #include "settings.h"
 #include "shell.h"
+#include "util.h"
 
 /* Signs in with PMShell as the shell; nAnswer is what the user says when asked to keep it. */
 static void SignIn(BOOL fKept, int nAnswer)
@@ -169,6 +171,23 @@ static void restart_starts_the_same_pmshell_once(void)
     CHECK_STR(g_outside.szStarted, szCommand);
 }
 
+/* It takes the shell window, and PMShell is the shell all the same. */
+static void the_host_of_modern_apps_is_known_by_its_program(void)
+{
+    WCHAR szSelf[MAX_PATH];
+    WCHAR szProgram[MAX_PATH];
+
+    GetModuleFileNameW(NULL, szSelf, ARRAYSIZE(szSelf));
+    Window_GetProgram(g_hwndFrame, szProgram, ARRAYSIZE(szProgram));
+    CHECK_STR(szProgram, PathFindFileNameW(szSelf));
+
+    CHECK(AppHost_IsProgram(L"ShellAppRuntime.exe"));
+    CHECK(AppHost_IsProgram(L"shellappruntime.EXE"));
+    CHECK(!AppHost_IsProgram(L"explorer.exe"));
+    CHECK(!AppHost_IsProgram(L""));
+    CHECK(!AppHost_Owns(g_hwndFrame));
+}
+
 static void Cancel(HWND hwndDlg)
 {
     Dialog_Press(hwndDlg, IDCANCEL);
@@ -241,6 +260,7 @@ void Tests_Shell(void)
     RUN(typing_pmshell_starts_the_shell_again);
     RUN(restart_starts_the_same_pmshell_once);
     RUN(folders_open_in_file_manager_only_while_pmshell_is_kept);
+    RUN(the_host_of_modern_apps_is_known_by_its_program);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
     RUN(choosing_it_explains_first_and_starts_a_trial);
     RUN(when_it_is_refused_pmshell_opens_after_logon);

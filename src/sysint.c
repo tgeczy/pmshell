@@ -10,6 +10,7 @@
 
 #include "pmshell.h"
 #include "sysint.h"
+#include "apphost.h"
 #include "logonreg.h"
 #include "openreg.h"
 #include "util.h"
@@ -153,7 +154,7 @@ static BOOL RealIsShell(void)
     HWND hwndShell = GetShellWindow();
     DWORD idProcess = 0;
 
-    if (hwndShell == NULL)
+    if (hwndShell == NULL || AppHost_Owns(hwndShell))
         return TRUE;
 
     GetWindowThreadProcessId(hwndShell, &idProcess);
@@ -280,6 +281,26 @@ static BOOL RealIsKeyDown(UINT vkKey)
     return GetAsyncKeyState((int)vkKey) < 0;
 }
 
+/*
+ * Up to Windows 11 23H2 the list is there without Explorer; from 24H2
+ * on, build 26100, nobody answers Alt+Tab unless the shell does. Windows
+ * gives its true version only through a function that has to be looked for.
+ */
+#define BUILD_NOSWITCHER    26100
+
+typedef LONG (WINAPI *RTLGETVERSIONPROC)(OSVERSIONINFOW *posvi);
+
+static BOOL RealHasSwitcher(void)
+{
+    RTLGETVERSIONPROC pfnGetVersion = (RTLGETVERSIONPROC)(void *)GetProcAddress(
+        GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
+    OSVERSIONINFOW osvi;
+
+    ZeroMemory(&osvi, sizeof(osvi));
+    osvi.dwOSVersionInfoSize = sizeof(osvi);
+    return pfnGetVersion == NULL || pfnGetVersion(&osvi) != 0 || osvi.dwBuildNumber < BUILD_NOSWITCHER;
+}
+
 /* A window with a dialog open is reached through the dialog. */
 static void RealSwitchTo(HWND hwnd)
 {
@@ -311,6 +332,7 @@ SYSINT g_sysint = {
     RealIsFirstTimeInSession,
     RealTakeHotKey,
     RealIsKeyDown,
+    RealHasSwitcher,
     RealSwitchTo,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,

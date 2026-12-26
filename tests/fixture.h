@@ -196,6 +196,7 @@ typedef struct OUTSIDE {
 
     UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
     BOOL  fAltDown;
+    BOOL  fHasSwitcher;             /* a Windows with an Alt+Tab list of its own */
     int   cSwitches;                /* windows brought to the front */
     HWND  hwndSwitchedTo;           /* the last one */
     WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */

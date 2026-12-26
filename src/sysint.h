@@ -86,6 +86,9 @@ typedef struct SYSINT {
     /* TRUE while the key is held down, whichever program has the keyboard. */
     BOOL (*IsKeyDown)(UINT vkKey);
 
+    /* TRUE if this Windows shows a list of its own on Alt+Tab, also without Explorer. */
+    BOOL (*HasSwitcher)(void);
+
     /* Brings another program's window to the front, also a minimized one. */
     void (*SwitchTo)(HWND hwnd);
 

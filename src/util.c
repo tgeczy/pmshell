@@ -1,6 +1,6 @@
 /*
  * UTIL.C
- *   Small helpers: memory, strings, paths and message boxes.
+ *   Small helpers: memory, strings, paths, windows and message boxes.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -9,6 +9,8 @@
 #include "pmshell.h"
 #include "util.h"
 #include "sysint.h"
+
+#include <tlhelp32.h>
 
 #define STR_BUFFERS     4
 #define STR_BUFFER_CCH  1536
@@ -111,6 +113,32 @@ const WCHAR *Path_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT 
 
     PathUnquoteSpacesW(pszProgram);
     return pszArgs;
+}
+
+void Window_GetProgram(HWND hwnd, WCHAR *pszOut, UINT cchOut)
+{
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    DWORD idProcess = 0;
+    PROCESSENTRY32W pe;
+    BOOL fMore;
+
+    pszOut[0] = L'\0';
+    if (hSnapshot == INVALID_HANDLE_VALUE)
+        return;
+
+    GetWindowThreadProcessId(hwnd, &idProcess);
+    pe.dwSize = sizeof(pe);
+
+    for (fMore = Process32FirstW(hSnapshot, &pe); fMore; fMore = Process32NextW(hSnapshot, &pe))
+    {
+        if (pe.th32ProcessID == idProcess)
+        {
+            Str_Copy(pszOut, cchOut, pe.szExeFile);
+            break;
+        }
+    }
+
+    CloseHandle(hSnapshot);
 }
 
 int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags)

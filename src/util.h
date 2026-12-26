@@ -1,6 +1,6 @@
 /*
  * UTIL.H
- *   Small helpers: memory, strings, paths and message boxes.
+ *   Small helpers: memory, strings, paths, windows and message boxes.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -39,6 +39,9 @@ BOOL   Path_IsValidName(WCHAR *pszName);
  * quotes around it.
  */
 const WCHAR *Path_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram);
+
+/* The file name of the program a window belongs to, without its folder; "" if it is gone. */
+void   Window_GetProgram(HWND hwnd, WCHAR *pszOut, UINT cchOut);
 
 /*
  * A message box with the program's title. The string resource may hold

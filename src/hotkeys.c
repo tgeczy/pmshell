@@ -29,10 +29,16 @@ static const struct {
 
 void HotKeys_Take(BOOL fTake)
 {
+    BOOL fHasSwitcher = g_sysint.HasSwitcher();
     UINT i;
 
     for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
+    {
+        if (fTake && c_aKeys[i].vkKey == VK_TAB && fHasSwitcher)
+            continue;
+
         g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake);
+    }
 }
 
 void HotKeys_On(int idHotKey)
