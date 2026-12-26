@@ -217,6 +217,23 @@ static void StandInShowAbout(HWND hwndOwner)
     g_outside.cAboutBoxes++;
 }
 
+static BOOL StandInIsShell(void)
+{
+    return g_outside.fIsShell;
+}
+
+static BOOL StandInCanLeaveWindows(int nHow)
+{
+    return !(g_outside.fNoSleep && (nHow == EXITWIN_SLEEP || nHow == EXITWIN_HIBERNATE));
+}
+
+static BOOL StandInLeaveWindows(int nHow)
+{
+    g_outside.cExits++;
+    g_outside.nExit = nHow;
+    return !g_outside.fExitFails;
+}
+
 /* ---- Dialogs ---- */
 
 static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
@@ -560,6 +577,9 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInShowProperties,
         StandInShowRunDialog,
         StandInShowAbout,
+        StandInIsShell,
+        StandInCanLeaveWindows,
+        StandInLeaveWindows,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

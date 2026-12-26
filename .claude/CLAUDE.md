@@ -1,0 +1,67 @@
+# PMShell
+
+A Program Manager for today's Windows that works with a screen reader. Plain
+C against the Windows API, one program file, no dependencies.
+
+Read these instead of guessing; they are kept current:
+
+- `README.md`: what it does, every key, the table of source files, what is not done yet.
+- `tests/README.md`: how the tests work and how to add one.
+- The comment at the top of each header in `src`: what that module is for.
+
+## Build and test
+
+Microsoft's compiler, from a Developer Command Prompt (or after `vcvars64.bat`):
+
+    build.cmd
+    build.cmd test
+
+GCC (w64devkit, 64-bit or 32-bit, with its `bin` folder on the PATH):
+
+    make
+    make test
+
+`make OUT=build/gcc` keeps the GCC output apart from Microsoft's. Warnings are
+errors in both builds, so a change is done when both compile and pass.
+
+## Rules of the code
+
+- **No C runtime.** PMShell is linked without it. Use the Windows API and
+  `util.c`; `nocrt.c` holds only what the compiler itself asks for. The tests
+  may use the runtime.
+- **Nothing newer than Windows XP** in the API calls.
+- **Each file does one thing.** Shared code goes in a module of its own, not in
+  a second copy.
+- **Words the user sees** go in `src/lang/en-US.rc`, not in the C files.
+- **Reaching outside the program** (message boxes, launching, file operations,
+  system dialogs) goes through the `g_sysint` table in `src/sysint.c`, so the
+  tests can stand in for it.
+- **Every message** goes through `App_ProcessMessage`, in the program and in
+  the tests alike.
+- **Settings** go in `pmshell.ini`, never in the registry.
+- **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
+  runtime, and its code is changed as little as possible. What we add goes in files
+  of ours, like `wfa11y.c`.
+- **Nothing that ends the session is ever run from a test or a probe**: sign out,
+  shut down, restart, sleep. A hidden desktop does not hold it back.
+
+## Accessibility comes first
+
+- The keyboard always rests on something that has a name, and a list always has
+  an item selected. The helpers are in `src/a11y.c`.
+- No dead keys: a key that does nothing sounds like a broken program.
+- A fault found by ear or by hand gets a test that fails first, then the fix.
+- The tests check names and focus, not speech. A change to what is announced
+  still needs a listen with a real screen reader; say so if that was not done.
+
+## When something changes
+
+- A new or changed key: update the key tables in `README.md` as well.
+- A new source file: add it to the table in `README.md`. Both builds pick up
+  `src/*.c` and `tests/*.c` by themselves.
+- No code is taken from Windows NT's Program Manager or from bhuebschen's; see
+  "Where it comes from" in `README.md`. Keep the Vortesys copyright lines.
+
+## Notes
+
+<!-- Decisions and surprises that the code does not explain. -->

@@ -180,6 +180,12 @@ typedef struct OUTSIDE {
     int   cRunDialogs;
     int   cAboutBoxes;
 
+    BOOL  fIsShell;                 /* PMShell stands in for Explorer */
+    int   cExits;                   /* times Windows would have been left */
+    int   nExit;                    /* the last way: EXITWIN_* */
+    BOOL  fExitFails;               /* the next one is refused */
+    BOOL  fNoSleep;                 /* a computer that can neither sleep nor hibernate */
+
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
 } OUTSIDE;
 

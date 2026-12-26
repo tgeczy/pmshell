@@ -1,8 +1,8 @@
 @echo off
-rem Builds PMShell with Microsoft's compiler. Run it from a Developer
-rem Command Prompt, or after vcvars64.bat.
+rem Builds PMShell and its File Manager with Microsoft's compiler. Run it
+rem from a Developer Command Prompt, or after vcvars64.bat.
 rem
-rem   build.cmd                 builds build\pmshell.exe
+rem   build.cmd                 builds build\pmshell.exe and build\winfile.exe
 rem   build.cmd FOLDER          builds into another folder
 rem   build.cmd test            builds the tests and runs them
 rem   build.cmd test FOLDER     lets the tests work in a folder of your choosing
@@ -16,7 +16,7 @@ setlocal
 set ROOT=%~dp0
 set SRC=%ROOT%src
 set OUT=%ROOT%build
-set LIBS=kernel32.lib user32.lib gdi32.lib shell32.lib shlwapi.lib comctl32.lib comdlg32.lib ole32.lib oleacc.lib uuid.lib
+set LIBS=kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib comctl32.lib comdlg32.lib ole32.lib oleacc.lib uuid.lib
 
 if /i "%~1"=="test" goto tests
 if not "%~1"=="" set OUT=%~f1
@@ -35,6 +35,9 @@ if errorlevel 1 goto failed
 
 popd
 echo Built %OUT%\pmshell.exe
+
+call :winfile
+if errorlevel 1 goto stopped
 exit /b 0
 
 :tests
@@ -56,11 +59,54 @@ cl /nologo /W4 /WX /O1 /MP /utf-8 /DUNICODE /D_UNICODE /I "%SRC%" /Fepmshell_tes
     /link /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /MANIFEST:NO %LIBS% oleaut32.lib
 if errorlevel 1 goto failed
 
+rem File Manager's tests start the real program, so it is built first.
+cl /nologo /W4 /WX /O1 /utf-8 /DUNICODE /D_UNICODE /Fewinfile_tests.exe ^
+    "%ROOT%winfile\tests\test_winfile.c" ^
+    /link /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /MANIFEST:NO user32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib
+if errorlevel 1 goto failed
+
 popd
+call :winfile
+if errorlevel 1 goto stopped
+
 "%OUT%\tests\pmshell_tests.exe" --work "%WORK%"
-exit /b %errorlevel%
+if errorlevel 1 exit /b 1
+"%OUT%\tests\winfile_tests.exe" --exe "%OUT%\winfile.exe" --work "%WORK%"
+if errorlevel 1 exit /b 1
+exit /b 0
+
+:winfile
+rem File Manager is Microsoft's own, with the C runtime linked in. Its code
+rem is taken as it is, warnings and all; ours, wfa11y.c, is not.
+set WF=%ROOT%winfile\src
+set WFDEF=/DUNICODE /D_UNICODE /DLFN /DFASTMOVE /DUSELASTDOT /DMEMDOUBLE /DSTRSAFE_NO_DEPRECATE /DWINVER=0x0601 /D_WIN32_WINNT=0x0601
+set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib
+set WF_SRC=
+for %%f in ("%WF%\*.c" "%WF%\*.cpp") do if /i not "%%~nxf"=="wfa11y.c" call set WF_SRC=%%WF_SRC%% "%%f"
+
+if not exist "%OUT%\winfile" mkdir "%OUT%\winfile"
+pushd "%OUT%\winfile"
+
+rc /nologo /i "%WF%" /fo res.res "%WF%\res.rc"
+if errorlevel 1 goto winfilefailed
+
+cl /nologo /c /W4 /WX /O1 /MT %WFDEF% "%WF%\wfa11y.c"
+if errorlevel 1 goto winfilefailed
+
+cl /nologo /w /O1 /MT /MP /EHsc %WFDEF% /Fe..\winfile.exe %WF_SRC% wfa11y.obj res.res ^
+    /link /SUBSYSTEM:WINDOWS /INCREMENTAL:NO /OPT:REF /OPT:ICF /MANIFEST:NO %WFLIBS%
+if errorlevel 1 goto winfilefailed
+
+popd
+echo Built %OUT%\winfile.exe
+exit /b 0
+
+:winfilefailed
+popd
+exit /b 1
 
 :failed
 popd
+:stopped
 echo The build failed.
 exit /b 1

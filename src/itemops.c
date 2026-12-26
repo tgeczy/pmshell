@@ -85,6 +85,18 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator)
         Launch(hwndOwner, sel.pi->pszPath, fAsAdministrator);
 }
 
+void Items_OpenFileManager(HWND hwndOwner)
+{
+    WCHAR szPath[MAX_PATH];
+
+    if (GetModuleFileNameW(NULL, szPath, ARRAYSIZE(szPath)) == 0)
+        return;
+
+    PathRemoveFileSpecW(szPath);
+    Path_Join(szPath, ARRAYSIZE(szPath), szPath, L"winfile.exe");
+    Launch(hwndOwner, szPath, FALSE);
+}
+
 /* ---- Move, copy, delete, properties ---- */
 
 void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)

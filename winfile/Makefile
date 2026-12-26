@@ -1,0 +1,69 @@
+# Builds File Manager with GCC for Windows (MinGW-w64, for example
+# w64devkit). "make" and "make test" in the folder above run this too.
+#
+# Unlike PMShell itself, File Manager is linked with the C runtime and
+# has one C++ file; it came that way. Both are linked in, so that it is
+# still one file with nothing to install beside it.
+
+CC      = gcc
+CXX     = g++
+WINDRES = windres
+
+SRC = src
+OUT = ../build
+OBJ = $(OUT)/winfile
+EXE = $(OUT)/winfile.exe
+
+SOURCES = $(wildcard $(SRC)/*.c)
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/wfgoto.o $(OBJ)/res.o
+HEADERS = $(wildcard $(SRC)/*.h)
+
+DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
+          -DSTRSAFE_NO_DEPRECATE -DWINVER=0x0600 -D_WIN32_WINNT=0x0600
+
+# Microsoft's code is taken as it is, warnings and all; ours is held to
+# the same standard as the rest of PMShell.
+CFLAGS   = -Os -w $(DEFINES)
+CXXFLAGS = -Os -w $(DEFINES)
+OURS     = -Os -Wall -Wextra -Werror -Wno-unknown-pragmas -Wno-attributes $(DEFINES)
+
+LDFLAGS = -s -mwindows -static
+LIBS    = -lgdi32 -luser32 -ladvapi32 -lcomctl32 -lole32 -lshlwapi -lshell32 \
+          -loleaut32 -lversion -lsecur32 -luuid
+
+all: $(EXE)
+
+$(EXE): $(OBJECTS)
+	$(CXX) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
+
+$(OBJ)/wfa11y.o: $(SRC)/wfa11y.c $(HEADERS) | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(OBJ)/%.o: $(SRC)/%.cpp $(HEADERS) | $(OBJ)
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
+
+$(OBJ)/res.o: $(SRC)/res.rc $(wildcard $(SRC)/lang/*) $(HEADERS) | $(OBJ)
+	$(WINDRES) -DNOWINRES -I $(SRC) -o $@ $<
+
+$(OBJ):
+	mkdir -p $(OBJ)
+
+# The tests start the real File Manager on a desktop nobody sees. They
+# write only in a folder of their own inside TEST_WORK.
+TEST_WORK = $(OUT)
+TEST_EXE  = $(OUT)/winfile_tests.exe
+
+test: $(TEST_EXE) $(EXE)
+	$(TEST_EXE) --exe $(EXE) --work $(TEST_WORK)
+
+$(TEST_EXE): tests/test_winfile.c $(SRC)/res.h | $(OBJ)
+	$(CC) -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -mconsole -o $@ $< \
+		-lshell32 -lshlwapi -lole32 -loleaut32 -loleacc -luuid
+
+clean:
+	rm -rf $(OBJ) $(EXE) $(TEST_EXE)
+
+.PHONY: all test clean

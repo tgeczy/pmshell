@@ -30,6 +30,8 @@
 #define IDM_FILE_RUN            120
 #define IDM_FILE_REFRESH        121
 #define IDM_FILE_EXIT           122
+#define IDM_FILE_FILEMANAGER    124
+#define IDM_FILE_EXITWINDOWS    125
 #define IDM_FILE_FINDCLOSE      123     /* no menu entry: leaves the search results */
 
 /* Options menu */
@@ -56,6 +58,7 @@
 #define DLG_NEWGROUP            200
 #define DLG_NEWITEM             201
 #define DLG_PICKGROUP           202
+#define DLG_EXITWIN             203
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -65,6 +68,7 @@
 #define IDC_GROUPS              1004
 #define IDC_GROUPSLABEL         1006
 #define IDC_FINDTEXT            1005
+#define IDC_EXITCHOICES         1007
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -101,4 +105,12 @@
 #define IDS_CONFIRMDELETE       28
 #define IDS_FINDEMPTY           29
 #define IDS_FINDNONE            30
+#define IDS_EXITFAIL            32
 #define IDS_KEYS                40
+#define IDS_EXITWINDOWS         49
+#define IDS_EXIT_SHUTDOWN       50
+#define IDS_EXIT_RESTART        51
+#define IDS_EXIT_SIGNOUT        52
+#define IDS_EXIT_LOCK           53
+#define IDS_EXIT_SLEEP          54
+#define IDS_EXIT_HIBERNATE      55

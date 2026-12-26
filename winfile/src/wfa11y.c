@@ -1,0 +1,593 @@
+/********************************************************************
+
+   wfa11y.c
+
+   What a screen reader needs from File Manager: see wfa11y.h.
+
+   One object, s_Server, answers every question. The system asks it for
+   a property of a window or of one line in it, and it looks the answer
+   up in the same data the painting code uses.
+
+   Written for PMShell; not part of Microsoft's File Manager.
+
+   Copyright (c) 2026 Tamas Geczy
+   Licensed under the MIT License.
+
+********************************************************************/
+
+#define COBJMACROS
+
+#include "winfile.h"
+#include "treectl.h"
+#include "wfa11y.h"
+
+#include <initguid.h>
+#include <oleacc.h>
+
+#define NAME_CCH     (MAXPATHLEN + 256)
+#define PART_CCH     128
+
+typedef enum { DESCRIBED_NOT, DESCRIBED_TREE, DESCRIBED_FILES, DESCRIBED_DRIVES } DESCRIBED;
+
+static IAccPropServices *s_pServices;
+
+/* ---- Words ---- */
+
+static VOID
+Append(LPWSTR pszText, LPCWSTR pszMore)
+{
+   INT cch = lstrlen(pszText);
+
+   lstrcpyn(pszText + cch, pszMore, NAME_CCH - cch);
+}
+
+/* Parts are set apart by a comma: a pause, where a dash or bracket is read out. */
+static VOID
+AppendPart(LPWSTR pszText, LPCWSTR pszPart)
+{
+   if (!pszPart[0])
+      return;
+
+   if (pszText[0])
+      Append(pszText, L", ");
+
+   Append(pszText, pszPart);
+}
+
+static VOID
+AppendWord(LPWSTR pszText, UINT ids)
+{
+   WCHAR szWord[PART_CCH];
+
+   if (LoadString(hAppInstance, ids, szWord, COUNTOF(szWord)))
+      AppendPart(pszText, szWord);
+}
+
+/* ---- A line of a list of files ---- */
+
+static UINT
+KindOfFile(DWORD dwAttrs)
+{
+   if (dwAttrs & (ATTR_JUNCTION | ATTR_SYMBOLIC))
+      return (dwAttrs & ATTR_DIR) ? IDS_A11Y_FOLDERLINK : IDS_A11Y_LINK;
+
+   return (dwAttrs & ATTR_DIR) ? IDS_A11Y_FOLDER : 0;
+}
+
+/* The columns that are shown, in the order they are shown. */
+static VOID
+AppendDetails(LPWSTR pszName, LPXDTA lpxdta, DWORD dwView)
+{
+   static const struct { DWORD dwAttr; UINT ids; } aAttributes[] = {
+      { ATTR_READONLY,   IDS_A11Y_READONLY },
+      { ATTR_HIDDEN,     IDS_A11Y_HIDDEN },
+      { ATTR_SYSTEM,     IDS_A11Y_SYSTEM },
+      { ATTR_ARCHIVE,    IDS_A11Y_ARCHIVE },
+      { ATTR_COMPRESSED, IDS_A11Y_COMPRESSED },
+      { ATTR_ENCRYPTED,  IDS_A11Y_ENCRYPTED },
+   };
+   WCHAR szPart[MAXFILENAMELEN];
+   UINT i;
+
+   if (dwView & VIEW_DOSNAMES)
+      AppendPart(pszName, MemGetAlternateFileName(lpxdta));
+
+   if ((dwView & VIEW_SIZE) && !(lpxdta->dwAttrs & (ATTR_DIR | ATTR_SYMBOLIC))) {
+      WCHAR szFormat[PART_CCH];
+      WCHAR szSizeText[MAXFILENAMELEN + PART_CCH];
+
+      PutSize(&lpxdta->qFileSize, szPart);
+      if (LoadString(hAppInstance, IDS_A11Y_BYTES, szFormat, COUNTOF(szFormat))) {
+         wsprintf(szSizeText, szFormat, szPart);
+         AppendPart(pszName, szSizeText);
+      }
+   }
+
+   if (dwView & VIEW_DATE) {
+      PutDate(&lpxdta->ftLastWriteTime, szPart);
+      AppendPart(pszName, szPart);
+   }
+
+   if (dwView & VIEW_TIME) {
+      PutTime(&lpxdta->ftLastWriteTime, szPart);
+      AppendPart(pszName, szPart);
+   }
+
+   if (dwView & VIEW_FLAGS) {
+      for (i = 0; i < COUNTOF(aAttributes); i++) {
+         if (lpxdta->dwAttrs & aAttributes[i].dwAttr)
+            AppendWord(pszName, aAttributes[i].ids);
+      }
+   }
+}
+
+static BOOL
+NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName)
+{
+   HWND hwndDir = GetParent(hwndLB);
+   HWND hwndListParms = (HWND)GetWindowLongPtr(hwndDir, GWL_LISTPARMS);
+   INT iError = (INT)GetWindowLongPtr(hwndDir, GWL_IERROR);
+   LPXDTA lpxdta = NULL;
+   UINT ids;
+
+   if (SendMessage(hwndLB, LB_GETTEXT, iItem, (LPARAM)&lpxdta) == LB_ERR)
+      return FALSE;
+
+   /* One line stands for "no files" and for errors; the painting writes the message there. */
+   if (iError) {
+      WCHAR szFormat[NAME_CCH / 2];
+
+      if (!LoadString(hAppInstance, iError, szFormat, COUNTOF(szFormat)))
+         return FALSE;
+
+      wsprintf(pszName, szFormat, (WCHAR)SendMessage(hwndDir, FS_GETDRIVE, 0, 0L));
+      return TRUE;
+   }
+
+   if (!lpxdta)
+      return FALSE;
+
+   if (lpxdta->byBitmap == BM_IND_DIRUP) {
+      AppendWord(pszName, IDS_A11Y_UP);
+      return TRUE;
+   }
+
+   Append(pszName, MemGetFileName(lpxdta));
+
+   ids = KindOfFile(lpxdta->dwAttrs);
+   if (ids)
+      AppendWord(pszName, ids);
+
+   AppendDetails(pszName, lpxdta, (DWORD)GetWindowLongPtr(hwndListParms, GWL_VIEW));
+   return TRUE;
+}
+
+/* ---- A line of the tree ---- */
+
+static PDNODE
+NodeOfTreeLine(HWND hwndLB, INT iItem)
+{
+   PDNODE pNode = NULL;
+
+   if (SendMessage(hwndLB, LB_GETTEXT, iItem, (LPARAM)&pNode) == LB_ERR)
+      return NULL;
+
+   return pNode;
+}
+
+static BOOL
+NameOfTreeLine(HWND hwndLB, INT iItem, LPWSTR pszName)
+{
+   PDNODE pNode = NodeOfTreeLine(hwndLB, iItem);
+
+   if (!pNode)
+      return FALSE;
+
+   Append(pszName, pNode->szName);
+   if (pNode->dwAttribs & (ATTR_JUNCTION | ATTR_SYMBOLIC))
+      AppendWord(pszName, IDS_A11Y_LINK);
+
+   return TRUE;
+}
+
+/*
+ * Does this closed folder hold others? The tree itself only knows after
+ * a scan of every folder in it, which is slow and switched off. So one
+ * folder is looked into, the one the keyboard is on, when it is asked
+ * about. Never for long, and not on a drive that may be slow to wake.
+ */
+#define LOOK_MS       30
+#define REMEMBER_MS   1000
+
+static BOOL
+HoldsFolders(HWND hwndLB, PDNODE pNode)
+{
+   static PDNODE s_pNode;
+   static DWORD s_dwAsked;
+   static BOOL s_bHolds;
+
+   DWORD dwShown = (DWORD)GetWindowLongPtr(GetParent(GetParent(hwndLB)), GWL_ATTRIBS);
+   DWORD dwStart = GetTickCount();
+   WCHAR szPath[2 * MAXPATHLEN];
+   WIN32_FIND_DATA fd;
+   HANDLE hFind;
+
+   /* The same line is asked about several times over as it is read out. */
+   if (pNode == s_pNode && dwStart - s_dwAsked < REMEMBER_MS)
+      return s_bHolds;
+
+   s_pNode = pNode;
+   s_dwAsked = dwStart;
+   s_bHolds = FALSE;
+
+   GetTreePath(pNode, szPath);
+   if (szPath[1] != CHAR_COLON ||
+      aDriveInfo[DRIVEID(szPath)].uType != DRIVE_FIXED)
+      return FALSE;
+
+   AddBackslash(szPath);
+   lstrcat(szPath, L"*");
+   hFind = FindFirstFile(szPath, &fd);
+   if (hFind == INVALID_HANDLE_VALUE)
+      return FALSE;
+
+   do {
+      if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || ISDOTDIR(fd.cFileName))
+         continue;
+
+      /* Only what the tree would show counts. */
+      if (fd.dwFileAttributes & ATTR_HS & ~dwShown)
+         continue;
+      if ((fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+         fd.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT && !(dwShown & ATTR_JUNCTION))
+         continue;
+
+      s_bHolds = TRUE;
+   } while (!s_bHolds && GetTickCount() - dwStart < LOOK_MS && FindNextFile(hFind, &fd));
+
+   FindClose(hFind);
+   return s_bHolds;
+}
+
+/*
+ * The state of a line of the tree is given whole: what the list box
+ * would say, and whether the folder is open.
+ */
+static DWORD
+StateOfTreeLine(HWND hwndLB, INT iItem)
+{
+   DWORD dwState = STATE_SYSTEM_SELECTABLE | STATE_SYSTEM_FOCUSABLE;
+   PDNODE pNode = NodeOfTreeLine(hwndLB, iItem);
+   RECT rcItem, rcList, rcShown;
+
+   if (SendMessage(hwndLB, LB_GETCURSEL, 0, 0L) == iItem) {
+      dwState |= STATE_SYSTEM_SELECTED;
+      if (GetFocus() == hwndLB)
+         dwState |= STATE_SYSTEM_FOCUSED;
+   }
+
+   GetClientRect(hwndLB, &rcList);
+   if (SendMessage(hwndLB, LB_GETITEMRECT, iItem, (LPARAM)&rcItem) == LB_ERR ||
+      !IntersectRect(&rcShown, &rcItem, &rcList))
+      dwState |= STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_INVISIBLE;
+
+   if (pNode) {
+      if (pNode->wFlags & TF_EXPANDED)
+         dwState |= STATE_SYSTEM_EXPANDED;
+      else if ((pNode->wFlags & TF_HASCHILDREN) ||
+         ((dwState & STATE_SYSTEM_SELECTED) && HoldsFolders(hwndLB, pNode)))
+         dwState |= STATE_SYSTEM_COLLAPSED;
+   }
+
+   return dwState;
+}
+
+/* ---- The drive bar ---- */
+
+static UINT
+KindOfDrive(DRIVE drive)
+{
+   switch (aDriveInfo[drive].uType) {
+   case DRIVE_REMOVABLE:
+      return IDS_A11Y_REMOVABLE;
+   case DRIVE_REMOTE:
+      return IDS_A11Y_NETWORK;
+   case DRIVE_CDROM:
+      return IDS_A11Y_CDROM;
+   case DRIVE_RAMDISK:
+      return IDS_A11Y_RAMDISK;
+   }
+
+   return 0;
+}
+
+/* The window is one control to the system, so it bears the name of the drive the keyboard is on. */
+static BOOL
+NameOfDriveBar(HWND hwndDrives, LPWSTR pszName)
+{
+   INT iFocus = (INT)GetWindowLongPtr(hwndDrives, GWL_CURDRIVEFOCUS);
+   DRIVE drive;
+   UINT ids;
+
+   if (iFocus < 0 || iFocus >= cDrives)
+      return FALSE;
+
+   drive = rgiDrive[iFocus];
+
+   if (drive >= OFFSET_UNC) {
+      Append(pszName, aDriveInfo[drive].szRoot);
+   } else {
+      WCHAR szFormat[PART_CCH];
+
+      if (!LoadString(hAppInstance, IDS_A11Y_DRIVE, szFormat, COUNTOF(szFormat)))
+         return FALSE;
+      wsprintf(pszName, szFormat, (WCHAR)DRIVESET_UC(drive));
+   }
+
+   ids = KindOfDrive(drive);
+   if (ids)
+      AppendWord(pszName, ids);
+
+   if (iFocus == (INT)GetWindowLongPtr(hwndDrives, GWL_CURDRIVEIND))
+      AppendWord(pszName, IDS_A11Y_CURRENT);
+
+   return TRUE;
+}
+
+/* ---- The one who answers ---- */
+
+static DESCRIBED
+WhatIs(HWND hwnd)
+{
+   if (hwnd == hwndDriveBar)
+      return DESCRIBED_DRIVES;
+
+   switch (GetDlgCtrlID(hwnd)) {
+   case IDCW_TREELISTBOX:
+      return DESCRIBED_TREE;
+   case IDCW_LISTBOX:
+      return DESCRIBED_FILES;
+   }
+
+   return DESCRIBED_NOT;
+}
+
+static BOOL
+NameOf(HWND hwnd, DWORD idChild, LPWSTR pszName)
+{
+   pszName[0] = CHAR_NULL;
+
+   switch (WhatIs(hwnd)) {
+   case DESCRIBED_TREE:
+      if (idChild != CHILDID_SELF)
+         return NameOfTreeLine(hwnd, (INT)idChild - 1, pszName);
+      AppendWord(pszName, IDS_A11Y_TREE);
+      return TRUE;
+
+   case DESCRIBED_FILES:
+      if (idChild != CHILDID_SELF)
+         return NameOfFileLine(hwnd, (INT)idChild - 1, pszName);
+      AppendWord(pszName, GetParent(hwnd) == hwndSearch ? IDS_A11Y_RESULTS : IDS_A11Y_FILES);
+      return TRUE;
+
+   case DESCRIBED_DRIVES:
+      return idChild == CHILDID_SELF && NameOfDriveBar(hwnd, pszName);
+
+   default:
+      return FALSE;
+   }
+}
+
+static BOOL
+RoleOf(HWND hwnd, DWORD idChild, LONG *plRole)
+{
+   switch (WhatIs(hwnd)) {
+   case DESCRIBED_TREE:
+      *plRole = (idChild == CHILDID_SELF) ? ROLE_SYSTEM_OUTLINE : ROLE_SYSTEM_OUTLINEITEM;
+      return TRUE;
+
+   case DESCRIBED_DRIVES:
+      *plRole = ROLE_SYSTEM_PUSHBUTTON;
+      return idChild == CHILDID_SELF;
+
+   default:
+      return FALSE;
+   }
+}
+
+/* The value of a line in a tree is how deep it lies, the root being 0. */
+static BOOL
+LevelOf(HWND hwnd, DWORD idChild, LPWSTR pszLevel)
+{
+   PDNODE pNode;
+
+   if (idChild == CHILDID_SELF || WhatIs(hwnd) != DESCRIBED_TREE)
+      return FALSE;
+
+   pNode = NodeOfTreeLine(hwnd, (INT)idChild - 1);
+   if (!pNode)
+      return FALSE;
+
+   wsprintf(pszLevel, L"%d", pNode->nLevels);
+   return TRUE;
+}
+
+static BOOL
+SetString(VARIANT *pvarValue, LPCWSTR pszText)
+{
+   pvarValue->bstrVal = SysAllocString(pszText);
+   if (!pvarValue->bstrVal)
+      return FALSE;
+
+   pvarValue->vt = VT_BSTR;
+   return TRUE;
+}
+
+static HRESULT STDMETHODCALLTYPE
+Server_GetPropValue(IAccPropServer *pThis, const BYTE *pIDString, DWORD dwIDStringLen,
+   MSAAPROPID idProp, VARIANT *pvarValue, BOOL *pfHasProp)
+{
+   WCHAR szText[NAME_CCH];
+   HWND hwnd;
+   DWORD idObject, idChild;
+   LONG lRole;
+
+   (void)pThis;
+   pvarValue->vt = VT_EMPTY;
+   *pfHasProp = FALSE;
+
+   if (FAILED(IAccPropServices_DecomposeHwndIdentityString(s_pServices,
+      pIDString, dwIDStringLen, &hwnd, &idObject, &idChild)) || idObject != (DWORD)OBJID_CLIENT)
+      return S_OK;
+
+   if (IsEqualGUID(&idProp, &PROPID_ACC_NAME)) {
+
+      *pfHasProp = NameOf(hwnd, idChild, szText) && SetString(pvarValue, szText);
+
+   } else if (IsEqualGUID(&idProp, &PROPID_ACC_VALUE)) {
+
+      *pfHasProp = LevelOf(hwnd, idChild, szText) && SetString(pvarValue, szText);
+
+   } else if (IsEqualGUID(&idProp, &PROPID_ACC_ROLE)) {
+
+      if (RoleOf(hwnd, idChild, &lRole)) {
+         pvarValue->vt = VT_I4;
+         pvarValue->lVal = lRole;
+         *pfHasProp = TRUE;
+      }
+
+   } else if (IsEqualGUID(&idProp, &PROPID_ACC_STATE)) {
+
+      if (idChild != CHILDID_SELF && WhatIs(hwnd) == DESCRIBED_TREE) {
+         pvarValue->vt = VT_I4;
+         pvarValue->lVal = (LONG)StateOfTreeLine(hwnd, (INT)idChild - 1);
+         *pfHasProp = TRUE;
+      }
+   }
+
+   return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE
+Server_QueryInterface(IAccPropServer *pThis, REFIID riid, void **ppv)
+{
+   if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IAccPropServer)) {
+      *ppv = pThis;
+      return S_OK;
+   }
+
+   *ppv = NULL;
+   return E_NOINTERFACE;
+}
+
+/* There is one, and it lives as long as the program. */
+static ULONG STDMETHODCALLTYPE
+Server_AddRef(IAccPropServer *pThis)
+{
+   (void)pThis;
+   return 2;
+}
+
+static ULONG STDMETHODCALLTYPE
+Server_Release(IAccPropServer *pThis)
+{
+   (void)pThis;
+   return 1;
+}
+
+static IAccPropServerVtbl s_ServerVtbl = {
+   Server_QueryInterface,
+   Server_AddRef,
+   Server_Release,
+   Server_GetPropValue
+};
+
+static IAccPropServer s_Server = { &s_ServerVtbl };
+
+/* ---- For the rest of File Manager ---- */
+
+/* What is asked of each kind of window; the name comes first. */
+static const MSAAPROPID *
+PropertiesOf(DESCRIBED what, INT *pcProps)
+{
+   static MSAAPROPID s_aidProps[4];
+
+   s_aidProps[0] = PROPID_ACC_NAME;
+   s_aidProps[1] = PROPID_ACC_ROLE;
+   s_aidProps[2] = PROPID_ACC_STATE;
+   s_aidProps[3] = PROPID_ACC_VALUE;
+
+   *pcProps = (what == DESCRIBED_TREE) ? 4 : (what == DESCRIBED_DRIVES) ? 2 : 1;
+   return s_aidProps;
+}
+
+static VOID
+Describe(HWND hwnd, DESCRIBED what, AnnoScope scope)
+{
+   const MSAAPROPID *paidProps;
+   INT cProps;
+
+   if (!s_pServices &&
+      FAILED(CoCreateInstance(&CLSID_AccPropServices, NULL, CLSCTX_INPROC_SERVER,
+         &IID_IAccPropServices, (void **)&s_pServices))) {
+      s_pServices = NULL;
+      return;
+   }
+
+   paidProps = PropertiesOf(what, &cProps);
+   IAccPropServices_SetHwndPropServer(s_pServices, hwnd, (DWORD)OBJID_CLIENT, CHILDID_SELF,
+      paidProps, cProps, &s_Server, scope);
+}
+
+BOOL
+A11yRegisterListClass(HINSTANCE hInstance, LPCWSTR pszClass)
+{
+   WNDCLASSEX wc;
+
+   wc.cbSize = sizeof(wc);
+   if (!GetClassInfoEx(NULL, WC_LISTBOX, &wc))
+      return FALSE;
+
+   wc.style &= ~CS_GLOBALCLASS;
+   wc.hInstance = hInstance;
+   wc.lpszClassName = pszClass;
+   return RegisterClassEx(&wc) != 0;
+}
+
+VOID
+A11yDescribeList(HWND hwndLB)
+{
+   Describe(hwndLB, WhatIs(hwndLB), ANNO_CONTAINER);
+}
+
+VOID
+A11yDescribeDriveBar(HWND hwndDrives)
+{
+   Describe(hwndDrives, DESCRIBED_DRIVES, ANNO_THIS);
+}
+
+VOID
+A11yForget(HWND hwnd)
+{
+   const MSAAPROPID *paidProps;
+   INT cProps;
+
+   if (!s_pServices)
+      return;
+
+   paidProps = PropertiesOf(WhatIs(hwnd), &cProps);
+   IAccPropServices_ClearHwndProps(s_pServices, hwnd, (DWORD)OBJID_CLIENT, CHILDID_SELF,
+      paidProps, cProps);
+}
+
+VOID
+A11yTreeItemChanged(HWND hwndLB, INT iItem)
+{
+   NotifyWinEvent(EVENT_OBJECT_STATECHANGE, hwndLB, OBJID_CLIENT, iItem + 1);
+}
+
+VOID
+A11yDriveChanged(HWND hwndDrives)
+{
+   NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwndDrives, OBJID_CLIENT, CHILDID_SELF);
+}

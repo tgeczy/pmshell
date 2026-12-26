@@ -34,6 +34,7 @@ IDM_MAIN MENU
         MENUITEM SEPARATOR
         MENUITEM "&Find\tCtrl+F",                           IDM_FILE_FIND
         MENUITEM "&Run...\tCtrl+R",                         IDM_FILE_RUN
+        MENUITEM "File Mana&ger\tCtrl+E",                   IDM_FILE_FILEMANAGER
         MENUITEM "R&efresh\tF5",                            IDM_FILE_REFRESH
         MENUITEM SEPARATOR
         MENUITEM "E&xit\tAlt+F4",                           IDM_FILE_EXIT
@@ -115,6 +116,17 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 149, 50, 14
 }
 
+DLG_EXITWIN DIALOGEX 0, 0, 200, 110
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Exit Windows"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&What do you want the computer to do?", -1, 7, 7, 186, 8
+    LISTBOX         IDC_EXITCHOICES, 7, 18, 186, 64, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    DEFPUSHBUTTON   "OK", IDOK, 89, 89, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
+}
+
 /* ---- Messages ---- */
 
 STRINGTABLE
@@ -152,5 +164,14 @@ STRINGTABLE
     IDS_FINDEMPTY       "Type part of a program's name first."
     IDS_FINDNONE        "No program has ""%s"" in its name."
 
-    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nF5: read the Start Menu again\nF1: this list\nAlt+F4: exit"
+    IDS_EXITWINDOWS     "Exit &Windows..."
+    IDS_EXIT_SHUTDOWN   "Shut down"
+    IDS_EXIT_RESTART    "Restart"
+    IDS_EXIT_SIGNOUT    "Sign out"
+    IDS_EXIT_LOCK       "Lock"
+    IDS_EXIT_SLEEP      "Sleep"
+    IDS_EXIT_HIBERNATE  "Hibernate"
+    IDS_EXITFAIL        "Windows would not do that. Your account may not have the right to, or a program may have stopped it."
+
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF5: read the Start Menu again\nF1: this list\nAlt+F4: exit"
 }

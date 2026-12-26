@@ -111,16 +111,19 @@ every other group minimized.
 | `test_groups.c` | Between groups: minimized groups, the list of groups, new groups, F5 |
 | `test_search.c` | The search box and its results |
 | `test_toolbar.c` | The bar, the Tab key, and commands of the menu |
+| `test_exitwin.c` | Exit Windows, and the way to File Manager |
 
 ## The stand-ins
 
-PMShell reaches outside itself in six places: a message box, starting a
+PMShell reaches outside itself in a few places: a message box, starting a
 program, a file operation done by the shell, a property sheet, the Run
-dialog, the About box. All six go through one table, `g_sysint` in
+dialog, the About box, leaving Windows. All go through one table, `g_sysint` in
 `src/sysint.c`. The tests put their own functions in that table. Those note
 what was asked, in `g_outside`, and do the harmless part: a delete really
 deletes the file, but in the test Start Menu and without the Recycle Bin;
-starting a program only notes its path.
+starting a program only notes its path; leaving Windows only notes the way. The
+real one ends the session at once, even from a hidden desktop, so nothing in the
+tests may call it.
 
 PMShell's own dialogs are the real ones. A dialog stops the program until
 it is closed, so a test says beforehand what to do in the next one:

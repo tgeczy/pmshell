@@ -1,0 +1,642 @@
+/*
+ * TEST_WINFILE.C
+ *   Does File Manager have something to say to a screen reader?
+ *
+ *   The real winfile.exe is started on a desktop nobody sees. The tests
+ *   press its keys by posting messages, and ask it for names from
+ *   outside, through Active Accessibility, the way a screen reader does.
+ *
+ *   It is given a folder of its own to show and to keep its settings in,
+ *   inside the folder named on the command line. The user's own files
+ *   and settings are never touched.
+ *
+ *       winfile_tests.exe --exe winfile.exe --work FOLDER [--show]
+ *
+ *   --show prints what is said on the way.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#define COBJMACROS
+
+#include <windows.h>
+#include <objbase.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+#include <oleacc.h>
+#include <stdio.h>
+
+#include "../src/res.h"
+
+#define IDC_TREELIST    3           /* IDCW_TREELISTBOX in winfile.h */
+#define IDC_FILELIST    6           /* IDCW_LISTBOX in winfile.h */
+#define WAIT_MS         10000
+#define TEXT_CCH        1024
+#define TEXT_BUFFERS    8
+
+static WCHAR s_szRoot[MAX_PATH];
+static WCHAR s_szExe[MAX_PATH];
+static PROCESS_INFORMATION s_pi;
+static HWND  s_hwndFrame;
+static BOOL  s_fShow;
+static int   s_cChecks, s_cFailed;
+
+/* ---- Checking ---- */
+
+static void Check(BOOL fHolds, const char *pszWhat, int nLine)
+{
+    s_cChecks++;
+    if (fHolds)
+        return;
+
+    s_cFailed++;
+    printf("  FAIL line %d: %s\n", nLine, pszWhat);
+}
+
+static void CheckStr(const WCHAR *pszActual, const WCHAR *pszExpected, const char *pszWhat, int nLine)
+{
+    s_cChecks++;
+    if (lstrcmpW(pszActual, pszExpected) == 0)
+        return;
+
+    s_cFailed++;
+    printf("  FAIL line %d: %s is \"%ls\", not \"%ls\"\n", nLine, pszWhat, pszActual, pszExpected);
+}
+
+#define CHECK(f)            Check((f) != 0, #f, __LINE__)
+#define CHECK_STR(a, b)     CheckStr((a), (b), #a, __LINE__)
+
+/* ---- Helpers ---- */
+
+static WCHAR *NextBuffer(void)
+{
+    static WCHAR s_szBuffers[TEXT_BUFFERS][TEXT_CCH];
+    static UINT s_iNext;
+    WCHAR *psz = s_szBuffers[s_iNext++ % TEXT_BUFFERS];
+
+    psz[0] = L'\0';
+    return psz;
+}
+
+static const WCHAR *InRoot(const WCHAR *pszRelative)
+{
+    WCHAR *psz = NextBuffer();
+
+    wnsprintfW(psz, MAX_PATH, L"%s\\%s", s_szRoot, pszRelative);
+    return psz;
+}
+
+static void MakeFile(const WCHAR *pszRelative, const char *pszText)
+{
+    DWORD cb;
+    HANDLE hFile = CreateFileW(InRoot(pszRelative), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+
+    if (hFile != INVALID_HANDLE_VALUE)
+    {
+        WriteFile(hFile, pszText, (DWORD)lstrlenA(pszText), &cb, NULL);
+        CloseHandle(hFile);
+    }
+}
+
+static void RemoveTree(const WCHAR *pszDir)
+{
+    WCHAR szPath[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE hFind;
+
+    wnsprintfW(szPath, MAX_PATH, L"%s\\*", pszDir);
+    hFind = FindFirstFileW(szPath, &fd);
+    if (hFind != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            if (lstrcmpW(fd.cFileName, L".") == 0 || lstrcmpW(fd.cFileName, L"..") == 0)
+                continue;
+            wnsprintfW(szPath, MAX_PATH, L"%s\\%s", pszDir, fd.cFileName);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                RemoveTree(szPath);
+            else
+                DeleteFileW(szPath);
+        } while (FindNextFileW(hFind, &fd));
+        FindClose(hFind);
+    }
+    RemoveDirectoryW(pszDir);
+}
+
+/* ---- Finding our way about ---- */
+
+/* Lets File Manager finish what it was sent; it answers a sent message only then. */
+static void Settle(void)
+{
+    DWORD_PTR dwResult;
+    int i;
+
+    for (i = 0; i < 3; i++)
+    {
+        SendMessageTimeoutW(s_hwndFrame, WM_NULL, 0, 0, SMTO_NORMAL, WAIT_MS, &dwResult);
+        WaitForInputIdle(s_pi.hProcess, 1000);
+        Sleep(60);
+    }
+}
+
+static HWND FocusWindow(void)
+{
+    GUITHREADINFO gti;
+
+    gti.cbSize = sizeof(gti);
+    return GetGUIThreadInfo(s_pi.dwThreadId, &gti) ? gti.hwndFocus : NULL;
+}
+
+typedef struct FINDCHILD { int id; HWND hwnd; } FINDCHILD;
+
+static BOOL CALLBACK FindChildProc(HWND hwnd, LPARAM lParam)
+{
+    FINDCHILD *pfc = (FINDCHILD *)lParam;
+    WCHAR szClass[64];
+
+    GetClassNameW(hwnd, szClass, 64);
+    if (GetDlgCtrlID(hwnd) == pfc->id && StrStrIW(szClass, L"ListBox") != NULL && IsWindowVisible(hwnd))
+    {
+        pfc->hwnd = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static HWND FindList(int id)
+{
+    FINDCHILD fc;
+
+    fc.id = id;
+    fc.hwnd = NULL;
+    EnumChildWindows(s_hwndFrame, FindChildProc, (LPARAM)&fc);
+    return fc.hwnd;
+}
+
+static void Key(UINT vkKey)
+{
+    HWND hwnd = FocusWindow();
+    LPARAM lParam = 1 | ((LPARAM)MapVirtualKeyW(vkKey, 0) << 16);
+
+    PostMessageW(hwnd ? hwnd : s_hwndFrame, WM_KEYDOWN, vkKey, lParam);
+    PostMessageW(hwnd ? hwnd : s_hwndFrame, WM_KEYUP, vkKey, lParam | ((LPARAM)3 << 30));
+    Settle();
+}
+
+static void Command(UINT id)
+{
+    PostMessageW(s_hwndFrame, WM_COMMAND, id, 0);
+    Settle();
+}
+
+/* ---- What a screen reader is told ---- */
+
+static IAccessible *Accessible(HWND hwnd)
+{
+    IAccessible *pacc = NULL;
+
+    if (hwnd == NULL || FAILED(AccessibleObjectFromWindow(hwnd, (DWORD)OBJID_CLIENT, &IID_IAccessible, (void **)&pacc)))
+        return NULL;
+    return pacc;
+}
+
+static const WCHAR *NameOf(HWND hwnd, int idChild)
+{
+    WCHAR *pszName = NextBuffer();
+    IAccessible *pacc = Accessible(hwnd);
+    VARIANT var;
+    BSTR bstr = NULL;
+
+    if (pacc == NULL)
+        return L"(no object)";
+
+    var.vt = VT_I4;
+    var.lVal = idChild;
+    if (SUCCEEDED(IAccessible_get_accName(pacc, var, &bstr)) && bstr != NULL)
+    {
+        lstrcpynW(pszName, bstr, TEXT_CCH);
+        SysFreeString(bstr);
+    }
+    IAccessible_Release(pacc);
+    return pszName;
+}
+
+static long RoleOf(HWND hwnd, int idChild)
+{
+    IAccessible *pacc = Accessible(hwnd);
+    VARIANT var, varRole;
+
+    if (pacc == NULL)
+        return -1;
+
+    var.vt = VT_I4;
+    var.lVal = idChild;
+    VariantInit(&varRole);
+    IAccessible_get_accRole(pacc, var, &varRole);
+    IAccessible_Release(pacc);
+    return varRole.vt == VT_I4 ? varRole.lVal : -1;
+}
+
+static long StateOf(HWND hwnd, int idChild)
+{
+    IAccessible *pacc = Accessible(hwnd);
+    VARIANT var, varState;
+
+    if (pacc == NULL)
+        return 0;
+
+    var.vt = VT_I4;
+    var.lVal = idChild;
+    VariantInit(&varState);
+    IAccessible_get_accState(pacc, var, &varState);
+    IAccessible_Release(pacc);
+    return varState.vt == VT_I4 ? varState.lVal : 0;
+}
+
+/* The line the keyboard is on, as the list box itself counts it; 1 is the first. */
+static int FocusedLine(HWND hwndLB)
+{
+    return (int)SendMessageW(hwndLB, LB_GETCARETINDEX, 0, 0) + 1;
+}
+
+static const WCHAR *FocusedName(HWND hwndLB)
+{
+    const WCHAR *pszName = NameOf(hwndLB, FocusedLine(hwndLB));
+
+    if (s_fShow)
+        printf("    \"%ls\"\n", pszName);
+    return pszName;
+}
+
+/* The number of the line with this name, or 0. */
+static int LineNamed(HWND hwndLB, const WCHAR *pszName)
+{
+    int cLines = (int)SendMessageW(hwndLB, LB_GETCOUNT, 0, 0);
+    int i;
+
+    for (i = 1; i <= cLines; i++)
+    {
+        if (lstrcmpW(NameOf(hwndLB, i), pszName) == 0)
+            return i;
+    }
+    return 0;
+}
+
+static void ShowAll(const char *pszWhat, HWND hwnd)
+{
+    int cLines = (int)SendMessageW(hwnd, LB_GETCOUNT, 0, 0);
+    int i;
+
+    if (!s_fShow)
+        return;
+
+    printf("  %s: \"%ls\" role %ld, %d lines\n", pszWhat, NameOf(hwnd, 0), RoleOf(hwnd, 0), cLines);
+    for (i = 1; i <= cLines && i <= 40; i++)
+        printf("    %d \"%ls\" role %ld state 0x%lX\n", i, NameOf(hwnd, i), RoleOf(hwnd, i), StateOf(hwnd, i));
+}
+
+/* ---- The tests ---- */
+
+static void every_line_of_the_file_list_has_a_name(void)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    int cLines, i;
+
+    CHECK(hwndFiles != NULL);
+    ShowAll("files", hwndFiles);
+    CHECK_STR(NameOf(hwndFiles, 0), L"Files");
+
+    cLines = (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0);
+    CHECK(cLines == 5);
+    for (i = 1; i <= cLines; i++)
+        CHECK(NameOf(hwndFiles, i)[0] != L'\0');
+
+    CHECK(LineNamed(hwndFiles, L"Up one folder") > 0);
+    CHECK(LineNamed(hwndFiles, L"Alpha, folder") > 0);
+    CHECK(LineNamed(hwndFiles, L"hello.txt") > 0);
+    CHECK(RoleOf(hwndFiles, 1) == ROLE_SYSTEM_LISTITEM);
+}
+
+static void with_details_the_size_is_told(void)
+{
+    HWND hwndFiles;
+    int cLines, i, cFound = 0;
+
+    Command(IDM_VDETAILS);
+    hwndFiles = FindList(IDC_FILELIST);
+    ShowAll("files with details", hwndFiles);
+
+    cLines = (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0);
+    for (i = 1; i <= cLines; i++)
+    {
+        if (StrCmpNW(NameOf(hwndFiles, i), L"hello.txt, 11 bytes, ", 21) == 0)
+            cFound++;
+    }
+    CHECK(cFound == 1);
+
+    Command(IDM_VNAME);
+}
+
+static void every_line_of_the_tree_has_a_name_and_is_a_tree_item(void)
+{
+    HWND hwndTree = FindList(IDC_TREELIST);
+    int iLine;
+
+    CHECK(hwndTree != NULL);
+    ShowAll("tree", hwndTree);
+    CHECK_STR(NameOf(hwndTree, 0), L"Folders");
+    CHECK(RoleOf(hwndTree, 0) == ROLE_SYSTEM_OUTLINE);
+
+    iLine = FocusedLine(hwndTree);
+    CHECK_STR(FocusedName(hwndTree), L"files");
+    CHECK(RoleOf(hwndTree, iLine) == ROLE_SYSTEM_OUTLINEITEM);
+    CHECK((StateOf(hwndTree, iLine) & STATE_SYSTEM_SELECTED) != 0);
+    CHECK((StateOf(hwndTree, 1) & STATE_SYSTEM_EXPANDED) != 0);
+}
+
+static void right_arrow_opens_a_folder_and_left_arrow_closes_it(void)
+{
+    HWND hwndTree = FindList(IDC_TREELIST);
+    int iLine;
+
+    SetFocus(hwndTree);
+    PostMessageW(GetParent(hwndTree), WM_SETFOCUS, 0, 0);
+    Settle();
+    CHECK(FocusWindow() == hwndTree);
+
+    iLine = FocusedLine(hwndTree);
+    if (StateOf(hwndTree, iLine) & STATE_SYSTEM_EXPANDED)
+        Key(VK_LEFT);
+    CHECK(!(StateOf(hwndTree, iLine) & STATE_SYSTEM_EXPANDED));
+    CHECK((StateOf(hwndTree, iLine) & STATE_SYSTEM_FOCUSED) != 0);
+
+    Key(VK_RIGHT);
+    CHECK((StateOf(hwndTree, iLine) & STATE_SYSTEM_EXPANDED) != 0);
+
+    Key(VK_DOWN);
+    CHECK_STR(FocusedName(hwndTree), L"Alpha");
+}
+
+/* Each of these events is something a screen reader speaks. */
+static HWND s_hwndWatched;
+static int  s_cFocusEvents, s_cStateEvents;
+
+static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
+    DWORD idThread, DWORD dwTime)
+{
+    (void)hHook; (void)idObject; (void)idChild; (void)idThread; (void)dwTime;
+
+    if (hwnd != s_hwndWatched)
+        return;
+    if (dwEvent == EVENT_OBJECT_FOCUS)
+        s_cFocusEvents++;
+    if (dwEvent == EVENT_OBJECT_STATECHANGE)
+        s_cStateEvents++;
+}
+
+static void KeyWatched(UINT vkKey)
+{
+    MSG msg;
+
+    s_cFocusEvents = s_cStateEvents = 0;
+    Key(vkKey);
+    while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
+        DispatchMessageW(&msg);
+}
+
+static void opening_and_closing_a_folder_is_told_once(void)
+{
+    HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_STATECHANGE, NULL, WatchProc,
+        s_pi.dwProcessId, 0, WINEVENT_OUTOFCONTEXT);
+
+    CHECK(hHook != NULL);
+    s_hwndWatched = FindList(IDC_TREELIST);
+
+    /* Alpha, which holds Inner; the watching itself is proven by an arrow. */
+    CHECK_STR(FocusedName(s_hwndWatched), L"Alpha");
+    KeyWatched(VK_RIGHT);
+    CHECK(s_cStateEvents == 1);
+    CHECK(s_cFocusEvents == 0);
+    KeyWatched(VK_LEFT);
+    CHECK(s_cStateEvents == 1);
+    CHECK(s_cFocusEvents == 0);
+    KeyWatched(VK_DOWN);
+    CHECK(s_cFocusEvents > 0);
+    CHECK_STR(FocusedName(s_hwndWatched), L"Beta");
+    KeyWatched(VK_UP);
+    CHECK_STR(FocusedName(s_hwndWatched), L"Alpha");
+
+    UnhookWinEvent(hHook);
+}
+
+/* Told of the line the keyboard is on, without a scan of the whole tree. */
+static void a_closed_folder_says_that_it_can_be_opened(void)
+{
+    HWND hwndTree = FindList(IDC_TREELIST);
+
+    CHECK_STR(FocusedName(hwndTree), L"Alpha");
+    CHECK((StateOf(hwndTree, FocusedLine(hwndTree)) & STATE_SYSTEM_COLLAPSED) != 0);
+
+    Key(VK_DOWN);
+    CHECK_STR(FocusedName(hwndTree), L"Beta");
+    CHECK((StateOf(hwndTree, FocusedLine(hwndTree)) & (STATE_SYSTEM_COLLAPSED | STATE_SYSTEM_EXPANDED)) == 0);
+
+    Key(VK_UP);
+    CHECK_STR(FocusedName(hwndTree), L"Alpha");
+}
+
+static void tab_goes_round_and_every_stop_has_a_name(void)
+{
+    HWND hwndTree = FindList(IDC_TREELIST);
+    HWND ahwndStops[3];
+    WCHAR szClass[64];
+    int i;
+
+    for (i = 0; i < 3; i++)
+    {
+        ahwndStops[i] = FocusWindow();
+        GetClassNameW(ahwndStops[i], szClass, 64);
+        if (s_fShow)
+            printf("    stop %d: %ls \"%ls\", line \"%ls\"\n", i + 1, szClass, NameOf(ahwndStops[i], 0),
+                StrStrIW(szClass, L"ListBox") ? NameOf(ahwndStops[i], FocusedLine(ahwndStops[i])) : L"");
+        CHECK(NameOf(ahwndStops[i], 0)[0] != L'\0');
+        Key(VK_TAB);
+    }
+
+    CHECK(ahwndStops[0] == hwndTree);
+    CHECK(ahwndStops[1] != ahwndStops[0] && ahwndStops[2] != ahwndStops[1]);
+    CHECK(FocusWindow() == hwndTree);
+}
+
+static void the_arrows_on_the_drive_bar_say_each_drive(void)
+{
+    WCHAR szBefore[TEXT_CCH];
+    HWND hwndDrives;
+
+    Key(VK_TAB);
+    Key(VK_TAB);
+    hwndDrives = FocusWindow();
+    lstrcpynW(szBefore, NameOf(hwndDrives, 0), TEXT_CCH);
+    CHECK(StrCmpNW(szBefore, L"Drive ", 6) == 0);
+    CHECK(StrStrW(szBefore, L"current") != NULL);
+    CHECK(RoleOf(hwndDrives, 0) == ROLE_SYSTEM_PUSHBUTTON);
+
+    if (GetLogicalDrives() & (GetLogicalDrives() - 1))
+    {
+        Key(VK_RIGHT);
+        if (lstrcmpW(NameOf(hwndDrives, 0), szBefore) == 0)
+            Key(VK_LEFT);
+        if (s_fShow)
+            printf("    \"%ls\" then \"%ls\"\n", szBefore, NameOf(hwndDrives, 0));
+        CHECK(lstrcmpW(NameOf(hwndDrives, 0), szBefore) != 0);
+    }
+}
+
+static void the_network_drive_dialog_is_in_the_disk_menu(void)
+{
+    WCHAR szText[128] = L"";
+    HMENU hMenu = GetMenu(s_hwndFrame);
+    DWORD dwStart = GetTickCount();
+
+    /* It is added once the network has been looked at, a little after the start. */
+    while (GetMenuState(hMenu, IDM_CONNECT, MF_BYCOMMAND) == (UINT)-1 && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(100);
+
+    GetMenuStringW(hMenu, IDM_CONNECT, szText, 128, MF_BYCOMMAND);
+    if (s_fShow)
+        printf("    \"%ls\"\n", szText);
+    CHECK_STR(szText, L"Connect &Network Drive...");
+    CHECK(GetMenuState(hMenu, IDM_DISCONNECT, MF_BYCOMMAND) != (UINT)-1);
+}
+
+/* ---- Running ---- */
+
+static BOOL CALLBACK FindFrameProc(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szClass[64];
+    DWORD idProcess;
+
+    GetWindowThreadProcessId(hwnd, &idProcess);
+    GetClassNameW(hwnd, szClass, 64);
+    if (idProcess == s_pi.dwProcessId && lstrcmpW(szClass, L"WFS_Frame") == 0 && IsWindowVisible(hwnd))
+    {
+        *(HWND *)lParam = hwnd;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static BOOL Start(const WCHAR *pszWork)
+{
+    static WCHAR s_szCommand[2 * MAX_PATH + 16];
+    WCHAR szDesktop[64];
+    STARTUPINFOW si;
+    HDESK hDesktop;
+    DWORD dwStart;
+
+    wnsprintfW(szDesktop, 64, L"winfile-tests-%u", GetCurrentProcessId());
+    hDesktop = CreateDesktopW(szDesktop, NULL, NULL, 0, GENERIC_ALL, NULL);
+    if (hDesktop == NULL || !SetThreadDesktop(hDesktop))
+        return FALSE;
+
+    wnsprintfW(s_szRoot, MAX_PATH, L"%s\\%s", pszWork, szDesktop);
+    if (SHCreateDirectoryExW(NULL, s_szRoot, NULL) != ERROR_SUCCESS)
+        return FALSE;
+
+    CreateDirectoryW(InRoot(L"settings"), NULL);
+    CreateDirectoryW(InRoot(L"settings\\Microsoft"), NULL);
+    CreateDirectoryW(InRoot(L"files"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Alpha"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Alpha\\Inner"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Beta"), NULL);
+    MakeFile(L"files\\hello.txt", "Hello there");
+    MakeFile(L"files\\second.txt", "");
+
+    /* File Manager keeps its settings where APPDATA points. */
+    SetEnvironmentVariableW(L"APPDATA", InRoot(L"settings"));
+
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(s_szCommand, ARRAYSIZE(s_szCommand), L"\"%s\" \"%s\"", s_szExe, InRoot(L"files"));
+    if (!CreateProcessW(s_szExe, s_szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &s_pi))
+        return FALSE;
+
+    for (dwStart = GetTickCount(); s_hwndFrame == NULL && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
+        EnumDesktopWindows(hDesktop, FindFrameProc, (LPARAM)&s_hwndFrame);
+
+    if (s_hwndFrame == NULL)
+        return FALSE;
+
+    Sleep(500);
+    Settle();
+    return TRUE;
+}
+
+/* Ends the one process this program started. */
+static void Stop(void)
+{
+    if (s_pi.hProcess != NULL)
+    {
+        PostMessageW(s_hwndFrame, WM_CLOSE, 0, 0);
+        if (WaitForSingleObject(s_pi.hProcess, 5000) != WAIT_OBJECT_0)
+        {
+            printf("  File Manager did not close by itself\n");
+            s_cFailed++;
+            TerminateProcess(s_pi.hProcess, 1);
+            WaitForSingleObject(s_pi.hProcess, 2000);
+        }
+    }
+    if (s_szRoot[0] != L'\0')
+        RemoveTree(s_szRoot);
+}
+
+#define RUN(fn) do { int cBefore = s_cFailed; fn(); \
+    printf("%s %s\n", s_cFailed == cBefore ? "ok  " : "FAIL", #fn); } while (0)
+
+int main(void)
+{
+    WCHAR szWork[MAX_PATH] = L"";
+    int cArgs, i;
+    WCHAR **ppszArgs = CommandLineToArgvW(GetCommandLineW(), &cArgs);
+
+    for (i = 1; i < cArgs; i++)
+    {
+        if (lstrcmpW(ppszArgs[i], L"--show") == 0)
+            s_fShow = TRUE;
+        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--exe") == 0)
+            GetFullPathNameW(ppszArgs[++i], MAX_PATH, s_szExe, NULL);
+        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--work") == 0)
+            GetFullPathNameW(ppszArgs[++i], MAX_PATH, szWork, NULL);
+    }
+
+    if (s_szExe[0] == L'\0' || szWork[0] == L'\0')
+    {
+        printf("usage: winfile_tests --exe winfile.exe --work FOLDER [--show]\n");
+        return 2;
+    }
+
+    setvbuf(stdout, NULL, _IONBF, 0);
+    if (!Start(szWork))
+    {
+        printf("File Manager could not be started for the tests\n");
+        Stop();
+        return 2;
+    }
+    CoInitialize(NULL);
+
+    RUN(every_line_of_the_file_list_has_a_name);
+    RUN(with_details_the_size_is_told);
+    RUN(every_line_of_the_tree_has_a_name_and_is_a_tree_item);
+    RUN(right_arrow_opens_a_folder_and_left_arrow_closes_it);
+    RUN(a_closed_folder_says_that_it_can_be_opened);
+    RUN(opening_and_closing_a_folder_is_told_once);
+    RUN(tab_goes_round_and_every_stop_has_a_name);
+    RUN(the_arrows_on_the_drive_bar_say_each_drive);
+    RUN(the_network_drive_dialog_is_in_the_disk_menu);
+
+    Stop();
+    printf("%d checks, %d failed\n", s_cChecks, s_cFailed);
+    return s_cFailed != 0;
+}

@@ -1,7 +1,8 @@
 # Builds PMShell with GCC for Windows (MinGW-w64, for example w64devkit).
-# Run "make" in this folder. The result is build/pmshell.exe.
+# Run "make" in this folder. The result is build/pmshell.exe, and beside
+# it build/winfile.exe, the File Manager, which has a Makefile of its own.
 #
-# The program is linked without the C runtime library, so the one file
+# PMShell is linked without the C runtime library, so the one file
 # is all there is: nothing to install beside it.
 
 CC      = gcc
@@ -17,7 +18,7 @@ HEADERS = $(wildcard $(SRC)/*.h)
 
 CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -ffreestanding
 LDFLAGS = -nostdlib -mwindows -s -Wl,--entry,$(ENTRY)
-LIBS    = -lkernel32 -luser32 -lgdi32 -lshell32 -lshlwapi -lcomctl32 \
+LIBS    = -lkernel32 -luser32 -lgdi32 -ladvapi32 -lshell32 -lshlwapi -lcomctl32 \
           -lcomdlg32 -lole32 -loleacc -luuid -lgcc
 
 # A 32-bit build names the entry point the way the stdcall convention does.
@@ -27,7 +28,10 @@ else
 ENTRY = PMShellEntry
 endif
 
-all: $(EXE)
+all: $(EXE) filemanager
+
+filemanager:
+	$(MAKE) -C winfile OUT=$(abspath $(OUT))
 
 $(EXE): $(OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
@@ -60,6 +64,7 @@ TEST_LIBS    = -lshell32 -lshlwapi -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -lol
 
 test: $(TEST_EXE)
 	$(TEST_EXE) --work $(TEST_WORK)
+	$(MAKE) -C winfile test OUT=$(abspath $(OUT)) TEST_WORK=$(abspath $(TEST_WORK))
 
 $(TEST_EXE): $(TEST_SOURCES) $(TEST_HEADERS) $(OUT)/pmshell.res.o | $(OUT)
 	$(CC) $(TEST_CFLAGS) -mconsole -o $@ $(TEST_SOURCES) $(OUT)/pmshell.res.o $(TEST_LIBS)
@@ -67,4 +72,4 @@ $(TEST_EXE): $(TEST_SOURCES) $(TEST_HEADERS) $(OUT)/pmshell.res.o | $(OUT)
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all test clean
+.PHONY: all filemanager test clean

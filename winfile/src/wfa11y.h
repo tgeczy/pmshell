@@ -1,0 +1,54 @@
+/********************************************************************
+
+   wfa11y.h
+
+   What a screen reader needs from File Manager.
+
+   File Manager paints its tree, its file lists and its drive bar
+   itself and keeps no text in them, so a screen reader finds lines
+   with nothing to say. This module answers for them, through the
+   annotation service of Active Accessibility. How they look and work
+   does not change.
+
+   Written for PMShell; not part of Microsoft's File Manager.
+
+   Copyright (c) 2026 Tamas Geczy
+   Licensed under the MIT License.
+
+********************************************************************/
+
+#pragma once
+
+#include <windows.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * Registers File Manager's own name for the system's list box, and is
+ * called before the first window is made. The control stays the
+ * system's. The name matters: a screen reader that knows "ListBox"
+ * takes a painted one without text for a lost cause and reads the
+ * screen instead of asking.
+ */
+BOOL A11yRegisterListClass(HINSTANCE hInstance, LPCWSTR pszClass);
+
+/* Answers for a tree or a list of files from now on. */
+VOID A11yDescribeList(HWND hwndLB);
+
+/* Answers for the drive bar from now on. */
+VOID A11yDescribeDriveBar(HWND hwndDrives);
+
+/* Call before a window that is described goes away. */
+VOID A11yForget(HWND hwnd);
+
+/* Says that the line iItem of the tree was opened or closed. */
+VOID A11yTreeItemChanged(HWND hwndLB, INT iItem);
+
+/* Says that the arrow keys went to another drive on the drive bar. */
+VOID A11yDriveChanged(HWND hwndDrives);
+
+#ifdef __cplusplus
+}
+#endif

@@ -17,6 +17,20 @@
 /* The file operations PMShell asks of the shell. */
 enum { FILEOP_MOVE, FILEOP_COPY, FILEOP_DELETE };
 
+/*
+ * The ways to leave Windows. A dialog ends with one of these, so none of
+ * them is 0, which is what a dialog that could not be shown returns.
+ */
+enum {
+    EXITWIN_NOTHING = 1,
+    EXITWIN_SHUTDOWN,
+    EXITWIN_RESTART,
+    EXITWIN_SIGNOUT,
+    EXITWIN_LOCK,
+    EXITWIN_SLEEP,
+    EXITWIN_HIBERNATE
+};
+
 typedef struct SYSINT {
     /* A message box; returns the button, IDOK and so on. */
     int  (*ShowMessage)(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags);
@@ -38,6 +52,18 @@ typedef struct SYSINT {
 
     /* The system's About box, with PMShell's name on it. */
     void (*ShowAbout)(HWND hwndOwner);
+
+    /* TRUE if PMShell stands in for Explorer in this session, now. */
+    BOOL (*IsShell)(void);
+
+    /* TRUE if this computer can leave Windows in this way: one of EXITWIN_*. */
+    BOOL (*CanLeaveWindows)(int nHow);
+
+    /*
+     * Leaves Windows, at once. Programs may still ask the user to save.
+     * No test may ever reach the real one.
+     */
+    BOOL (*LeaveWindows)(int nHow);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

@@ -102,6 +102,113 @@ static void RealShowAbout(HWND hwndOwner)
         LoadIconW(g_hInst, MAKEINTRESOURCEW(IDI_APP)));
 }
 
+/* ---- Leaving Windows ---- */
+
+typedef BOOLEAN (WINAPI *ISPWRALLOWEDPROC)(void);
+typedef BOOLEAN (WINAPI *SETSUSPENDSTATEPROC)(BOOLEAN fHibernate, BOOLEAN fForce, BOOLEAN fNoWakeEvents);
+
+static FARPROC GetPowerProc(const char *pszName)
+{
+    static HMODULE s_hPowrProf;
+
+    if (s_hPowrProf == NULL)
+        s_hPowrProf = LoadLibraryW(L"powrprof.dll");
+
+    return s_hPowrProf ? GetProcAddress(s_hPowrProf, pszName) : NULL;
+}
+
+/* Turning the computer off is a right that has to be switched on first. */
+static BOOL EnableShutdownPrivilege(void)
+{
+    TOKEN_PRIVILEGES tp;
+    HANDLE hToken;
+    BOOL fEnabled = FALSE;
+
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hToken))
+        return FALSE;
+
+    if (LookupPrivilegeValueW(NULL, SE_SHUTDOWN_NAME, &tp.Privileges[0].Luid))
+    {
+        tp.PrivilegeCount = 1;
+        tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+
+        /* It reports success even when the account does not have the right. */
+        fEnabled = AdjustTokenPrivileges(hToken, FALSE, &tp, 0, NULL, NULL) &&
+            GetLastError() == ERROR_SUCCESS;
+    }
+
+    CloseHandle(hToken);
+    return fEnabled;
+}
+
+/*
+ * Whoever is the shell owns the shell window, so Windows itself is asked.
+ * The registry only tells who will be the shell after the next sign-in,
+ * and an explorer.exe that runs may be no more than an open folder.
+ */
+static BOOL RealIsShell(void)
+{
+    HWND hwndShell = GetShellWindow();
+    DWORD idProcess = 0;
+
+    if (hwndShell == NULL)
+        return TRUE;
+
+    GetWindowThreadProcessId(hwndShell, &idProcess);
+    return idProcess == GetCurrentProcessId();
+}
+
+static BOOL RealCanLeaveWindows(int nHow)
+{
+    ISPWRALLOWEDPROC pfnAllowed;
+
+    if (nHow != EXITWIN_SLEEP && nHow != EXITWIN_HIBERNATE)
+        return TRUE;
+
+    pfnAllowed = (ISPWRALLOWEDPROC)(void *)GetPowerProc(
+        nHow == EXITWIN_SLEEP ? "IsPwrSuspendAllowed" : "IsPwrHibernateAllowed");
+
+    return pfnAllowed != NULL && pfnAllowed();
+}
+
+static BOOL RealSuspend(BOOLEAN fHibernate)
+{
+    SETSUSPENDSTATEPROC pfnSetSuspendState =
+        (SETSUSPENDSTATEPROC)(void *)GetPowerProc("SetSuspendState");
+
+    return pfnSetSuspendState != NULL && EnableShutdownPrivilege() &&
+        pfnSetSuspendState(fHibernate, FALSE, FALSE);
+}
+
+/* Nothing is forced: a program with unsaved work can still stop it. */
+static BOOL RealLeaveWindows(int nHow)
+{
+    const DWORD dwReason = SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED;
+
+    switch (nHow)
+    {
+    case EXITWIN_SHUTDOWN:
+        return EnableShutdownPrivilege() && ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF, dwReason);
+
+    case EXITWIN_RESTART:
+        return EnableShutdownPrivilege() && ExitWindowsEx(EWX_REBOOT, dwReason);
+
+    case EXITWIN_SIGNOUT:
+        return ExitWindowsEx(EWX_LOGOFF, dwReason);
+
+    case EXITWIN_LOCK:
+        return LockWorkStation();
+
+    case EXITWIN_SLEEP:
+        return RealSuspend(FALSE);
+
+    case EXITWIN_HIBERNATE:
+        return RealSuspend(TRUE);
+    }
+
+    return FALSE;
+}
+
 SYSINT g_sysint = {
     RealShowMessage,
     RealLaunch,
@@ -109,4 +216,7 @@ SYSINT g_sysint = {
     RealShowProperties,
     RealShowRunDialog,
     RealShowAbout,
+    RealIsShell,
+    RealCanLeaveWindows,
+    RealLeaveWindows,
 };

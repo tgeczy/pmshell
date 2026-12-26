@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "frame.h"
 #include "dialogs.h"
+#include "exitwin.h"
 #include "itemops.h"
 #include "search.h"
 #include "settings.h"
@@ -42,6 +43,22 @@ static void ToggleOption(HWND hwnd, BOOL *pfOption)
     *pfOption = !*pfOption;
     Settings_SaveOptions();
     UpdateOptionChecks(hwnd);
+}
+
+/*
+ * Exit Windows is on the File menu only while PMShell is the shell. Beside
+ * Explorer it would be a second way to do what the Start button does.
+ */
+static void UpdateExitWindowsItem(HWND hwnd)
+{
+    HMENU hMenu = GetMenu(hwnd);
+    BOOL fThere = GetMenuState(hMenu, IDM_FILE_EXITWINDOWS, MF_BYCOMMAND) != (UINT)-1;
+    BOOL fShell = g_sysint.IsShell();
+
+    if (fShell && !fThere)
+        InsertMenuW(hMenu, IDM_FILE_EXIT, MF_BYCOMMAND | MF_STRING, IDM_FILE_EXITWINDOWS, Str_Load(IDS_EXITWINDOWS));
+    else if (!fShell && fThere)
+        DeleteMenu(hMenu, IDM_FILE_EXITWINDOWS, MF_BYCOMMAND);
 }
 
 /* Remembers where the frame is and how each group window stands. */
@@ -91,6 +108,8 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_FILE_FINDCLOSE:    Search_Cancel();                    break;
     case IDM_FILE_RUN:          g_sysint.ShowRunDialog(hwnd);       break;
     case IDM_FILE_REFRESH:      Workspace_Reload(NULL);             break;
+    case IDM_FILE_FILEMANAGER:  Items_OpenFileManager(hwnd);        break;
+    case IDM_FILE_EXITWINDOWS:  ExitWin_Ask(hwnd);                  break;
     case IDM_FILE_EXIT:         SendMessageW(hwnd, WM_CLOSE, 0, 0); break;
 
     case IDM_OPTIONS_MINONRUN:   ToggleOption(hwnd, &g_settings.fMinOnRun);   break;
@@ -207,6 +226,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         break;
     }
+
+    case WM_INITMENU:
+        UpdateExitWindowsItem(hwnd);
+        break;
 
     case WM_TIMER:
         if (Search_OnTimer((UINT_PTR)wParam))
