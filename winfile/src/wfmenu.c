@@ -227,6 +227,22 @@ static HWND CreateOwner(HWND hwnd)
 
 /* ---- For the rest of File Manager ---- */
 
+BOOL MenuCheckFolder(LPCWSTR pszFolder)
+{
+   WCHAR szReason[512] = L"";
+   DWORD dwAttrs = GetFileAttributes(pszFolder);
+   DWORD dwError = dwAttrs == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_DIRECTORY;
+
+   if (dwAttrs != INVALID_FILE_ATTRIBUTES && (dwAttrs & FILE_ATTRIBUTE_DIRECTORY))
+      return TRUE;
+
+   /* "The device is not ready", in the language of Windows. */
+   FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError, 0,
+      szReason, COUNTOF(szReason), NULL);
+   MessageBox(NULL, szReason, pszFolder, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND);
+   return FALSE;
+}
+
 VOID MenuAddOpenWith(HMENU hmenu)
 {
    if (GetMenuState(hmenu, IDM_OPENWITH, MF_BYCOMMAND) == (UINT)-1)
@@ -258,10 +274,12 @@ VOID MenuOpenWith(HWND hwnd)
 DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
 {
    HWND hwndOwner = CreateOwner(hwnd);
+   BOOL fFolder = FALSE;
    DWORD id;
 
    InsertMenu(hmenu, IDM_MOVE, MF_BYCOMMAND | MF_STRING, IDM_OPENWITH, c_szOpenWithShort);
-   if (GetMenuState(hmenu, IDM_EDIT, MF_BYCOMMAND) & MF_GRAYED)
+   LocalFree(GetSelection(1 | 4, &fFolder));
+   if (fFolder)
       EnableMenuItem(hmenu, IDM_OPENWITH, MF_BYCOMMAND | MF_GRAYED);
 
    s_hShellMenu = CreatePopupMenu();

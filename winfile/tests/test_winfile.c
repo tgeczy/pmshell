@@ -533,27 +533,59 @@ static const WCHAR *MenuText(HMENU hMenu, UINT uItem, UINT uFlags)
     return psz;
 }
 
+/* The Applications key on a line of the file list; returns the menu that came up. */
+static HWND OpenMenuOn(int iLine)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    int i;
+
+    for (i = 0; i < 4 && FocusWindow() != hwndFiles; i++)
+        Key(VK_TAB);
+    CHECK(FocusWindow() == hwndFiles);
+
+    SendMessageW(hwndFiles, LB_SETSEL, FALSE, -1);
+    SendMessageW(hwndFiles, LB_SETSEL, TRUE, iLine);
+    SendMessageW(hwndFiles, LB_SETCARETINDEX, (WPARAM)iLine, 0);
+    PostMessageW(GetParent(hwndFiles), WM_CONTEXTMENU, (WPARAM)hwndFiles, -1);
+    return FindMenu(NULL);
+}
+
+static void CloseMenus(void)
+{
+    HWND hwnd;
+    int i;
+
+    for (i = 0; i < 6 && (hwnd = FindWindowExW(NULL, NULL, L"#32768", NULL)) != NULL; i++)
+    {
+        PostMessageW(hwnd, WM_KEYDOWN, VK_ESCAPE, 0);
+        Sleep(150);
+    }
+    Settle();
+    CHECK(FindWindowExW(NULL, NULL, L"#32768", NULL) == NULL);
+}
+
 static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
 {
     HWND hwndFiles = FindList(IDC_FILELIST);
-    HWND hwndMenu;
+    int cLines = (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0);
+    BOOL fLineBefore = TRUE, fNamed = TRUE;
     HMENU hMenu, hWindows;
+    HWND hwndMenu;
     DWORD dwStart;
-    BOOL fLineBefore = TRUE;
     int cItems, i;
 
     CHECK_STR(MenuText(GetMenu(s_hwndFrame), IDM_OPENWITH, MF_BYCOMMAND), L"Open &With...");
 
-    /* The Applications key on the last line, a file. */
-    PostMessageW(hwndFiles, WM_SETFOCUS, 0, 0);
-    SendMessageW(hwndFiles, LB_SETSEL, FALSE, -1);
-    SendMessageW(hwndFiles, LB_SETSEL, TRUE, SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0) - 1);
-    PostMessageW(GetParent(hwndFiles), WM_CONTEXTMENU, (WPARAM)hwndFiles, -1);
+    /* The last line is a file, the first a folder, which no program can be chosen for. */
+    CHECK_STR(NameOf(hwndFiles, cLines), L"third.txt");
+    hMenu = MenuOf(OpenMenuOn(0));
+    CHECK((GetMenuState(hMenu, IDM_OPENWITH, MF_BYCOMMAND) & MF_GRAYED) != 0);
+    CloseMenus();
 
-    hwndMenu = FindMenu(NULL);
+    hwndMenu = OpenMenuOn(cLines - 1);
     hMenu = MenuOf(hwndMenu);
-    CHECK(hMenu != NULL);
     CHECK_STR(MenuText(hMenu, IDM_OPENWITH, MF_BYCOMMAND), L"Open Wit&h...");
+    CHECK((GetMenuState(hMenu, IDM_OPENWITH, MF_BYCOMMAND) & MF_GRAYED) == 0);
     cItems = GetMenuItemCount(hMenu);
     CHECK_STR(MenuText(hMenu, (UINT)cItems - 1, MF_BYPOSITION), L"Windows Men&u");
 
@@ -562,12 +594,13 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
     hWindows = GetSubMenu(hMenu, cItems - 1);
     for (dwStart = GetTickCount(); GetMenuItemCount(hWindows) < 3 && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
         ;
-    CHECK(GetMenuItemCount(hWindows) >= 3);
     Settle();
+    CHECK(GetMenuItemCount(hWindows) >= 3);
 
     /* Every entry has a name, and no line follows another. */
     for (i = 0; i < GetMenuItemCount(hWindows); i++)
     {
+        const WCHAR *pszText = MenuText(hWindows, (UINT)i, MF_BYPOSITION);
         MENUITEMINFOW mii;
         BOOL fLine;
 
@@ -578,18 +611,65 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
         fLine = (mii.fType & MFT_SEPARATOR) != 0;
 
         if (s_fShow)
-            printf("    %s \"%ls\"\n", fLine ? "line" : "entry", MenuText(hWindows, (UINT)i, MF_BYPOSITION));
-        CHECK(fLine ? !fLineBefore : MenuText(hWindows, (UINT)i, MF_BYPOSITION)[0] != L'\0');
+            printf("    %s \"%ls\"\n", fLine ? "line" : "entry", pszText);
+        if (fLine ? fLineBefore : pszText[0] == L'\0' || pszText[0] == L'{')
+            fNamed = FALSE;
         fLineBefore = fLine;
     }
+    CHECK(fNamed);
+    CloseMenus();
+}
 
-    for (i = 0; i < 4 && FindWindowExW(NULL, NULL, L"#32768", NULL) != NULL; i++)
+/* The second File Manager's message box, on the desktop of the tests. */
+static HWND FindBoxOf(DWORD idProcess)
+{
+    HWND hwnd = NULL;
+    DWORD idOwner;
+
+    while ((hwnd = FindWindowExW(NULL, hwnd, L"#32770", NULL)) != NULL)
     {
-        PostMessageW(FindWindowExW(NULL, NULL, L"#32768", NULL), WM_KEYDOWN, VK_ESCAPE, 0);
-        Sleep(150);
+        GetWindowThreadProcessId(hwnd, &idOwner);
+        if (idOwner == idProcess)
+            return hwnd;
     }
-    Settle();
-    CHECK(FindWindowExW(NULL, NULL, L"#32768", NULL) == NULL);
+    return NULL;
+}
+
+/*
+ * While PMShell is the shell, Windows starts File Manager for a drive. If
+ * that gave a drive without a disc back to Windows, it would start File
+ * Manager for it, and so on without end.
+ */
+static void a_folder_that_is_not_there_is_told_and_not_started(void)
+{
+    WCHAR szCommand[2 * MAX_PATH + 32];
+    WCHAR szDesktop[64];
+    PROCESS_INFORMATION pi;
+    STARTUPINFOW si;
+    DWORD dwStart = GetTickCount();
+    HWND hwndBox = NULL;
+
+    wnsprintfW(szDesktop, 64, L"winfile-tests-%u", GetCurrentProcessId());
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /folder \"%s\"", s_szExe, InRoot(L"not there"));
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
+
+    while (hwndBox == NULL && GetTickCount() - dwStart < WAIT_MS)
+    {
+        Sleep(50);
+        hwndBox = FindBoxOf(pi.dwProcessId);
+    }
+
+    CHECK(hwndBox != NULL);
+    if (hwndBox != NULL)
+        PostMessageW(hwndBox, WM_CLOSE, 0, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0);
+
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
 }
 
 /* ---- Running ---- */
@@ -652,6 +732,7 @@ static BOOL Start(const WCHAR *pszWork)
     CreateDirectoryW(InRoot(L"files\\Beta"), NULL);
     MakeFile(L"files\\hello.txt", "Hello there");
     MakeFile(L"files\\second.txt", "");
+    MakeFile(L"files\\Alpha\\third.txt", "");
 
     /* File Manager keeps its settings where APPDATA points. */
     SetEnvironmentVariableW(L"APPDATA", InRoot(L"settings"));
@@ -741,6 +822,7 @@ int main(void)
     RUN(tab_goes_round_and_every_stop_has_a_name);
     RUN(the_arrows_on_the_drive_bar_say_each_drive);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
+    RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
 
     Stop();

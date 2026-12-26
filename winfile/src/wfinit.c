@@ -1179,7 +1179,19 @@ JAPANEND
       //  terminating lpCmdLine at the point of the next argument
       //
       lpArgs = pszNextComponent(lpCmdLine);
-      lpCmdLine = pszRemoveSurroundingQuotes(lpCmdLine);
+
+      //
+      // Windows asks for a folder, see wfmenu.h.  If it is not there it must
+      // not be executed: Windows would ask us for it again, without end.
+      //
+      if (lstrcmpi(lpCmdLine, FOLDER_SWITCH) == 0)
+      {
+         lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
+         if (!MenuCheckFolder(lpCmdLine))
+            return FALSE;
+      }
+      else
+         lpCmdLine = pszRemoveSurroundingQuotes(lpCmdLine);
 
       if (WFIsDir(lpCmdLine))
       {

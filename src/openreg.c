@@ -74,13 +74,14 @@ static BOOL SetClass(const WCHAR *pszClass, const WCHAR *pszProgram)
     ClassKey(szShellKey, ARRAYSIZE(szShellKey), pszClass, L"\\shell");
     ClassKey(szCommandKey, ARRAYSIZE(szCommandKey), pszClass, L"\\shell\\open\\command");
 
-    if (GetText(szShellKey, szCommand, ARRAYSIZE(szCommand)) ||
+    /* "open" with no command is what a way back by hand leaves; it opens nothing. */
+    if ((GetText(szShellKey, szCommand, ARRAYSIZE(szCommand)) && lstrcmpiW(szCommand, c_szOpen) != 0) ||
         GetText(szCommandKey, szCommand, ARRAYSIZE(szCommand)))
         return FALSE;
 
     Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
     Str_Cat(szCommand, ARRAYSIZE(szCommand), pszProgram);
-    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" \"%1\"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" /folder \"%1\"");
 
     /* The command first: a default that leads nowhere would open nothing at all. */
     return SetText(szCommandKey, szCommand) && SetText(szShellKey, c_szOpen);

@@ -1,0 +1,118 @@
+/*
+ * TEST_OPENREG.C
+ *   Folders open in File Manager, and are given back. These tests write to
+ *   a registry of their own: a key that is deleted at the end, put in the
+ *   place of HKEY_CURRENT_USER for this process only.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "openreg.h"
+
+#define FOLDERS     L"Software\\Classes\\Directory\\shell"
+#define DRIVES      L"Software\\Classes\\Drive\\shell"
+#define OURS        L"\"C:\\PMShell\\winfile.exe\" /folder \"%1\""
+
+static WCHAR s_szKey[64];
+static HKEY s_hkey;
+
+static BOOL Begin(void)
+{
+    wnsprintfW(s_szKey, ARRAYSIZE(s_szKey), L"Software\\PMShell tests %u", GetCurrentProcessId());
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, s_szKey, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &s_hkey, NULL) != ERROR_SUCCESS)
+        return FALSE;
+    return RegOverridePredefKey(HKEY_CURRENT_USER, s_hkey) == ERROR_SUCCESS;
+}
+
+static void End(void)
+{
+    RegOverridePredefKey(HKEY_CURRENT_USER, NULL);
+    RegCloseKey(s_hkey);
+    SHDeleteKeyW(HKEY_CURRENT_USER, s_szKey);
+}
+
+static void Put(const WCHAR *pszKey, const WCHAR *pszText)
+{
+    CHECK(SHSetValueW(HKEY_CURRENT_USER, pszKey, NULL, REG_SZ, pszText,
+        (DWORD)(lstrlenW(pszText) + 1) * sizeof(WCHAR)) == ERROR_SUCCESS);
+}
+
+static const WCHAR *Get(const WCHAR *pszKey)
+{
+    static WCHAR szText[MAX_PATH];
+    DWORD cb = sizeof(szText);
+
+    szText[0] = L'\0';
+    SHGetValueW(HKEY_CURRENT_USER, pszKey, NULL, NULL, szText, &cb);
+    return szText;
+}
+
+static void folders_open_in_file_manager_and_are_given_back(void)
+{
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    Put(FOLDERS L"\\other\\command", L"other.exe");
+    CHECK(OpenReg_SetFolderOpener(L"C:\\PMShell\\winfile.exe"));
+    CHECK_STR(Get(FOLDERS), L"open");
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), OURS);
+    CHECK_STR(Get(DRIVES L"\\open\\command"), OURS);
+
+    OpenReg_SetFolderOpener(NULL);
+    CHECK_STR(Get(FOLDERS), L"");
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), L"");
+    CHECK_STR(Get(FOLDERS L"\\other\\command"), L"other.exe");
+    CHECK_STR(Get(DRIVES), L"");
+    End();
+}
+
+static void a_file_manager_the_user_has_set_is_left_alone(void)
+{
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    Put(FOLDERS, L"other");
+    Put(DRIVES L"\\open\\command", L"other.exe");
+    CHECK(!OpenReg_SetFolderOpener(L"C:\\PMShell\\winfile.exe"));
+    CHECK_STR(Get(FOLDERS), L"other");
+    CHECK_STR(Get(DRIVES L"\\open\\command"), L"other.exe");
+
+    OpenReg_SetFolderOpener(NULL);
+    CHECK_STR(Get(FOLDERS), L"other");
+    CHECK_STR(Get(DRIVES L"\\open\\command"), L"other.exe");
+    End();
+}
+
+/* What the commands in the README leave: "open" is named, but nothing is there. */
+static void what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager(void)
+{
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    Put(FOLDERS, L"open");
+    Put(DRIVES, L"open");
+    CHECK(OpenReg_SetFolderOpener(L"C:\\PMShell\\winfile.exe"));
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), OURS);
+    CHECK_STR(Get(DRIVES L"\\open\\command"), OURS);
+    End();
+}
+
+void Tests_OpenReg(void)
+{
+    Test_Suite("Which program opens folders");
+
+    RUN(folders_open_in_file_manager_and_are_given_back);
+    RUN(a_file_manager_the_user_has_set_is_left_alone);
+    RUN(what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager);
+}

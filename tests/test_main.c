@@ -251,6 +251,7 @@ int main(void)
     Tests_Shell();
     Tests_Switcher();
     Tests_Tray();
+    Tests_OpenReg();
 
     cFailed = Test_Summary();
     Fixture_End(options.fKeep);

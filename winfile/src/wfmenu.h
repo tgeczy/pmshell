@@ -15,6 +15,15 @@
 
 #include <windows.h>
 
+/*
+ * "winfile.exe /folder PATH" is how Windows starts File Manager for a
+ * folder or a drive while PMShell is the shell.
+ */
+#define FOLDER_SWITCH   L"/folder"
+
+/* TRUE if the folder can be opened; if not, the user has been told why. */
+BOOL MenuCheckFolder(LPCWSTR pszFolder);
+
 /* Puts "Open With..." under Edit in the File menu. */
 VOID MenuAddOpenWith(HMENU hmenu);
 

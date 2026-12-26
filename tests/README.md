@@ -76,7 +76,9 @@ there, they stop rather than touch it. `--keep` leaves the folder in place
 to look at.
 
 They never read or change your real Start Menu, and never your own
-`pmshell.ini`.
+`pmshell.ini`. The tests of what opens folders need a registry: for them one
+key, `HKCU\Software\PMShell tests` and the number of the run, stands in for all
+of `HKEY_CURRENT_USER`, and is deleted when they are done.
 
 ## How a test reads
 
@@ -114,6 +116,9 @@ every other group minimized.
 | `test_exitwin.c` | Exit Windows, and the way to File Manager |
 | `test_settingsdlg.c` | The Settings dialog, and what starts at sign-in |
 | `test_shell.c` | PMShell in place of Explorer |
+| `test_switcher.c` | The list of open windows, Alt+Tab |
+| `test_tray.c` | The notification area and balloons |
+| `test_openreg.c` | Which program opens folders |
 
 ## The stand-ins
 
