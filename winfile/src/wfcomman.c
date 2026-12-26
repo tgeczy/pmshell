@@ -14,6 +14,7 @@
 #include "wfcopy.h"
 #include "wnetcaps.h"              // WNetGetCaps()
 #include "wfdrop.h"
+#include "wfmenu.h"
 
 #include <shlobj.h>
 #include <commctrl.h>
@@ -998,6 +999,11 @@ AppCommandProc(DWORD id)
       OpenOrEditSelection(hwndActive, TRUE);
       break;
       
+   case IDM_OPENWITH:
+      TypeAheadString('\0', NULL);
+      MenuOpenWith(hwndFrame);
+      break;
+
    case IDM_ASSOCIATE:
 
       DialogBox(hAppInstance, (LPTSTR) MAKEINTRESOURCE(ASSOCIATEDLG), hwndFrame, AssociateDlgProc);

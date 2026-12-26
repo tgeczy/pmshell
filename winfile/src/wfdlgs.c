@@ -10,6 +10,7 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wfmenu.h"
 #include <commdlg.h>
 #include <dlgs.h>
 #include "lfn.h"
@@ -921,7 +922,7 @@ ActivateCommonContextMenu(HWND hwnd, HWND hwndLB, LPARAM lParam)
       }
    }
 
-   cmd = TrackPopupMenu(hMenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), 0, hwnd, NULL);
+   cmd = MenuTrack(hMenu, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam), hwnd);
    if (cmd != 0) {
       PostMessage(hwndFrame, WM_COMMAND, GET_WM_COMMAND_MPS(cmd, 0, 0));
    }

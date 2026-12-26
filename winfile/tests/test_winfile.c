@@ -510,6 +510,88 @@ static void the_network_drive_dialog_is_in_the_disk_menu(void)
     CHECK(GetMenuState(hMenu, IDM_DISCONNECT, MF_BYCOMMAND) != (UINT)-1);
 }
 
+static HWND FindMenu(HWND hwndAfter)
+{
+    DWORD dwStart = GetTickCount();
+    HWND hwnd;
+
+    while ((hwnd = FindWindowExW(NULL, hwndAfter, L"#32768", NULL)) == NULL && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    return hwnd;
+}
+
+static HMENU MenuOf(HWND hwnd)
+{
+    return hwnd ? (HMENU)SendMessageW(hwnd, 0x01E1 /* MN_GETHMENU */, 0, 0) : NULL;
+}
+
+static const WCHAR *MenuText(HMENU hMenu, UINT uItem, UINT uFlags)
+{
+    WCHAR *psz = NextBuffer();
+
+    GetMenuStringW(hMenu, uItem, psz, TEXT_CCH, uFlags);
+    return psz;
+}
+
+static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    HWND hwndMenu;
+    HMENU hMenu, hWindows;
+    DWORD dwStart;
+    BOOL fLineBefore = TRUE;
+    int cItems, i;
+
+    CHECK_STR(MenuText(GetMenu(s_hwndFrame), IDM_OPENWITH, MF_BYCOMMAND), L"Open &With...");
+
+    /* The Applications key on the last line, a file. */
+    PostMessageW(hwndFiles, WM_SETFOCUS, 0, 0);
+    SendMessageW(hwndFiles, LB_SETSEL, FALSE, -1);
+    SendMessageW(hwndFiles, LB_SETSEL, TRUE, SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0) - 1);
+    PostMessageW(GetParent(hwndFiles), WM_CONTEXTMENU, (WPARAM)hwndFiles, -1);
+
+    hwndMenu = FindMenu(NULL);
+    hMenu = MenuOf(hwndMenu);
+    CHECK(hMenu != NULL);
+    CHECK_STR(MenuText(hMenu, IDM_OPENWITH, MF_BYCOMMAND), L"Open Wit&h...");
+    cItems = GetMenuItemCount(hMenu);
+    CHECK_STR(MenuText(hMenu, (UINT)cItems - 1, MF_BYPOSITION), L"Windows Men&u");
+
+    /* U opens the last entry. It is filled as it opens. */
+    PostMessageW(hwndMenu, WM_CHAR, L'u', 0);
+    hWindows = GetSubMenu(hMenu, cItems - 1);
+    for (dwStart = GetTickCount(); GetMenuItemCount(hWindows) < 3 && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
+        ;
+    CHECK(GetMenuItemCount(hWindows) >= 3);
+    Settle();
+
+    /* Every entry has a name, and no line follows another. */
+    for (i = 0; i < GetMenuItemCount(hWindows); i++)
+    {
+        MENUITEMINFOW mii;
+        BOOL fLine;
+
+        ZeroMemory(&mii, sizeof(mii));
+        mii.cbSize = sizeof(mii);
+        mii.fMask = MIIM_FTYPE;
+        GetMenuItemInfoW(hWindows, (UINT)i, TRUE, &mii);
+        fLine = (mii.fType & MFT_SEPARATOR) != 0;
+
+        if (s_fShow)
+            printf("    %s \"%ls\"\n", fLine ? "line" : "entry", MenuText(hWindows, (UINT)i, MF_BYPOSITION));
+        CHECK(fLine ? !fLineBefore : MenuText(hWindows, (UINT)i, MF_BYPOSITION)[0] != L'\0');
+        fLineBefore = fLine;
+    }
+
+    for (i = 0; i < 4 && FindWindowExW(NULL, NULL, L"#32768", NULL) != NULL; i++)
+    {
+        PostMessageW(FindWindowExW(NULL, NULL, L"#32768", NULL), WM_KEYDOWN, VK_ESCAPE, 0);
+        Sleep(150);
+    }
+    Settle();
+    CHECK(FindWindowExW(NULL, NULL, L"#32768", NULL) == NULL);
+}
+
 /* ---- Running ---- */
 
 static BOOL CALLBACK FindFrameProc(HWND hwnd, LPARAM lParam)
@@ -659,6 +741,7 @@ int main(void)
     RUN(tab_goes_round_and_every_stop_has_a_name);
     RUN(the_arrows_on_the_drive_bar_say_each_drive);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
+    RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
 
     Stop();
     printf("%d checks, %d failed\n", s_cChecks, s_cFailed);

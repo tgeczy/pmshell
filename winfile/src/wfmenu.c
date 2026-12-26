@@ -1,0 +1,286 @@
+/********************************************************************
+
+   wfmenu.c
+
+   "Open With..." and the menu that Windows has for a file.
+
+   Copyright (c) 2026 Tamas Geczy
+   Licensed under the MIT License.
+
+********************************************************************/
+
+#define COBJMACROS
+
+#include "winfile.h"
+#include "wfmenu.h"
+
+#include <shlobj.h>
+#include <shlwapi.h>
+
+#define SHELLCMD_FIRST  0x5000      /* above File Manager's own commands */
+#define SHELLCMD_LAST   0x7FFF
+#define FILES_MAX       1024
+
+static const WCHAR c_szOwnerClass[] = L"WFS_MenuOwner";
+/* The letter W is taken in the one, H in the other. */
+static const WCHAR c_szOpenWith[] = L"Open &With...";
+static const WCHAR c_szOpenWithShort[] = L"Open Wit&h...";
+static const WCHAR c_szWindowsMenu[] = L"Windows Men&u";
+
+/* While a menu is up. The menus that programs add are drawn and filled through these. */
+static IContextMenu  *s_pMenu;
+static IContextMenu2 *s_pMenu2;
+static IContextMenu3 *s_pMenu3;
+static HMENU          s_hShellMenu;
+
+/* ---- The files ---- */
+
+/* The menu of the selected files, which have to be in one folder. */
+static IContextMenu *GetShellMenu(HWND hwnd)
+{
+   LPITEMIDLIST *ppidl;
+   IShellFolder *pFolder = NULL;
+   IContextMenu *pMenu = NULL;
+   WCHAR szFile[MAXPATHLEN];
+   WCHAR szFolder[MAXPATHLEN];
+   WCHAR szFirstFolder[MAXPATHLEN];
+   LPWSTR pszFiles = GetSelection(4, NULL);
+   LPWSTR psz = pszFiles;
+   BOOL fOneFolder = TRUE;
+   UINT cFiles = 0;
+   UINT i;
+
+   ppidl = (LPITEMIDLIST *)LocalAlloc(LPTR, FILES_MAX * sizeof(*ppidl));
+
+   while (ppidl != NULL && psz != NULL && fOneFolder && cFiles < FILES_MAX &&
+      (psz = GetNextFile(psz, szFile, COUNTOF(szFile))) != NULL)
+   {
+      lstrcpyn(szFolder, szFile, COUNTOF(szFolder));
+      PathRemoveFileSpec(szFolder);
+      if (cFiles == 0)
+         lstrcpyn(szFirstFolder, szFolder, COUNTOF(szFirstFolder));
+
+      fOneFolder = lstrcmpi(szFolder, szFirstFolder) == 0 &&
+         SUCCEEDED(SHParseDisplayName(szFile, NULL, &ppidl[cFiles], 0, NULL));
+      if (fOneFolder)
+         cFiles++;
+   }
+
+   /* Part of the files only would be worse than no menu. */
+   if (fOneFolder && cFiles > 0 && (psz == NULL || cFiles < FILES_MAX) &&
+      SUCCEEDED(SHBindToParent(ppidl[0], &IID_IShellFolder, (void **)&pFolder, NULL)))
+   {
+      LPCITEMIDLIST *ppidlNames = (LPCITEMIDLIST *)LocalAlloc(LPTR, cFiles * sizeof(*ppidlNames));
+
+      if (ppidlNames != NULL)
+      {
+         for (i = 0; i < cFiles; i++)
+            ppidlNames[i] = ILFindLastID(ppidl[i]);
+
+         if (FAILED(IShellFolder_GetUIObjectOf(pFolder, hwnd, cFiles, ppidlNames, &IID_IContextMenu, NULL, (void **)&pMenu)))
+            pMenu = NULL;
+         LocalFree((HLOCAL)ppidlNames);
+      }
+
+      IShellFolder_Release(pFolder);
+   }
+
+   for (i = 0; i < cFiles; i++)
+      CoTaskMemFree(ppidl[i]);
+
+   LocalFree(ppidl);
+   LocalFree(pszFiles);
+   return pMenu;
+}
+
+/* ---- The Windows menu ---- */
+
+/* Programs mark their places with lines, some of them several at once. One line between two entries is enough. */
+static VOID TidyLines(HMENU hmenu)
+{
+   BOOL fLineAfter = TRUE;    /* also below the last entry */
+   INT i;
+
+   for (i = GetMenuItemCount(hmenu) - 1; i >= 0; i--)
+   {
+      MENUITEMINFO mii;
+      BOOL fLine;
+
+      ZeroMemory(&mii, sizeof(mii));
+      mii.cbSize = sizeof(mii);
+      mii.fMask = MIIM_FTYPE;
+      fLine = GetMenuItemInfo(hmenu, (UINT)i, TRUE, &mii) && (mii.fType & MFT_SEPARATOR);
+
+      if (fLine && (fLineAfter || i == 0))
+         DeleteMenu(hmenu, (UINT)i, MF_BYPOSITION);
+      else
+         fLineAfter = fLine;
+   }
+}
+
+/* Asked for only when the user opens it: some programs take their time to answer. */
+static VOID FillShellMenu(HWND hwnd)
+{
+   UINT uFlags = CMF_NORMAL | (GetKeyState(VK_SHIFT) < 0 ? CMF_EXTENDEDVERBS : 0);
+
+   if (s_pMenu != NULL)
+      return;
+
+   DeleteMenu(s_hShellMenu, 0, MF_BYPOSITION);
+   s_pMenu = GetShellMenu(hwnd);
+
+   if (s_pMenu == NULL ||
+      FAILED(IContextMenu_QueryContextMenu(s_pMenu, s_hShellMenu, 0, SHELLCMD_FIRST, SHELLCMD_LAST, uFlags)) ||
+      GetMenuItemCount(s_hShellMenu) < 1)
+   {
+      AppendMenu(s_hShellMenu, MF_STRING | MF_GRAYED, 0, L"(empty)");
+      return;
+   }
+
+   TidyLines(s_hShellMenu);
+
+   if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu3, (void **)&s_pMenu3)))
+      s_pMenu3 = NULL;
+   if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu2, (void **)&s_pMenu2)))
+      s_pMenu2 = NULL;
+}
+
+static VOID ReleaseShellMenu(VOID)
+{
+   if (s_pMenu3 != NULL)
+      IContextMenu3_Release(s_pMenu3);
+   if (s_pMenu2 != NULL)
+      IContextMenu2_Release(s_pMenu2);
+   if (s_pMenu != NULL)
+      IContextMenu_Release(s_pMenu);
+
+   s_pMenu3 = NULL;
+   s_pMenu2 = NULL;
+   s_pMenu = NULL;
+   s_hShellMenu = NULL;
+}
+
+static VOID InvokeShellCommand(UINT id, INT x, INT y)
+{
+   CMINVOKECOMMANDINFOEX ici;
+   WCHAR szVerb[64] = L"";
+
+   /* A new name is typed in File Manager's own dialog; Windows would want a list of its own for it. */
+   if (SUCCEEDED(IContextMenu_GetCommandString(s_pMenu, id, GCS_VERBW, NULL, (LPSTR)szVerb, COUNTOF(szVerb))) &&
+      lstrcmpi(szVerb, L"rename") == 0)
+   {
+      PostMessage(hwndFrame, WM_COMMAND, IDM_RENAME, 0);
+      return;
+   }
+
+   ZeroMemory(&ici, sizeof(ici));
+   ici.cbSize = sizeof(ici);
+   ici.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
+   ici.hwnd = hwndFrame;
+   ici.lpVerb = MAKEINTRESOURCEA(id);
+   ici.lpVerbW = MAKEINTRESOURCEW(id);
+   ici.nShow = SW_SHOWNORMAL;
+   ici.ptInvoke.x = x;
+   ici.ptInvoke.y = y;
+   IContextMenu_InvokeCommand(s_pMenu, (LPCMINVOKECOMMANDINFO)&ici);
+}
+
+/* ---- The menu's owner ---- */
+
+static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+   LRESULT lResult = 0;
+
+   switch (uMsg)
+   {
+   case WM_INITMENUPOPUP:
+      if ((HMENU)wParam == s_hShellMenu)
+         FillShellMenu(hwnd);
+      /* fall through */
+
+   case WM_DRAWITEM:
+   case WM_MEASUREITEM:
+   case WM_MENUCHAR:
+      if (s_pMenu3 != NULL && SUCCEEDED(IContextMenu3_HandleMenuMsg2(s_pMenu3, uMsg, wParam, lParam, &lResult)))
+         return uMsg == WM_MENUCHAR ? lResult : uMsg == WM_INITMENUPOPUP ? 0 : TRUE;
+      if (s_pMenu3 == NULL && s_pMenu2 != NULL && uMsg != WM_MENUCHAR &&
+         SUCCEEDED(IContextMenu2_HandleMenuMsg(s_pMenu2, uMsg, wParam, lParam)))
+         return uMsg == WM_INITMENUPOPUP ? 0 : TRUE;
+      break;
+   }
+
+   return DefWindowProc(hwnd, uMsg, wParam, lParam);
+}
+
+static HWND CreateOwner(HWND hwnd)
+{
+   WNDCLASS wc;
+
+   ZeroMemory(&wc, sizeof(wc));
+   wc.lpfnWndProc = OwnerWndProc;
+   wc.hInstance = hAppInstance;
+   wc.lpszClassName = c_szOwnerClass;
+   RegisterClass(&wc);
+
+   return CreateWindow(c_szOwnerClass, NULL, WS_POPUP, 0, 0, 0, 0, hwnd, NULL, hAppInstance, NULL);
+}
+
+/* ---- For the rest of File Manager ---- */
+
+VOID MenuAddOpenWith(HMENU hmenu)
+{
+   if (GetMenuState(hmenu, IDM_OPENWITH, MF_BYCOMMAND) == (UINT)-1)
+      InsertMenu(hmenu, IDM_MOVE, MF_BYCOMMAND | MF_STRING, IDM_OPENWITH, c_szOpenWith);
+}
+
+VOID MenuOpenWith(HWND hwnd)
+{
+   WCHAR szFile[MAXPATHLEN];
+   SHELLEXECUTEINFO sei;
+   BOOL fFolder = FALSE;
+   LPWSTR pszFiles = GetSelection(1 | 4, &fFolder);
+
+   if (pszFiles != NULL && !fFolder && GetNextFile(pszFiles, szFile, COUNTOF(szFile)) != NULL)
+   {
+      ZeroMemory(&sei, sizeof(sei));
+      sei.cbSize = sizeof(sei);
+      sei.fMask = SEE_MASK_INVOKEIDLIST;
+      sei.hwnd = hwnd;
+      sei.lpVerb = L"openas";
+      sei.lpFile = szFile;
+      sei.nShow = SW_SHOWNORMAL;
+      ShellExecuteEx(&sei);
+   }
+
+   LocalFree(pszFiles);
+}
+
+DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
+{
+   HWND hwndOwner = CreateOwner(hwnd);
+   DWORD id;
+
+   InsertMenu(hmenu, IDM_MOVE, MF_BYCOMMAND | MF_STRING, IDM_OPENWITH, c_szOpenWithShort);
+   if (GetMenuState(hmenu, IDM_EDIT, MF_BYCOMMAND) & MF_GRAYED)
+      EnableMenuItem(hmenu, IDM_OPENWITH, MF_BYCOMMAND | MF_GRAYED);
+
+   s_hShellMenu = CreatePopupMenu();
+   AppendMenu(s_hShellMenu, MF_STRING | MF_GRAYED, 0, L"");
+   AppendMenu(hmenu, MF_SEPARATOR, 0, NULL);
+   AppendMenu(hmenu, MF_POPUP, (UINT_PTR)s_hShellMenu, c_szWindowsMenu);
+
+   id = (DWORD)TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD, x, y, 0,
+      hwndOwner ? hwndOwner : hwnd, NULL);
+
+   if (id >= SHELLCMD_FIRST && id <= SHELLCMD_LAST)
+   {
+      if (s_pMenu != NULL)
+         InvokeShellCommand(id - SHELLCMD_FIRST, x, y);
+      id = 0;
+   }
+
+   ReleaseShellMenu();
+   if (hwndOwner != NULL)
+      DestroyWindow(hwndOwner);
+   return id;
+}

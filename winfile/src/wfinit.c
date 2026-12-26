@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wfmenu.h"
 #include "lfn.h"
 #include "wnetcaps.h"         // WNetGetCaps()
 
@@ -111,6 +112,7 @@ InitExtensions()
    BOOL bUnicode;
 
    hMenuFrame = GetMenu(hwndFrame);
+   MenuAddOpenWith(hMenuFrame);
 
    ASSERT(!bSecMenuDeleted);
    iMenuBase = MapIDMToMenuPos(IDM_EXTENSIONS);

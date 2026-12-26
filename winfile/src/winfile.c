@@ -270,6 +270,7 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
 
       EnableMenuItem(hMenu, IDM_PRINT, uMenuFlags);
       EnableMenuItem(hMenu, IDM_EDIT, uMenuFlags);
+      EnableMenuItem(hMenu, IDM_OPENWITH, uMenuFlags);
 
       //
       // See if we can enable the Properties... menu
