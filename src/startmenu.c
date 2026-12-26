@@ -16,12 +16,14 @@ enum { ROOT_USER, ROOT_COMMON, ROOT_COUNT };
 #define NAME_CCH    260
 
 static WCHAR s_szRoots[ROOT_COUNT][MAX_PATH];
+static WCHAR s_szStartup[MAX_PATH];
 static BOOL  s_fRootsGiven;     /* StartMenu_SetRoots chose the folders */
 
 void StartMenu_SetRoots(const WCHAR *pszUserRoot, const WCHAR *pszCommonRoot)
 {
     Str_Copy(s_szRoots[ROOT_USER], MAX_PATH, pszUserRoot ? pszUserRoot : L"");
     Str_Copy(s_szRoots[ROOT_COMMON], MAX_PATH, pszCommonRoot ? pszCommonRoot : L"");
+    Path_Join(s_szStartup, ARRAYSIZE(s_szStartup), s_szRoots[ROOT_USER], L"Startup");
     s_fRootsGiven = TRUE;
 }
 
@@ -35,6 +37,10 @@ void StartMenu_Init(void)
 
     if (FAILED(SHGetFolderPathW(NULL, CSIDL_COMMON_PROGRAMS, NULL, SHGFP_TYPE_CURRENT, s_szRoots[ROOT_COMMON])))
         s_szRoots[ROOT_COMMON][0] = L'\0';
+
+    /* Its name depends on the language of Windows, so Windows is asked. */
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_STARTUP, NULL, SHGFP_TYPE_CURRENT, s_szStartup)))
+        s_szStartup[0] = L'\0';
 }
 
 /* ---- Reading ---- */
@@ -226,6 +232,15 @@ BOOL StartMenu_GetUserFolder(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
         return FALSE;
 
     Path_Join(pszOut, cchOut, s_szRoots[ROOT_USER], pg->pszRel);
+    return EnsureFolder(pszOut);
+}
+
+BOOL StartMenu_GetStartupFolder(WCHAR *pszOut, UINT cchOut)
+{
+    if (s_szStartup[0] == L'\0')
+        return FALSE;
+
+    Str_Copy(pszOut, cchOut, s_szStartup);
     return EnsureFolder(pszOut);
 }
 

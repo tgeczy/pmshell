@@ -38,6 +38,7 @@
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
+#define IDM_OPTIONS_SETTINGS    134
 
 /* Window menu; the MDI client appends the groups from CHILDSTART on */
 #define IDM_WINDOW_CASCADE      151
@@ -59,6 +60,7 @@
 #define DLG_NEWITEM             201
 #define DLG_PICKGROUP           202
 #define DLG_EXITWIN             203
+#define DLG_SETTINGS            204
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -69,6 +71,10 @@
 #define IDC_GROUPSLABEL         1006
 #define IDC_FINDTEXT            1005
 #define IDC_EXITCHOICES         1007
+#define IDC_MINONRUN            1008
+#define IDC_SAVEONEXIT          1009
+#define IDC_LOGON_EXPLORER      1010    /* these follow each other */
+#define IDC_LOGON_PMSHELL       1011
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -106,6 +112,7 @@
 #define IDS_FINDEMPTY           29
 #define IDS_FINDNONE            30
 #define IDS_EXITFAIL            32
+#define IDS_LOGONFAIL           33
 #define IDS_KEYS                40
 #define IDS_EXITWINDOWS         49
 #define IDS_EXIT_SHUTDOWN       50

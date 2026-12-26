@@ -49,3 +49,4 @@ void Tests_Groups(void);
 void Tests_Search(void);
 void Tests_Toolbar(void);
 void Tests_ExitWin(void);
+void Tests_SettingsDlg(void);

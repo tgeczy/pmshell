@@ -14,6 +14,7 @@
 #include "itemops.h"
 #include "search.h"
 #include "settings.h"
+#include "settingsdlg.h"
 #include "sysint.h"
 #include "toolbar.h"
 #include "util.h"
@@ -91,6 +92,13 @@ static void ShowGroupList(HWND hwnd)
         Workspace_OpenGroup(pg, -1);
 }
 
+/* F3. The same settings are on the Options menu, whose marks must follow. */
+static void ShowSettings(HWND hwnd)
+{
+    if (SettingsDlg_Show(hwnd))
+        UpdateOptionChecks(hwnd);
+}
+
 /* TRUE if the command was one of ours. */
 static BOOL OnCommand(HWND hwnd, UINT id)
 {
@@ -115,6 +123,7 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_OPTIONS_MINONRUN:   ToggleOption(hwnd, &g_settings.fMinOnRun);   break;
     case IDM_OPTIONS_SAVEONEXIT: ToggleOption(hwnd, &g_settings.fSaveOnExit); break;
     case IDM_OPTIONS_SAVENOW:    SaveWindows(hwnd);                           break;
+    case IDM_OPTIONS_SETTINGS:   ShowSettings(hwnd);                          break;
 
     case IDM_WINDOW_GROUPS:       ShowGroupList(hwnd);                                         break;
     case IDM_WINDOW_CASCADE:      SendMessageW(g_hwndMDI, WM_MDICASCADE, 0, 0);                break;

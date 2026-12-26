@@ -1,0 +1,158 @@
+/*
+ * TEST_SETTINGSDLG.C
+ *   The Settings dialog, F3, and what starts at sign-in. The Startup
+ *   folder here is the one in the tests' own Start Menu.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "logon.h"
+#include "settings.h"
+
+static const WCHAR c_szShortcut[] = L"user\\Startup\\PMShell.lnk";
+
+static BOOL s_fMinOnRun, s_fExplorer, s_fPMShell;
+static int  s_idFocus;
+
+static void Look(HWND hwndDlg)
+{
+    s_fMinOnRun = IsDlgButtonChecked(hwndDlg, IDC_MINONRUN) == BST_CHECKED;
+    s_fExplorer = IsDlgButtonChecked(hwndDlg, IDC_LOGON_EXPLORER) == BST_CHECKED;
+    s_fPMShell = IsDlgButtonChecked(hwndDlg, IDC_LOGON_PMSHELL) == BST_CHECKED;
+    s_idFocus = GetDlgCtrlID(GetFocus());
+}
+
+static void LookAndPressOK(HWND hwndDlg)
+{
+    Look(hwndDlg);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void PressF3(void (*pfnInDialog)(HWND hwndDlg))
+{
+    OnNextDialog(pfnInDialog);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+}
+
+static void ChooseAndPress(HWND hwndDlg, int idRadio, int idButton)
+{
+    CheckRadioButton(hwndDlg, IDC_LOGON_EXPLORER, IDC_LOGON_PMSHELL, idRadio);
+    Dialog_Press(hwndDlg, idButton);
+}
+
+static void ChoosePMShell(HWND hwndDlg)          { ChooseAndPress(hwndDlg, IDC_LOGON_PMSHELL, IDOK); }
+static void ChooseExplorer(HWND hwndDlg)         { ChooseAndPress(hwndDlg, IDC_LOGON_EXPLORER, IDOK); }
+static void ChoosePMShellAndCancel(HWND hwndDlg) { ChooseAndPress(hwndDlg, IDC_LOGON_PMSHELL, IDCANCEL); }
+
+static void TickMinimize(HWND hwndDlg)
+{
+    CheckDlgButton(hwndDlg, IDC_MINONRUN, BST_CHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void UntickMinimize(HWND hwndDlg)
+{
+    CheckDlgButton(hwndDlg, IDC_MINONRUN, BST_UNCHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* The program a shortcut file starts. */
+static const WCHAR *ShortcutTarget(const WCHAR *pszLinkFile)
+{
+    static WCHAR s_szTarget[MAX_PATH];
+    IShellLinkW *pLink;
+    IPersistFile *pFile;
+
+    s_szTarget[0] = L'\0';
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&pLink)))
+        return s_szTarget;
+
+    if (SUCCEEDED(IShellLinkW_QueryInterface(pLink, &IID_IPersistFile, (void **)&pFile)))
+    {
+        if (SUCCEEDED(IPersistFile_Load(pFile, pszLinkFile, STGM_READ)))
+            IShellLinkW_GetPath(pLink, s_szTarget, ARRAYSIZE(s_szTarget), NULL, SLGP_RAWPATH);
+        IPersistFile_Release(pFile);
+    }
+    IShellLinkW_Release(pLink);
+    return s_szTarget;
+}
+
+static void f3_shows_the_settings_as_they_are(void)
+{
+    Fixture_Reset();
+    PressF3(LookAndPressOK);
+
+    CHECK(!s_fMinOnRun);
+    CHECK(s_fExplorer && !s_fPMShell);
+    CHECK_INT(s_idFocus, IDC_MINONRUN);
+
+    /* OK with nothing changed changes nothing. */
+    CHECK(!Fixture_Exists(c_szShortcut));
+    CHECK_STR(Focus(), L"list of Main");
+}
+
+static void pmshell_after_logon_is_an_item_of_the_startup_group(void)
+{
+    WCHAR szProgram[MAX_PATH];
+
+    Fixture_Reset();
+    PressF3(ChoosePMShell);
+
+    GetModuleFileNameW(NULL, szProgram, ARRAYSIZE(szProgram));
+    CHECK(Fixture_Exists(c_szShortcut));
+    CHECK_STR(ShortcutTarget(Fixture_Path(c_szShortcut)), szProgram);
+    CHECK(Group(L"Startup") != NULL);
+    CHECK_STR(Focus(), L"list of Main");
+
+    PressF3(LookAndPressOK);
+    CHECK(s_fPMShell && !s_fExplorer);
+    CHECK(Fixture_Exists(c_szShortcut));
+}
+
+static void back_to_explorer_takes_the_item_away_and_no_other(void)
+{
+    Fixture_Reset();
+    PressF3(ChoosePMShell);
+    CHECK(Fixture_MakeFile(L"user\\Startup\\Other.lnk"));
+
+    PressF3(ChooseExplorer);
+    CHECK(!Fixture_Exists(c_szShortcut));
+    CHECK(Fixture_Exists(L"user\\Startup\\Other.lnk"));
+    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
+    CHECK_INT(g_outside.cMessages, 0);
+}
+
+static void cancel_in_the_settings_changes_nothing(void)
+{
+    Fixture_Reset();
+    PressF3(ChoosePMShellAndCancel);
+    CHECK(!Fixture_Exists(c_szShortcut));
+}
+
+static void a_setting_and_its_menu_item_agree(void)
+{
+    Fixture_Reset();
+
+    PressF3(TickMinimize);
+    CHECK(g_settings.fMinOnRun);
+    CHECK(GetMenuState(GetMenu(g_hwndFrame), IDM_OPTIONS_MINONRUN, MF_BYCOMMAND) & MF_CHECKED);
+
+    PressF3(UntickMinimize);
+    CHECK(!g_settings.fMinOnRun);
+    CHECK(!(GetMenuState(GetMenu(g_hwndFrame), IDM_OPTIONS_MINONRUN, MF_BYCOMMAND) & MF_CHECKED));
+}
+
+void Tests_SettingsDlg(void)
+{
+    Test_Suite("Settings, F3");
+
+    RUN(f3_shows_the_settings_as_they_are);
+    RUN(pmshell_after_logon_is_an_item_of_the_startup_group);
+    RUN(back_to_explorer_takes_the_item_away_and_no_other);
+    RUN(cancel_in_the_settings_changes_nothing);
+    RUN(a_setting_and_its_menu_item_agree);
+}

@@ -27,6 +27,8 @@ does not replace the Windows shell yet; see "Not done yet" below.
 - File Manager shows folders and files, and connects network drives (Disk
   menu). A screen reader gets the name of every folder, file and drive, and
   whether a folder is open.
+- PMShell can open by itself after you sign in: F3 puts it in your Startup
+  group, and takes it out again.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. Nothing
   is written to the registry.
 
@@ -69,6 +71,7 @@ Everywhere:
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |
 | Ctrl+E | File Manager |
+| F3 | Settings, and what starts when you sign in |
 | F5 | Read the Start Menu again |
 | F1 | The list of keys |
 | Alt+F4 | Exit |
@@ -96,7 +99,7 @@ together: PMShell looks for File Manager beside itself.
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 97 tests of PMShell's logic
+Either builds one plain C program and runs it: 102 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -120,6 +123,9 @@ thing:
 | `itemops.c` | The commands that act on an item or a group |
 | `dialogs.c` | The small dialogs |
 | `exitwin.c` | The Exit Windows dialog |
+| `settingsdlg.c` | The Settings dialog |
+| `logon.c` | What starts when the user signs in |
+| `shortcut.c` | Writing shortcut files |
 | `startmenu.c` | Reading and writing the Start Menu |
 | `model.c` | Groups and items as plain data |
 | `settings.c` | The settings file |
@@ -131,8 +137,8 @@ thing:
 
 ## Not done yet
 
-- A settings dialog on F3, with the choice between Explorer and PMShell as
-  the shell of Windows.
+- PMShell as the shell of Windows in place of Explorer, as a third choice
+  on F3.
 - The duties of a shell: starting the programs that start with Windows, and
   whatever else Explorer does that would be missed.
 - Apps from the Microsoft Store, which have no shortcut in the Start Menu.

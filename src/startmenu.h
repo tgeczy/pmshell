@@ -35,5 +35,8 @@ void StartMenu_RescanGroup(PMGROUP *pg);
  */
 BOOL StartMenu_GetUserFolder(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut);
 
+/* The user's own Startup folder, whose items Windows starts at sign-in; made if need be. */
+BOOL StartMenu_GetStartupFolder(WCHAR *pszOut, UINT cchOut);
+
 /* Makes the folder of a new group in the user's own Start Menu. */
 BOOL StartMenu_CreateGroupFolder(const WCHAR *pszRel);
