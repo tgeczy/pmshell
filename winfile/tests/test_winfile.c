@@ -425,12 +425,22 @@ static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LO
 
 static void KeyWatched(UINT vkKey)
 {
+    DWORD dwStart;
     MSG msg;
 
     s_cFocusEvents = s_cStateEvents = 0;
     Key(vkKey);
-    while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
-        DispatchMessageW(&msg);
+
+    /* They come by way of the system, later on a slow machine; then a moment more, for one too many. */
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < 2000; Sleep(20))
+    {
+        BOOL fTold = s_cFocusEvents != 0 || s_cStateEvents != 0;
+
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
+            DispatchMessageW(&msg);
+        if (fTold)
+            break;
+    }
 }
 
 static void opening_and_closing_a_folder_is_told_once(void)
