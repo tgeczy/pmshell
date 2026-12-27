@@ -30,17 +30,22 @@ static BOOL  s_fJustAsked;
 static HWND  s_hwndBefore;
 static HWND  s_hwndOtherApp;
 
+/* Settings that are open already only change their page: no new window comes. */
+static BOOL  s_fSettings;
+
 static void NoteFront(void)
 {
     s_fToFront = TRUE;
     s_fJustAsked = TRUE;
     s_hwndBefore = g_sysint.GetFront();
     s_hwndOtherApp = Tasks_FindApp();
+    s_fSettings = FALSE;
 }
 
 void AppWatch_Open(const WCHAR *pszApp)
 {
     NoteFront();
+    s_fSettings = StrCmpNIW(pszApp, APP_SETTINGS, lstrlenW(APP_SETTINGS)) == 0;
     g_sysint.OpenApp(pszApp);
 }
 
@@ -81,11 +86,15 @@ static void HelpWaitingApp(void)
  */
 static void BringToFront(void)
 {
-    HWND hwndApp = s_fToFront ? Tasks_FindApp() : NULL;
+    HWND hwndSettings;
+    HWND hwndApp;
     HWND hwndFront;
 
     if (!s_fToFront)
         return;
+
+    hwndSettings = s_fSettings ? g_sysint.FindSettings() : NULL;
+    hwndApp = hwndSettings != NULL ? hwndSettings : Tasks_FindApp();
 
     /* The message is gone only now, and so soon nobody has gone anywhere. */
     hwndFront = g_sysint.GetFront();
@@ -93,7 +102,7 @@ static void BringToFront(void)
         s_hwndBefore = hwndFront;
     s_fJustAsked = FALSE;
 
-    if (hwndApp == NULL || hwndApp == s_hwndOtherApp)
+    if (hwndApp == NULL || (hwndApp == s_hwndOtherApp && hwndApp != hwndSettings))
         return;
 
     s_fToFront = FALSE;

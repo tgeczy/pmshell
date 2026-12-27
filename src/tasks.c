@@ -133,6 +133,43 @@ HWND Tasks_FindApp(void)
     return hwndApp;
 }
 
+/* What an app shows is a window of its own process inside the frame. */
+static BOOL CALLBACK LookForSettingsInside(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szProgram[MAX_PATH];
+
+    Window_GetProgram(hwnd, szProgram, ARRAYSIZE(szProgram));
+    if (lstrcmpiW(szProgram, L"SystemSettings.exe") != 0)
+        return TRUE;
+
+    *(BOOL *)lParam = TRUE;
+    return FALSE;
+}
+
+static BOOL CALLBACK LookForSettings(HWND hwnd, LPARAM lParam)
+{
+    HWND hwndApp = NULL;
+    BOOL fSettings = FALSE;
+
+    if (LookForApp(hwnd, (LPARAM)&hwndApp))
+        return TRUE;
+
+    EnumChildWindows(hwndApp, LookForSettingsInside, (LPARAM)&fSettings);
+    if (!fSettings)
+        return TRUE;
+
+    *(HWND *)lParam = hwndApp;
+    return FALSE;
+}
+
+HWND Tasks_FindSettings(void)
+{
+    HWND hwndSettings = NULL;
+
+    EnumWindows(LookForSettings, (LPARAM)&hwndSettings);
+    return hwndSettings;
+}
+
 BOOL Tasks_HasApp(void)
 {
     HWND hwndFront = GetForegroundWindow();

@@ -283,6 +283,30 @@ static void settings_opened_from_a_message_come_to_the_front(void)
     DestroyWindow(hwndPlayer);
 }
 
+/* It only changes its page then, and no new window comes. */
+static void settings_that_are_open_already_come_to_the_front_too(void)
+{
+    const HWND hwndEditor = GetDesktopWindow();
+
+    SignIn();
+    g_outside.hwndSettings = MakeAppWindow();
+    g_outside.hwndFront = g_hwndFrame;
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_CLIPBOARD, 0);
+    g_outside.hwndFront = hwndEditor;
+    Ticks(4);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == g_outside.hwndSettings);
+
+    /* As when they came by themselves: once is enough. */
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_CLIPBOARD, 0);
+    g_outside.hwndFront = g_outside.hwndSettings;
+    Ticks(4);
+    g_outside.hwndFront = hwndEditor;
+    Ticks(4);
+    CHECK_INT(g_outside.cSwitches, 1);
+    DestroyWindow(g_outside.hwndSettings);
+}
+
 /* With the host in place Explorer would open a folder, and not be the shell. */
 static void the_host_of_apps_ends_before_explorer_starts(void)
 {
@@ -630,6 +654,7 @@ void Tests_Shell(void)
     RUN(the_host_of_apps_stays_while_an_app_is_on_its_way);
     RUN(an_app_another_program_opened_comes_to_the_front);
     RUN(settings_opened_from_a_message_come_to_the_front);
+    RUN(settings_that_are_open_already_come_to_the_front_too);
     RUN(the_host_of_apps_ends_before_explorer_starts);
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);

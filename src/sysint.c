@@ -33,6 +33,7 @@
 #include "screens.h"
 #include "shellplace.h"
 #include "startsound.h"
+#include "tasks.h"
 #include "toast.h"
 #include "util.h"
 #include "volume.h"
@@ -514,4 +515,5 @@ SYSINT g_sysint = {
     InputPanel_GetClipboard,
     AppHost_IsInFront,
     AppHost_IsAppComing,
+    Tasks_FindSettings,
 };

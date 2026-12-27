@@ -202,6 +202,9 @@ typedef struct SYSINT {
     /* TRUE if the empty desktop of the apps' host has the keyboard; see apphost.h. */
     BOOL (*IsAppHostInFront)(void);
     BOOL (*IsAppComing)(void);
+
+    /* The window of Settings, if it is open; see tasks.h. */
+    HWND (*FindSettings)(void);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

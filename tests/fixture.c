@@ -511,6 +511,11 @@ static BOOL StandInIsAppHostInFront(void)
     return g_outside.fHostInFront;
 }
 
+static HWND StandInFindSettings(void)
+{
+    return g_outside.hwndSettings;
+}
+
 static BOOL StandInIsAppComing(void)
 {
     return g_outside.fHostBusy;
@@ -1089,6 +1094,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInGetClipboard,
         StandInIsAppHostInFront,
         StandInIsAppComing,
+        StandInFindSettings,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

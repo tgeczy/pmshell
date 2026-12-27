@@ -272,6 +272,7 @@ typedef struct OUTSIDE {
     int   cDictations;
     int   nClipboard;               /* what Windows keeps of what is copied: CLIPBOARD_* */
     BOOL  fHostInFront;             /* the empty desktop of the apps' host has the keyboard */
+    HWND  hwndSettings;             /* Settings is open */
     BOOL  fHostBusy;                /* and an app may still come there */
     BOOL  fShiftDown;
     int   cMediaTold;
