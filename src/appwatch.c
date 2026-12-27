@@ -51,7 +51,7 @@ static void HelpWaitingApp(void)
     s_fShown = FALSE;
     s_fToFront = TRUE;
     s_hwndBefore = g_sysint.GetFront();
-    g_sysint.OpenApp(szApp);
+    g_sysint.HelpApp(szApp);
 }
 
 /*

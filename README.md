@@ -107,7 +107,8 @@ have it: there these apps need Explorer. What you may notice:
   sees that the app waits for a window and starts it then, so that takes a
   second or two.
 - It has a desktop window of its own, so a screen reader may begin to say "Program
-  Manager" and "Desktop 1" before it says "Settings". We cannot turn that off.
+  Manager" and "Desktop 1" before it says "Settings". We
+  tried to hide that window: then the app may open behind your other windows.
 - A few seconds after you close the last app, PMShell ends it, and the other
   programs that Windows started along with it: `ShellAppRuntime.exe`,
   `StartMenuExperienceHost.exe`, `ShellExperienceHost.exe`,
@@ -223,7 +224,9 @@ In every program, when PMShell is in place of Explorer:
 | Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
-| The Windows key by itself | The same. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
+| Volume Up, Volume Down, Mute | The volume of the computer. A small box shows the new level for two seconds, and a screen reader says it: "Volume, 52%", then only the number while the box is there |
+| Play, Next, Previous, Stop | For the program that plays something. From Windows 10 1809 on PMShell passes these on; before that the players listen for them by themselves |
+| The Windows key by itself | The same as Windows+M. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
 
 ## Building
 
@@ -250,7 +253,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 301 tests of PMShell's logic
+Either builds one plain C program and runs it: 313 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -285,6 +288,10 @@ thing:
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
 | `winkey.c` | The Windows key by itself |
+| `mediakeys.c` | The keys for volume, play and skip |
+| `volume.c` | How loud the computer is, and the steps of the volume keys |
+| `volumebox.c` | The small box that shows it |
+| `media.c` | Tells the program that plays something to pause or skip |
 | `winx.c` | The menu on Windows+X |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
@@ -298,6 +305,7 @@ thing:
 | `tray.c` | The notification area: where programs send their icons |
 | `notify.c` | Balloons, and the last ones there were |
 | `toast.c` | Reads toasts, the newer kind of notification |
+| `winrt.c` | Calling the Windows Runtime, the newer part of Windows, from plain C |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `startup.c` | Starting the programs that start with Windows |
 | `logonreg.c` | What the registry holds about signing in |
@@ -361,6 +369,12 @@ code was lifted from any of them:
 - [wexplorer-rs](https://github.com/sha3shaboon/wexplorer-rs) and
   [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
   with no Explorer at all.
+- [rustyfiles](https://github.com/gelenmedya/rustyfiles): a file manager that can
+  be the shell; much about Store apps without Explorer, and about the volume keys.
+- [RetroBar](https://github.com/dremin/Retrobar): the old taskbar, on ManagedShell;
+  which Windows keys Explorer answers.
+- [nickel](https://github.com/shortontech/nickel): a desktop for Windows
+  and Linux that opens Store apps without Explorer, by services of its own.
 - [Program Manager by bhuebschen](https://github.com/bhuebschen/Program-Manager):
   the Start Menu's folders as groups.
 

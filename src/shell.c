@@ -21,9 +21,19 @@ static const WCHAR c_szExplorer[] = L"explorer.exe";
 
 static BOOL s_fRestart;
 
+/* "start" of Windows XP puts two spaces before it. */
+BOOL Shell_IsAskedBy(const WCHAR *pszCommandLine)
+{
+    WCHAR szArgs[MAX_PATH];
+
+    Str_Copy(szArgs, ARRAYSIZE(szArgs), PathGetArgsW(pszCommandLine));
+    StrTrimW(szArgs, L" \t");
+    return lstrcmpiW(szArgs, LOGON_SHELLSWITCH) == 0;
+}
+
 BOOL Shell_WasAsked(void)
 {
-    if (lstrcmpiW(PathGetArgsW(GetCommandLineW()), LOGON_SHELLSWITCH) == 0)
+    if (Shell_IsAskedBy(GetCommandLineW()))
         return TRUE;
 
     /* Started by hand, say from Task Manager, in a session whose shell has ended. */
@@ -62,6 +72,7 @@ void Shell_Arrived(void)
     /* Windows 8 and later show the desktop when the shell says it is there. */
     g_sysint.ShellIsReady();
     HotKeys_Take(TRUE);
+    g_sysint.HearMediaKeys(TRUE);
 
     /* Before the startup programs, which bring their icons. */
     Actions_ShowTray(Tray_Start());

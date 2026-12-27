@@ -221,6 +221,7 @@ typedef struct OUTSIDE {
     WCHAR szApp[MAX_PATH];          /* the last app opened, or what an app opens */
     const WCHAR *pszForApp;         /* the end of the names that an app opens, or NULL */
     const WCHAR *pszWaitingApp;     /* one that another program has opened, or NULL */
+    int   cAppsHelped;              /* those of them that got a window */
     BOOL  fAppHostIdle;             /* Microsoft's host of the apps runs, and nothing is on its way */
     int   cHostEnds;                /* times it was ended */
     int   cStartedAtHostEnd;        /* command lines started before the last end */
@@ -237,6 +238,14 @@ typedef struct OUTSIDE {
     BOOL  fHasPlace;                /* PMShell holds the shell's place */
     int   cStartedAtPlace;          /* and what had been started when it took or gave it */
     WCHAR szRunName[MAX_PATH];      /* what "pmshell" starts, "" for nothing */
+
+    BOOL  fMediaKeysHeard;          /* Windows tells PMShell of the volume and media keys */
+    BOOL  fNoSound;                 /* there is no sound device */
+    UINT  uVolume;
+    BOOL  fMuted;
+    int   cVolumeSets;
+    int   cMediaTold;
+    int   nMediaTold;               /* the last one, by MEDIA_* */
 
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
 } OUTSIDE;

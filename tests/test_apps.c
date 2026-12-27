@@ -203,6 +203,23 @@ static void an_app_that_does_not_open_is_told(void)
     CHECK_INT(g_outside.cMessages, 1);
 }
 
+/* A song played, and PMShell said that the app had not opened: Windows had said so of one that was on its way. */
+static void an_app_that_is_there_is_not_told_as_missing(void)
+{
+    CHECK(!AppHost_MustTell(FALSE, 0, FALSE));
+    CHECK(!AppHost_MustTell(FALSE, ERROR_TIMEOUT, TRUE));
+    CHECK(AppHost_MustTell(FALSE, ERROR_TIMEOUT, FALSE));
+
+    /* No file, or nothing that opens it: another app on the screen changes nothing. */
+    CHECK(AppHost_MustTell(FALSE, ERROR_FILE_NOT_FOUND, TRUE));
+    CHECK(AppHost_MustTell(FALSE, ERROR_NO_ASSOCIATION, TRUE));
+    CHECK(!AppHost_MustTell(FALSE, ERROR_CANCELLED, FALSE));
+
+    /* PMShell was not asked. */
+    CHECK(!AppHost_MustTell(TRUE, ERROR_TIMEOUT, FALSE));
+    CHECK(!AppHost_MustTell(TRUE, ERROR_FILE_NOT_FOUND, FALSE));
+}
+
 /* As the timer would, until the host is ended or it is clear that it stays. */
 static void LetTheHostEnd(void)
 {
@@ -226,6 +243,7 @@ static void an_app_opened_by_another_program_gets_its_window(void)
     g_outside.pszWaitingApp = c_szTerminal;
     AppWatch_OnTimer(IDT_APPWATCH);
     CHECK_STR(g_outside.szApp, c_szTerminal);
+    CHECK_INT(g_outside.cAppsHelped, 1);
     LetTheHostEnd();
 }
 
@@ -264,6 +282,7 @@ void Tests_Apps(void)
     RUN(f5_reads_the_apps_again_and_keeps_your_place);
     RUN(the_search_finds_apps_too);
     RUN(an_app_that_does_not_open_is_told);
+    RUN(an_app_that_is_there_is_not_told_as_missing);
     RUN(an_app_opened_by_another_program_gets_its_window);
     RUN(one_that_never_shows_a_window_is_given_up);
 }

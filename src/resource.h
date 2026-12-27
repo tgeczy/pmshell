@@ -232,3 +232,7 @@
 #define IDS_PLACEFIXED          112
 #define IDS_START_THISPC        113
 #define IDS_START_USERFOLDER    114
+#define IDS_VOLUME              115
+#define IDS_VOLUME_PERCENT      116
+#define IDS_VOLUME_MUTED        117
+#define IDS_VOLUME_NODEVICE     118

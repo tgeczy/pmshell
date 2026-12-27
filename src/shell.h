@@ -20,6 +20,9 @@
  */
 BOOL Shell_WasAsked(void);
 
+/* The same, by the command line alone. */
+BOOL Shell_IsAskedBy(const WCHAR *pszCommandLine);
+
 /* First of all, before the program is brought up. */
 void Shell_Arriving(void);
 

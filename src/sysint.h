@@ -32,6 +32,7 @@ enum {
 };
 
 struct PMGROUP;
+struct VOLUME;
 
 typedef struct SYSINT {
     /* A message box; returns the button, IDOK and so on. */
@@ -112,6 +113,9 @@ typedef struct SYSINT {
     /* Opens an app, or Settings with APP_SETTINGS. It takes its time, so this does not wait. */
     void (*OpenApp)(const WCHAR *pszApp);
 
+    /* The same for one that another program has opened. Nobody asked PMShell, so it never says that it failed. */
+    void (*HelpApp)(const WCHAR *pszApp);
+
     /* TRUE for a file or an address that such an app opens; see appfiles.h. */
     BOOL (*NeedsAppHost)(const WCHAR *pszWhat);
 
@@ -149,6 +153,12 @@ typedef struct SYSINT {
 
     /* What is on the desktop without being a file there; see places.h. */
     BOOL (*GetPlace)(UINT iPlace, WCHAR *pszName, UINT cchName, WCHAR *pszPath, UINT cchPath);
+
+    /* The keys for volume and media; see mediakeys.h, volume.h and media.h. */
+    BOOL (*HearMediaKeys)(BOOL fHear);
+    BOOL (*GetVolume)(struct VOLUME *pv);
+    BOOL (*SetVolume)(const struct VOLUME *pv);
+    void (*TellMedia)(int nWhat);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

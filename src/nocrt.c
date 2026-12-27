@@ -16,6 +16,11 @@ void *memcpy(void *pvDest, const void *pvSrc, size_t cb);
 void *memmove(void *pvDest, const void *pvSrc, size_t cb);
 int memcmp(const void *pv1, const void *pv2, size_t cb);
 
+/* Microsoft's compiler asks for this name wherever a number has a decimal point. */
+#if defined(_MSC_VER)
+int _fltused = 0;
+#endif
+
 /*
  * A compiler that sees a loop filling memory may turn it into a call to
  * memset, which here would be a call to itself. So these are compiled

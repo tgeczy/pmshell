@@ -21,6 +21,7 @@
 #include "util.h"
 #include "winx.h"
 #include "workspace.h"
+#include "volume.h"
 
 #include <oleacc.h>
 
@@ -376,6 +377,12 @@ static void StandInOpenApp(const WCHAR *pszApp)
     Str_Copy(g_outside.szApp, ARRAYSIZE(g_outside.szApp), pszApp);
 }
 
+static void StandInHelpApp(const WCHAR *pszApp)
+{
+    StandInOpenApp(pszApp);
+    g_outside.cAppsHelped++;
+}
+
 static BOOL StandInNeedsAppHost(const WCHAR *pszWhat)
 {
     return g_outside.pszForApp != NULL && StrStrIW(pszWhat, g_outside.pszForApp) != NULL;
@@ -390,6 +397,33 @@ static BOOL StandInFindWaitingApp(WCHAR *pszApp, UINT cchApp)
     Str_Copy(pszApp, cchApp, g_outside.pszWaitingApp);
     g_outside.pszWaitingApp = NULL;
     return TRUE;
+}
+
+static BOOL StandInHearMediaKeys(BOOL fHear)
+{
+    g_outside.fMediaKeysHeard = fHear;
+    return TRUE;
+}
+
+static BOOL StandInGetVolume(VOLUME *pv)
+{
+    pv->uPercent = g_outside.uVolume;
+    pv->fMuted = g_outside.fMuted;
+    return !g_outside.fNoSound;
+}
+
+static BOOL StandInSetVolume(const VOLUME *pv)
+{
+    g_outside.uVolume = pv->uPercent;
+    g_outside.fMuted = pv->fMuted;
+    g_outside.cVolumeSets++;
+    return TRUE;
+}
+
+static void StandInTellMedia(int nWhat)
+{
+    g_outside.nMediaTold = nWhat;
+    g_outside.cMediaTold++;
 }
 
 static BOOL StandInHasSwitcher(void)
@@ -867,6 +901,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInHasApps,
         StandInListApps,
         StandInOpenApp,
+        StandInHelpApp,
         StandInNeedsAppHost,
         StandInFindWaitingApp,
         StandInIsAppHostIdle,
@@ -881,6 +916,10 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInNameSharedFolder,
         StandInPlayStartSound,
         StandInGetPlace,
+        StandInHearMediaKeys,
+        StandInGetVolume,
+        StandInSetVolume,
+        StandInTellMedia,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

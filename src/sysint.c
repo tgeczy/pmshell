@@ -17,6 +17,8 @@
 #include "apps.h"
 #include "foldertalk.h"
 #include "logonreg.h"
+#include "media.h"
+#include "mediakeys.h"
 #include "openreg.h"
 #include "places.h"
 #include "rundlg.h"
@@ -24,6 +26,7 @@
 #include "startsound.h"
 #include "toast.h"
 #include "util.h"
+#include "volume.h"
 #include "winkey.h"
 
 static int RealShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags)
@@ -389,6 +392,7 @@ SYSINT g_sysint = {
     Apps_AreThere,
     Apps_List,
     AppHost_OpenApp,
+    AppHost_HelpApp,
     AppFiles_NeedHost,
     AppWait_Find,
     AppHost_IsIdle,
@@ -403,4 +407,8 @@ SYSINT g_sysint = {
     FolderTalk_NameShared,
     StartSound_PlayIfNecessary,
     Places_Get,
+    MediaKeys_Hear,
+    Volume_Get,
+    Volume_Set,
+    Media_Tell,
 };

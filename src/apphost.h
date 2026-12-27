@@ -54,6 +54,16 @@ BOOL AppHost_IsHelper(const WCHAR *pszFileName);
  */
 void AppHost_OpenApp(const WCHAR *pszApp);
 
+/* The same for an app that another program has opened and that waits for its window. The frame never gets WM_APPFAILED. */
+void AppHost_HelpApp(const WCHAR *pszApp);
+
+/*
+ * TRUE if the user has to be told that an app did not open. Windows also
+ * says so of one that took its time and is there, so its word is not
+ * enough: dwError is what Windows said, fCome that an app has come up since.
+ */
+BOOL AppHost_MustTell(BOOL fHelped, DWORD dwError, BOOL fCome);
+
 /*
  * TRUE if the host runs and no app has been asked for in the last few
  * seconds. Never while Explorer is the one that gives apps their windows.

@@ -23,6 +23,7 @@
 #include "help.h"
 #include "icons.h"
 #include "itemops.h"
+#include "mediakeys.h"
 #include "notify.h"
 #include "rundlg.h"
 #include "search.h"
@@ -306,6 +307,9 @@ static BOOL OnCopyData(const COPYDATASTRUCT *pcds)
 static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT lResult;
+
+    if (MediaKeys_OnMessage(uMsg, wParam, lParam))
+        return 0;
 
     switch (uMsg)
     {

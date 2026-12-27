@@ -250,6 +250,7 @@ int main(void)
     Tests_Toolbar();
     Tests_Help();
     Tests_WinKey();
+    Tests_MediaKeys();
     Tests_WinX();
     Tests_Desktop();
     Tests_ExitWin();

@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "apphost.h"
+#include "tasks.h"
 #include "util.h"
 
 #include <tlhelp32.h>
@@ -61,6 +62,7 @@ BOOL AppHost_IsThere(void)
 #define HOST_POLL_MS    100
 #define HOST_SETTLE_MS  300         /* from there until apps can be opened */
 #define OPEN_TRIES      3
+#define OPENING_MS      10000       /* the most an app may take to show its window */
 
 static LONG  s_cOpening;            /* threads on their way */
 static LONG  s_fBusy;               /* one of them is starting the host, or it is being ended */
@@ -118,6 +120,11 @@ static BOOL StartHost(void)
         Sleep(HOST_POLL_MS);
     }
 
+    /*
+     * Its desktop comes to the front, and a screen reader may begin to read
+     * it. It stays all the same: with it hidden the app opens behind the
+     * other windows.
+     */
     Sleep(HOST_SETTLE_MS);
     return TRUE;
 }
@@ -140,7 +147,8 @@ static BOOL HaveHost(void)
     return fUp;
 }
 
-static BOOL Open(const WCHAR *pszWhat)
+/* Returns 0, or what Windows says went wrong. */
+static DWORD Open(const WCHAR *pszWhat)
 {
     SHELLEXECUTEINFOW sei;
 
@@ -149,7 +157,59 @@ static BOOL Open(const WCHAR *pszWhat)
     sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
     sei.lpFile = pszWhat;
     sei.nShow = SW_SHOWNORMAL;
-    return ShellExecuteExW(&sei);
+    if (ShellExecuteExW(&sei))
+        return 0;
+    return max(GetLastError(), 1);
+}
+
+/* These are true at once; all else may be said of an app that is on its way. */
+static BOOL IsFinal(DWORD dwError)
+{
+    return dwError == ERROR_FILE_NOT_FOUND || dwError == ERROR_PATH_NOT_FOUND ||
+        dwError == ERROR_NO_ASSOCIATION || dwError == ERROR_CANCELLED;
+}
+
+BOOL AppHost_MustTell(BOOL fHelped, DWORD dwError, BOOL fCome)
+{
+    /* The user said no to Windows, and knows. */
+    if (fHelped || dwError == 0 || dwError == ERROR_CANCELLED)
+        return FALSE;
+
+    return IsFinal(dwError) || !fCome;
+}
+
+/* TRUE if an app has come up since these were noted, or one that was open has come to the front. */
+static BOOL HasCome(HWND hwndBefore, HWND hwndFront)
+{
+    HWND hwndApp = Tasks_FindApp();
+
+    return hwndApp != NULL && (hwndApp != hwndBefore || (hwndApp != hwndFront && hwndApp == GetForegroundWindow()));
+}
+
+/*
+ * Asking again for an app that is there would start its song from the
+ * beginning. *pfCome is whether it is, whatever Windows said.
+ */
+static DWORD OpenWithPatience(const WCHAR *pszApp, BOOL *pfCome)
+{
+    HWND hwndBefore = Tasks_FindApp();
+    HWND hwndFront = GetForegroundWindow();
+    DWORD dwBegan = GetTickCount();
+    DWORD dwError = Open(pszApp);
+    UINT cTries = 1;
+
+    while (!(*pfCome = HasCome(hwndBefore, hwndFront)) && dwError != 0 && !IsFinal(dwError) &&
+        GetTickCount() - dwBegan < OPENING_MS)
+    {
+        Sleep(HOST_SETTLE_MS);
+        if (cTries < OPEN_TRIES && !HasCome(hwndBefore, hwndFront))
+        {
+            dwError = Open(pszApp);
+            cTries++;
+        }
+    }
+
+    return dwError;
 }
 
 /* What the Control Panel has for a page of Settings; NULL for an app. */
@@ -176,43 +236,45 @@ static const WCHAR *GetClassic(const WCHAR *pszApp)
     return NULL;
 }
 
-/* pv is the app's path, and the thread's to free. */
+typedef struct OPENING {
+    BOOL  fHelped;              /* another program has opened it */
+    WCHAR szApp[1];             /* as long as it is: a web address may be very long */
+} OPENING;
+
+/* pv is an OPENING, and the thread's to free. */
 static DWORD WINAPI OpenAppThread(void *pv)
 {
-    WCHAR *pszApp = (WCHAR *)pv;
-    const WCHAR *pszClassic = GetClassic(pszApp);
-    BOOL fOpen = FALSE;
-    UINT iTry;
+    OPENING *po = (OPENING *)pv;
+    const WCHAR *pszClassic = GetClassic(po->szApp);
+    DWORD dwError = ERROR_NOT_READY;
+    BOOL fCome = FALSE;
+    BOOL fTell;
 
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
     if (HaveHost())
-    {
-        for (iTry = 0; iTry < OPEN_TRIES && !fOpen; iTry++)
-        {
-            if (iTry > 0)
-                Sleep(HOST_SETTLE_MS);
-            fOpen = Open(pszApp);
-        }
-    }
+        dwError = OpenWithPatience(po->szApp, &fCome);
 
-    if (!fOpen && pszClassic != NULL)
-        fOpen = Open(pszClassic);
+    if (pszClassic != NULL && AppHost_MustTell(po->fHelped, dwError, fCome))
+        dwError = Open(pszClassic);
+
+    fTell = AppHost_MustTell(po->fHelped, dwError, fCome);
 
     CoUninitialize();
-    Mem_Free(pszApp);
+    Mem_Free(po);
     s_dwLast = GetTickCount();
     InterlockedDecrement(&s_cOpening);
 
-    if (!fOpen)
+    if (fTell)
         PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
     return 0;
 }
 
-void AppHost_OpenApp(const WCHAR *pszApp)
+static void Begin(const WCHAR *pszApp, BOOL fHelped)
 {
-    WCHAR *pszCopy;
+    OPENING *po;
     HANDLE hThread;
+    UINT cch;
 
     /* The key pressed again while it is on its way. */
     if (InterlockedExchangeAdd(&s_cOpening, 0) > 0 && lstrcmpW(s_szLast, pszApp) == 0)
@@ -222,10 +284,16 @@ void AppHost_OpenApp(const WCHAR *pszApp)
     AllowSetForegroundWindow(ASFW_ANY);
 
     Str_Copy(s_szLast, ARRAYSIZE(s_szLast), pszApp);
-    pszCopy = Str_Dup(pszApp);
+    cch = (UINT)lstrlenW(pszApp) + 1;
+    po = Mem_Alloc(sizeof(*po) + cch * sizeof(WCHAR));
+    if (po != NULL)
+    {
+        po->fHelped = fHelped;
+        Str_Copy(po->szApp, cch, pszApp);
+    }
     InterlockedIncrement(&s_cOpening);
 
-    hThread = pszCopy != NULL ? CreateThread(NULL, 0, OpenAppThread, pszCopy, 0, NULL) : NULL;
+    hThread = po != NULL ? CreateThread(NULL, 0, OpenAppThread, po, 0, NULL) : NULL;
     if (hThread != NULL)
     {
         CloseHandle(hThread);
@@ -233,13 +301,23 @@ void AppHost_OpenApp(const WCHAR *pszApp)
     }
 
     InterlockedDecrement(&s_cOpening);
-    Mem_Free(pszCopy);
-    PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+    Mem_Free(po);
+    if (!fHelped)
+        PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+}
+
+void AppHost_OpenApp(const WCHAR *pszApp)
+{
+    Begin(pszApp, FALSE);
+}
+
+void AppHost_HelpApp(const WCHAR *pszApp)
+{
+    Begin(pszApp, TRUE);
 }
 
 /* ---- Ending it ---- */
 
-#define OPENING_MS      10000       /* the most an app may take to show its window */
 #define END_MS          5000        /* the most the host may take to be gone */
 #define HELPERS_MS      500         /* some of the others go with it */
 

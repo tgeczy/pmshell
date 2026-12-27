@@ -485,6 +485,24 @@ static void a_refused_choice_keeps_the_shortcut(void)
     g_outside.fShellStays = FALSE;
 }
 
+static void the_shell_switch_is_known_with_more_spaces(void)
+{
+    CHECK(Shell_IsAskedBy(L"C:\\pmshell.exe /shell"));
+    CHECK(Shell_IsAskedBy(L"C:\\pmshell.exe  /shell"));
+    CHECK(Shell_IsAskedBy(L"\"C:\\Program Files\\pmshell.exe\" /SHELL "));
+    CHECK(!Shell_IsAskedBy(L"C:\\pmshell.exe"));
+    CHECK(!Shell_IsAskedBy(L"C:\\pmshell.exe /shelly"));
+}
+
+/* The volume keys come to the shell alone. */
+static void windows_tells_of_the_volume_keys_only_in_place_of_explorer(void)
+{
+    Fixture_Reset();
+    CHECK(!g_outside.fMediaKeysHeard);
+    SignIn();
+    CHECK(g_outside.fMediaKeysHeard);
+}
+
 void Tests_Shell(void)
 {
     Test_Suite("In place of Explorer");
@@ -510,4 +528,6 @@ void Tests_Shell(void)
     RUN(when_it_is_refused_pmshell_opens_after_logon);
     RUN(a_choice_that_cannot_be_made_changes_nothing);
     RUN(a_refused_choice_keeps_the_shortcut);
+    RUN(the_shell_switch_is_known_with_more_spaces);
+    RUN(windows_tells_of_the_volume_keys_only_in_place_of_explorer);
 }

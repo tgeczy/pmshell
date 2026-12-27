@@ -7,10 +7,6 @@
  *   with every change. Reading that costs next to nothing, so it is looked
  *   at twice a second, and the toasts are asked for only when it moved.
  *
- *   The interfaces belong to the Windows Runtime. Not every compiler has
- *   them in its headers, so they are called by the place of the function
- *   in the interface, as Microsoft's SDK lists them.
- *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
  */
@@ -19,6 +15,7 @@
 #include "toast.h"
 #include "notify.h"
 #include "util.h"
+#include "winrt.h"
 
 #define LOOK_EVERY          500     /* milliseconds */
 #define READ_EVERY          5000    /* where the counter cannot be read */
@@ -28,32 +25,12 @@
 #define COUNTER_AT          8       /* in the index file, see SQLite's walformat.html */
 #define TOASTS_MAX          1000    /* that are looked at; Windows keeps far fewer */
 
-/* ---- Calling the Windows Runtime ---- */
-
-typedef void *RTSTRING;
-
-typedef struct RTOBJECT {
-    void **ppfn;
-} RTOBJECT;
-
-typedef ULONG   (WINAPI *PFNRELEASE)(void *pThis);
-typedef HRESULT (WINAPI *PFNQUERY)(void *pThis, const GUID *piid, void *pOut);
-typedef HRESULT (WINAPI *PFNGET)(void *pThis, void *pOut);
-typedef HRESULT (WINAPI *PFNGETBYNUMBER)(void *pThis, UINT u, void *pOut);
-typedef HRESULT (WINAPI *PFNGETBYNAME)(void *pThis, RTSTRING hstr, void *pOut);
-
-/* The functions we use, by their place. The first six are the same in every interface. */
+/* The functions we use, by their place; see winrt.h. */
 enum {
-    ALL_QUERYINTERFACE          = 0,
-    ALL_RELEASE                 = 2,
     STATICS_CURRENT             = 6,
     LISTENER_REQUESTACCESS      = 6,
     LISTENER_GETACCESS          = 7,
     LISTENER_GETNOTIFICATIONS   = 10,
-    ASYNCINFO_STATUS            = 7,
-    OPERATION_GETRESULTS        = 8,
-    VECTOR_GETAT                = 6,
-    VECTOR_SIZE                 = 7,
     USERNOTE_NOTIFICATION       = 6,
     USERNOTE_APPINFO            = 7,
     USERNOTE_ID                 = 8,
@@ -68,152 +45,32 @@ enum {
 };
 
 enum { ACCESS_UNSPECIFIED, ACCESS_ALLOWED };
-enum { ASYNC_STARTED, ASYNC_COMPLETED };
 enum { KIND_TOAST = 1 };
 
 static const GUID c_iidStatics =
     { 0xFF6123CF, 0x4386, 0x4AA3, { 0xB7, 0x3D, 0xB8, 0x04, 0xE5, 0xB6, 0x3B, 0x23 } };
-static const GUID c_iidAsyncInfo =
-    { 0x00000036, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
 
 static const WCHAR c_szListener[] = L"Windows.UI.Notifications.Management.UserNotificationListener";
-
-typedef HRESULT      (WINAPI *PFNINITIALIZE)(int nType);
-typedef void         (WINAPI *PFNUNINITIALIZE)(void);
-typedef HRESULT      (WINAPI *PFNGETFACTORY)(RTSTRING hstrClass, const GUID *piid, void **ppv);
-typedef HRESULT      (WINAPI *PFNCREATESTRING)(const WCHAR *psz, UINT cch, RTSTRING *phstr);
-typedef HRESULT      (WINAPI *PFNDELETESTRING)(RTSTRING hstr);
-typedef const WCHAR *(WINAPI *PFNGETBUFFER)(RTSTRING hstr, UINT *pcch);
-
-/* Windows 8 and later have these. */
-static PFNINITIALIZE   s_pfnInitialize;
-static PFNUNINITIALIZE s_pfnUninitialize;
-static PFNGETFACTORY   s_pfnGetFactory;
-static PFNCREATESTRING s_pfnCreateString;
-static PFNDELETESTRING s_pfnDeleteString;
-static PFNGETBUFFER    s_pfnGetBuffer;
-
-static BOOL LoadRuntime(void)
-{
-    HMODULE hmod = LoadLibraryW(L"combase.dll");
-
-    if (hmod == NULL)
-        return FALSE;
-
-    s_pfnInitialize = (PFNINITIALIZE)(void *)GetProcAddress(hmod, "RoInitialize");
-    s_pfnUninitialize = (PFNUNINITIALIZE)(void *)GetProcAddress(hmod, "RoUninitialize");
-    s_pfnGetFactory = (PFNGETFACTORY)(void *)GetProcAddress(hmod, "RoGetActivationFactory");
-    s_pfnCreateString = (PFNCREATESTRING)(void *)GetProcAddress(hmod, "WindowsCreateString");
-    s_pfnDeleteString = (PFNDELETESTRING)(void *)GetProcAddress(hmod, "WindowsDeleteString");
-    s_pfnGetBuffer = (PFNGETBUFFER)(void *)GetProcAddress(hmod, "WindowsGetStringRawBuffer");
-
-    return s_pfnInitialize != NULL && s_pfnUninitialize != NULL && s_pfnGetFactory != NULL &&
-        s_pfnCreateString != NULL && s_pfnDeleteString != NULL && s_pfnGetBuffer != NULL;
-}
-
-/* Each of these returns NULL if there is no such thing, and takes NULL for an answer to that. */
-
-static void Release(void *pv)
-{
-    if (pv != NULL)
-        ((PFNRELEASE)((RTOBJECT *)pv)->ppfn[ALL_RELEASE])(pv);
-}
-
-static void *GetThing(void *pv, int iFunction)
-{
-    void *pvOut = NULL;
-
-    if (pv == NULL || FAILED(((PFNGET)((RTOBJECT *)pv)->ppfn[iFunction])(pv, &pvOut)))
-        return NULL;
-    return pvOut;
-}
-
-static void *GetAt(void *pvVector, UINT i)
-{
-    void *pvOut = NULL;
-
-    if (pvVector == NULL ||
-        FAILED(((PFNGETBYNUMBER)((RTOBJECT *)pvVector)->ppfn[VECTOR_GETAT])(pvVector, i, &pvOut)))
-        return NULL;
-    return pvOut;
-}
-
-static UINT GetNumber(void *pv, int iFunction)
-{
-    UINT u = 0;
-
-    if (pv == NULL || FAILED(((PFNGET)((RTOBJECT *)pv)->ppfn[iFunction])(pv, &u)))
-        return 0;
-    return u;
-}
-
-/* Adds to what is in pszOut; FALSE if there was nothing to add. */
-static BOOL AddString(void *pv, int iFunction, WCHAR *pszOut, UINT cchOut)
-{
-    RTSTRING hstr = GetThing(pv, iFunction);
-    const WCHAR *psz;
-    BOOL fAdded;
-
-    /* An empty string is NULL here. */
-    if (hstr == NULL)
-        return FALSE;
-
-    psz = s_pfnGetBuffer(hstr, NULL);
-    fAdded = psz != NULL && psz[0] != L'\0';
-    if (fAdded)
-        Str_Cat(pszOut, cchOut, psz);
-
-    s_pfnDeleteString(hstr);
-    return fAdded;
-}
 
 /* ---- Reading ---- */
 
 static HANDLE s_hThread;
 static HANDLE s_hStop;
 
-/* Waits for the answer to something asked for; FALSE if there is none, or no more time. */
-static BOOL WaitForAnswer(void *pvOperation, DWORD dwMost)
-{
-    DWORD dwBegan = GetTickCount();
-    void *pvInfo = NULL;
-    UINT nStatus = ASYNC_STARTED;
-
-    if (pvOperation == NULL ||
-        FAILED(((PFNQUERY)((RTOBJECT *)pvOperation)->ppfn[ALL_QUERYINTERFACE])(pvOperation, &c_iidAsyncInfo, &pvInfo)))
-        return FALSE;
-
-    while ((nStatus = GetNumber(pvInfo, ASYNCINFO_STATUS)) == ASYNC_STARTED &&
-        GetTickCount() - dwBegan < dwMost &&
-        WaitForSingleObject(s_hStop, 10) == WAIT_TIMEOUT)
-        ;
-
-    Release(pvInfo);
-    return nStatus == ASYNC_COMPLETED;
-}
-
 static void *Connect(void)
 {
-    RTSTRING hstrClass = NULL;
-    void *pvStatics = NULL;
-    void *pvListener;
+    void *pvStatics = WinRT_GetFactory(c_szListener, &c_iidStatics);
+    void *pvListener = WinRT_Get(pvStatics, STATICS_CURRENT);
     void *pvOperation;
 
-    if (FAILED(s_pfnCreateString(c_szListener, ARRAYSIZE(c_szListener) - 1, &hstrClass)))
-        return NULL;
-    if (FAILED(s_pfnGetFactory(hstrClass, &c_iidStatics, &pvStatics)))
-        pvStatics = NULL;
-    s_pfnDeleteString(hstrClass);
+    WinRT_Release(pvStatics);
 
-    pvListener = GetThing(pvStatics, STATICS_CURRENT);
-    Release(pvStatics);
-
-    if (pvListener != NULL && GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_UNSPECIFIED)
+    if (pvListener != NULL && WinRT_GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_UNSPECIFIED)
     {
-        pvOperation = GetThing(pvListener, LISTENER_REQUESTACCESS);
+        pvOperation = WinRT_Get(pvListener, LISTENER_REQUESTACCESS);
         /* Windows may ask the user, who takes the time they need. */
-        WaitForAnswer(pvOperation, INFINITE);
-        Release(pvOperation);
+        WinRT_Wait(pvOperation, INFINITE, s_hStop);
+        WinRT_Release(pvOperation);
     }
 
     return pvListener;
@@ -222,53 +79,47 @@ static void *Connect(void)
 /* The app's name is the title, as with a balloon the program is known by its icon. */
 static void GetNote(void *pvUserNote, NOTE *pn)
 {
-    void *pvAppInfo = GetThing(pvUserNote, USERNOTE_APPINFO);
-    void *pvDisplay = GetThing(pvAppInfo, APPINFO_DISPLAYINFO);
-    void *pvNotification = GetThing(pvUserNote, USERNOTE_NOTIFICATION);
-    void *pvVisual = GetThing(pvNotification, NOTIFICATION_VISUAL);
-    void *pvBinding = NULL;
+    void *pvAppInfo = WinRT_Get(pvUserNote, USERNOTE_APPINFO);
+    void *pvDisplay = WinRT_Get(pvAppInfo, APPINFO_DISPLAYINFO);
+    void *pvNotification = WinRT_Get(pvUserNote, USERNOTE_NOTIFICATION);
+    void *pvVisual = WinRT_Get(pvNotification, NOTIFICATION_VISUAL);
+    void *pvBinding;
     void *pvBindings;
     void *pvTexts;
     void *pvText;
-    RTSTRING hstr = NULL;
     UINT cTexts;
     UINT i;
 
-    AddString(pvAppInfo, APPINFO_USERMODELID, pn->szApp, ARRAYSIZE(pn->szApp));
-    AddString(pvDisplay, DISPLAYINFO_NAME, pn->szTitle, ARRAYSIZE(pn->szTitle));
+    WinRT_AddString(pvAppInfo, APPINFO_USERMODELID, pn->szApp, ARRAYSIZE(pn->szApp));
+    WinRT_AddString(pvDisplay, DISPLAYINFO_NAME, pn->szTitle, ARRAYSIZE(pn->szTitle));
 
-    if (pvVisual != NULL && SUCCEEDED(s_pfnCreateString(L"ToastGeneric", 12, &hstr)))
-    {
-        if (FAILED(((PFNGETBYNAME)((RTOBJECT *)pvVisual)->ppfn[VISUAL_GETBINDING])(pvVisual, hstr, &pvBinding)))
-            pvBinding = NULL;
-        s_pfnDeleteString(hstr);
-    }
+    pvBinding = WinRT_GetByName(pvVisual, VISUAL_GETBINDING, L"ToastGeneric");
 
     /* Made the way of Windows 8, it goes by another name. */
     if (pvBinding == NULL)
     {
-        pvBindings = GetThing(pvVisual, VISUAL_BINDINGS);
-        pvBinding = GetAt(pvBindings, 0);
-        Release(pvBindings);
+        pvBindings = WinRT_Get(pvVisual, VISUAL_BINDINGS);
+        pvBinding = WinRT_GetByNumber(pvBindings, VECTOR_GETAT, 0);
+        WinRT_Release(pvBindings);
     }
 
-    pvTexts = GetThing(pvBinding, BINDING_GETTEXTS);
-    cTexts = GetNumber(pvTexts, VECTOR_SIZE);
+    pvTexts = WinRT_Get(pvBinding, BINDING_GETTEXTS);
+    cTexts = WinRT_GetNumber(pvTexts, VECTOR_SIZE);
     for (i = 0; i < cTexts; i++)
     {
         if (pn->szText[0] != L'\0')
             Str_Cat(pn->szText, ARRAYSIZE(pn->szText), L"\n");
-        pvText = GetAt(pvTexts, i);
-        AddString(pvText, TEXT_TEXT, pn->szText, ARRAYSIZE(pn->szText));
-        Release(pvText);
+        pvText = WinRT_GetByNumber(pvTexts, VECTOR_GETAT, i);
+        WinRT_AddString(pvText, TEXT_TEXT, pn->szText, ARRAYSIZE(pn->szText));
+        WinRT_Release(pvText);
     }
 
-    Release(pvTexts);
-    Release(pvBinding);
-    Release(pvVisual);
-    Release(pvNotification);
-    Release(pvDisplay);
-    Release(pvAppInfo);
+    WinRT_Release(pvTexts);
+    WinRT_Release(pvBinding);
+    WinRT_Release(pvVisual);
+    WinRT_Release(pvNotification);
+    WinRT_Release(pvDisplay);
+    WinRT_Release(pvAppInfo);
 }
 
 static void Send(void *pvUserNote)
@@ -308,32 +159,30 @@ static BOOL WasSeen(const SEEN *ps, UINT uId)
 /* Sends what was not there the last time. The first time that is nothing. FALSE if Windows did not answer. */
 static BOOL Read(void *pvListener, SEEN *ps)
 {
-    void *pvOperation = NULL;
-    void *pvVector = NULL;
+    void *pvOperation;
+    void *pvVector;
     void *pvUserNote;
     UINT *puIds;
     UINT cToasts;
     UINT i;
 
-    if (FAILED(((PFNGETBYNUMBER)((RTOBJECT *)pvListener)->ppfn[LISTENER_GETNOTIFICATIONS])(pvListener, KIND_TOAST, &pvOperation)))
-        return FALSE;
-    if (WaitForAnswer(pvOperation, ANSWER_WITHIN))
-        pvVector = GetThing(pvOperation, OPERATION_GETRESULTS);
-    Release(pvOperation);
+    pvOperation = WinRT_GetByNumber(pvListener, LISTENER_GETNOTIFICATIONS, KIND_TOAST);
+    pvVector = WinRT_GetAnswer(pvOperation, ANSWER_WITHIN, s_hStop);
+    WinRT_Release(pvOperation);
     if (pvVector == NULL)
         return FALSE;
 
-    cToasts = min(GetNumber(pvVector, VECTOR_SIZE), TOASTS_MAX);
+    cToasts = min(WinRT_GetNumber(pvVector, VECTOR_SIZE), TOASTS_MAX);
     puIds = Mem_Alloc((cToasts + 1) * sizeof(*puIds));
     if (puIds != NULL)
     {
         for (i = 0; i < cToasts; i++)
         {
-            pvUserNote = GetAt(pvVector, i);
-            puIds[i] = GetNumber(pvUserNote, USERNOTE_ID);
+            pvUserNote = WinRT_GetByNumber(pvVector, VECTOR_GETAT, i);
+            puIds[i] = WinRT_GetNumber(pvUserNote, USERNOTE_ID);
             if (ps->fPrimed && pvUserNote != NULL && !WasSeen(ps, puIds[i]))
                 Send(pvUserNote);
-            Release(pvUserNote);
+            WinRT_Release(pvUserNote);
         }
 
         if (ps->puIds != NULL)
@@ -343,7 +192,7 @@ static BOOL Read(void *pvListener, SEEN *ps)
         ps->fPrimed = TRUE;
     }
 
-    Release(pvVector);
+    WinRT_Release(pvVector);
     return puIds != NULL;
 }
 
@@ -400,15 +249,15 @@ static DWORD WINAPI WatchThread(void *pv)
 
     (void)pv;
 
-    if (!LoadRuntime() || FAILED(s_pfnInitialize(1)))
+    if (!WinRT_Begin())
         return 0;
 
     pvListener = Connect();
-    if (pvListener != NULL && GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_ALLOWED)
+    if (pvListener != NULL && WinRT_GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_ALLOWED)
         ReadUntilStopped(pvListener);
 
-    Release(pvListener);
-    s_pfnUninitialize();
+    WinRT_Release(pvListener);
+    WinRT_End();
     return 0;
 }
 
