@@ -134,6 +134,33 @@ static void what_only_looks_like_ours_is_not_taken_away(void)
     End();
 }
 
+static BOOL HasDelegate(void)
+{
+    return SHGetValueW(HKEY_CURRENT_USER, FOLDERS L"\\open\\command", L"DelegateExecute", NULL, NULL, NULL) == ERROR_SUCCESS;
+}
+
+/* A program that opens folders without a command line: its value comes before any command. */
+static void another_way_to_open_folders_is_left_alone(void)
+{
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    SHSetValueW(HKEY_CURRENT_USER, FOLDERS L"\\open\\command", L"DelegateExecute", REG_SZ, L"{x}", 8);
+    CHECK(!OpenReg_SetFolderOpener(L"C:\\PMShell\\winfile.exe"));
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), L"");
+    CHECK(HasDelegate());
+
+    /* It came while ours was there. */
+    Put(FOLDERS L"\\open\\command", OURS);
+    OpenReg_SetFolderOpener(NULL);
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), L"");
+    CHECK(HasDelegate());
+    End();
+}
+
 void Tests_OpenReg(void)
 {
     Test_Suite("Which program opens folders");
@@ -142,4 +169,5 @@ void Tests_OpenReg(void)
     RUN(a_file_manager_the_user_has_set_is_left_alone);
     RUN(what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager);
     RUN(what_only_looks_like_ours_is_not_taken_away);
+    RUN(another_way_to_open_folders_is_left_alone);
 }

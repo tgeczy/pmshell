@@ -716,6 +716,26 @@ static void a_long_name_that_is_left_alone_stays(void)
     CHECK_INT(g_outside.cFileOperations, 0);
 }
 
+/* Shown, it ends in a space, which goes when the dialog closes. */
+static void a_long_name_that_is_cut_at_a_space_stays_too(void)
+{
+    WCHAR szFolder[8 + 130];
+    int i;
+
+    Fixture_Reset();
+    lstrcpyW(szFolder, L"user\\");
+    for (i = 5; i < 5 + 128; i++)
+        szFolder[i] = L'x';
+    lstrcpyW(szFolder + i, L" y");
+    CHECK(CreateDirectoryW(Fixture_Path(szFolder), NULL));
+    Workspace_Reload(szFolder + 5, FALSE);
+
+    OnNextDialog(PressOK);
+    Key(VK_RETURN, WITH_ALT);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cFileOperations, 0);
+}
+
 static void f5_keeps_the_item_that_was_chosen(void)
 {
     Fixture_Reset();
@@ -779,6 +799,7 @@ void Tests_Groups(void)
     RUN(a_group_that_has_got_a_group_in_it_since_is_not_deleted);
     RUN(the_name_of_a_folder_that_is_no_group_is_taken_too);
     RUN(a_long_name_that_is_left_alone_stays);
+    RUN(a_long_name_that_is_cut_at_a_space_stays_too);
     RUN(f5_keeps_the_item_that_was_chosen);
     RUN(f5_after_a_search_stays_in_the_group_gone_to_since);
 }

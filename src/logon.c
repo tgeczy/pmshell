@@ -120,19 +120,19 @@ static BOOL SetStartupShortcut(const WCHAR *pszLinkFile, BOOL fWanted)
 BOOL Logon_SetChoice(LOGONCHOICE choice)
 {
     WCHAR szLinkFile[MAX_PATH];
-    BOOL fHad;
+    WCHAR szShell[MAX_PATH + 16];
+    BOOL fHadShell = g_sysint.GetShell(szShell, ARRAYSIZE(szShell));
 
     if (!GetStartupShortcut(szLinkFile, ARRAYSIZE(szLinkFile)))
         return FALSE;
 
-    /* The shortcut first: it can be put back as it was if Windows refuses the rest. */
-    fHad = PathFileExistsW(szLinkFile);
-    if (!SetStartupShortcut(szLinkFile, choice == LOGON_PMSHELL))
+    if (choice == LOGON_SHELL ? !Logon_SetShell() : !g_sysint.SetShell(NULL))
         return FALSE;
 
-    if (choice == LOGON_SHELL ? !Logon_SetShell() : !g_sysint.SetShell(NULL))
+    /* The shortcut last: the shell can be put back as it was, a shortcut of the user's own could not. */
+    if (!SetStartupShortcut(szLinkFile, choice == LOGON_PMSHELL))
     {
-        SetStartupShortcut(szLinkFile, fHad);
+        g_sysint.SetShell(fHadShell && szShell[0] != L'\0' ? szShell : NULL);
         return FALSE;
     }
 

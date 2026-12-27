@@ -165,8 +165,12 @@ BOOL Settings_ForgetShellKept(void)
 {
     static const WCHAR c_szKept[] = L"ShellKept";
 
+    /* Always written: a file that cannot be read just now looks the same as one without a Yes. */
+    if (!WriteInt(c_szSettings, c_szKept, FALSE))
+        return FALSE;
+
     g_settings.fShellKept = FALSE;
-    return !ReadInt(c_szSettings, c_szKept, FALSE) || WriteInt(c_szSettings, c_szKept, FALSE);
+    return TRUE;
 }
 
 const WCHAR *Settings_GetFile(void)

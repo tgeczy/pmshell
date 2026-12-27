@@ -46,8 +46,9 @@ static void RunFolder(BOOL fCommon)
     {
         if ((fd.dwFileAttributes & dwNotItems) == 0 && g_sysint.IsStartupItemOn(fCommon, fd.cFileName))
         {
-            Path_Join(szPath, ARRAYSIZE(szPath), szFolder, fd.cFileName);
-            g_sysint.Launch(NULL, szPath, FALSE);
+            /* Cut short, it could be the path of another program, one that is switched off. */
+            if (Path_Join(szPath, ARRAYSIZE(szPath), szFolder, fd.cFileName))
+                g_sysint.Launch(NULL, szPath, FALSE);
         }
     } while (FindNextFileW(hFind, &fd));
 

@@ -272,8 +272,8 @@ BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT
     if (pszRoot[0] == L'\0' || pszRel[0] == L'\0')
         return FALSE;
 
-    Path_Join(pszOut, cchOut, pszRoot, pszRel);
-    return PathIsDirectoryW(pszOut) != FALSE;
+    /* Cut short, it could be the path of another folder. */
+    return Path_Join(pszOut, cchOut, pszRoot, pszRel) && PathIsDirectoryW(pszOut);
 }
 
 BOOL StartMenu_FindInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)

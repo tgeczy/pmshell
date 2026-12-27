@@ -168,9 +168,12 @@ static void GoToResults(void)
         return;
     }
 
+    /* The results may be there from a search before this one, and the user in another group since. */
+    if (Workspace_GetActive() != &s_results)
+        s_hwndBefore = (HWND)SendMessageW(g_hwndMDI, WM_MDIGETACTIVE, 0, 0);
+
     if (s_results.hwnd == NULL)
     {
-        s_hwndBefore = (HWND)SendMessageW(g_hwndMDI, WM_MDIGETACTIVE, 0, 0);
         GroupWnd_Create(&s_results, FALSE);
     }
     else
@@ -295,7 +298,7 @@ BOOL Search_OnCommand(UINT id, UINT uCode)
         /* Each letter starts the wait afresh, so fast typing is told once. */
         SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
     }
-    else if (uCode == EN_SETFOCUS && GetWindowTextLengthW(s_hwndBox) > 0)
+    else if (uCode == EN_SETFOCUS)
     {
         /* The user may have left before the last text was told. */
         SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);

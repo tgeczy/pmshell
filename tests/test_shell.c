@@ -297,6 +297,45 @@ static void a_choice_that_cannot_be_made_changes_nothing(void)
     CHECK_STR(g_outside.szFolderOpener, L"winfile.exe");
 }
 
+static void ChooseExplorerAndGiveUp(HWND hwndDlg)
+{
+    CheckRadioButton(hwndDlg, IDC_LOGON_EXPLORER, IDC_LOGON_SHELL, IDC_LOGON_EXPLORER);
+    Dialog_Press(hwndDlg, IDOK);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static DWORD SizeOf(const WCHAR *pszFile)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fad;
+
+    return GetFileAttributesExW(pszFile, GetFileExInfoStandard, &fad) ? fad.nFileSizeLow : 0;
+}
+
+/* The shortcut may be the user's own, with switches we know nothing of. */
+static void a_refused_choice_keeps_the_shortcut_and_the_yes(void)
+{
+    DWORD cb;
+
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"user\\Startup"), NULL);
+    CHECK(Fixture_MakeFile(L"user\\Startup\\PMShell.lnk"));
+    cb = SizeOf(Fixture_Path(L"user\\Startup\\PMShell.lnk"));
+    g_settings.fShellKept = TRUE;
+    CHECK(Settings_SaveOptions());
+
+    g_outside.fShellStays = TRUE;
+    CHECK(!Logon_SetChoice(LOGON_EXPLORER));
+    CHECK(PathFileExistsW(Fixture_Path(L"user\\Startup\\PMShell.lnk")));
+    CHECK_INT(SizeOf(Fixture_Path(L"user\\Startup\\PMShell.lnk")), cb);
+
+    OnNextDialog(ChooseExplorerAndGiveUp);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+    CHECK(g_settings.fShellKept);
+    CHECK_INT(GetPrivateProfileIntW(L"Settings", L"ShellKept", 0, Fixture_Path(L"pmshell.ini")), 1);
+    g_outside.fShellStays = FALSE;
+}
+
 void Tests_Shell(void)
 {
     Test_Suite("In place of Explorer");
@@ -316,6 +355,7 @@ void Tests_Shell(void)
     RUN(if_explorer_does_not_start_pmshell_goes_on);
     RUN(there_is_no_trial_while_an_old_yes_cannot_be_forgotten);
     RUN(a_choice_that_cannot_be_made_changes_nothing);
+    RUN(a_refused_choice_keeps_the_shortcut_and_the_yes);
 
     g_settings.fShellKept = FALSE;
 }

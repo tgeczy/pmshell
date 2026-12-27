@@ -181,6 +181,9 @@ static void a_new_group_is_a_new_folder_in_the_users_start_menu(void)
 static void a_folder_whose_path_is_too_long_is_left_out(void)
 {
     WCHAR szDeep[MAX_PATH + 8];
+    WCHAR szLonger[MAX_PATH + 8];
+    WCHAR szFound[MAX_PATH];
+    const WCHAR *pszName;
     int cch;
 
     Scan();
@@ -196,6 +199,13 @@ static void a_folder_whose_path_is_too_long_is_left_out(void)
     Model_Free(&s_model);
     StartMenu_Scan(&s_model);
     CHECK_INT(s_model.cGroups, 6);
+
+    /* Cut short, a longer name would be this folder's, and a delete would hit it. */
+    pszName = szDeep + 4 + lstrlenW(Fixture_Path(L"user")) + 1;
+    CHECK(StartMenu_FindFolder(pszName, FALSE, szFound, ARRAYSIZE(szFound)));
+    lstrcpyW(szLonger, pszName);
+    lstrcatW(szLonger, L"xyz");
+    CHECK(!StartMenu_FindFolder(szLonger, FALSE, szFound, ARRAYSIZE(szFound)));
     CHECK(RemoveDirectoryW(szDeep));
 }
 

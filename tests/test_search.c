@@ -12,6 +12,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "workspace.h"
 #include "search.h"
 
 /* The status is told once the typing has rested; the tests do not wait for the clock. */
@@ -281,6 +282,21 @@ static void back_in_the_box_the_status_is_that_of_the_text(void)
     CHECK_STR(FindBoxStatus(), L"Notepad, Main, 1 of 1");
 }
 
+static void escape_goes_back_to_where_the_last_search_began(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    Type(L"note");
+    Key(VK_RETURN, 0);
+    Workspace_VisitGroup(Group(L"Games"));
+    Key('F', WITH_CTRL);
+    Type(L"paint");
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of results");
+    Key(VK_ESCAPE, 0);
+    CHECK_STR(ActiveGroup(), L"Games");
+}
+
 void Tests_Search(void)
 {
     Test_Suite("Search");
@@ -301,4 +317,5 @@ void Tests_Search(void)
     RUN(item_commands_do_nothing_while_the_keyboard_is_in_the_box);
     RUN(delete_in_the_box_deletes_a_letter);
     RUN(back_in_the_box_the_status_is_that_of_the_text);
+    RUN(escape_goes_back_to_where_the_last_search_began);
 }

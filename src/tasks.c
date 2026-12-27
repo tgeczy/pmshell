@@ -40,10 +40,23 @@ static BOOL IsCloaked(HWND hwnd)
         SUCCEEDED(s_pfnGetAttribute(hwnd, DWM_CLOAKED, &dwCloaked, sizeof(dwCloaked))) && dwCloaked != 0;
 }
 
+static BOOL IsTask(HWND hwnd);
+
+/* A dialog's own dialogs have it for an owner, so this goes all the way up. */
+static BOOL HasOwnerInList(HWND hwnd)
+{
+    while ((hwnd = GetWindow(hwnd, GW_OWNER)) != NULL)
+    {
+        if (IsTask(hwnd))
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
 static BOOL IsTask(HWND hwnd)
 {
     LONG lExStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
-    HWND hwndOwner = GetWindow(hwnd, GW_OWNER);
 
     if (!IsWindowVisible(hwnd) || GetWindowTextLengthW(hwnd) == 0)
         return FALSE;
@@ -55,7 +68,7 @@ static BOOL IsTask(HWND hwnd)
             return FALSE;
 
         /* A dialog is reached through the window it belongs to, if that is in the list. */
-        if (hwndOwner != NULL && IsTask(hwndOwner))
+        if (HasOwnerInList(hwnd))
             return FALSE;
     }
 

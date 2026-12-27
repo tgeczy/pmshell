@@ -156,7 +156,8 @@ void Groups_Rename(HWND hwndOwner)
     if (!Dlg_NameGroup(hwndOwner, IDS_GROUPPROPSTITLE, szName, ARRAYSIZE(szName)))
         return;
 
-    /* As it was shown: a very long one is cut short in the dialog. */
+    /* As it was shown: a very long one is cut short in the dialog, and loses a space at its end. */
+    StrTrimW(szOldName, L" \t");
     if (lstrcmpW(szName, szOldName) == 0)
         return;
 
@@ -213,6 +214,13 @@ void Groups_Delete(HWND hwndOwner)
     if (Msg_Show(hwndOwner, fShared ? IDS_DELETESHARED : IDS_DELETEGROUP, pg->pszName, NULL,
         MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
+
+    /* Once more: the question may have been open for a while. */
+    if (StartMenu_FindInside(pg, szInside, ARRAYSIZE(szInside)))
+    {
+        Msg_Show(hwndOwner, IDS_GROUPHOLDS, pg->pszName, szInside, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
 
     /* The user goes on from the group beside it. Main is always there and always first. */
     iGroup = Model_IndexOfGroup(&g_model, pg);

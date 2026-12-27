@@ -191,6 +191,7 @@ typedef struct OUTSIDE {
     BOOL  fNoSleep;                 /* a computer that can neither sleep nor hibernate */
 
     WCHAR szShell[MAX_PATH + 16];   /* the user's own shell, "" for Explorer */
+    BOOL  fShellStays;              /* the one there is may not be taken away */
     BOOL  fShellRefused;            /* no shell of one's own may be set */
     const WCHAR *apszRun[4];        /* the Run keys; an empty one is switched off */
     WCHAR szSwitchedOff[MAX_PATH];  /* an item of a Startup folder that is */

@@ -256,7 +256,7 @@ static BOOL StandInGetShell(WCHAR *pszOut, UINT cchOut)
 
 static BOOL StandInSetShell(const WCHAR *pszCommand)
 {
-    if (pszCommand != NULL && g_outside.fShellRefused)
+    if (pszCommand != NULL ? g_outside.fShellRefused : g_outside.fShellStays)
         return FALSE;
 
     Str_Copy(g_outside.szShell, ARRAYSIZE(g_outside.szShell), pszCommand ? pszCommand : L"");

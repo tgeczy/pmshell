@@ -64,7 +64,8 @@ static void ClearClass(const WCHAR *pszClass)
     if (!GetText(szKey, szCommand, ARRAYSIZE(szCommand)) || !IsOurs(szCommand))
         return;
 
-    SHDeleteKeyW(HKEY_CURRENT_USER, szKey);
+    SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
+    SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
 
     /* The user may have made another one the default since. */
     ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
@@ -92,6 +93,10 @@ static BOOL SetClass(const WCHAR *pszClass, const WCHAR *pszProgram)
     /* "open" with no command is what a way back by hand leaves; it opens nothing. */
     if ((GetText(szShellKey, szCommand, ARRAYSIZE(szCommand)) && lstrcmpiW(szCommand, c_szOpen) != 0) ||
         GetText(szCommandKey, szCommand, ARRAYSIZE(szCommand)))
+        return FALSE;
+
+    /* A program that opens folders without a command line; Windows would ask it before us. */
+    if (SHGetValueW(HKEY_CURRENT_USER, szCommandKey, L"DelegateExecute", NULL, NULL, NULL) == ERROR_SUCCESS)
         return FALSE;
 
     Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");

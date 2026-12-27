@@ -74,8 +74,10 @@ static BOOL IsUp(void)
     return hwndShell != NULL && idProcess != GetCurrentProcessId();
 }
 
+/* Only one thread at a time comes here, see HaveHost. */
 static BOOL StartHost(void)
 {
+    static HANDLE s_hHost;
     WCHAR szHost[MAX_PATH];
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
@@ -84,12 +86,20 @@ static BOOL StartHost(void)
     if (!FindHost(szHost, ARRAYSIZE(szHost)))
         return FALSE;
 
-    ZeroMemory(&si, sizeof(si));
-    si.cb = sizeof(si);
-    if (!CreateProcessW(szHost, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
-        return FALSE;
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    /* One that was too slow the last time may still be on its way. */
+    if (s_hHost == NULL || WaitForSingleObject(s_hHost, 0) == WAIT_OBJECT_0)
+    {
+        if (s_hHost != NULL)
+            CloseHandle(s_hHost);
+        s_hHost = NULL;
+
+        ZeroMemory(&si, sizeof(si));
+        si.cb = sizeof(si);
+        if (!CreateProcessW(szHost, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+            return FALSE;
+        CloseHandle(pi.hThread);
+        s_hHost = pi.hProcess;
+    }
 
     for (cWaited = 0; !IsUp(); cWaited += HOST_POLL_MS)
     {

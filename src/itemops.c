@@ -242,7 +242,11 @@ void Items_New(HWND hwndOwner)
         return;
     }
 
-    Path_Join(szLinkFile, ARRAYSIZE(szLinkFile), szFolder, szName);
+    if (!Path_Join(szLinkFile, ARRAYSIZE(szLinkFile) - 4, szFolder, szName))
+    {
+        Msg_Show(hwndOwner, IDS_CREATEFAIL, szName, NULL, MB_OK | MB_ICONERROR);
+        return;
+    }
     Str_Cat(szLinkFile, ARRAYSIZE(szLinkFile), L".lnk");
 
     if (PathFileExistsW(szLinkFile))

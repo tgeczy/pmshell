@@ -17,6 +17,7 @@
 #include "toast.h"
 #include "util.h"
 #include "tray.h"
+#include "traydlg.h"
 
 #define WM_ICON     (WM_APP + 7)
 
@@ -561,6 +562,54 @@ static void keys_that_another_program_has_are_told(void)
     End();
 }
 
+static HWND s_hwndOwner;
+
+static void LookAtTitleAndOwner(HWND hwndDlg)
+{
+    s_hwndOwner = GetWindow(hwndDlg, GW_OWNER);
+    LookAtTitle(hwndDlg);
+}
+
+static void PressWindowsNThere(HWND hwndDlg)
+{
+    (void)hwndDlg;
+    OnNextDialog(LookAtTitleAndOwner);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYNOTES, 0);
+}
+
+/* From the toolbar the list belongs to PMShell's window; from a key it belongs to nobody. */
+static void the_second_list_belongs_to_whoever_asked_for_it(void)
+{
+    Begin();
+    s_hwndOwner = g_hwndFrame;
+    OnNextDialog(PressWindowsNThere);
+    TrayDlg_ShowIcons(g_hwndFrame);
+    Pump();
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szTitle, L"Notifications");
+    CHECK(s_hwndOwner == NULL);
+    CHECK(IsWindowEnabled(g_hwndFrame));
+    End();
+}
+
+static void PressWindowsNAndB(HWND hwndDlg)
+{
+    PressWindowsNThere(hwndDlg);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYICONS, 0);
+}
+
+static void the_last_list_asked_for_is_the_one_that_opens(void)
+{
+    Begin();
+    s_szTitle[0] = L'\0';
+    OnNextDialog(PressWindowsNAndB);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYICONS, 0);
+    Pump();
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szTitle, L"Tray Icons");
+    End();
+}
+
 void Tests_Tray(void)
 {
     Test_Suite("The notification area");
@@ -584,4 +633,6 @@ void Tests_Tray(void)
     RUN(while_a_list_is_open_the_keys_of_pmshell_work);
     RUN(one_that_was_opened_from_the_list_is_done_with);
     RUN(keys_that_another_program_has_are_told);
+    RUN(the_second_list_belongs_to_whoever_asked_for_it);
+    RUN(the_last_list_asked_for_is_the_one_that_opens);
 }

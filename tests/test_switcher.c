@@ -283,6 +283,23 @@ static void a_window_that_closed_meanwhile_leaves_you_where_you_were(void)
     ClosePrograms();
 }
 
+/* The box a program's own dialog has opened is still that program's. */
+static void a_dialog_of_a_dialog_is_not_listed(void)
+{
+    HWND hwndDialog, hwndBox;
+
+    OpenPrograms();
+    hwndDialog = CreateWindowExW(0, L"STATIC", L"Dialog", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, s_hwndAlpha, NULL, NULL, NULL);
+    hwndBox = CreateWindowExW(0, L"STATIC", L"Box", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, hwndDialog, NULL, NULL, NULL);
+    Press(HOTKEY_SWITCH);
+    Hold();
+    CHECK_INT(ListView_GetItemCount(List()), 3);
+    LetAltGo();
+    DestroyWindow(hwndBox);
+    DestroyWindow(hwndDialog);
+    ClosePrograms();
+}
+
 void Tests_Switcher(void)
 {
     Test_Suite("Keys in every program");
@@ -300,4 +317,5 @@ void Tests_Switcher(void)
     RUN(a_list_that_windows_has_itself_is_left_alone);
     RUN(a_dialog_of_a_window_that_is_not_listed_is);
     RUN(a_window_that_closed_meanwhile_leaves_you_where_you_were);
+    RUN(a_dialog_of_a_dialog_is_not_listed);
 }
