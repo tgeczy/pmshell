@@ -216,3 +216,34 @@ void Model_SortItems(PMGROUP *pg, UINT iFirst)
         pg->pItems[j] = item;
     }
 }
+
+BOOL Model_HasSameItems(const PMGROUP *pgA, const PMGROUP *pgB)
+{
+    UINT i;
+
+    if (pgA->cItems != pgB->cItems)
+        return FALSE;
+
+    for (i = 0; i < pgA->cItems; i++)
+    {
+        if (lstrcmpW(pgA->pItems[i].pszPath, pgB->pItems[i].pszPath) != 0 ||
+            lstrcmpW(pgA->pItems[i].pszName, pgB->pItems[i].pszName) != 0)
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+void Model_SwapItems(PMGROUP *pgA, PMGROUP *pgB)
+{
+    PMITEM *pItems = pgA->pItems;
+    UINT cItems = pgA->cItems;
+    UINT cItemsAlloc = pgA->cItemsAlloc;
+
+    pgA->pItems = pgB->pItems;
+    pgA->cItems = pgB->cItems;
+    pgA->cItemsAlloc = pgB->cItemsAlloc;
+    pgB->pItems = pItems;
+    pgB->cItems = cItems;
+    pgB->cItemsAlloc = cItemsAlloc;
+}

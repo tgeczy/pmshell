@@ -276,6 +276,11 @@ void Search_Cancel(void)
         Workspace_FocusActive();
 }
 
+BOOL Search_HasResults(void)
+{
+    return s_results.hwnd != NULL;
+}
+
 void Search_Update(void)
 {
     WCHAR szText[TEXT_CCH];

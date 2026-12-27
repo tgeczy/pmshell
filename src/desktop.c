@@ -82,6 +82,12 @@ static BOOL IsJustChanged(const FILETIME *aft)
     return FALSE;
 }
 
+void Desktop_GetFolder(BOOL fCommon, WCHAR *pszOut, UINT cchOut)
+{
+    FindFolders();
+    Str_Copy(pszOut, cchOut, s_szFolders[fCommon ? FOLDER_COMMON : FOLDER_USER]);
+}
+
 BOOL Desktop_IsThere(void)
 {
     FindFolders();

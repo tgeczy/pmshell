@@ -20,6 +20,7 @@
 #include "logonreg.h"
 #include "media.h"
 #include "mediakeys.h"
+#include "diskwatch.h"
 #include "environ.h"
 #include "network.h"
 #include "openreg.h"
@@ -485,6 +486,7 @@ SYSINT g_sysint = {
     RealCloseWindow,
     RealHideMinimized,
     Environ_Update,
+    DiskWatch_Start,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
     ShellPlace_Take,

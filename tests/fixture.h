@@ -262,6 +262,7 @@ typedef struct OUTSIDE {
     const WCHAR *apszOnce[4];       /* what the RunOnce keys hold, up to a NULL */
     BOOL  fOnceDone;
     int   cEnvironment;             /* times the variables were read again */
+    int   cWatchedFolders;
     BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */

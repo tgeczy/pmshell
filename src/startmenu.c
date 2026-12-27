@@ -47,6 +47,11 @@ void StartMenu_Init(void)
         s_szStartup[ROOT_COMMON][0] = L'\0';
 }
 
+void StartMenu_GetRoot(BOOL fCommon, WCHAR *pszOut, UINT cchOut)
+{
+    Str_Copy(pszOut, cchOut, s_szRoots[fCommon ? ROOT_COMMON : ROOT_USER]);
+}
+
 /* ---- Reading ---- */
 
 static BOOL IsDots(const WCHAR *pszName)

@@ -151,6 +151,9 @@ typedef struct SYSINT {
     /* What programs are started with, PATH and the like, is to follow a change of it. The first call only takes note. */
     void (*UpdateEnvironment)(void);
 
+    /* Tells the frame with WM_DISKCHANGED when something in these folders changes; see diskwatch.h. */
+    BOOL (*WatchDisk)(const WCHAR *const *ppszFolders, UINT cFolders, UINT cDeep);
+
     /* How Windows finds our programs; openreg.h says what each does. */
     BOOL (*SetFolderOpener)(const WCHAR *pszProgram);
     BOOL (*SetRunName)(const WCHAR *pszProgram);

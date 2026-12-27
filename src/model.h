@@ -64,5 +64,9 @@ BOOL     Model_AddItem(PMGROUP *pg, const WCHAR *pszName, const WCHAR *pszPath);
 int      Model_FindItemByPath(const PMGROUP *pg, const WCHAR *pszPath);
 void     Model_ClearItems(PMGROUP *pg);
 
+/* The same names and paths in the same order? */
+BOOL     Model_HasSameItems(const PMGROUP *pgA, const PMGROUP *pgB);
+void     Model_SwapItems(PMGROUP *pgA, PMGROUP *pgB);
+
 /* Puts the items from iFirst to the end in order of name. */
 void     Model_SortItems(PMGROUP *pg, UINT iFirst);

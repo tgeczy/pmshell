@@ -207,7 +207,7 @@ Everywhere:
 | Ctrl+R | Run a command |
 | Ctrl+E | File Manager |
 | F3 | Settings, and what starts when you sign in |
-| F5 | Read the Start Menu again |
+| F5 | Read everything again. Changes in the Start Menu and on the Desktop come by themselves; this is for the rest, such as a new app of the Microsoft Store |
 | F1 | Help topics |
 | Shift+F1 | The list of keys |
 | Alt+F4 | Exit; in place of Explorer, Exit Windows |
@@ -321,6 +321,8 @@ thing:
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `status.c` | The volume, the network, the battery and the clock, in words |
 | `network.c` | Whether there is a network, and its name |
+| `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
+| `follow.c` | Shows it in the groups, without disturbing the user |
 | `clock.c` | The clock at the end of the bar |
 | `environ.c` | PATH and the like, for the programs that are started after a change |
 | `startup.c` | Starting the programs that start with Windows |

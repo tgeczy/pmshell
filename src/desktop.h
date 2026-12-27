@@ -41,3 +41,6 @@ PMGROUP *Desktop_GetGroup(void);
  * the user came from. FALSE if there is no Desktop.
  */
 BOOL Desktop_Show(void);
+
+/* One of the two folders it shows; "" if there is none. */
+void Desktop_GetFolder(BOOL fCommon, WCHAR *pszOut, UINT cchOut);

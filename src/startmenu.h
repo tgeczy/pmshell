@@ -15,6 +15,9 @@
 /* Finds the two Programs folders of Windows, unless StartMenu_SetRoots chose others. */
 void StartMenu_Init(void);
 
+/* One of the two folders; "" if there is none. */
+void StartMenu_GetRoot(BOOL fCommon, WCHAR *pszOut, UINT cchOut);
+
 /*
  * Reads the groups from two folders of the caller's choosing instead of
  * the two Programs folders of Windows; either may be NULL for none.

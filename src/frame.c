@@ -16,7 +16,9 @@
 #include "clock.h"
 #include "a11y.h"
 #include "dialogs.h"
+#include "diskwatch.h"
 #include "exitwin.h"
+#include "follow.h"
 #include "hotkeys.h"
 #include "group.h"
 #include "grouporder.h"
@@ -307,6 +309,14 @@ static BOOL OnCopyData(const COPYDATASTRUCT *pcds)
         Apps_OpenIfApp(pszFile);
 }
 
+static BOOL IsInMenu(void)
+{
+    GUITHREADINFO gti;
+
+    gti.cbSize = sizeof(gti);
+    return GetGUIThreadInfo(GetCurrentThreadId(), &gti) && (gti.flags & (GUI_INMENUMODE | GUI_POPUPMENUMODE | GUI_INMOVESIZE));
+}
+
 static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     WCHAR szNumber[16];
@@ -341,7 +351,13 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         /* The user may have saved a file there in the meantime. */
         if (wParam && s_cCommands == 0 && IsWindowEnabled(hwnd))
             Items_UpdateDesktop();
+        if (!wParam)
+            Follow_OnLeave();
         break;
+
+    case WM_DISKCHANGED:
+        Follow_OnChange(s_cCommands != 0 || !IsWindowEnabled(hwnd) || IsInMenu());
+        return 0;
 
     case WM_SETFOCUS:
         /* The frame never keeps the keyboard. */
@@ -398,7 +414,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_TIMER:
-        if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam) || Clock_OnTimer((UINT_PTR)wParam))
+        if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam) || Clock_OnTimer((UINT_PTR)wParam) ||
+            Follow_OnTimer((UINT_PTR)wParam))
             return 0;
         break;
 

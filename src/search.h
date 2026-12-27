@@ -28,6 +28,9 @@ void Search_Show(void);
 /* TRUE if the keyboard is in the search box. */
 BOOL Search_HasFocus(void);
 
+/* The window with the results is there. */
+BOOL Search_HasResults(void);
+
 /* Empties the box, removes the results, and goes back to the group before. */
 void Search_Cancel(void);
 

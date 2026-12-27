@@ -485,6 +485,14 @@ static void StandInHideMinimized(HWND hwndBar)
         g_outside.cHidden++;
 }
 
+static BOOL StandInWatchDisk(const WCHAR *const *ppszFolders, UINT cFolders, UINT cDeep)
+{
+    (void)ppszFolders;
+    (void)cDeep;
+    g_outside.cWatchedFolders = (int)cFolders;
+    return TRUE;
+}
+
 static void StandInUpdateEnvironment(void)
 {
     g_outside.cEnvironment++;
@@ -593,7 +601,8 @@ static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
 
     GetClassNameW(hwnd, szClass, ARRAYSIZE(szClass));
 
-    if (IsWindowVisible(hwnd) && lstrcmpW(szClass, L"#32770") == 0)
+    /* A dialog that has opened another is disabled; the other may not be shown yet, and is waited for. */
+    if (IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) && lstrcmpW(szClass, L"#32770") == 0)
     {
         *(HWND *)lParam = hwnd;
         return FALSE;
@@ -1012,6 +1021,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInCloseWindow,
         StandInHideMinimized,
         StandInUpdateEnvironment,
+        StandInWatchDisk,
         StandInSetFolderOpener,
         StandInSetRunName,
         StandInTakeShellPlace,

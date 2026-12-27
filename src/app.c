@@ -9,6 +9,8 @@
 
 #include "pmshell.h"
 #include "app.h"
+#include "diskwatch.h"
+#include "follow.h"
 #include "frame.h"
 #include "group.h"
 #include "icons.h"
@@ -72,6 +74,7 @@ BOOL App_Init(void)
     s_hHook = SetWindowsHookExW(WH_MSGFILTER, OnDialogMessage, NULL, GetCurrentThreadId());
 
     Workspace_Load();
+    Follow_Start();
     Frame_Show();
     return TRUE;
 }
@@ -108,6 +111,7 @@ void App_ProcessMessage(MSG *pmsg)
 
 void App_Shutdown(void)
 {
+    DiskWatch_Stop();
     Tray_Stop();
 
     if (s_hHook != NULL)
