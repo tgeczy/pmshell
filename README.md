@@ -30,7 +30,7 @@ before you do.
   menu). A screen reader gets the name of every folder, file and drive, and
   whether a folder is open, and which one of how many it is.
 - File Manager remembers for each folder how you sorted it (View menu); the
-  others are sorted by name. It keeps this in `winfile.ini` by a number that
+  others are sorted by name, or as you say with Sort All Folders Like This. It keeps this in `winfile.ini` by a number that
   Windows gives the folder, never by its name.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.

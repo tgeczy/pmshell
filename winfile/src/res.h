@@ -145,6 +145,7 @@
 #define IDM_DIRONLY         412
 #define IDM_BOTH            413
 #define IDM_SPLIT           414
+#define IDM_SORTALL         415    // ours, see wfsort.h
 
 #define IDM_ESCAPE          420
 

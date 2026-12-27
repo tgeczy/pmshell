@@ -12,7 +12,7 @@
       1A2B3C4D-0005000000012F3A=3
 
    The number stays when the folder is renamed or moved on its drive. A
-   folder sorted by name, as all are at first, is not listed at all.
+   folder sorted as all are, which is by name at first, is not listed.
 
    Copyright (c) 2026 Tamas Geczy
    Licensed under the MIT License.
@@ -25,6 +25,9 @@
 
 /* The user has sorted the folder of this window: dwSort is IDD_NAME and on. */
 VOID SortRemember(HWND hwndChild, DWORD dwSort);
+
+/* All folders are sorted as this window is, also those that had an order of their own. */
+VOID SortAll(HWND hwndChild);
 
 /*
  * The window is about to show pszPath, "C:\\Users\\*.*": takes the order

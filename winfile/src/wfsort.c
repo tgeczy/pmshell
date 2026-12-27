@@ -15,6 +15,7 @@
 
 #define SECTION    L"FolderSort"
 #define KEY_CCH    32
+#define KEY_ALL    L"All"      /* the order of the folders that have none of their own */
 
 /* The folder's number on its drive. Some network drives have none, and nothing is kept there. */
 static BOOL
@@ -42,19 +43,44 @@ KeyOf(LPCWSTR pszPath, LPWSTR pszKey)
    return TRUE;
 }
 
+/* An order from the file, or dwElse if it holds none that makes sense. */
+static DWORD
+ReadSort(LPCWSTR pszKey, DWORD dwElse)
+{
+   DWORD dwSort = IDD_NAME + GetPrivateProfileInt(SECTION, pszKey, dwElse - IDD_NAME, szTheINIFile);
+
+   return dwSort >= IDD_NAME && dwSort <= IDD_FDATE ? dwSort : dwElse;
+}
+
+static VOID
+WriteSort(LPCWSTR pszKey, DWORD dwSort, BOOL bAsAll)
+{
+   WCHAR szSort[16];
+
+   wsprintf(szSort, L"%lu", dwSort - IDD_NAME);
+   WritePrivateProfileString(SECTION, pszKey, bAsAll ? NULL : szSort, szTheINIFile);
+}
+
+VOID
+SortAll(HWND hwndChild)
+{
+   DWORD dwSort = (DWORD)GetWindowLongPtr(hwndChild, GWL_SORT);
+
+   WritePrivateProfileString(SECTION, NULL, NULL, szTheINIFile);
+   WriteSort(KEY_ALL, dwSort, dwSort == IDD_NAME);
+}
+
 VOID
 SortRemember(HWND hwndChild, DWORD dwSort)
 {
    WCHAR szPath[2 * MAXPATHLEN];
    WCHAR szKey[KEY_CCH];
-   WCHAR szSort[16];
 
    GetMDIWindowText(hwndChild, szPath, COUNTOF(szPath));
    if (!KeyOf(szPath, szKey))
       return;
 
-   wsprintf(szSort, L"%lu", dwSort - IDD_NAME);
-   WritePrivateProfileString(SECTION, szKey, dwSort == IDD_NAME ? NULL : szSort, szTheINIFile);
+   WriteSort(szKey, dwSort, dwSort == ReadSort(KEY_ALL, IDD_NAME));
 }
 
 VOID
@@ -63,7 +89,7 @@ SortForFolder(HWND hwndChild, LPCWSTR pszPath, BOOL bNew)
    WCHAR szNew[2 * MAXPATHLEN];
    WCHAR szOld[2 * MAXPATHLEN];
    WCHAR szKey[KEY_CCH];
-   DWORD dwSort = IDD_NAME;
+   DWORD dwSort;
 
    if (!bNew) {
       lstrcpyn(szNew, pszPath, COUNTOF(szNew));
@@ -74,10 +100,9 @@ SortForFolder(HWND hwndChild, LPCWSTR pszPath, BOOL bNew)
          return;
    }
 
+   dwSort = ReadSort(KEY_ALL, IDD_NAME);
    if (KeyOf(pszPath, szKey))
-      dwSort += GetPrivateProfileInt(SECTION, szKey, 0, szTheINIFile);
-   if (dwSort > IDD_FDATE)
-      dwSort = IDD_NAME;
+      dwSort = ReadSort(szKey, dwSort);
 
    /* The window that is being made takes it from dwNewSort once more. */
    dwNewSort = dwSort;

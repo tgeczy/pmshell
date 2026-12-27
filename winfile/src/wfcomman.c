@@ -1956,6 +1956,11 @@ ChangeDisplay:
 
           break;
 
+    case IDM_SORTALL:
+       if (HasDirWindow(hwndActive))
+          SortAll(hwndActive);
+       break;
+
     case IDM_VINCLUDE:
        DialogBox(hAppInstance, (LPTSTR) MAKEINTRESOURCE(INCLUDEDLG), hwndFrame, IncludeDlgProc);
        break;

@@ -82,6 +82,7 @@ BEGIN
     MENUITEM "Sort by Si&ze",   IDM_BYSIZE
     MENUITEM "Sort by &Date\tCtrl+D",   IDM_BYDATE
     MENUITEM "Sort &forward Date",   IDM_BYFDATE
+    MENUITEM "Sort All Folders Like T&his",   IDM_SORTALL
     MENUITEM    SEPARATOR
     MENUITEM    "By File &Type...",     IDM_VINCLUDE
     END
@@ -593,6 +594,7 @@ BEGIN
     MH_MYITEMS+IDM_BYSIZE,      "Sorts files by size"
     MH_MYITEMS+IDM_BYDATE,      "Sorts files by date"
     MH_MYITEMS+IDM_BYFDATE,     "Sorts files by forward date"
+    MH_MYITEMS+IDM_SORTALL,     "Sorts every folder the way this one is sorted"
     MH_MYITEMS+IDM_VINCLUDE,    "Shows files of a specified type"
 
     MH_MYITEMS+IDM_CONFIRM,     "Controls confirmation messages"

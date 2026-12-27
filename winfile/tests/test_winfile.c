@@ -910,6 +910,30 @@ static void each_folder_keeps_the_order_it_was_sorted_in(void)
     CHECK(EnterFolder(L"Up one folder", L"second.txt"));
 }
 
+static void all_folders_can_be_sorted_like_this_one(void)
+{
+    CHECK(EnterFolder(L"Alpha, folder", L"third.txt"));
+    CHECK(EnterFolder(L"Other, folder", L"new.txt"));
+    Command(IDM_BYNAME);
+    CHECK(EnterFolder(L"Up one folder", L"third.txt"));
+    Command(IDM_BYDATE);
+    Command(IDM_SORTALL);
+    CHECK_STR(SortSection(), L"All=3");
+    CHECK(EnterFolder(L"Other, folder", L"b-old.txt"));
+
+    /* One can still have its own, by name too. */
+    Command(IDM_BYNAME);
+    CHECK(StrStrW(SortSection(), L"=0") != NULL);
+    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
+    CHECK(EnterFolder(L"Other, folder", L"new.txt"));
+    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
+
+    Command(IDM_BYNAME);
+    Command(IDM_SORTALL);
+    CHECK(SortSection()[0] == L'\0');
+    CHECK(EnterFolder(L"Up one folder", L"second.txt"));
+}
+
 /* The second File Manager's message box, on the desktop of the tests. */
 static HWND FindBoxOf(DWORD idProcess)
 {
@@ -1275,6 +1299,7 @@ int main(void)
     RUN(a_folder_inside_a_hidden_one_opens);
     RUN(it_can_start_at_the_drives);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
+    RUN(all_folders_can_be_sorted_like_this_one);
     RUN(deleting_for_good_says_so);
 
     Stop();

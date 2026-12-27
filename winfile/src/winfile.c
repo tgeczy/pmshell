@@ -463,6 +463,7 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
       EnableMenuItem(hMenu, IDM_BYSIZE, uMenuFlags);
       EnableMenuItem(hMenu, IDM_BYDATE, uMenuFlags);
       EnableMenuItem(hMenu, IDM_BYFDATE, uMenuFlags);
+      EnableMenuItem(hMenu, IDM_SORTALL, uMenuFlags);
 
       if (IsIconic(hwndActive))
          uMenuFlags = MF_BYCOMMAND | MF_GRAYED;
