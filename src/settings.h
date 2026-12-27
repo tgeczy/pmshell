@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "model.h"
+
 /* Groups in the workspace and on the Window menu: as many as Windows itself would show there, and the most there may be. */
 #define MENUGROUPS_DEFAULT  9
 #define MENUGROUPS_MAX      999
@@ -50,10 +52,17 @@ void Settings_TellNotSaved(HWND hwndOwner);
 /* How a group window was left: one of GS_*. */
 int  Settings_GetGroupState(const WCHAR *pszRel);
 
-/* How often the user has opened a group, and a group that has another folder name now. */
+/* How often the user has opened a group. */
 UINT Settings_GetVisits(const WCHAR *pszRel);
 void Settings_SetVisits(const WCHAR *pszRel, UINT cVisits);
+
+/* The place of a group in the user's own order, or 0; and those of all groups at once, from 1. */
+UINT Settings_GetPlace(const WCHAR *pszRel);
+void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups);
+
+/* The visits and the place go with the group; or with the group they go. */
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel);
+void Settings_ForgetGroup(const WCHAR *pszRel);
 
 /* Forgets every group's state, to write them afresh. */
 void Settings_ClearGroupStates(void);

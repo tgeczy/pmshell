@@ -259,7 +259,7 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
     }
 
     if (fDone)
-        Settings_SetVisits(pg->pszRel, 0);
+        Settings_ForgetGroup(pg->pszRel);
 
     Workspace_Reload(fDone && fCurrent ? szNextRel : NULL, FALSE);
 }

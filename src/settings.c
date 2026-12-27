@@ -22,6 +22,7 @@ static WCHAR s_szIniFile[MAX_PATH];
 static const WCHAR c_szSettings[] = L"Settings";
 static const WCHAR c_szGroups[]   = L"Groups";
 static const WCHAR c_szVisits[]   = L"Visits";
+static const WCHAR c_szPlaces[]   = L"Places";
 
 /* The group of Programs itself has no folder name; this stands for it. */
 static const WCHAR c_szMainKey[]  = L"*";
@@ -135,8 +136,9 @@ void Settings_Load(void)
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
     g_settings.fFoldersInExplorer = ReadInt(c_szSettings, L"FoldersInExplorer", FALSE);
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
-    g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME) == GROUPS_BYVISITS ?
-        GROUPS_BYVISITS : GROUPS_BYNAME;
+    g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME);
+    if (g_settings.nGroupOrder != GROUPS_BYVISITS && g_settings.nGroupOrder != GROUPS_BYHAND)
+        g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.nMenuGroups = min(max(0, ReadInt(c_szSettings, L"GroupsOnMenu", MENUGROUPS_DEFAULT)), MENUGROUPS_MAX);
 
     prc->left = ReadInt(c_szSettings, L"Left", 0);
@@ -207,27 +209,77 @@ void Settings_SetGroupState(const WCHAR *pszRel, int nState)
     WriteInt(c_szGroups, GroupKey(pszRel), nState);
 }
 
+/* 0 is not written down. */
+static void WriteCount(const WCHAR *pszSection, const WCHAR *pszRel, UINT c)
+{
+    if (c != 0)
+        WriteInt(pszSection, GroupKey(pszRel), (int)c);
+    else
+        WritePrivateProfileStringW(pszSection, GroupKey(pszRel), NULL, s_szIniFile);
+}
+
+static UINT ReadCount(const WCHAR *pszSection, const WCHAR *pszRel)
+{
+    return (UINT)max(0, ReadInt(pszSection, GroupKey(pszRel), 0));
+}
+
 UINT Settings_GetVisits(const WCHAR *pszRel)
 {
-    return (UINT)max(0, ReadInt(c_szVisits, GroupKey(pszRel), 0));
+    return ReadCount(c_szVisits, pszRel);
 }
 
 void Settings_SetVisits(const WCHAR *pszRel, UINT cVisits)
 {
-    if (cVisits != 0)
-        WriteInt(c_szVisits, GroupKey(pszRel), (int)cVisits);
-    else
-        WritePrivateProfileStringW(c_szVisits, GroupKey(pszRel), NULL, s_szIniFile);
+    WriteCount(c_szVisits, pszRel, cVisits);
+}
+
+UINT Settings_GetPlace(const WCHAR *pszRel)
+{
+    return ReadCount(c_szPlaces, pszRel);
+}
+
+void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups)
+{
+    UINT cchAll = cGroups * (MAX_PATH + 16) + 1;
+    WCHAR *pszAll = Mem_Alloc(cchAll * sizeof(WCHAR));
+    UINT cch = 0;
+    UINT i;
+
+    if (pszAll == NULL || s_szIniFile[0] == L'\0')
+    {
+        Mem_Free(pszAll);
+        return;
+    }
+
+    /* All in one go: each write by itself would write the whole file again. */
+    for (i = 0; i < cGroups; i++)
+        cch += (UINT)wnsprintfW(pszAll + cch, MAX_PATH + 16, L"%s=%u", GroupKey(ppGroups[i]->pszRel), i + 1) + 1;
+    pszAll[cch] = L'\0';
+
+    WritePrivateProfileSectionW(c_szPlaces, pszAll, s_szIniFile);
+    Mem_Free(pszAll);
 }
 
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
 {
-    UINT cVisits = Settings_GetVisits(pszRel);
+    const WCHAR *const c_apszSections[] = { c_szVisits, c_szPlaces };
+    UINT i;
 
-    if (cVisits == 0)
-        return;
+    for (i = 0; i < ARRAYSIZE(c_apszSections); i++)
+    {
+        UINT c = ReadCount(c_apszSections[i], pszRel);
 
-    /* The old one first: only the capitals may be new. */
-    Settings_SetVisits(pszRel, 0);
-    Settings_SetVisits(pszNewRel, cVisits);
+        if (c == 0)
+            continue;
+
+        /* The old one first: only the capitals may be new. */
+        WriteCount(c_apszSections[i], pszRel, 0);
+        WriteCount(c_apszSections[i], pszNewRel, c);
+    }
+}
+
+void Settings_ForgetGroup(const WCHAR *pszRel)
+{
+    WriteCount(c_szVisits, pszRel, 0);
+    WriteCount(c_szPlaces, pszRel, 0);
 }

@@ -11,7 +11,23 @@
 #include "settings.h"
 #include "util.h"
 
-/* g_model is in order of name with Main first, so this only moves up those with more visits. */
+/* TRUE if the first of the two goes before the other, which is the earlier one by name. */
+static BOOL GoesBefore(const PMGROUP *pg, const PMGROUP *pgOther)
+{
+    switch (g_settings.nGroupOrder)
+    {
+    case GROUPS_BYVISITS:
+        return pg->pszRel[0] != L'\0' && pgOther->pszRel[0] != L'\0' && pg->cVisits > pgOther->cVisits;
+
+    case GROUPS_BYHAND:
+        /* What is new comes after all that have a place. 0 less 1 is the greatest number there is. */
+        return pg->nPlace - 1 < pgOther->nPlace - 1;
+    }
+
+    return FALSE;
+}
+
+/* g_model is in order of name with Main first, so this only moves up those that go before others. */
 PMGROUP **GroupOrder_Make(void)
 {
     PMGROUP **ppGroups = Mem_Alloc((g_model.cGroups + 1) * sizeof(*ppGroups));
@@ -24,16 +40,43 @@ PMGROUP **GroupOrder_Make(void)
     {
         PMGROUP *pg = g_model.ppGroups[i];
 
-        j = i;
-        if (g_settings.nGroupOrder == GROUPS_BYVISITS && pg->pszRel[0] != L'\0')
-        {
-            for (; j > 0 && ppGroups[j - 1]->pszRel[0] != L'\0' && ppGroups[j - 1]->cVisits < pg->cVisits; j--)
-                ppGroups[j] = ppGroups[j - 1];
-        }
+        for (j = i; j > 0 && GoesBefore(pg, ppGroups[j - 1]); j--)
+            ppGroups[j] = ppGroups[j - 1];
         ppGroups[j] = pg;
     }
 
     return ppGroups;
+}
+
+BOOL GroupOrder_Move(PMGROUP *pg, BOOL fUp)
+{
+    PMGROUP **ppGroups = GroupOrder_Make();
+    UINT i, iTo;
+    BOOL fMoved = FALSE;
+
+    if (ppGroups == NULL)
+        return FALSE;
+
+    for (i = 0; i < g_model.cGroups && ppGroups[i] != pg; i++)
+        ;
+
+    /* Up from 0 is past the end as well. */
+    iTo = fUp ? i - 1 : i + 1;
+    if (i < g_model.cGroups && iTo < g_model.cGroups)
+    {
+        ppGroups[i] = ppGroups[iTo];
+        ppGroups[iTo] = pg;
+
+        for (i = 0; i < g_model.cGroups; i++)
+            ppGroups[i]->nPlace = i + 1;
+
+        g_settings.nGroupOrder = GROUPS_BYHAND;
+        Settings_SavePlaces(ppGroups, g_model.cGroups);
+        fMoved = TRUE;
+    }
+
+    Mem_Free(ppGroups);
+    return fMoved;
 }
 
 void GroupOrder_CountVisit(PMGROUP *pg)

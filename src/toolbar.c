@@ -1,6 +1,6 @@
 /*
  * TOOLBAR.C
- *   The bar under the menu: the "Show all groups" button, the main
+ *   The bar under the menu: the "Manage groups" button, the main
  *   actions and the search box, and the Tab key that goes round them.
  *
  * Copyright (c) 2026 Tamas Geczy
@@ -17,7 +17,7 @@
 #define BAR_MARGIN          4
 #define BUTTON_PADDING      10
 
-static HWND  s_hwndGroups;      /* the "Show all groups" button */
+static HWND  s_hwndGroups;      /* the "Manage groups" button */
 static HFONT s_hFont;
 static int   s_cyText;          /* height of the Find box */
 static int   s_cyRow;           /* height of the buttons, which have pictures; also their width */

@@ -3,7 +3,8 @@
  *   Which group comes first wherever there are groups: in the list on F6,
  *   on the Window menu, among the icons in the workspace (see icons.h) and
  *   for the keys to the next group. By name, or those that are opened most
- *   often before the others. Main is always the first.
+ *   often before the others, with Main always the first; or in an order
+ *   the user has made.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -13,11 +14,17 @@
 
 #include "model.h"
 
-/* The two orders, as the settings keep them. */
-enum { GROUPS_BYNAME, GROUPS_BYVISITS };
+/* The orders, as the settings keep them. */
+enum { GROUPS_BYNAME, GROUPS_BYVISITS, GROUPS_BYHAND };
 
 /* All the groups of g_model in the chosen order, with room for one more. Free it with Mem_Free; NULL if there is no memory. */
 PMGROUP **GroupOrder_Make(void);
+
+/*
+ * One place up or down. The order there is becomes the user's own with
+ * that. FALSE if the group is at the end already.
+ */
+BOOL GroupOrder_Move(PMGROUP *pg, BOOL fUp);
 
 /* The user has opened this group. */
 void GroupOrder_CountVisit(PMGROUP *pg);

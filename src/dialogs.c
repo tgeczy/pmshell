@@ -286,8 +286,7 @@ static void ShowSortMenu(HWND hwndDlg)
     if (hMenu == NULL)
         return;
 
-    CheckMenuRadioItem(hMenu, IDM_SORT_NAME, IDM_SORT_VISITS,
-        g_settings.nGroupOrder == GROUPS_BYVISITS ? IDM_SORT_VISITS : IDM_SORT_NAME, MF_BYCOMMAND);
+    CheckMenuRadioItem(hMenu, IDM_SORT_NAME, IDM_SORT_OWN, IDM_SORT_NAME + (UINT)g_settings.nGroupOrder, MF_BYCOMMAND);
     GetWindowRect(GetDlgItem(hwndDlg, IDC_SORT), &rc);
     TrackPopupMenu(GetSubMenu(hMenu, 0), TPM_LEFTALIGN, rc.left, rc.bottom, 0, hwndDlg, NULL);
     DestroyMenu(hMenu);
@@ -303,6 +302,33 @@ static void Sort(HWND hwndDlg, const PICKGROUPDATA *pData, int nOrder)
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 
     if (!Settings_SaveOptions())
+        Settings_TellNotSaved(hwndDlg);
+}
+
+/* The chosen group changes places with the one beside it, and stays chosen. */
+static void MoveGroup(HWND hwndDlg, const PICKGROUPDATA *pData, BOOL fUp)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
+    LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+    LRESULT iTo = fUp ? iEntry - 1 : iEntry + 1;
+    PMGROUP *pg = GetSelectedGroup(hwndList);
+    int nOrderBefore = g_settings.nGroupOrder;
+
+    if (pg != NULL && GroupOrder_Move(pg, fUp))
+    {
+        WCHAR szEntry[MAX_PATH + 32];
+        PMGROUP *pgOther = (PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, (WPARAM)iTo, 0);
+
+        FormatGroupEntry(pgOther, pData, szEntry, ARRAYSIZE(szEntry));
+        SendMessageW(hwndList, LB_DELETESTRING, (WPARAM)iTo, 0);
+        SendMessageW(hwndList, LB_INSERTSTRING, (WPARAM)iEntry, (LPARAM)szEntry);
+        SendMessageW(hwndList, LB_SETITEMDATA, (WPARAM)iEntry, (LPARAM)pgOther);
+        SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iTo, 0);
+    }
+
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+
+    if (g_settings.nGroupOrder != nOrderBefore && !Settings_SaveOptions())
         Settings_TellNotSaved(hwndDlg);
 }
 
@@ -356,9 +382,12 @@ static BOOL OnListKey(HWND hwndDlg, UINT vkKey)
     UINT idCommand;
 
     if (GetKeyState(VK_CONTROL) < 0)
-        return FALSE;
-
-    if (vkKey == VK_F2)
+    {
+        if (vkKey != VK_UP && vkKey != VK_DOWN)
+            return FALSE;
+        idCommand = vkKey == VK_UP ? IDC_MOVEUP : IDC_MOVEDOWN;
+    }
+    else if (vkKey == VK_F2)
         idCommand = IDC_RENAME;
     else if (vkKey == VK_DELETE)
         idCommand = GetKeyState(VK_SHIFT) < 0 ? IDM_FILE_DESTROY : IDC_DELETE;
@@ -373,7 +402,9 @@ static BOOL OnListKey(HWND hwndDlg, UINT vkKey)
 /* The buttons that are about the groups themselves have no place where an item is moved. */
 static void HideGroupButtons(HWND hwndDlg)
 {
-    static const int c_aidButtons[] = { IDC_SORT, IDC_RENAME, IDC_DELETE };
+    static const int c_aidButtons[] = { IDC_MOVEUP, IDC_MOVEDOWN, IDC_SORT, IDC_RENAME, IDC_DELETE };
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
+    RECT rc, rcRow = { 0, 0, 0, 18 };
     UINT i;
 
     for (i = 0; i < ARRAYSIZE(c_aidButtons); i++)
@@ -381,6 +412,12 @@ static void HideGroupButtons(HWND hwndDlg)
         EnableWindow(GetDlgItem(hwndDlg, c_aidButtons[i]), FALSE);
         ShowWindow(GetDlgItem(hwndDlg, c_aidButtons[i]), SW_HIDE);
     }
+
+    /* The list has the room of their row. */
+    MapDialogRect(hwndDlg, &rcRow);
+    GetWindowRect(hwndList, &rc);
+    SetWindowPos(hwndList, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top + rcRow.bottom,
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -424,6 +461,11 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
             ShowSortMenu(hwndDlg);
             return TRUE;
 
+        case IDC_MOVEUP:
+        case IDC_MOVEDOWN:
+            MoveGroup(hwndDlg, pData, LOWORD(wParam) == IDC_MOVEUP);
+            return TRUE;
+
         case IDC_RENAME:
         case IDC_DELETE:
         case IDM_FILE_DESTROY:
@@ -436,6 +478,10 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
 
         case IDM_SORT_VISITS:
             Sort(hwndDlg, pData, GROUPS_BYVISITS);
+            return TRUE;
+
+        case IDM_SORT_OWN:
+            Sort(hwndDlg, pData, GROUPS_BYHAND);
             return TRUE;
 
         case IDCANCEL:

@@ -54,6 +54,7 @@
 /* The menu of the Sort button; these follow each other */
 #define IDM_SORT_NAME           161
 #define IDM_SORT_VISITS         162
+#define IDM_SORT_OWN            163
 
 /* Window menu; the groups come at its end, from CHILDSTART on, see grouporder.h */
 #define IDM_WINDOW_CASCADE      151
@@ -106,8 +107,6 @@
 #define IDC_TRAYMENU            1014
 #define IDC_WINKEY              1015
 #define IDC_NOTEMINUTES         1016
-#define IDC_ORDER_NAME          1017    /* these follow each other */
-#define IDC_ORDER_VISITS        1018
 #define IDC_MENUGROUPS          1019
 #define IDC_SORT                1020
 #define IDC_ACTIONS             1021
@@ -117,6 +116,11 @@
 #define IDC_NAMELABEL           1025
 #define IDC_FOLDERS             1026
 #define IDC_OWNWINDOWS          1027
+#define IDC_MOVEUP              1028
+#define IDC_MOVEDOWN            1029
+#define IDC_ORDER_NAME          1030    /* these follow each other, in the order of GROUPS_ in grouporder.h */
+#define IDC_ORDER_VISITS        1031
+#define IDC_ORDER_OWN           1032
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1

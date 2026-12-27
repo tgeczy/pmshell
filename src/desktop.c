@@ -118,7 +118,7 @@ BOOL Desktop_Show(void)
 {
     PMGROUP *pg = Desktop_GetGroup();
     HWND hwndFront = g_sysint.GetFront();
-    BOOL fInFront = g_sysint.IsInFront();
+    BOOL fHere = hwndFront == g_hwndFrame && !IsIconic(g_hwndFrame);
 
     if (pg == NULL)
         return FALSE;
@@ -130,7 +130,7 @@ BOOL Desktop_Show(void)
         return TRUE;
     }
 
-    if (fInFront && pg == Workspace_GetActive() && pg->hwnd != NULL && !IsIconic(pg->hwnd))
+    if (fHere && pg == Workspace_GetActive() && pg->hwnd != NULL && !IsIconic(pg->hwnd))
     {
         if (s_hwndCameFrom != NULL && IsWindow(s_hwndCameFrom) && IsWindowVisible(s_hwndCameFrom))
             g_sysint.SwitchTo(s_hwndCameFrom);
@@ -140,15 +140,15 @@ BOOL Desktop_Show(void)
         return TRUE;
     }
 
-    s_hwndCameFrom = fInFront ? NULL : hwndFront;
+    s_hwndCameFrom = g_sysint.IsInFront() ? NULL : hwndFront;
 
     /* An open menu would keep the keyboard. */
-    if (fInFront)
+    if (fHere)
         EndMenu();
 
     /* Opened before PMShell comes forward, or a screen reader would hear of the last group on the way. */
     Workspace_VisitGroup(pg);
-    if (!fInFront)
+    if (!fHere)
     {
         Frame_ForgetFocus();
         g_sysint.SwitchTo(g_hwndFrame);

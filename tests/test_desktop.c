@@ -196,6 +196,26 @@ static void windows_d_goes_there_and_back(void)
     End();
 }
 
+/* Minimized, or behind a menu or a list of its own, PMShell is not where the user is. */
+static void windows_d_brings_a_minimized_pmshell_up(void)
+{
+    Begin();
+    Workspace_OpenGroup(Group(L"Desktop"), 0);
+    ShowWindow(g_hwndFrame, SW_SHOWMINNOACTIVE);
+    g_outside.hwndFront = g_hwndFrame;
+    PressD();
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+    ShowWindow(g_hwndFrame, SW_RESTORE);
+    Pump();
+
+    g_outside.hwndSwitchedTo = NULL;
+    g_outside.hwndFront = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
+    PressD();
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+    CHECK_STR(ActiveGroup(), L"Desktop");
+    End();
+}
+
 static void it_has_a_button_and_only_if_it_is_there(void)
 {
     HWND hwndBar = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
@@ -324,6 +344,19 @@ static void ctrl_tab_from_the_only_window_goes_to_the_names_of_the_groups(void)
     CHECK_STR(Focus(), L"workspace");
 }
 
+/* Reported by a user: it went to the group after the one that was open. */
+static void ctrl_tab_comes_to_the_names_at_the_first(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    ShowWindow(Group(L"Main")->hwnd, SW_SHOWMINNOACTIVE);
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_STR(Focus(), L"workspace");
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Games");
+}
+
 static void ctrl_tab_with_none_open_goes_round_the_names(void)
 {
     Fixture_Reset();
@@ -376,6 +409,7 @@ void Tests_Desktop(void)
     RUN(it_is_not_renamed_or_deleted_itself);
     RUN(what_lands_there_is_found_and_disturbs_nobody);
     RUN(windows_d_goes_there_and_back);
+    RUN(windows_d_brings_a_minimized_pmshell_up);
     RUN(it_has_a_button_and_only_if_it_is_there);
     RUN(a_document_can_go_from_there_to_a_group);
     RUN(a_new_name_leaves_the_end_of_the_file_name_alone);
@@ -383,6 +417,7 @@ void Tests_Desktop(void)
     RUN(ctrl_tab_goes_first_to_the_window_used_last);
     RUN(ctrl_f4_goes_back_to_the_window_used_before);
     RUN(ctrl_tab_from_the_only_window_goes_to_the_names_of_the_groups);
+    RUN(ctrl_tab_comes_to_the_names_at_the_first);
     RUN(ctrl_tab_with_none_open_goes_round_the_names);
     RUN(ctrl_tab_with_no_names_shown_goes_to_the_next_group);
     RUN(groups_can_take_each_others_place_instead);

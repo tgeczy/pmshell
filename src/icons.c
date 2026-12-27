@@ -174,7 +174,8 @@ BOOL Icons_Step(BOOL fBack)
     if (ppGroups == NULL)
         return FALSE;
 
-    iCurrent = FindPlace(ppGroups, pgCurrent);
+    /* From an open group to the first name, or the last; from a name to the one beside it. */
+    iCurrent = pgCurrent != NULL && IsIcon(pgCurrent) ? FindPlace(ppGroups, pgCurrent) : -1;
     if (iCurrent < 0 && fBack)
         iCurrent = 0;
 

@@ -217,10 +217,119 @@ static void both_are_in_the_settings_too(void)
     CHECK_STR(MenuGroups(), L"&1 Main, &2 Games, &3 Shared*");
 }
 
+/* TRUE if the icon of the first group comes before the other: in the same row, or in the row below. */
+static BOOL IsBefore(const WCHAR *pszFirst, const WCHAR *pszSecond)
+{
+    RECT rcFirst, rcSecond;
+
+    Pump();
+    GetWindowRect(Group(pszFirst)->hwnd, &rcFirst);
+    GetWindowRect(Group(pszSecond)->hwnd, &rcSecond);
+    return rcFirst.top > rcSecond.top || (rcFirst.top == rcSecond.top && rcFirst.left < rcSecond.left);
+}
+
+/* ---- An order of the user's own ---- */
+
+/* The key with Ctrl, and what the dialog does upon it, which comes as a command a moment later. */
+static void PressInList(HWND hwndDlg, UINT vkKey)
+{
+    MSG msg;
+
+    Dialog_Key(hwndDlg, IDC_GROUPS, vkKey, WITH_CTRL);
+    while (PeekMessageW(&msg, hwndDlg, WM_COMMAND, WM_COMMAND, PM_REMOVE))
+        DispatchMessageW(&msg);
+}
+
+static void MoveSome(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
+
+    /* Up twice with the key, past Empty and Accessories; the user stays on it. */
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, minimized"));
+    PressInList(hwndDlg, VK_UP);
+    PressInList(hwndDlg, VK_UP);
+    ReadList(hwndDlg);
+    CHECK_STR(s_szList, L"Main; Games; Accessories; Empty; Shared; Tools, Deep");
+    CHECK_INT(ListBox_GetCurSel(hwndList), 1);
+
+    /* The buttons do the same, and the keyboard goes back to the list. */
+    Dialog_Press(hwndDlg, IDC_MOVEDOWN);
+    CHECK_INT(ListBox_GetCurSel(hwndList), 2);
+    CHECK(GetFocus() == hwndList);
+    Dialog_Press(hwndDlg, IDC_MOVEUP);
+
+    /* Main can move as well; at the ends nothing happens. */
+    Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Main, current");
+    PressInList(hwndDlg, VK_UP);
+    CHECK_INT(ListBox_GetCurSel(hwndList), 0);
+    PressInList(hwndDlg, VK_DOWN);
+    ListBox_SetCurSel(hwndList, 5);
+    PressInList(hwndDlg, VK_DOWN);
+    ReadList(hwndDlg);
+    CHECK_STR(s_szList, L"Games; Main; Accessories; Empty; Shared; Tools, Deep");
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void groups_can_be_put_in_an_order_of_ones_own(void)
+{
+    Fixture_Reset();
+    PressF6(MoveSome);
+    CHECK_INT(g_settings.nGroupOrder, GROUPS_BYHAND);
+    CHECK_STR(MenuGroups(), L"&1 Games, &2 Main*, &3 Accessories, &4 Empty, &5 Shared, &6 Tools, Deep");
+    CHECK(IsBefore(L"Games", L"Accessories"));
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(ActiveGroup(), L"Games");
+
+    /* It is written down, and read again. */
+    CHECK_INT(Settings_GetPlace(L"Games"), 1);
+    CHECK_INT(Settings_GetPlace(L""), 2);
+    Workspace_Reload(NULL, FALSE);
+    CHECK_STR(MenuGroups(), L"&1 Games*, &2 Main, &3 Accessories, &4 Empty, &5 Shared, &6 Tools, Deep");
+}
+
+static void the_own_order_knows_new_renamed_and_deleted_groups(void)
+{
+    Fixture_Reset();
+    PressF6(MoveSome);
+
+    /* What is new comes last, also if its name does not. */
+    SHCreateDirectoryExW(NULL, Fixture_Path(L"user\\Banking"), NULL);
+    Key(VK_F5, 0);
+    CHECK_STR(MenuGroups(), L"&1 Games, &2 Main*, &3 Accessories, &4 Empty, &5 Shared, &6 Tools, Deep, &7 Banking");
+    RemoveDirectoryW(Fixture_Path(L"user\\Banking"));
+
+    Settings_RenameGroup(L"Games", L"Play");
+    CHECK_INT(Settings_GetPlace(L"Play"), 1);
+    CHECK_INT(Settings_GetPlace(L"Games"), 0);
+    Settings_ForgetGroup(L"Play");
+    CHECK_INT(Settings_GetPlace(L"Play"), 0);
+}
+
+static void ChooseOwnOrder(HWND hwndDlg)
+{
+    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_OWN, IDC_ORDER_OWN);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void going_back_to_the_own_order_finds_it_as_it_was(void)
+{
+    Fixture_Reset();
+    PressF6(MoveSome);
+    g_settings.nGroupOrder = GROUPS_BYNAME;
+    CHECK_STR(MenuGroups(), L"&1 Main*, &2 Accessories, &3 Empty, &4 Games, &5 Shared, &6 Tools, Deep");
+    OnNextDialog(ChooseOwnOrder);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+    CHECK_STR(MenuGroups(), L"&1 Games, &2 Main*, &3 Accessories, &4 Empty, &5 Shared, &6 Tools, Deep");
+}
+
 /* The dialog also asks where an item goes; there is nothing to sort then. */
 static void LookForSort(HWND hwndDlg)
 {
     CHECK(!IsWindowVisible(GetDlgItem(hwndDlg, IDC_SORT)));
+    CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_MOVEUP)));
+    Dialog_Key(hwndDlg, IDC_GROUPS, VK_DOWN, WITH_CTRL);
+    CHECK_INT(g_settings.nGroupOrder, GROUPS_BYNAME);
     CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_SORT)));
     CHECK(!IsWindowVisible(GetDlgItem(hwndDlg, IDC_RENAME)));
     CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_DELETE)));
@@ -243,17 +352,6 @@ static BOOL IsShown(const WCHAR *pszName)
 {
     Pump();
     return IsWindowVisible(Group(pszName)->hwnd);
-}
-
-/* TRUE if the icon of the first group comes before the other: in the same row, or in the row below. */
-static BOOL IsBefore(const WCHAR *pszFirst, const WCHAR *pszSecond)
-{
-    RECT rcFirst, rcSecond;
-
-    Pump();
-    GetWindowRect(Group(pszFirst)->hwnd, &rcFirst);
-    GetWindowRect(Group(pszSecond)->hwnd, &rcSecond);
-    return rcFirst.top > rcSecond.top || (rcFirst.top == rcSecond.top && rcFirst.left < rcSecond.left);
 }
 
 static void ShowThree(int nOrder)
@@ -443,6 +541,9 @@ void Tests_GroupOrder(void)
     RUN(a_deleted_group_is_forgotten);
     RUN(the_menu_shows_as_many_groups_as_the_user_wants);
     RUN(both_are_in_the_settings_too);
+    RUN(groups_can_be_put_in_an_order_of_ones_own);
+    RUN(the_own_order_knows_new_renamed_and_deleted_groups);
+    RUN(going_back_to_the_own_order_finds_it_as_it_was);
     RUN(moving_an_item_has_no_sort_button);
     RUN(the_workspace_shows_only_the_first_groups);
     RUN(the_arrows_and_the_icons_follow_the_order_too);

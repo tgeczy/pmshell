@@ -90,6 +90,7 @@ void Workspace_Load(void)
 
         pg->nState = Settings_GetGroupState(pg->pszRel);
         pg->cVisits = Settings_GetVisits(pg->pszRel);
+        pg->nPlace = Settings_GetPlace(pg->pszRel);
     }
 
     CreateWindows(NULL, FALSE);
@@ -156,6 +157,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
         pg->nState = pgOld ? pgOld->nState : Settings_GetGroupState(pg->pszRel);
         pg->cVisits = pgOld ? pgOld->cVisits : Settings_GetVisits(pg->pszRel);
+        pg->nPlace = pgOld ? pgOld->nPlace : Settings_GetPlace(pg->pszRel);
         pg->fPassing = pgOld != NULL && pgOld->fPassing;
     }
 

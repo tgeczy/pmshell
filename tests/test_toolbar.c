@@ -250,7 +250,7 @@ static void the_button_says_what_it_does_and_which_key_does_the_same(void)
     Fixture_Reset();
 
     GetWindowTextW(GetDlgItem(g_hwndFrame, IDM_WINDOW_GROUPS), szText, ARRAYSIZE(szText));
-    CHECK_STR(szText, L"Show all groups, F6");
+    CHECK_STR(szText, L"Manage groups, F6");
 }
 
 /* Enter is the key of Open everywhere else; on the button it presses the button. */

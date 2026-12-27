@@ -75,7 +75,7 @@ static void Fill(HWND hwndDlg)
     SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL,
         g_settings.fFoldersInExplorer ? FOLDERS_EXPLORER : FOLDERS_FILEMANAGER, 0);
 
-    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_NAME + g_settings.nGroupOrder);
+    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_OWN, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
     EnableWindow(GetDlgItem(hwndDlg, IDC_LOGON_SHELL), Logon_CanBeShell());
 
@@ -162,7 +162,12 @@ static BOOL Apply(HWND hwndDlg)
 
     g_settings.fFoldersInExplorer =
         SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_GETCURSEL, 0, 0) == FOLDERS_EXPLORER;
-    g_settings.nGroupOrder = IsDlgButtonChecked(hwndDlg, IDC_ORDER_VISITS) == BST_CHECKED ? GROUPS_BYVISITS : GROUPS_BYNAME;
+    g_settings.nGroupOrder = GROUPS_BYNAME;
+    for (i = GROUPS_BYVISITS; i <= GROUPS_BYHAND; i++)
+    {
+        if (IsDlgButtonChecked(hwndDlg, IDC_ORDER_NAME + (int)i) == BST_CHECKED)
+            g_settings.nGroupOrder = (int)i;
+    }
 
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
