@@ -38,8 +38,11 @@ void Workspace_OpenGroup(PMGROUP *pg, int iItem);
  */
 void Workspace_Step(BOOL fBack);
 
+/* Ctrl+F4: the group becomes an icon, and the window used before it is current again. With none open, the icon is. */
+void Workspace_PutAway(PMGROUP *pg);
+
 /*
- * Ctrl+Tab: to the next window that is open, or the one before. With
+ * Ctrl+Tab: to the window used last before this one, and on to the others; with Shift the other way. With
  * groups that take each other's place (F3), the same as Workspace_Step.
  */
 void Workspace_StepOpen(BOOL fBack);

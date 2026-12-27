@@ -133,6 +133,10 @@ const WCHAR *FindBoxStatus(void);
 
 /* The name a screen reader is given for a window, through MSAA. */
 const WCHAR *AccessibleName(HWND hwnd);
+const WCHAR *AccessibleDescription(HWND hwnd);
+
+/* The current group becomes an icon and stays current though others are open, as after a click on an icon. */
+void StayOnIcon(void);
 
 /* The number of children it is told a window has. */
 int  AccessibleChildCount(HWND hwnd);

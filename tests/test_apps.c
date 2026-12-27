@@ -136,7 +136,7 @@ static void what_needs_a_file_says_that_there_is_none(void)
     CHECK_INT(g_outside.cProperties, 0);
 
     /* The group itself. */
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     Key(VK_DELETE, 0);
     Key(VK_RETURN, WITH_ALT);
     CHECK_INT(g_outside.cMessages, (int)ARRAYSIZE(c_aKeys) + 2);

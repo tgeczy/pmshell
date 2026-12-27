@@ -238,7 +238,7 @@ static void from_a_minimized_group_no_key_falls_into_an_open_one(void)
     Workspace_OpenGroup(Group(L"Empty"), -1);
     Workspace_OpenGroup(Group(L"Main"), -1);
     Pump();
-    GoToMinimizedMain();
+    StayOnIcon();
 
     /* Over the open one in between. */
     Key(VK_DOWN, 0);
@@ -393,7 +393,7 @@ static void a_second_group_of_the_same_name_is_refused(void)
 static void GoToMinimized(const WCHAR *pszName)
 {
     Workspace_OpenGroup(Group(pszName), -1);
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     CHECK_STR(ActiveGroup(), pszName);
     CHECK_STR(Focus(), L"workspace");
 }

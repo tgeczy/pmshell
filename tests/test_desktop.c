@@ -12,6 +12,7 @@
 #include "actions.h"
 #include "desktop.h"
 #include "group.h"
+#include "grouporder.h"
 #include "hotkeys.h"
 #include "settings.h"
 #include "workspace.h"
@@ -128,7 +129,7 @@ static void it_is_not_renamed_or_deleted_itself(void)
     CHECK(StrStrW(g_outside.szMessage, L"Desktop") != NULL);
 
     /* Put away, Delete is for the group. */
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     Key(VK_DELETE, 0);
     CHECK_INT(g_outside.cMessages, 2);
     CHECK(Fixture_Exists(L"desktop\\Report.doc"));
@@ -265,6 +266,48 @@ static void ctrl_tab_goes_between_open_windows_only(void)
     End();
 }
 
+/* Reported by a user: from the Desktop one wants back to where one was, not to the next name. */
+static void ctrl_tab_goes_first_to_the_window_used_last(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Accessories"), 0);
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Accessories");
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Main");
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Games");
+    Key(VK_TAB, WITH_CTRL | WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Main");
+}
+
+/* Reported by a user: it went to the names of the groups, though others were open. */
+static void ctrl_f4_goes_back_to_the_window_used_before(void)
+{
+    Begin();
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    Workspace_OpenGroup(Group(L"Main"), 0);
+    Workspace_VisitGroup(Group(L"Desktop"));
+    Key(VK_F4, WITH_CTRL);
+    CHECK(IsIconic(Group(L"Desktop")->hwnd));
+    CHECK_STR(Focus(), L"list of Main");
+    Key(VK_F4, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Games");
+
+    /* The last one closed, its name stays under the keys. */
+    Key(VK_F4, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Games");
+    CHECK(IsIconic(Group(L"Games")->hwnd));
+    CHECK(GetFocus() == g_hwndMDI);
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Games, minimized group");
+    CHECK_STR(AccessibleDescription(g_hwndMDI), L"Workspace");
+    Key(VK_RETURN, 0);
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Workspace");
+    CHECK_STR(AccessibleDescription(g_hwndMDI), L"");
+    End();
+}
+
 static void ctrl_tab_with_one_window_says_so(void)
 {
     Fixture_Reset();
@@ -276,6 +319,7 @@ static void ctrl_tab_with_one_window_says_so(void)
 static void groups_can_take_each_others_place_instead(void)
 {
     Fixture_Reset();
+    g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.fOwnWindows = FALSE;
     Workspace_VisitGroup(Group(L"Games"));
     CHECK(IsIconic(Group(L"Main")->hwnd));
@@ -302,6 +346,8 @@ void Tests_Desktop(void)
     RUN(a_document_can_go_from_there_to_a_group);
     RUN(a_new_name_leaves_the_end_of_the_file_name_alone);
     RUN(ctrl_tab_goes_between_open_windows_only);
+    RUN(ctrl_tab_goes_first_to_the_window_used_last);
+    RUN(ctrl_f4_goes_back_to_the_window_used_before);
     RUN(ctrl_tab_with_one_window_says_so);
     RUN(groups_can_take_each_others_place_instead);
 }

@@ -714,28 +714,52 @@ const WCHAR *FindBoxStatus(void)
     return WindowText(FindWindowExW(g_hwndFrame, GetDlgItem(g_hwndFrame, IDC_FINDTEXT), L"Static", NULL));
 }
 
-const WCHAR *AccessibleName(HWND hwnd)
+static const WCHAR *AccessibleText(HWND hwnd, BOOL fDescription)
 {
-    WCHAR *pszName = NextBuffer();
+    WCHAR *pszText = NextBuffer();
     IAccessible *pAccessible = NULL;
     VARIANT varSelf;
-    BSTR bstrName = NULL;
+    BSTR bstrText = NULL;
 
     if (hwnd == NULL ||
         FAILED(AccessibleObjectFromWindow(hwnd, (DWORD)OBJID_CLIENT, &IID_IAccessible, (void **)&pAccessible)))
-        return pszName;
+        return pszText;
 
     varSelf.vt = VT_I4;
     varSelf.lVal = CHILDID_SELF;
 
-    if (SUCCEEDED(IAccessible_get_accName(pAccessible, varSelf, &bstrName)) && bstrName != NULL)
+    if (fDescription)
+        IAccessible_get_accDescription(pAccessible, varSelf, &bstrText);
+    else
+        IAccessible_get_accName(pAccessible, varSelf, &bstrText);
+
+    if (bstrText != NULL)
     {
-        Str_Copy(pszName, TEXT_BUFFER_CCH, bstrName);
-        SysFreeString(bstrName);
+        Str_Copy(pszText, TEXT_BUFFER_CCH, bstrText);
+        SysFreeString(bstrText);
     }
 
     IAccessible_Release(pAccessible);
-    return pszName;
+    return pszText;
+}
+
+const WCHAR *AccessibleName(HWND hwnd)
+{
+    return AccessibleText(hwnd, FALSE);
+}
+
+const WCHAR *AccessibleDescription(HWND hwnd)
+{
+    return AccessibleText(hwnd, TRUE);
+}
+
+void StayOnIcon(void)
+{
+    HWND hwnd = Workspace_GetActive()->hwnd;
+
+    ShowWindow(hwnd, SW_MINIMIZE);
+    SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)hwnd, 0);
+    Pump();
 }
 
 int AccessibleChildCount(HWND hwnd)

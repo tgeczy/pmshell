@@ -35,15 +35,22 @@ static IAccPropServices *GetAnnotationService(void)
     return s_pServices;
 }
 
-void A11y_SetName(HWND hwnd, const WCHAR *pszName)
+static void SetText(HWND hwnd, MSAAPROPID propid, const WCHAR *pszText)
 {
     IAccPropServices *pServices = GetAnnotationService();
 
     if (pServices != NULL)
-    {
-        IAccPropServices_SetHwndPropStr(pServices, hwnd, (DWORD)OBJID_CLIENT,
-            CHILDID_SELF, PROPID_ACC_NAME, pszName);
-    }
+        IAccPropServices_SetHwndPropStr(pServices, hwnd, (DWORD)OBJID_CLIENT, CHILDID_SELF, propid, pszText);
+}
+
+void A11y_SetName(HWND hwnd, const WCHAR *pszName)
+{
+    SetText(hwnd, PROPID_ACC_NAME, pszName);
+}
+
+void A11y_SetDescription(HWND hwnd, const WCHAR *pszText)
+{
+    SetText(hwnd, PROPID_ACC_DESCRIPTION, pszText);
 }
 
 void A11y_NameChanged(HWND hwnd)

@@ -16,6 +16,9 @@
  */
 void A11y_SetName(HWND hwnd, const WCHAR *pszName);
 
+/* What is read after the name when the keyboard comes to the control, but not again when only the name changes. */
+void A11y_SetDescription(HWND hwnd, const WCHAR *pszText);
+
 /*
  * Says that a control's name has changed. A screen reader reads the new
  * name out if the keyboard is on that control.

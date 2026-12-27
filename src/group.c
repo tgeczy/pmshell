@@ -266,12 +266,8 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         }
 
-        /*
-         * The MDI client would now make the next group current. The user
-         * stays on the one they put away, and hears its name.
-         */
-        ShowWindow(hwnd, SW_MINIMIZE);
-        SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)hwnd, 0);
+        if (pg != NULL)
+            Workspace_PutAway(pg);
         return 0;
 
     case WM_DESTROY:

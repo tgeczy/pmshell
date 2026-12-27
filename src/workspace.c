@@ -252,14 +252,14 @@ static PMGROUP *FindResults(void)
 }
 
 /* The next group from the current one in the order of F6, round and round; the results come last. NULL if there is none. */
-static PMGROUP *FindNext(BOOL fBack, BOOL fOpenOnly)
+static PMGROUP *FindNext(BOOL fBack)
 {
     PMGROUP **ppGroups = GroupOrder_Make();
     PMGROUP *pgFrom = Workspace_GetActive();
     PMGROUP *pgResults = FindResults();
     PMGROUP *pgFound = NULL;
     UINT cGroups = g_model.cGroups;
-    UINT i, iStep;
+    UINT i;
 
     if (ppGroups == NULL)
         return NULL;
@@ -271,21 +271,38 @@ static PMGROUP *FindNext(BOOL fBack, BOOL fOpenOnly)
     for (i = 0; i < cGroups && ppGroups[i] != pgFrom; i++)
         ;
 
-    for (iStep = 1; iStep <= cGroups && pgFound == NULL; iStep++)
-    {
-        PMGROUP *pg = ppGroups[(i + (fBack ? cGroups - iStep : iStep)) % cGroups];
-
-        if (!fOpenOnly || (pg != pgFrom && pg->hwnd != NULL && !IsIconic(pg->hwnd)))
-            pgFound = pg;
-    }
+    if (cGroups > 0)
+        pgFound = ppGroups[(i + (fBack ? cGroups - 1 : 1)) % cGroups];
 
     Mem_Free(ppGroups);
     return pgFound;
 }
 
+/* The open window used last before this one or, with fOldest, the one not used for the longest. NULL if no other is open. */
+static PMGROUP *FindOpen(const PMGROUP *pgNot, BOOL fOldest)
+{
+    PMGROUP *pgFound = NULL;
+    HWND hwnd;
+
+    /* Each window that becomes current goes on top of the others, so they lie in the order of use. */
+    for (hwnd = GetWindow(g_hwndMDI, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+    {
+        PMGROUP *pg = GroupWnd_FromWindow(hwnd);
+
+        if (pg == NULL || pg == pgNot || IsIconic(hwnd) || !IsWindowVisible(hwnd))
+            continue;
+
+        pgFound = pg;
+        if (!fOldest)
+            break;
+    }
+
+    return pgFound;
+}
+
 void Workspace_Step(BOOL fBack)
 {
-    PMGROUP *pgTo = FindNext(fBack, FALSE);
+    PMGROUP *pgTo = FindNext(fBack);
     BOOL fWasIcon;
 
     if (pgTo == NULL)
@@ -300,6 +317,7 @@ void Workspace_Step(BOOL fBack)
 
 void Workspace_StepOpen(BOOL fBack)
 {
+    PMGROUP *pgFrom = Workspace_GetActive();
     PMGROUP *pgTo;
 
     if (!g_settings.fOwnWindows)
@@ -308,7 +326,7 @@ void Workspace_StepOpen(BOOL fBack)
         return;
     }
 
-    pgTo = FindNext(fBack, TRUE);
+    pgTo = FindOpen(pgFrom, fBack);
     Search_Tell(pgTo == NULL ? Str_Load(IDS_NOOTHERWINDOW) : L"");
     if (pgTo == NULL)
         return;
@@ -316,6 +334,28 @@ void Workspace_StepOpen(BOOL fBack)
     if (pgTo->fDesktop)
         Items_UpdateDesktop();
     Workspace_OpenGroup(pgTo, -1);
+
+    /* The one left goes to the end of the row, so that pressing on comes to all of them. */
+    if (!fBack && pgFrom != NULL && pgFrom->hwnd != NULL)
+        SetWindowPos(pgFrom->hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void Workspace_PutAway(PMGROUP *pg)
+{
+    PMGROUP *pgTo = FindOpen(pg, FALSE);
+
+    if (pgTo != NULL)
+    {
+        if (pgTo->fDesktop)
+            Items_UpdateDesktop();
+        Workspace_OpenGroup(pgTo, -1);
+        ShowWindow(pg->hwnd, SW_SHOWMINNOACTIVE);
+        return;
+    }
+
+    /* The MDI client would now go to some other icon. The user stays on this one, and hears its name. */
+    ShowWindow(pg->hwnd, SW_MINIMIZE);
+    SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)pg->hwnd, 0);
 }
 
 BOOL Workspace_PreTranslate(const MSG *pmsg)
@@ -365,11 +405,14 @@ void Workspace_DescribeActive(void)
 
     if (pg == NULL)
     {
+        /* As Windows itself calls it. */
         A11y_SetName(g_hwndMDI, Str_Load(IDS_WORKSPACE));
+        A11y_SetDescription(g_hwndMDI, L"");
         return;
     }
 
     wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_ICONNAME), pg->pszName);
     A11y_SetName(g_hwndMDI, szName);
+    A11y_SetDescription(g_hwndMDI, Str_Load(IDS_WORKSPACE));
     A11y_NameChanged(g_hwndMDI);
 }

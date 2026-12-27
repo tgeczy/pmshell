@@ -77,7 +77,7 @@ static void VisitSome(void)
 {
     PressF6(PickGames);
     CHECK_STR(ActiveGroup(), L"Games");
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     Key(VK_RETURN, 0);
     CHECK_STR(Focus(), L"list of Games");
 
@@ -166,7 +166,7 @@ static void a_group_inside_a_renamed_one_keeps_its_visits_too(void)
     Key(VK_F5, 0);
     Workspace_VisitGroup(Group(L"Tools, Deep"));
     Workspace_VisitGroup(Group(L"Tools"));
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     OnNextDialog(NameItPlay);
     Key(VK_RETURN, WITH_ALT);
     CHECK(DialogCameUp());
@@ -181,7 +181,7 @@ static void a_deleted_group_is_forgotten(void)
     Fixture_Reset();
     Workspace_VisitGroup(Group(L"Games"));
     CHECK_INT(Settings_GetVisits(L"Games"), 1);
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     Key(VK_DELETE, 0);
     CHECK(Group(L"Games") == NULL);
     CHECK_INT(Settings_GetVisits(L"Games"), 0);
@@ -345,7 +345,7 @@ static void a_group_put_away_is_shown_until_the_user_goes_on(void)
     ShowThree(GROUPS_BYNAME);
     Workspace_OpenGroup(Group(L"Shared"), -1);
     CHECK(IsShown(L"Shared"));
-    Key(VK_F4, WITH_CTRL);
+    StayOnIcon();
     CHECK_STR(ActiveGroup(), L"Shared");
     CHECK(IsShown(L"Shared"));
     CHECK_STR(AccessibleName(g_hwndMDI), L"Shared, minimized group");
