@@ -85,12 +85,12 @@ exit /b 0
 
 :winfile
 rem File Manager is Microsoft's own, with the C runtime linked in. Its code
-rem is taken as it is, warnings and all; ours, wfa11y.c, wfapps.c, wfmenu.c and wfsort.c, is not.
+rem is taken as it is, warnings and all; ours, wfa11y.c, wfapps.c, wfmenu.c, wfrecycle.c and wfsort.c, is not.
 set WF=%ROOT%winfile\src
 set WFDEF=/DUNICODE /D_UNICODE /DLFN /DFASTMOVE /DUSELASTDOT /DMEMDOUBLE /DSTRSAFE_NO_DEPRECATE /DWINVER=0x0601 /D_WIN32_WINNT=0x0601
 set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib
 set WF_SRC=
-for %%f in ("%WF%\*.c" "%WF%\*.cpp") do if /i not "%%~nxf"=="wfa11y.c" if /i not "%%~nxf"=="wfapps.c" if /i not "%%~nxf"=="wfmenu.c" if /i not "%%~nxf"=="wfsort.c" call set WF_SRC=%%WF_SRC%% "%%f"
+for %%f in ("%WF%\*.c" "%WF%\*.cpp") do if /i not "%%~nxf"=="wfa11y.c" if /i not "%%~nxf"=="wfapps.c" if /i not "%%~nxf"=="wfmenu.c" if /i not "%%~nxf"=="wfrecycle.c" if /i not "%%~nxf"=="wfsort.c" call set WF_SRC=%%WF_SRC%% "%%f"
 
 if not exist "%OUT%\winfile" mkdir "%OUT%\winfile"
 pushd "%OUT%\winfile"
@@ -98,10 +98,10 @@ pushd "%OUT%\winfile"
 rc /nologo /i "%WF%" /fo res.res "%WF%\res.rc"
 if errorlevel 1 goto winfilefailed
 
-cl /nologo /c /W4 /WX /O1 /MT %WFDEF% "%WF%\wfa11y.c" "%WF%\wfapps.c" "%WF%\wfmenu.c" "%WF%\wfsort.c"
+cl /nologo /c /W4 /WX /O1 /MT %WFDEF% "%WF%\wfa11y.c" "%WF%\wfapps.c" "%WF%\wfmenu.c" "%WF%\wfrecycle.c" "%WF%\wfsort.c"
 if errorlevel 1 goto winfilefailed
 
-cl /nologo /w /O1 /MT /MP /EHsc %WFDEF% /Fe..\winfile.exe %WF_SRC% wfa11y.obj wfapps.obj wfmenu.obj wfsort.obj res.res ^
+cl /nologo /w /O1 /MT /MP /EHsc %WFDEF% /Fe..\winfile.exe %WF_SRC% wfa11y.obj wfapps.obj wfmenu.obj wfrecycle.obj wfsort.obj res.res ^
     /link /SUBSYSTEM:WINDOWS /INCREMENTAL:NO /OPT:REF /OPT:ICF /MANIFEST:NO %WFLIBS%
 if errorlevel 1 goto winfilefailed
 

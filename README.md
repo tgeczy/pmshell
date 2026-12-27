@@ -34,6 +34,8 @@ before you do.
   Windows gives the folder, never by its name.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
+- Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
+  good, and the title of its dialog says so.
 - The Applications key on a file in File Manager has Open With, and the whole
   menu Windows has for the file, with 7-Zip and whatever else has added to it.
 - Your own folder, with your documents, pictures, music and downloads, and the
@@ -320,6 +322,7 @@ thing:
 | `status.c` | The volume, the network, the battery and the clock, in words |
 | `network.c` | Whether there is a network, and its name |
 | `clock.c` | The clock at the end of the bar |
+| `environ.c` | PATH and the like, for the programs that are started after a change |
 | `startup.c` | Starting the programs that start with Windows |
 | `logonreg.c` | What the registry holds about signing in |
 | `shellplace.c` | Windows XP: keeps Explorer from becoming the shell beside PMShell |
@@ -355,7 +358,8 @@ File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
 hands PMShell the files that a Store app opens, `wfmenu.c`, which
-has Open With and the Windows menu of a file, `wfsort.c`, which remembers the
+has Open With and the Windows menu of a file, `wfrecycle.c`, which has Delete
+use the Recycle Bin, `wfsort.c`, which remembers the
 order of each folder, `wfxp.c`, which lets it start on
 Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
 

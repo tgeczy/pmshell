@@ -132,14 +132,17 @@ BOOL Logon_SetChoice(LOGONCHOICE choice)
     WCHAR szShell[MAX_PATH + 16];
     BOOL fHadShell = g_sysint.GetShell(szShell, ARRAYSIZE(szShell));
 
-    if (!GetStartupShortcut(szLinkFile, ARRAYSIZE(szLinkFile)))
+    /* Without that folder there is no shortcut to take away, and Explorer can still be chosen. */
+    BOOL fHasFolder = GetStartupShortcut(szLinkFile, ARRAYSIZE(szLinkFile));
+
+    if (!fHasFolder && choice == LOGON_PMSHELL)
         return FALSE;
 
     if (choice == LOGON_SHELL ? !Logon_SetShell() : !g_sysint.SetShell(NULL))
         return FALSE;
 
     /* The shortcut last: the shell can be put back as it was, a shortcut of the user's own could not. */
-    if (!SetStartupShortcut(szLinkFile, choice == LOGON_PMSHELL))
+    if (fHasFolder && !SetStartupShortcut(szLinkFile, choice == LOGON_PMSHELL))
     {
         g_sysint.SetShell(fHadShell && szShell[0] != L'\0' ? szShell : NULL);
         return FALSE;

@@ -303,6 +303,17 @@ void Notify_Stop(void)
         End();
 }
 
+/* That one and all before it are gone for good, with what was in them. */
+static void Forget(UINT iNote)
+{
+    UINT i;
+
+    for (i = iNote; i < s_cNotes; i++)
+        ZeroMemory(&s_aNotes[(s_iNewest + NOTES_MAX - i) % NOTES_MAX], sizeof(s_aNotes[0]));
+
+    s_cNotes = iNote;
+}
+
 const NOTE *Notify_Get(UINT iNote)
 {
     const NOTE *pn;
@@ -314,7 +325,10 @@ const NOTE *Notify_Get(UINT iNote)
     pn = &s_aNotes[(s_iNewest + NOTES_MAX - iNote) % NOTES_MAX];
     if (g_settings.nNoteMinutes > 0 &&
         GetTickCount() - pn->dwCame >= (DWORD)g_settings.nNoteMinutes * 60000)
+    {
+        Forget(iNote);
         return NULL;
+    }
 
     return pn;
 }

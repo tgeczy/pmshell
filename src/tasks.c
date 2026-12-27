@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "tasks.h"
+#include "util.h"
 
 /* Newer than Windows XP, so it is looked for and not linked to. */
 #define DWM_CLOAKED     14
@@ -54,11 +55,33 @@ static BOOL HasOwnerInList(HWND hwnd)
     return FALSE;
 }
 
+static BOOL HasSize(HWND hwnd)
+{
+    RECT rc;
+
+    return GetWindowRect(hwnd, &rc) && !IsRectEmpty(&rc);
+}
+
+void Tasks_GetName(HWND hwnd, WCHAR *pszOut, UINT cchOut)
+{
+    pszOut[0] = L'\0';
+    GetWindowTextW(hwnd, pszOut, (int)cchOut);
+    if (pszOut[0] == L'\0')
+    {
+        Window_GetProgram(hwnd, pszOut, cchOut);
+        PathRemoveExtensionW(pszOut);
+    }
+}
+
 static BOOL IsTask(HWND hwnd)
 {
     LONG lExStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
 
-    if (!IsWindowVisible(hwnd) || GetWindowTextLengthW(hwnd) == 0)
+    if (!IsWindowVisible(hwnd))
+        return FALSE;
+
+    /* Without a title it is no window for the user, unless it says so itself. */
+    if (GetWindowTextLengthW(hwnd) == 0 && (!(lExStyle & WS_EX_APPWINDOW) || !HasSize(hwnd)))
         return FALSE;
 
     /* A program may ask for its window to be listed, whatever else it is. */

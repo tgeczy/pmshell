@@ -254,3 +254,4 @@
 #define IDS_STATUS_PLUGGEDIN    133
 #define IDS_STATUS_LEFT         134
 #define IDS_ATTENTION           135
+#define IDS_STATUS_NOSOUND      136

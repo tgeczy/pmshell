@@ -128,6 +128,28 @@ static void enter_on_a_result_starts_that_item(void)
     CHECK_STR(g_outside.szLaunched, Fixture_Path(L"common\\Shared\\Shared Notes.lnk"));
 }
 
+static WCHAR s_szOffered[MAX_PATH];
+
+static void ReadTheNameOffered(HWND hwndDlg)
+{
+    GetDlgItemTextW(hwndDlg, IDC_NAME, s_szOffered, ARRAYSIZE(s_szOffered));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void f2_on_a_result_offers_the_name_without_that_of_the_group(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    Type(L"note");
+    Key(VK_RETURN, 0);
+    Key(VK_END, 0);
+
+    OnNextDialog(ReadTheNameOffered);
+    Key(VK_F2, 0);
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szOffered, L"Shared Notes");
+}
+
 static void enter_with_no_match_says_so_and_stays_in_the_box(void)
 {
     Fixture_Reset();
@@ -308,6 +330,7 @@ void Tests_Search(void)
     RUN(enter_shows_the_results_with_the_names_that_begin_with_the_text_first);
     RUN(down_arrow_and_tab_go_to_the_results_as_well);
     RUN(enter_on_a_result_starts_that_item);
+    RUN(f2_on_a_result_offers_the_name_without_that_of_the_group);
     RUN(enter_with_no_match_says_so_and_stays_in_the_box);
     RUN(results_that_are_shown_follow_the_typing);
     RUN(escape_leaves_the_results_and_goes_back_to_the_group_before);

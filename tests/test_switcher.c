@@ -346,7 +346,12 @@ static void delete_closes_a_window_and_stays_in_the_list(void)
     CHECK_STR(Selected(), L"Beta");
     CHECK_INT(ListView_GetItemCount(List()), 3);
 
+    /* Held down it does nothing more. */
     g_outside.fClosesNot = FALSE;
+    SendMessageW(List(), WM_KEYDOWN, VK_DELETE, 0x40000001);
+    Hold();
+    CHECK_INT(ListView_GetItemCount(List()), 3);
+
     Key(VK_DELETE, 0);
     Hold();
     CHECK_STR(Selected(), L"Alpha");

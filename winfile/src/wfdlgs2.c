@@ -15,6 +15,7 @@
 #include "wnetcaps.h"         // WNetGetCaps()
 #include "commdlg.h"
 #include "resize.h"
+#include "wfrecycle.h"
 
 
 
@@ -456,6 +457,8 @@ JAPANEND
          SetDlgDirectory(hDlg, NULL);
 
          EnableCopy(hDlg, dwSuperDlgMode == IDM_COPY);
+         if (dwSuperDlgMode == IDM_DELETE)
+            RecycleNameDialog(hDlg);
 
          hwndActive = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
          bTreeHasFocus = (hwndActive != hwndSearch) &&
@@ -709,6 +712,11 @@ SuperDlgExit:
          hdlgProgress = hDlg;
          if (dwSuperDlgMode == IDM_PRINT) {
             WFPrint(pszFrom);
+
+            LocalFree(pszFrom);
+            goto SuperDlgExit;
+
+         } else if (dwSuperDlgMode == IDM_DELETE && RecycleFiles(hDlg, pszFrom)) {
 
             LocalFree(pszFrom);
             goto SuperDlgExit;

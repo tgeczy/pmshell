@@ -20,6 +20,7 @@
 #include "logonreg.h"
 #include "media.h"
 #include "mediakeys.h"
+#include "environ.h"
 #include "network.h"
 #include "openreg.h"
 #include "places.h"
@@ -397,10 +398,17 @@ static void RealCloseWindow(HWND hwnd)
     PostMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
 }
 
-/* For this session only; Explorer does the same for itself. */
-static void RealHideMinimized(void)
+typedef BOOL (WINAPI *SETTASKMANPROC)(HWND hwnd);
+
+/* For this session only, as Explorer does it. Windows hides them only while some window says that it has the list of tasks. */
+static void RealHideMinimized(HWND hwndBar)
 {
+    SETTASKMANPROC pfnSetTaskman = (SETTASKMANPROC)(void *)GetProcAddress(
+        GetModuleHandleW(L"user32.dll"), "SetTaskmanWindow");
     MINIMIZEDMETRICS mm;
+
+    if (pfnSetTaskman == NULL || !pfnSetTaskman(hwndBar))
+        return;
 
     mm.cbSize = sizeof(mm);
     if (!SystemParametersInfoW(SPI_GETMINIMIZEDMETRICS, sizeof(mm), &mm, 0) || (mm.iArrange & ARW_HIDE))
@@ -476,6 +484,7 @@ SYSINT g_sysint = {
     RealGetFront,
     RealCloseWindow,
     RealHideMinimized,
+    Environ_Update,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
     ShellPlace_Take,

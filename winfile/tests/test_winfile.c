@@ -196,6 +196,22 @@ static void Key(UINT vkKey)
         AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
 }
 
+/* Shift held down for File Manager only, for as long as the function runs. */
+static void WithShift(void (*pfn)(void))
+{
+    BOOL fAttached = AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, TRUE);
+    BYTE abKeys[256];
+
+    ZeroMemory(abKeys, sizeof(abKeys));
+    abKeys[VK_SHIFT] = 0x80;
+    SetKeyboardState(abKeys);
+    pfn();
+    abKeys[VK_SHIFT] = 0;
+    SetKeyboardState(abKeys);
+    if (fAttached)
+        AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
+}
+
 static void Command(UINT id)
 {
     PostMessageW(s_hwndFrame, WM_COMMAND, id, 0);
@@ -809,6 +825,47 @@ static const WCHAR *SortSection(void)
 }
 
 /* By date the newest comes first, so the old file goes from the first place to the last. */
+static HWND FindDeleteDialog(void)
+{
+    DWORD dwStart = GetTickCount();
+    HWND hwnd = NULL;
+
+    while (GetTickCount() - dwStart < WAIT_MS)
+    {
+        while ((hwnd = FindWindowExW(NULL, hwnd, L"#32770", NULL)) != NULL)
+        {
+            if (GetWindowThreadProcessId(hwnd, NULL) == s_pi.dwThreadId && IsWindowVisible(hwnd))
+                return hwnd;
+        }
+        Sleep(50);
+    }
+    return NULL;
+}
+
+static WCHAR s_szTitle[64];
+
+static void AskToDelete(void)
+{
+    HWND hwnd;
+
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDM_DELETE, 0);
+    hwnd = FindDeleteDialog();
+    CHECK(hwnd != NULL);
+    s_szTitle[0] = L'\0';
+    GetWindowTextW(hwnd, s_szTitle, 64);
+    PostMessageW(hwnd, WM_COMMAND, IDCANCEL, 0);
+    Settle();
+}
+
+/* It is only asked for: what is deleted here would lie in the Recycle Bin of whoever runs the tests. */
+static void deleting_for_good_says_so(void)
+{
+    AskToDelete();
+    CHECK_STR(s_szTitle, L"Delete");
+    WithShift(AskToDelete);
+    CHECK_STR(s_szTitle, L"Delete for Good");
+}
+
 static void each_folder_keeps_the_order_it_was_sorted_in(void)
 {
     const WCHAR *pszKept;
@@ -1218,6 +1275,7 @@ int main(void)
     RUN(a_folder_inside_a_hidden_one_opens);
     RUN(it_can_start_at_the_drives);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
+    RUN(deleting_for_good_says_so);
 
     Stop();
     printf("%d checks, %d failed\n", s_cChecks, s_cFailed);

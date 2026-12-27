@@ -402,8 +402,13 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         break;
 
-    case WM_TIMECHANGE:
     case WM_SETTINGCHANGE:
+        if (lParam != 0 && lstrcmpiW((const WCHAR *)lParam, L"Environment") == 0)
+            g_sysint.UpdateEnvironment();
+        Clock_Update();
+        break;
+
+    case WM_TIMECHANGE:
         Clock_Update();
         break;
 

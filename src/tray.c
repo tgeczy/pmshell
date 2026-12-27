@@ -223,6 +223,10 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
     if (uMsg == WM_COPYDATA)
         return OnCopyData((const COPYDATASTRUCT *)lParam);
 
+    /* Windows tells the window of the task list of Ctrl+Esc and the Windows key; both are taken elsewhere. */
+    if (uMsg == WM_SYSCOMMAND && (wParam & 0xFFF0) == SC_TASKLIST)
+        return 0;
+
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
@@ -262,6 +266,7 @@ BOOL Tray_Start(void)
         return FALSE;
 
     LetEveryoneIn(s_hwndTray);
+    g_sysint.HideMinimized(s_hwndTray);
     g_sysint.WatchToasts(TRUE);
     SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
     return TRUE;

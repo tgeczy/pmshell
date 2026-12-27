@@ -542,6 +542,7 @@
 #define IDS_A11Y_RAMDISK      3218
 #define IDS_A11Y_CURRENT      3219
 #define IDS_A11Y_PLACE        3220
+#define IDS_DELETEFOREVER     3221
 
 #if defined(JAPAN) && defined(i386)
 //

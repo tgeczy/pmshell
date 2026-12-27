@@ -19,6 +19,7 @@
 #include "toolbar.h"
 #include "tray.h"
 #include "workspace.h"
+#include "sysint.h"
 
 HINSTANCE g_hInst;
 HWND      g_hwndFrame;
@@ -65,6 +66,8 @@ BOOL App_Init(void)
     s_hAccel = LoadAcceleratorsW(g_hInst, MAKEINTRESOURCEW(IDA_ACCELS));
     if (s_hAccel == NULL || !GroupWnd_Register() || !Frame_Create())
         return FALSE;
+
+    g_sysint.UpdateEnvironment();
 
     s_hHook = SetWindowsHookExW(WH_MSGFILTER, OnDialogMessage, NULL, GetCurrentThreadId());
 

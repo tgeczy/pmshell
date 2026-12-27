@@ -71,6 +71,44 @@ static void FillWithNotes(HWND hwndList)
     }
 }
 
+static void Fill(HWND hwndList)
+{
+    if (s_fNotes)
+        FillWithNotes(hwndList);
+    else
+        FillWithIcons(hwndList);
+
+    /* An empty list reads as nothing at all. That of the icons has the clock. */
+    if (ListBox_GetCount(hwndList) == 0)
+        AddEntry(hwndList, Str_Load(IDS_NONOTES), 0);
+}
+
+static DWORD GetChosen(HWND hwndList)
+{
+    int iEntry = ListBox_GetCurSel(hwndList);
+
+    return iEntry >= 0 ? (DWORD)ListBox_GetItemData(hwndList, iEntry) : 0;
+}
+
+/* The key was pressed again: as it is now, but on the same line. */
+static void Refill(HWND hwndList)
+{
+    DWORD id = GetChosen(hwndList);
+    int i;
+
+    SendMessageW(hwndList, WM_SETREDRAW, FALSE, 0);
+    ListBox_ResetContent(hwndList);
+    Fill(hwndList);
+
+    i = ListBox_GetCount(hwndList) - 1;
+    while (i > 0 && (DWORD)ListBox_GetItemData(hwndList, i) != id)
+        i--;
+
+    SendMessageW(hwndList, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(hwndList, NULL, TRUE);
+    ListBox_SetCurSel(hwndList, i);
+}
+
 static void OnInit(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
@@ -79,17 +117,9 @@ static void OnInit(HWND hwndDlg)
     {
         SetWindowTextW(hwndDlg, Str_Load(IDS_NOTESTITLE));
         ShowWindow(GetDlgItem(hwndDlg, IDC_TRAYMENU), SW_HIDE);
-        FillWithNotes(hwndList);
-    }
-    else
-    {
-        FillWithIcons(hwndList);
     }
 
-    /* An empty list reads as nothing at all. That of the icons has the clock. */
-    if (ListBox_GetCount(hwndList) == 0)
-        AddEntry(hwndList, Str_Load(IDS_NONOTES), 0);
-
+    Fill(hwndList);
     ListBox_SetCurSel(hwndList, 0);
     s_hwndDlg = hwndDlg;
     SetForegroundWindow(hwndDlg);
@@ -97,9 +127,7 @@ static void OnInit(HWND hwndDlg)
 
 static void Choose(HWND hwndDlg, int nAction)
 {
-    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
-    int iEntry = ListBox_GetCurSel(hwndList);
-    DWORD id = iEntry >= 0 ? (DWORD)ListBox_GetItemData(hwndList, iEntry) : 0;
+    DWORD id = GetChosen(GetDlgItem(hwndDlg, IDC_TRAYLIST));
 
     /* Told before the dialog closes: only a program in front may let another come there. */
     if (id != 0 && s_fNotes)
@@ -169,6 +197,7 @@ static void Show(HWND hwndOwner, BOOL fNotes)
 {
     if (s_hwndDlg != NULL && !s_fAgain && fNotes == s_fNotes)
     {
+        Refill(GetDlgItem(s_hwndDlg, IDC_TRAYLIST));
         SetForegroundWindow(s_hwndDlg);
         return;
     }

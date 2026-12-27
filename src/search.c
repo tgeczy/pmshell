@@ -279,7 +279,9 @@ void Search_Cancel(void)
 void Search_Update(void)
 {
     WCHAR szText[TEXT_CCH];
+    WCHAR szChosen[MAX_PATH] = L"";
     BOOL fInBox = (GetFocus() == s_hwndBox);
+    int iItem;
 
     if (s_results.hwnd == NULL)
         return;
@@ -295,8 +297,17 @@ void Search_Update(void)
         return;
     }
 
+    iItem = GroupWnd_GetSelection(&s_results);
+    if (iItem >= 0 && (UINT)iItem < s_results.cItems)
+        Str_Copy(szChosen, ARRAYSIZE(szChosen), s_results.pItems[iItem].pszPath);
+
     BuildResults(szText);
     GroupWnd_Refresh(&s_results);
+
+    /* Someone who is among the results stays on the same one, wherever it has gone. */
+    iItem = fInBox ? -1 : Model_FindItemByPath(&s_results, szChosen);
+    if (iItem >= 0)
+        GroupWnd_Select(&s_results, iItem);
 }
 
 BOOL Search_OnCommand(UINT id, UINT uCode)

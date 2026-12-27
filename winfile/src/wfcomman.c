@@ -15,6 +15,7 @@
 #include "wnetcaps.h"              // WNetGetCaps()
 #include "wfdrop.h"
 #include "wfmenu.h"
+#include "wfrecycle.h"
 #include "wfsort.h"
 
 #include <shlobj.h>
@@ -1314,6 +1315,7 @@ DropIt:
 
    case IDM_DELETE:
       dwSuperDlgMode = id;
+      RecycleAsked();
 
       DialogBox(hAppInstance, (LPTSTR) MAKEINTRESOURCE(DELETEDLG), hwndFrame, SuperDlgProc);
       break;

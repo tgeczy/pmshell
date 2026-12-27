@@ -75,6 +75,20 @@ static void what_starts_with_windows_is_started_once(void)
     CHECK_INT(g_outside.cLaunches, 2);
 }
 
+/* As main.c does it: both, one after the other. */
+static void at_the_sign_in_the_startup_programs_start(void)
+{
+    Fixture_Reset();
+    g_outside.apszRun[0] = L"one.exe";
+    Shell_Arriving();
+    Shell_Arrived();
+    CHECK_INT(g_outside.cStarted, 1);
+
+    Shell_Arriving();
+    Shell_Arrived();
+    CHECK_INT(g_outside.cStarted, 1);
+}
+
 /* That is done on a thread. */
 static void WaitForOnce(void)
 {
@@ -96,7 +110,6 @@ static void what_is_to_run_once_does_and_shift_stops_the_rest(void)
     WaitForOnce();
     CHECK_INT(g_outside.cStarted, 2);
     CHECK_STR(g_outside.szStarted, L"one.exe");
-    CHECK_INT(g_outside.cHidden, 1);
 
     Fixture_Reset();
     g_outside.fShiftDown = TRUE;
@@ -313,6 +326,24 @@ static void typing_pmshell_starts_the_shell_again(void)
     CHECK_STR(g_outside.szRunName, L"");
     g_outside.fIsShell = TRUE;
     CHECK(!Shell_WasAsked());
+}
+
+static void a_restart_keeps_what_was_chosen_on_f3_since(void)
+{
+    SignIn();
+    CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
+
+    /* The same choice: it is made again after each start. */
+    Shell_Arriving();
+    Shell_Arrived();
+    CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
+
+    /* Explorer from the next sign-in on. PMShell stays the shell of this one, and does not take that back. */
+    CHECK(Logon_SetChoice(LOGON_EXPLORER));
+    Shell_Arriving();
+    Shell_Arrived();
+    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
+    CHECK_STR(g_outside.szShell, L"");
 }
 
 static void restart_starts_the_same_pmshell_once(void)
@@ -544,6 +575,7 @@ void Tests_Shell(void)
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
     RUN(the_startup_programs_are_marked_before_they_start);
+    RUN(at_the_sign_in_the_startup_programs_start);
     RUN(what_is_to_run_once_does_and_shift_stops_the_rest);
     RUN(windows_is_asked_once_for_the_sound_of_its_start);
     RUN(the_shells_place_is_taken_before_anything_starts);
@@ -554,6 +586,7 @@ void Tests_Shell(void)
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);
     RUN(restart_starts_the_same_pmshell_once);
+    RUN(a_restart_keeps_what_was_chosen_on_f3_since);
     RUN(folders_open_in_file_manager_only_while_pmshell_is_the_shell);
     RUN(folders_open_in_what_is_chosen_on_f3_at_once);
     RUN(the_host_of_modern_apps_is_known_by_its_program);

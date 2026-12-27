@@ -163,32 +163,71 @@ BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut)
 
 /* ---- What is to run once ---- */
 
-/* FALSE when there is nothing more, or nothing that can be taken out: what stays would run at every sign-in. */
-static BOOL TakeOne(HKEY hKey, BOOL (*pfnStart)(const WCHAR *pszCommand))
+/*
+ * Starts the one of that name and takes it out: before it starts, so that
+ * one which restarts the computer does not come again for ever. With an
+ * exclamation mark before its name it stays until it has started.
+ */
+static void RunOne(HKEY hKey, const WCHAR *pszName, BOOL (*pfnStart)(const WCHAR *pszCommand))
 {
     static WCHAR s_szCommand[COMMAND_MAX];
     static WCHAR s_szExpanded[COMMAND_MAX];
-    WCHAR szName[MAX_PATH];
-    DWORD cchName = ARRAYSIZE(szName);
+    BOOL fStays = pszName[0] == L'!';
     DWORD cb = sizeof(s_szCommand) - sizeof(WCHAR);
     DWORD dwType = 0;
+    DWORD cch;
+
+    /* In safe mode only those with an asterisk. */
+    if (GetSystemMetrics(SM_CLEANBOOT) != 0 && pszName[0] != L'*' && !(fStays && pszName[1] == L'*'))
+        return;
 
     ZeroMemory(s_szCommand, sizeof(s_szCommand));
-    if (RegEnumValueW(hKey, 0, szName, &cchName, NULL, &dwType, (BYTE *)s_szCommand, &cb) != ERROR_SUCCESS ||
-        RegDeleteValueW(hKey, szName) != ERROR_SUCCESS)
-        return FALSE;
+    if (RegQueryValueExW(hKey, pszName, NULL, &dwType, (BYTE *)s_szCommand, &cb) != ERROR_SUCCESS ||
+        (dwType != REG_SZ && dwType != REG_EXPAND_SZ) || s_szCommand[0] == L'\0')
+        return;
 
-    if ((dwType != REG_SZ && dwType != REG_EXPAND_SZ) || s_szCommand[0] == L'\0' ||
-        ExpandEnvironmentStringsW(s_szCommand, s_szExpanded, ARRAYSIZE(s_szExpanded)) > ARRAYSIZE(s_szExpanded))
-        return TRUE;
+    cch = ExpandEnvironmentStringsW(s_szCommand, s_szExpanded, ARRAYSIZE(s_szExpanded));
+    if (cch == 0 || cch > ARRAYSIZE(s_szExpanded))
+        return;
 
-    /* The exclamation mark: to be kept until it has started. */
-    if (!pfnStart(s_szExpanded) && szName[0] == L'!')
-        RegSetValueExW(hKey, szName, 0, dwType, (const BYTE *)s_szCommand, (DWORD)(lstrlenW(s_szCommand) + 1) * sizeof(WCHAR));
-    else
-        return TRUE;
+    /* What cannot be taken out would run at every sign-in. */
+    if (!fStays && RegDeleteValueW(hKey, pszName) != ERROR_SUCCESS)
+        return;
 
-    return FALSE;
+    if (pfnStart(s_szExpanded) && fStays)
+        RegDeleteValueW(hKey, pszName);
+}
+
+/* Their names first: while they run, some go and others may come. */
+static void RunKeyOnce(HKEY hKey, BOOL (*pfnStart)(const WCHAR *pszCommand))
+{
+    WCHAR (*paszNames)[MAX_PATH];
+    DWORD cNames = 0;
+    DWORD cchName;
+    DWORD i;
+
+    if (RegQueryInfoKeyW(hKey, NULL, NULL, NULL, NULL, NULL, NULL, &cNames, NULL, NULL, NULL, NULL) != ERROR_SUCCESS ||
+        cNames == 0)
+        return;
+
+    paszNames = Mem_Alloc(cNames * sizeof(*paszNames));
+    if (paszNames == NULL)
+        return;
+
+    for (i = 0; i < cNames; i++)
+    {
+        cchName = MAX_PATH;
+        if (RegEnumValueW(hKey, i, paszNames[i], &cchName, NULL, NULL, NULL, NULL) != ERROR_SUCCESS)
+            paszNames[i][0] = L'\0';
+    }
+
+    for (i = 0; i < cNames; i++)
+    {
+        if (paszNames[i][0] != L'\0')
+            RunOne(hKey, paszNames[i], pfnStart);
+    }
+
+    Mem_Free(paszNames);
 }
 
 /* The machine's first, as Explorer does. Without the rights of an administrator they cannot be taken out, and wait for one. */
@@ -228,8 +267,7 @@ void LogonReg_RunOnce(BOOL (*pfnStart)(const WCHAR *pszCommand))
     {
         if (!OpenOnce(i, &hKey))
             continue;
-        while (TakeOne(hKey, pfnStart))
-            ;
+        RunKeyOnce(hKey, pfnStart);
         RegCloseKey(hKey);
     }
 }

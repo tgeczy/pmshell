@@ -87,6 +87,7 @@ static void Begin(void)
     Fixture_Reset();
     Tray_Stop();
     CHECK(Tray_Start());
+    CHECK(g_outside.cHidden > 0);
 
     if (!s_fRegistered)
     {
@@ -440,8 +441,10 @@ static void notifications_are_cleared_after_the_minutes_chosen(void)
     g_settings.nNoteMinutes = 3;
     CHECK(Notify_Get(1) == NULL);
     CHECK_STR(Notify_Get(0)->szText, L"New");
+    /* What is cleared does not come back. */
     g_settings.nNoteMinutes = 0;
-    CHECK(Notify_Get(1) != NULL);
+    CHECK(Notify_Get(1) == NULL);
+    CHECK_STR(Notify_Get(0)->szText, L"New");
     End();
 }
 

@@ -81,8 +81,8 @@ void Startup_RunAll(void)
 {
     HANDLE hThread = NULL;
 
-    /* Shift held down while Windows starts: the user wants none of them this time. */
-    s_fOnlyOnce = g_sysint.IsKeyDown(VK_SHIFT);
+    /* Shift held down while Windows starts: the user wants none of them this time. Safe mode is there to have none. */
+    s_fOnlyOnce = g_sysint.IsKeyDown(VK_SHIFT) || GetSystemMetrics(SM_CLEANBOOT) != 0;
 
     if (g_sysint.HasRunOnce())
         hThread = CreateThread(NULL, 0, OnceThread, GetThreadDesktop(GetCurrentThreadId()), 0, NULL);

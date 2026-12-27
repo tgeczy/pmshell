@@ -261,6 +261,7 @@ typedef struct OUTSIDE {
     int   cHidden;                  /* times minimized windows were told to be hidden */
     const WCHAR *apszOnce[4];       /* what the RunOnce keys hold, up to a NULL */
     BOOL  fOnceDone;
+    int   cEnvironment;             /* times the variables were read again */
     BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */

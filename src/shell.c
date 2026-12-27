@@ -42,8 +42,12 @@ BOOL Shell_WasAsked(void)
     return g_sysint.IsShell() && Logon_GetChoice() == LOGON_SHELL;
 }
 
+static BOOL s_fWasChosen = TRUE;    /* PMShell was to be the shell at the next sign-in as well */
+
 void Shell_Arriving(void)
 {
+    s_fWasChosen = Logon_GetChoice() == LOGON_SHELL;
+
     g_sysint.SetShell(NULL);
     g_sysint.SetFolderOpener(NULL);
 }
@@ -63,9 +67,6 @@ void Shell_GiveUp(void)
 void Shell_Arrived(void)
 {
     BOOL fFirstTime = g_sysint.IsFirstTimeInSession();
-
-    /* Windows takes no notice of a shell that has not asked for this: some of what it would tell never comes. */
-    g_sysint.HideMinimized();
 
     /* Before anything can start Explorer. */
     g_sysint.TakeShellPlace(TRUE);
@@ -87,6 +88,9 @@ void Shell_Arrived(void)
     /* Started again from another program, it would stay behind that one. */
     SetForegroundWindow(g_hwndFrame);
 
+    /* Before the startup programs: an app that one of them opens is a new one. */
+    AppWatch_Start();
+
     /*
      * A shell that is started again in the same session must not start them
      * twice. The mark comes first, for whoever else would start them.
@@ -97,7 +101,9 @@ void Shell_Arrived(void)
         Startup_RunAll();
     }
 
-    AppWatch_Start();
+    /* Started again in the same session: Explorer may have been chosen on F3 since the sign-in. */
+    if (!fFirstTime && !s_fWasChosen)
+        return;
 
     if (!Logon_SetShell())
         Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);

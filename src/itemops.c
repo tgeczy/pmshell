@@ -288,7 +288,9 @@ void Items_Rename(HWND hwndOwner)
     if (!GetFileSelection(hwndOwner, &sel))
         return;
 
-    GetNameToEdit(sel.pi, szOldName, ARRAYSIZE(szOldName));
+    /* In the results of a search its name has that of the group behind it. */
+    iItem = Model_FindItemByPath(sel.pgHome, sel.pi->pszPath);
+    GetNameToEdit(iItem >= 0 ? &sel.pgHome->pItems[iItem] : sel.pi, szOldName, ARRAYSIZE(szOldName));
     Str_Copy(szName, ARRAYSIZE(szName), szOldName);
     if (!Dlg_AskName(hwndOwner, IDS_RENAMEITEMTITLE, IDS_ITEMNAMELABEL, szName, ARRAYSIZE(szName)) ||
         lstrcmpW(szName, szOldName) == 0)

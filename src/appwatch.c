@@ -30,7 +30,11 @@ static HWND  s_hwndBefore;
 
 void AppWatch_Start(void)
 {
+    WCHAR szApp[MAX_PATH];
+
+    /* The first look takes note of what is there already; nobody waits for that any more. */
     s_cIdle = 0;
+    g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp));
     SetTimer(g_hwndFrame, IDT_APPWATCH, WATCH_MS, NULL);
 }
 

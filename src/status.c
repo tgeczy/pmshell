@@ -24,8 +24,12 @@ static BOOL GetVolumeText(WCHAR *pszOut, UINT cchOut)
 {
     VOLUME volume;
 
+    /* It is told all the same: this is when the sound settings are needed most. */
     if (!g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
-        return FALSE;
+    {
+        Str_Copy(pszOut, cchOut, Str_Load(IDS_STATUS_NOSOUND));
+        return TRUE;
+    }
 
     wnsprintfW(pszOut, (int)cchOut, Str_Load(volume.fMuted ? IDS_STATUS_MUTED : IDS_STATUS_VOLUME), volume.uPercent);
     return TRUE;
@@ -111,15 +115,21 @@ static const struct {
     const WCHAR *pszMore;
 } c_aOpens[STATUS_COUNT] = {
     { L"sndvol.exe",                NULL,                   L"control.exe mmsys.cpl" },
-    { L"control.exe ncpa.cpl",      L"ms-settings:network", L"control.exe ncpa.cpl" },
+    { L"control.exe ncpa.cpl",      L"ms-settings:network-status", L"control.exe ncpa.cpl" },
     { L"control.exe powercfg.cpl",  NULL,                   L"control.exe powercfg.cpl" },
     { L"control.exe timedate.cpl",  NULL,                   L"control.exe timedate.cpl" },
 };
 
 void Status_Open(int nWhat, BOOL fMore)
 {
+    VOLUME volume;
+
     if (nWhat < 0 || nWhat >= STATUS_COUNT)
         return;
+
+    /* No device, no mixer. */
+    if (nWhat == STATUS_VOLUME && !g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
+        fMore = TRUE;
 
     if (fMore)
         g_sysint.StartCommand(c_aOpens[nWhat].pszMore);

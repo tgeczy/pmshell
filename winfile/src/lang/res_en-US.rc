@@ -665,6 +665,7 @@ BEGIN
     IDS_A11Y_RAMDISK,             "RAM disk"
     IDS_A11Y_CURRENT,             "current"
     IDS_A11Y_PLACE,               "%d of %d"
+    IDS_DELETEFOREVER,            "Delete for Good"
 END
 
 #include "winfile_en-US.dlg"

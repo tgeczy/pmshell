@@ -20,3 +20,6 @@ HWND Tasks_FindApp(void);
 
 /* TRUE if an app of the newer kind has a window, also a minimized one: Settings, or one from the Store. */
 BOOL Tasks_HasApp(void);
+
+/* What the list calls a window: its title, or without one the name of its program. */
+void Tasks_GetName(HWND hwnd, WCHAR *pszOut, UINT cchOut);

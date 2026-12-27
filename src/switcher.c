@@ -22,6 +22,8 @@
 #define ALTKEY_MS       15
 #define SHOW_MS         100     /* a tap shorter than this shows no list */
 #define ICON_MS         50      /* how long a program may take to hand over its icon */
+#define ICONS_MS        200     /* and all of them together */
+#define KEY_REPEATS     0x40000000
 
 static const WCHAR c_szClass[] = L"PMShellSwitcher";
 
@@ -189,6 +191,9 @@ static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
     {
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
+        /* Held down, Delete would close the next one, and the next. */
+        if (wParam == VK_DELETE && (lParam & KEY_REPEATS))
+            return 0;
         if (OnKey((UINT)wParam))
             return 0;
         break;
@@ -314,11 +319,11 @@ static BOOL RegisterOnce(void)
 }
 
 /* A program that does not answer must not hold the list up. */
-static HICON GetWindowIcon(HWND hwnd)
+static HICON GetWindowIcon(HWND hwnd, BOOL fAsk)
 {
     DWORD_PTR dwIcon = 0;
 
-    if (!SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, ICON_MS, &dwIcon) || dwIcon == 0)
+    if (!fAsk || !SendMessageTimeoutW(hwnd, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, ICON_MS, &dwIcon) || dwIcon == 0)
         dwIcon = GetClassLongPtrW(hwnd, GCLP_HICONSM);
     if (dwIcon == 0)
         dwIcon = GetClassLongPtrW(hwnd, GCLP_HICON);
@@ -335,6 +340,7 @@ static void FillList(void)
     LVCOLUMNW lvc;
     LVITEMW lvi;
     HWND hwndHeader;
+    DWORD dwBegan = GetTickCount();
     UINT i;
 
     /* The list view frees the images with itself. */
@@ -362,14 +368,14 @@ static void FillList(void)
     for (i = 0; i < s_cTasks; i++)
     {
         szTitle[0] = L'\0';
-        GetWindowTextW(s_ahwnd[i], szTitle, ARRAYSIZE(szTitle));
+        Tasks_GetName(s_ahwnd[i], szTitle, ARRAYSIZE(szTitle));
         if (Attention_IsWantedBy(s_ahwnd[i]))
         {
             wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_ATTENTION), szTitle);
             Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
         }
         lvi.iItem = (int)i;
-        lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i]));
+        lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i], GetTickCount() - dwBegan < ICONS_MS));
 
         /* The place in the list is the window's number: one left out would shift the rest. */
         if (SendMessageW(s_hwndList, LVM_INSERTITEMW, 0, (LPARAM)&lvi) < 0)

@@ -302,7 +302,11 @@ static void StandInShellIsReady(void)
 
 static BOOL StandInIsFirstTimeInSession(void)
 {
-    return !g_outside.fNotFirstTime;
+    BOOL fFirst = !g_outside.fNotFirstTime;
+
+    /* To ask is to leave the mark, as with the real one. */
+    g_outside.fNotFirstTime = TRUE;
+    return fFirst;
 }
 
 static void StandInClaimStartup(void)
@@ -475,9 +479,15 @@ static void StandInCloseWindow(HWND hwnd)
         DestroyWindow(hwnd);
 }
 
-static void StandInHideMinimized(void)
+static void StandInHideMinimized(HWND hwndBar)
 {
-    g_outside.cHidden++;
+    if (IsWindow(hwndBar))
+        g_outside.cHidden++;
+}
+
+static void StandInUpdateEnvironment(void)
+{
+    g_outside.cEnvironment++;
 }
 
 static BOOL StandInHasRunOnce(void)
@@ -1001,6 +1011,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInGetFront,
         StandInCloseWindow,
         StandInHideMinimized,
+        StandInUpdateEnvironment,
         StandInSetFolderOpener,
         StandInSetRunName,
         StandInTakeShellPlace,

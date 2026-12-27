@@ -145,8 +145,11 @@ typedef struct SYSINT {
     /* Asks a window to close, as a click on its close button does. */
     void (*CloseWindow)(HWND hwnd);
 
-    /* Minimized windows are not to stand at the bottom of the screen as small bars; the shell has them listed. */
-    void (*HideMinimized)(void);
+    /* Minimized windows are not to stand at the bottom of the screen as small bars; hwndBar is of the shell that lists them. */
+    void (*HideMinimized)(HWND hwndBar);
+
+    /* What programs are started with, PATH and the like, is to follow a change of it. The first call only takes note. */
+    void (*UpdateEnvironment)(void);
 
     /* How Windows finds our programs; openreg.h says what each does. */
     BOOL (*SetFolderOpener)(const WCHAR *pszProgram);

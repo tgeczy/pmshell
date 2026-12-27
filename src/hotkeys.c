@@ -90,12 +90,8 @@ void HotKeys_Take(BOOL fTake)
         if (g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake) || !fTake)
             continue;
 
-        /* What runs apps opens Settings itself; it is there when PMShell has been restarted. */
-        if (c_aKeys[i].id == HOTKEY_SETTINGS && g_sysint.HasAppHost())
-            continue;
-
-        /* It takes these as well, but shows nothing. */
-        if ((c_aKeys[i].id == HOTKEY_WINX || c_aKeys[i].id == HOTKEY_DESKTOP) && g_sysint.HasAppHost())
+        /* What runs apps has these while it is there. It opens Settings itself, but shows nothing for the others. */
+        if ((c_aKeys[i].id == HOTKEY_SETTINGS || c_aKeys[i].id == HOTKEY_WINX || c_aKeys[i].id == HOTKEY_DESKTOP) && g_sysint.HasAppHost())
         {
             s_fOwed |= 1u << i;
             continue;

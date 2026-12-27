@@ -11,6 +11,7 @@
 #include "fixture.h"
 
 #include "clock.h"
+#include "environ.h"
 #include "hotkeys.h"
 #include "network.h"
 #include "status.h"
@@ -36,7 +37,9 @@ static void the_volume_and_the_network_are_told_in_words(void)
     CHECK_INT(g_outside.uVolume, 52);
     CHECK(g_outside.fMuted);
     g_outside.fNoSound = TRUE;
-    CHECK_STR(Say(STATUS_VOLUME), L"none");
+    CHECK_STR(Say(STATUS_VOLUME), L"Volume: no sound device");
+    Status_Open(STATUS_VOLUME, FALSE);
+    CHECK_STR(g_outside.szStarted, L"control.exe mmsys.cpl");
 
     CHECK_STR(Say(STATUS_NETWORK), L"Network: not connected");
     g_outside.nNetwork = NETWORK_INTERNET;
@@ -114,7 +117,7 @@ static void the_network_opens_settings_where_it_can(void)
     CHECK_STR(g_outside.szStarted, L"control.exe ncpa.cpl");
     g_outside.fHasAppHost = TRUE;
     Status_Open(STATUS_NETWORK, FALSE);
-    CHECK_STR(g_outside.szApp, L"ms-settings:network");
+    CHECK_STR(g_outside.szApp, L"ms-settings:network-status");
 }
 
 static HWND FindClock(void)
@@ -148,6 +151,59 @@ static void the_bar_has_a_clock_in_place_of_explorer(void)
     CHECK(FindClock() == NULL);
 }
 
+static WCHAR s_szAfter[256];
+
+static void PressAgain(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    g_outside.uVolume = 40;
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYICONS, 0);
+    lstrcpynW(s_szEnd, Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), ARRAYSIZE(s_szEnd));
+    SendMessageW(hwndList, WM_KEYDOWN, VK_DOWN, 0);
+    g_outside.nNetwork = NETWORK_INTERNET;
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYICONS, 0);
+    lstrcpynW(s_szAfter, Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), ARRAYSIZE(s_szAfter));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void windows_b_again_reads_the_list_again_and_stays_on_its_line(void)
+{
+    Fixture_Reset();
+    g_outside.uVolume = 30;
+    Open(PressAgain);
+    CHECK_STR(s_szEnd, L"Volume: 40%");
+    CHECK_STR(s_szAfter, L"Network: connected");
+}
+
+static const WCHAR *Variable(const WCHAR *pszName)
+{
+    if (GetEnvironmentVariableW(pszName, s_szText, ARRAYSIZE(s_szText)) == 0)
+        lstrcpyW(s_szText, L"none");
+    return s_szText;
+}
+
+static void a_changed_variable_reaches_the_programs_started_from_now_on(void)
+{
+    static const WCHAR c_szzBefore[] = L"=C:=C:\\\0PMT_GONE=1\0PMT_KEPT=1\0PMT_NEW=old\0";
+    static const WCHAR c_szzNow[] = L"=C:=D:\\\0PMT_ADDED=a=b\0PMT_KEPT=1\0pmt_new=new\0";
+
+    Fixture_Reset();
+    SetEnvironmentVariableW(L"PMT_GONE", L"1");
+    SetEnvironmentVariableW(L"PMT_KEPT", L"mine");
+    SetEnvironmentVariableW(L"PMT_NEW", L"old");
+    Environ_Apply(c_szzBefore, c_szzNow);
+    CHECK_STR(Variable(L"PMT_GONE"), L"none");
+    CHECK_STR(Variable(L"PMT_KEPT"), L"mine");
+    CHECK_STR(Variable(L"PMT_NEW"), L"new");
+    CHECK_STR(Variable(L"PMT_ADDED"), L"a=b");
+
+    SendMessageW(g_hwndFrame, WM_SETTINGCHANGE, 0, (LPARAM)L"intl");
+    CHECK_INT(g_outside.cEnvironment, 0);
+    SendMessageW(g_hwndFrame, WM_SETTINGCHANGE, 0, (LPARAM)L"Environment");
+    CHECK_INT(g_outside.cEnvironment, 1);
+}
+
 void Tests_Status(void)
 {
     Test_Suite("Volume, network, battery and clock");
@@ -158,4 +214,6 @@ void Tests_Status(void)
     RUN(the_menu_of_the_volume_is_the_sound_settings);
     RUN(the_network_opens_settings_where_it_can);
     RUN(the_bar_has_a_clock_in_place_of_explorer);
+    RUN(windows_b_again_reads_the_list_again_and_stays_on_its_line);
+    RUN(a_changed_variable_reaches_the_programs_started_from_now_on);
 }
