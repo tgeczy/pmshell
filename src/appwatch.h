@@ -10,9 +10,8 @@
 
 #pragma once
 
-/* While PMShell is the shell. */
+/* When PMShell is the shell. */
 void AppWatch_Start(void);
-void AppWatch_Stop(void);
 
 /* The frame's WM_TIMER; FALSE if the timer is not this one. */
 BOOL AppWatch_OnTimer(UINT_PTR idTimer);

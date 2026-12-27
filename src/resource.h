@@ -145,7 +145,6 @@
 #define IDS_EXITFAIL            32
 #define IDS_LOGONFAIL           33
 #define IDS_SHELLCONFIRM        34
-#define IDS_SHELLKEEP           35
 #define IDS_SHELLFALLBACK       36
 #define IDS_SHELLDRIVE          37
 #define IDS_EXITITEM            38
@@ -177,8 +176,6 @@
 #define IDS_ACTION_TRAYICONS    73
 #define IDS_ACTION_NOTES        74
 #define IDS_ACTION_HOME         75
-#define IDS_EXPLORERFAIL        76
-#define IDS_TRIALFAIL           77
 #define IDS_KEYSHELD            78
 #define IDS_KEY_RUN             79
 #define IDS_KEY_FILEMANAGER     80

@@ -95,13 +95,6 @@ static BOOL SetLogonChoice(HWND hwndDlg, LOGONCHOICE choice)
     if (choice == LOGON_SHELL && !MaySetShell(hwndDlg))
         return FALSE;
 
-    /* Each time it is chosen it is on trial again. With an old Yes in the file it would not be. */
-    if (choice == LOGON_SHELL && !Settings_ForgetShellKept())
-    {
-        Msg_Show(hwndDlg, IDS_TRIALFAIL, Settings_GetFile(), NULL, MB_OK | MB_ICONERROR);
-        return FALSE;
-    }
-
     if (Logon_SetChoice(choice))
         return TRUE;
 

@@ -18,12 +18,9 @@
 #include "shell.h"
 #include "util.h"
 
-/* Signs in with PMShell as the shell; nAnswer is what the user says when asked to keep it. */
-static void SignIn(BOOL fKept, int nAnswer)
+static void SignIn(void)
 {
     Fixture_Reset();
-    g_settings.fShellKept = fKept;
-    g_outside.nAnswer = nAnswer;
     CHECK(Logon_SetShell());
     CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
 
@@ -32,31 +29,18 @@ static void SignIn(BOOL fKept, int nAnswer)
     Shell_Arrived();
 }
 
-static void a_first_time_is_kept_only_when_the_user_says_so(void)
+/* It was confirmed on F3. The next sign-in is PMShell's again only once it is up. */
+static void it_is_the_shell_from_the_first_time_on_without_a_question(void)
 {
-    SignIn(FALSE, IDYES);
-    CHECK_INT(g_outside.cMessages, 1);
-    CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
-    CHECK(g_settings.fShellKept);
-    CHECK_INT(g_outside.cStarted, 0);
-
-    SignIn(FALSE, IDNO);
-    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
-    CHECK(!g_settings.fShellKept);
-    CHECK_STR(g_outside.szStarted, L"explorer.exe");
-}
-
-static void once_kept_it_does_not_ask_again(void)
-{
-    SignIn(TRUE, IDNO);
+    SignIn();
     CHECK_INT(g_outside.cMessages, 0);
     CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
+    CHECK_INT(g_outside.cStarted, 0);
 }
 
 static void a_pmshell_that_cannot_start_leaves_explorer(void)
 {
     Fixture_Reset();
-    g_settings.fShellKept = TRUE;
     Logon_SetShell();
 
     Shell_Arriving();
@@ -68,7 +52,6 @@ static void a_pmshell_that_cannot_start_leaves_explorer(void)
 static void what_starts_with_windows_is_started_once(void)
 {
     Fixture_Reset();
-    g_settings.fShellKept = TRUE;
     CHECK(CreateDirectoryW(Fixture_Path(L"user\\Startup"), NULL));
     CHECK(CreateDirectoryW(Fixture_Path(L"common\\Startup"), NULL));
     CHECK(Fixture_MakeFile(L"user\\Startup\\Mine.lnk"));
@@ -95,7 +78,6 @@ static void what_starts_with_windows_is_started_once(void)
 static void the_startup_programs_are_marked_before_they_start(void)
 {
     Fixture_Reset();
-    g_settings.fShellKept = TRUE;
     g_outside.apszRun[0] = L"one.exe";
 
     Shell_Arrived();
@@ -131,7 +113,7 @@ static void the_host_of_apps_ends_when_the_last_app_is_closed(void)
 {
     HWND hwndApp;
 
-    SignIn(TRUE, IDOK);
+    SignIn();
     g_outside.fAppHostIdle = TRUE;
     hwndApp = MakeAppWindow();
     CHECK(hwndApp != NULL);
@@ -152,7 +134,7 @@ static void the_host_of_apps_ends_when_the_last_app_is_closed(void)
 
 static void the_host_of_apps_stays_while_an_app_is_on_its_way(void)
 {
-    SignIn(TRUE, IDOK);
+    SignIn();
     g_outside.fAppHostIdle = TRUE;
     Ticks(2);
     g_outside.fAppHostIdle = FALSE;
@@ -167,13 +149,9 @@ static void the_host_of_apps_stays_while_an_app_is_on_its_way(void)
 /* With the host in place Explorer would open a folder, and not be the shell. */
 static void the_host_of_apps_ends_before_explorer_starts(void)
 {
-    SignIn(FALSE, IDNO);
-    CHECK_STR(g_outside.szStarted, L"explorer.exe");
-    CHECK_INT(g_outside.cHostEnds, 1);
-    CHECK_INT(g_outside.cStartedAtHostEnd, 0);
-
     Fixture_Reset();
     Shell_GiveUp();
+    CHECK_STR(g_outside.szStarted, L"explorer.exe");
     CHECK_INT(g_outside.cHostEnds, 1);
     CHECK_INT(g_outside.cStartedAtHostEnd, 0);
 }
@@ -197,23 +175,20 @@ static void MakeFileManager(WCHAR *pszOut, BOOL *pfMade)
         CloseHandle(hFile);
 }
 
-static void folders_open_in_file_manager_only_while_pmshell_is_kept(void)
+static void folders_open_in_file_manager_only_while_pmshell_is_the_shell(void)
 {
     WCHAR szFileManager[MAX_PATH];
     BOOL fMade;
 
     MakeFileManager(szFileManager, &fMade);
 
-    SignIn(FALSE, IDNO);
-    CHECK_STR(g_outside.szFolderOpener, L"");
-
-    SignIn(TRUE, IDOK);
+    SignIn();
     CHECK_STR(g_outside.szFolderOpener, szFileManager);
 
     Shell_Arriving();
     CHECK_STR(g_outside.szFolderOpener, L"");
 
-    SignIn(TRUE, IDOK);
+    SignIn();
     CHECK(Logon_SetChoice(LOGON_EXPLORER));
     CHECK_STR(g_outside.szFolderOpener, L"");
 
@@ -226,7 +201,7 @@ static void typing_pmshell_starts_the_shell_again(void)
     WCHAR szSelf[MAX_PATH];
 
     GetModuleFileNameW(NULL, szSelf, ARRAYSIZE(szSelf));
-    SignIn(TRUE, IDOK);
+    SignIn();
     CHECK_STR(g_outside.szRunName, szSelf);
 
     /* It was ended in Task Manager and typed there: no /shell on the command line. */
@@ -313,14 +288,12 @@ static void F3AndChooseShell(void)
     CHECK(DialogCameUp());
 }
 
-static void choosing_it_explains_first_and_starts_a_trial(void)
+static void choosing_it_explains_first(void)
 {
     Fixture_Reset();
-    g_settings.fShellKept = TRUE;
     F3AndChooseShell();
     CHECK_INT(g_outside.cMessages, 1);
     CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
-    CHECK(!g_settings.fShellKept);
 
     Fixture_Reset();
     g_outside.nAnswer = IDCANCEL;
@@ -335,34 +308,6 @@ static void when_it_is_refused_pmshell_opens_after_logon(void)
     F3AndChooseShell();
     CHECK_INT(g_outside.cMessages, 2);
     CHECK_INT(Logon_GetChoice(), LOGON_PMSHELL);
-}
-
-static void if_explorer_does_not_start_pmshell_goes_on(void)
-{
-    Fixture_Reset();
-    g_settings.fShellKept = FALSE;
-    g_outside.nAnswer = IDNO;
-    g_outside.fStartFails = TRUE;
-    CHECK(Logon_SetShell());
-    Shell_Arriving();
-    Shell_Arrived();
-    CHECK_INT(g_outside.cMessages, 2);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
-    CHECK(g_outside.fToastsWatched);
-    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
-}
-
-/* A trial that does not ask would keep a shell that may be silent. */
-static void there_is_no_trial_while_an_old_yes_cannot_be_forgotten(void)
-{
-    Fixture_Reset();
-    g_settings.fShellKept = TRUE;
-    CHECK(Settings_SaveOptions());
-    CHECK(SetFileAttributesW(Fixture_Path(L"pmshell.ini"), FILE_ATTRIBUTE_READONLY));
-    F3AndChooseShell();
-    CHECK(SetFileAttributesW(Fixture_Path(L"pmshell.ini"), FILE_ATTRIBUTE_NORMAL));
-    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
-    CHECK(StrStrW(g_outside.szMessage, L"pmshell.ini") != NULL);
 }
 
 static void a_choice_that_cannot_be_made_changes_nothing(void)
@@ -400,7 +345,7 @@ static DWORD SizeOf(const WCHAR *pszFile)
 }
 
 /* The shortcut may be the user's own, with switches we know nothing of. */
-static void a_refused_choice_keeps_the_shortcut_and_the_yes(void)
+static void a_refused_choice_keeps_the_shortcut(void)
 {
     DWORD cb;
 
@@ -408,8 +353,6 @@ static void a_refused_choice_keeps_the_shortcut_and_the_yes(void)
     CreateDirectoryW(Fixture_Path(L"user\\Startup"), NULL);
     CHECK(Fixture_MakeFile(L"user\\Startup\\PMShell.lnk"));
     cb = SizeOf(Fixture_Path(L"user\\Startup\\PMShell.lnk"));
-    g_settings.fShellKept = TRUE;
-    CHECK(Settings_SaveOptions());
 
     g_outside.fShellStays = TRUE;
     CHECK(!Logon_SetChoice(LOGON_EXPLORER));
@@ -419,8 +362,6 @@ static void a_refused_choice_keeps_the_shortcut_and_the_yes(void)
     OnNextDialog(ChooseExplorerAndGiveUp);
     Key(VK_F3, 0);
     CHECK(DialogCameUp());
-    CHECK(g_settings.fShellKept);
-    CHECK_INT(GetPrivateProfileIntW(L"Settings", L"ShellKept", 0, Fixture_Path(L"pmshell.ini")), 1);
     g_outside.fShellStays = FALSE;
 }
 
@@ -428,8 +369,7 @@ void Tests_Shell(void)
 {
     Test_Suite("In place of Explorer");
 
-    RUN(a_first_time_is_kept_only_when_the_user_says_so);
-    RUN(once_kept_it_does_not_ask_again);
+    RUN(it_is_the_shell_from_the_first_time_on_without_a_question);
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
     RUN(the_startup_programs_are_marked_before_they_start);
@@ -439,15 +379,11 @@ void Tests_Shell(void)
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);
     RUN(restart_starts_the_same_pmshell_once);
-    RUN(folders_open_in_file_manager_only_while_pmshell_is_kept);
+    RUN(folders_open_in_file_manager_only_while_pmshell_is_the_shell);
     RUN(the_host_of_modern_apps_is_known_by_its_program);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
-    RUN(choosing_it_explains_first_and_starts_a_trial);
+    RUN(choosing_it_explains_first);
     RUN(when_it_is_refused_pmshell_opens_after_logon);
-    RUN(if_explorer_does_not_start_pmshell_goes_on);
-    RUN(there_is_no_trial_while_an_old_yes_cannot_be_forgotten);
     RUN(a_choice_that_cannot_be_made_changes_nothing);
-    RUN(a_refused_choice_keeps_the_shortcut_and_the_yes);
-
-    g_settings.fShellKept = FALSE;
+    RUN(a_refused_choice_keeps_the_shortcut);
 }

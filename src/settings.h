@@ -22,7 +22,6 @@ typedef struct PMSETTINGS {
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
     int  nMenuGroups;       /* how many the Window menu shows */
-    BOOL fShellKept;        /* the user has said to keep PMShell as the shell */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
 } PMSETTINGS;
@@ -40,9 +39,6 @@ void Settings_Load(void);
 /* These two return FALSE if the file could not be written. */
 BOOL Settings_SaveOptions(void);
 BOOL Settings_SaveFramePlacement(HWND hwndFrame);
-
-/* Before a new trial as the shell. FALSE if the file may still say that the user wants to keep it. */
-BOOL Settings_ForgetShellKept(void);
 
 const WCHAR *Settings_GetFile(void);
 

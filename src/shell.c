@@ -12,7 +12,6 @@
 #include "appwatch.h"
 #include "hotkeys.h"
 #include "logon.h"
-#include "settings.h"
 #include "startup.h"
 #include "sysint.h"
 #include "tray.h"
@@ -49,13 +48,6 @@ void Shell_GiveUp(void)
     StartExplorer();
 }
 
-/* After the first sign-in as the shell. No answer but Yes keeps it. */
-static BOOL AskToKeep(void)
-{
-    return Msg_Show(g_hwndFrame, IDS_SHELLKEEP, NULL, NULL,
-        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND) == IDYES;
-}
-
 void Shell_Arrived(void)
 {
     /* Windows 8 and later show the desktop when the shell says it is there. */
@@ -79,33 +71,6 @@ void Shell_Arrived(void)
     }
 
     AppWatch_Start();
-
-    if (!g_settings.fShellKept && !AskToKeep())
-    {
-        /* Explorer wants the keys and the icons for itself. */
-        HotKeys_Take(FALSE);
-        Tray_Stop();
-        Actions_ShowTray(FALSE);
-        g_sysint.SetRunName(NULL);
-
-        /* Done already, unless it was refused then. */
-        if (!g_sysint.SetShell(NULL))
-            Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
-
-        AppWatch_Stop();
-        if (!StartExplorer())
-        {
-            Msg_Show(g_hwndFrame, IDS_EXPLORERFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
-            HotKeys_Take(TRUE);
-            AppWatch_Start();
-            Actions_ShowTray(Tray_Start());
-        }
-        return;
-    }
-
-    g_settings.fShellKept = TRUE;
-    if (!Settings_SaveOptions())
-        Settings_TellNotSaved(g_hwndFrame);
 
     if (!Logon_SetShell())
         Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);

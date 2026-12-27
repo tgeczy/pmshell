@@ -54,9 +54,7 @@ F3 has three choices for what starts when you sign in:
 - **PMShell in place of Explorer (integrated)**: PMShell is the shell. There is
   no taskbar, no desktop and no Start button.
 
-The third is for your account only and needs no administrator rights. It is on
-trial the first time you sign in: PMShell asks whether to keep it, and any
-answer but Yes brings Explorer back at once.
+The third is for your account only and needs no administrator rights.
 
 As the shell, PMShell starts the programs that start with Windows, has Exit
 Windows on the File menu and on Alt+F4, and does these things that Explorer
@@ -115,17 +113,14 @@ later): it comes back as the shell. Restart PMShell on the Help menu does the
 same while it runs.
 
 **With a screen reader**, put a shortcut to it in your Startup group first. In our
-trial on Windows 7, NVDA did not start by itself without Explorer, although it
+test on Windows 7, NVDA did not start by itself without Explorer, although it
 was set to. Shortcut keys such as Ctrl+Alt+N belong to Explorer and do not work
-without it either. Windows+R does: type `nvda` there to start NVDA. And if the
-first sign-in is silent, press Enter: the trial question is then answered with
-No, and Explorer comes back.
+without it either. Windows+R does: type `nvda` there to start NVDA.
 
 **What has been tried.** PMShell has been the shell of a real Windows 7 and a
 real Windows 11. On Windows 8 and 10 it uses the same setting, but nobody has
 signed in with it there yet. On Windows XP PMShell has not been run at all yet,
-though it is written for it. Try it first on a computer you can do without for
-an hour.
+though it is written for it. Get to know it beside Explorer first.
 
 ## Keys
 
@@ -216,7 +211,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 231 tests of PMShell's logic
+Either builds one plain C program and runs it: 228 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

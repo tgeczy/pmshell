@@ -136,7 +136,6 @@ void Settings_Load(void)
     g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME) == GROUPS_BYVISITS ?
         GROUPS_BYVISITS : GROUPS_BYNAME;
     g_settings.nMenuGroups = min(max(0, ReadInt(c_szSettings, L"GroupsOnMenu", MENUGROUPS_DEFAULT)), MENUGROUPS_MAX);
-    g_settings.fShellKept = ReadInt(c_szSettings, L"ShellKept", FALSE);
 
     prc->left = ReadInt(c_szSettings, L"Left", 0);
     prc->top = ReadInt(c_szSettings, L"Top", 0);
@@ -157,20 +156,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
-        WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups) &&
-        WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
-}
-
-BOOL Settings_ForgetShellKept(void)
-{
-    static const WCHAR c_szKept[] = L"ShellKept";
-
-    /* Always written: a file that cannot be read just now looks the same as one without a Yes. */
-    if (!WriteInt(c_szSettings, c_szKept, FALSE))
-        return FALSE;
-
-    g_settings.fShellKept = FALSE;
-    return TRUE;
+        WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups);
 }
 
 const WCHAR *Settings_GetFile(void)

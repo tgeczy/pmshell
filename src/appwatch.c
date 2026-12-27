@@ -23,11 +23,6 @@ void AppWatch_Start(void)
     SetTimer(g_hwndFrame, IDT_APPWATCH, WATCH_MS, NULL);
 }
 
-void AppWatch_Stop(void)
-{
-    KillTimer(g_hwndFrame, IDT_APPWATCH);
-}
-
 BOOL AppWatch_OnTimer(UINT_PTR idTimer)
 {
     if (idTimer != IDT_APPWATCH)
