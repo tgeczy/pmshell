@@ -12,6 +12,7 @@
 #include "apphost.h"
 #include "exitwin.h"
 #include "itemops.h"
+#include "settings.h"
 #include "sysint.h"
 #include "util.h"
 
@@ -304,8 +305,8 @@ static void Describe(const ENTRYLIST *pel, ENTRY *pe)
         }
     }
 
-    /* The program that opens is ours, and so is its name. */
-    if (pe->nDo == DO_FILEMANAGER)
+    /* If the program that opens is ours, so is its name. */
+    if (pe->nDo == DO_FILEMANAGER && !g_settings.fFoldersInExplorer)
         Str_Copy(szName, ARRAYSIZE(szName), Str_Load(IDS_WINX_FILEMANAGER));
 
     if (pe->fAdmin)
@@ -451,7 +452,7 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
 
     case DO_SETTINGS:    g_sysint.OpenApp(pe->pszPage);                       break;
     case DO_RUN:         g_sysint.ShowRunDialog(NULL);                        break;
-    case DO_FILEMANAGER: Items_OpenFileManager(g_hwndFrame);                  break;
+    case DO_FILEMANAGER: Items_OpenFolders(g_hwndFrame);                      break;
     case DO_DESKTOP:
         if (!Desktop_Show())
             g_sysint.SwitchTo(g_hwndFrame);

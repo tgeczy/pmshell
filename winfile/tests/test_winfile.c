@@ -41,6 +41,7 @@ static PROCESS_INFORMATION s_pi;
 static HWND  s_hwndFrame;
 static BOOL  s_fShow;
 static int   s_cChecks, s_cFailed;
+static DWORD s_idSecond;    /* the other File Manager of a test */
 
 /* ---- Checking ---- */
 
@@ -254,6 +255,19 @@ static long StateOf(HWND hwnd, int idChild)
     return varState.vt == VT_I4 ? varState.lVal : 0;
 }
 
+/* A name without its place, which is ", 3 of 20" at the end. */
+static const WCHAR *Plain(const WCHAR *pszName)
+{
+    WCHAR *psz = NextBuffer();
+    WCHAR *pszPlace;
+
+    lstrcpynW(psz, pszName, TEXT_CCH);
+    pszPlace = StrRChrW(psz, NULL, L',');
+    if (pszPlace != NULL && StrStrW(pszPlace, L" of ") != NULL)
+        *pszPlace = L'\0';
+    return psz;
+}
+
 /* The line the keyboard is on, as the list box itself counts it; 1 is the first. */
 static int FocusedLine(HWND hwndLB)
 {
@@ -262,7 +276,7 @@ static int FocusedLine(HWND hwndLB)
 
 static const WCHAR *FocusedName(HWND hwndLB)
 {
-    const WCHAR *pszName = NameOf(hwndLB, FocusedLine(hwndLB));
+    const WCHAR *pszName = Plain(NameOf(hwndLB, FocusedLine(hwndLB)));
 
     if (s_fShow)
         printf("    \"%ls\"\n", pszName);
@@ -277,7 +291,7 @@ static int LineNamed(HWND hwndLB, const WCHAR *pszName)
 
     for (i = 1; i <= cLines; i++)
     {
-        if (lstrcmpW(NameOf(hwndLB, i), pszName) == 0)
+        if (lstrcmpW(Plain(NameOf(hwndLB, i)), pszName) == 0)
             return i;
     }
     return 0;
@@ -316,6 +330,20 @@ static void every_line_of_the_file_list_has_a_name(void)
     CHECK(LineNamed(hwndFiles, L"Alpha, folder") > 0);
     CHECK(LineNamed(hwndFiles, L"hello.txt") > 0);
     CHECK(RoleOf(hwndFiles, 1) == ROLE_SYSTEM_LISTITEM);
+}
+
+/* A screen reader does not count in a list it does not know, so the name does. */
+static void every_line_says_how_many_there_are(void)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    HWND hwndTree = FindList(IDC_TREELIST);
+
+    CHECK_STR(NameOf(hwndFiles, 1), L"Up one folder, 1 of 5");
+    CHECK_STR(NameOf(hwndFiles, 5), L"second.txt, 5 of 5");
+
+    /* In the tree they are counted among those in the same folder, open or not. */
+    CHECK(StrStrW(NameOf(hwndTree, LineNamed(hwndTree, L"files")), L" of ") != NULL);
+    CHECK(StrStrW(NameOf(hwndTree, 1), L" of ") == NULL);
 }
 
 static void with_details_the_size_is_told(void)
@@ -464,6 +492,10 @@ static void tab_goes_round_and_every_stop_has_a_name(void)
         Key(VK_TAB);
     }
 
+    /* With nothing chosen in the list of files, Enter did nothing. */
+    CHECK(ahwndStops[1] == FindList(IDC_FILELIST));
+    CHECK(SendMessageW(ahwndStops[1], LB_GETSELCOUNT, 0, 0) == 1);
+
     CHECK(ahwndStops[0] == hwndTree);
     CHECK(ahwndStops[1] != ahwndStops[0] && ahwndStops[2] != ahwndStops[1]);
     CHECK(FocusWindow() == hwndTree);
@@ -587,7 +619,7 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
     CHECK_STR(MenuText(GetMenu(s_hwndFrame), IDM_OPENWITH, MF_BYCOMMAND), L"Open &With...");
 
     /* The last line is a file, the first a folder, which no program can be chosen for. */
-    CHECK_STR(NameOf(hwndFiles, cLines), L"third.txt");
+    CHECK_STR(Plain(NameOf(hwndFiles, cLines)), L"third.txt");
     hMenu = MenuOf(OpenMenuOn(0));
     CHECK((GetMenuState(hMenu, IDM_OPENWITH, MF_BYCOMMAND) & MF_GRAYED) != 0);
     CloseMenus();
@@ -697,6 +729,74 @@ static BOOL CALLBACK FindFrameProc(HWND hwnd, LPARAM lParam)
         return FALSE;
     }
     return TRUE;
+}
+
+static BOOL CALLBACK FindSecondProc(HWND hwnd, LPARAM lParam)
+{
+    HWND *phwnd = (HWND *)lParam;
+    WCHAR szClass[64];
+    DWORD idProcess;
+
+    GetWindowThreadProcessId(hwnd, &idProcess);
+    GetClassNameW(hwnd, szClass, 64);
+    if (idProcess != s_idSecond || lstrcmpW(szClass, L"WFS_Frame") != 0 || !IsWindowVisible(hwnd))
+        return TRUE;
+    *phwnd = hwnd;
+    return FALSE;
+}
+
+/* It went to the last folder on the way that is not hidden: %appdata% ended in the user's folder. */
+static void a_folder_inside_a_hidden_one_opens(void)
+{
+    WCHAR szCommand[2 * MAX_PATH + 32];
+    WCHAR szDesktop[64];
+    WCHAR szTitle[2 * MAX_PATH] = L"";
+    PROCESS_INFORMATION pi;
+    STARTUPINFOW si;
+    HWND hwndFrame = NULL;
+    DWORD dwStart = GetTickCount();
+    int i;
+
+    CreateDirectoryW(InRoot(L"files\\Alpha\\secret"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Alpha\\secret\\deep"), NULL);
+    SetFileAttributesW(InRoot(L"files\\Alpha\\secret"), FILE_ATTRIBUTE_HIDDEN);
+
+    wnsprintfW(szDesktop, 64, L"winfile-tests-%u", GetCurrentProcessId());
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /folder \"%s\"", s_szExe,
+        InRoot(L"files\\Alpha\\secret\\deep"));
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
+    s_idSecond = pi.dwProcessId;
+
+    while (hwndFrame == NULL && GetTickCount() - dwStart < WAIT_MS)
+    {
+        Sleep(50);
+        EnumDesktopWindows(GetThreadDesktop(GetCurrentThreadId()), FindSecondProc, (LPARAM)&hwndFrame);
+    }
+    CHECK(hwndFrame != NULL);
+
+    /* It says the right folder at first; the tree is read after that. */
+    for (i = 0; i < 20; i++)
+    {
+        Sleep(100);
+        SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
+        if (StrStrIW(szTitle, L"secret\\deep\\") == NULL && i > 5)
+            break;
+    }
+    if (s_fShow)
+        printf("    \"%ls\"\n", szTitle);
+    CHECK(StrStrIW(szTitle, L"secret\\deep\\") != NULL);
+
+    PostMessageW(hwndFrame, WM_CLOSE, 0, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    SetFileAttributesW(InRoot(L"files\\Alpha\\secret"), FILE_ATTRIBUTE_NORMAL);
+    RemoveDirectoryW(InRoot(L"files\\Alpha\\secret\\deep"));
+    RemoveDirectoryW(InRoot(L"files\\Alpha\\secret"));
 }
 
 /* File Manager does not show hidden folders unless told to, nor what is in them. */
@@ -868,6 +968,7 @@ int main(void)
     CoInitialize(NULL);
 
     RUN(every_line_of_the_file_list_has_a_name);
+    RUN(every_line_says_how_many_there_are);
     RUN(with_details_the_size_is_told);
     RUN(every_line_of_the_tree_has_a_name_and_is_a_tree_item);
     RUN(right_arrow_opens_a_folder_and_left_arrow_closes_it);
@@ -878,6 +979,7 @@ int main(void)
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
     RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
+    RUN(a_folder_inside_a_hidden_one_opens);
 
     Stop();
     printf("%d checks, %d failed\n", s_cChecks, s_cFailed);

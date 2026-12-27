@@ -63,6 +63,22 @@ AppendWord(LPWSTR pszText, UINT ids)
       AppendPart(pszText, szWord);
 }
 
+/*
+ * "3 of 20" at the end. Screen readers count by themselves only in the
+ * lists they know, and this window has a class of its own.
+ */
+static VOID
+AppendPlace(LPWSTR pszText, INT iPlace, INT cPlaces)
+{
+   WCHAR szFormat[PART_CCH];
+   WCHAR szPlace[PART_CCH + 32];
+
+   if (LoadString(hAppInstance, IDS_A11Y_PLACE, szFormat, COUNTOF(szFormat))) {
+      wsprintf(szPlace, szFormat, iPlace, cPlaces);
+      AppendPart(pszText, szPlace);
+   }
+}
+
 /* ---- A line of a list of files ---- */
 
 static UINT
@@ -175,6 +191,30 @@ NodeOfTreeLine(HWND hwndLB, INT iItem)
    return pNode;
 }
 
+/*
+ * Where a folder stands among those in the same folder. The lines go
+ * down into each folder before the next one, so the others are up and
+ * down from here, until a line that is less deep.
+ */
+static VOID
+AppendTreePlace(HWND hwndLB, INT iItem, PDNODE pNode, LPWSTR pszName)
+{
+   INT iPlace = 1, cPlaces = 1, i;
+   PDNODE pOther;
+
+   if (!pNode->nLevels)
+      return;
+
+   for (i = iItem - 1; i >= 0 && (pOther = NodeOfTreeLine(hwndLB, i)) != NULL && pOther->nLevels >= pNode->nLevels; i--)
+      iPlace += pOther->nLevels == pNode->nLevels;
+
+   cPlaces = iPlace;
+   for (i = iItem + 1; (pOther = NodeOfTreeLine(hwndLB, i)) != NULL && pOther->nLevels >= pNode->nLevels; i++)
+      cPlaces += pOther->nLevels == pNode->nLevels;
+
+   AppendPlace(pszName, iPlace, cPlaces);
+}
+
 static BOOL
 NameOfTreeLine(HWND hwndLB, INT iItem, LPWSTR pszName)
 {
@@ -187,6 +227,7 @@ NameOfTreeLine(HWND hwndLB, INT iItem, LPWSTR pszName)
    if (pNode->dwAttribs & (ATTR_JUNCTION | ATTR_SYMBOLIC))
       AppendWord(pszName, IDS_A11Y_LINK);
 
+   AppendTreePlace(hwndLB, iItem, pNode, pszName);
    return TRUE;
 }
 
@@ -365,8 +406,12 @@ NameOf(HWND hwnd, DWORD idChild, LPWSTR pszName)
       return TRUE;
 
    case DESCRIBED_FILES:
-      if (idChild != CHILDID_SELF)
-         return NameOfFileLine(hwnd, (INT)idChild - 1, pszName);
+      if (idChild != CHILDID_SELF) {
+         if (!NameOfFileLine(hwnd, (INT)idChild - 1, pszName))
+            return FALSE;
+         AppendPlace(pszName, (INT)idChild, (INT)SendMessage(hwnd, LB_GETCOUNT, 0, 0L));
+         return TRUE;
+      }
       AppendWord(pszName, GetParent(hwnd) == hwndSearch ? IDS_A11Y_RESULTS : IDS_A11Y_FILES);
       return TRUE;
 
@@ -584,6 +629,19 @@ VOID
 A11yTreeItemChanged(HWND hwndLB, INT iItem)
 {
    NotifyWinEvent(EVENT_OBJECT_STATECHANGE, hwndLB, OBJID_CLIENT, iItem + 1);
+}
+
+VOID
+A11yListGotFocus(HWND hwndLB)
+{
+   INT iItem = (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L);
+
+   /* The mouse chooses by itself, and with Ctrl it would add to ours. */
+   if (GetKeyState(VK_LBUTTON) < 0 || GetKeyState(VK_RBUTTON) < 0)
+      return;
+
+   if (iItem >= 0 && SendMessage(hwndLB, LB_GETSELCOUNT, 0, 0L) == 0)
+      SendMessage(hwndLB, LB_SETSEL, TRUE, iItem);
 }
 
 VOID

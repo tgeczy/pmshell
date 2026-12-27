@@ -21,6 +21,9 @@ static const WCHAR c_szRel[] = L"?Desktop";
 
 static WCHAR    s_szFolders[FOLDER_COUNT][MAX_PATH];
 static FILETIME s_aftRead[FOLDER_COUNT];    /* when the folders had last changed, as they were read */
+static BOOL     s_fReadAgain;      /* and whether that says enough, see IsJustChanged */
+
+#define CLOCK_STEP  20000000        /* 2 s, in the units of FILETIME */
 static HWND     s_hwndCameFrom;             /* the window Windows+D was pressed in */
 
 void Desktop_SetFolders(const WCHAR *pszUser, const WCHAR *pszCommon)
@@ -55,6 +58,30 @@ static void GetTimes(FILETIME *aft)
     }
 }
 
+/*
+ * TRUE if a folder has changed so shortly ago that one more change could
+ * leave it with the same time: clocks go in steps, on some disks of 2 s.
+ */
+static BOOL IsJustChanged(const FILETIME *aft)
+{
+    ULARGE_INTEGER now, then;
+    FILETIME ftNow;
+    int i;
+
+    GetSystemTimeAsFileTime(&ftNow);
+    now.LowPart = ftNow.dwLowDateTime;
+    now.HighPart = ftNow.dwHighDateTime;
+
+    for (i = 0; i < FOLDER_COUNT; i++)
+    {
+        then.LowPart = aft[i].dwLowDateTime;
+        then.HighPart = aft[i].dwHighDateTime;
+        if (now.QuadPart >= then.QuadPart && now.QuadPart - then.QuadPart < CLOCK_STEP)
+            return TRUE;
+    }
+    return FALSE;
+}
+
 BOOL Desktop_IsThere(void)
 {
     FindFolders();
@@ -70,6 +97,7 @@ void Desktop_Rescan(PMGROUP *pg)
 
     /* The times first: what changes while we read is then read again. */
     GetTimes(s_aftRead);
+    s_fReadAgain = IsJustChanged(s_aftRead);
     Model_ClearItems(pg);
 
     /* First, as in Explorer. */
@@ -102,6 +130,9 @@ BOOL Desktop_HasChanged(void)
 {
     FILETIME aft[FOLDER_COUNT];
     int i;
+
+    if (s_fReadAgain)
+        return TRUE;
 
     GetTimes(aft);
 

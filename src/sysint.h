@@ -112,6 +112,9 @@ typedef struct SYSINT {
     /* Opens an app, or Settings with APP_SETTINGS. It takes its time, so this does not wait. */
     void (*OpenApp)(const WCHAR *pszApp);
 
+    /* TRUE for a file or an address that such an app opens; see appfiles.h. */
+    BOOL (*NeedsAppHost)(const WCHAR *pszWhat);
+
     /* Whether that program runs with nothing on its way, and its end; see apphost.h. */
     BOOL (*IsAppHostIdle)(void);
     void (*EndAppHost)(BOOL fNow);

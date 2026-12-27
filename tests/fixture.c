@@ -376,6 +376,11 @@ static void StandInOpenApp(const WCHAR *pszApp)
     Str_Copy(g_outside.szApp, ARRAYSIZE(g_outside.szApp), pszApp);
 }
 
+static BOOL StandInNeedsAppHost(const WCHAR *pszWhat)
+{
+    return g_outside.pszForApp != NULL && StrStrIW(pszWhat, g_outside.pszForApp) != NULL;
+}
+
 static BOOL StandInHasSwitcher(void)
 {
     return g_outside.fHasSwitcher;
@@ -851,6 +856,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInHasApps,
         StandInListApps,
         StandInOpenApp,
+        StandInNeedsAppHost,
         StandInIsAppHostIdle,
         StandInEndAppHost,
         StandInHasSwitcher,

@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "lfn.h"
+#include "wfapps.h"
 #include <commctrl.h>
 #include <stdlib.h>
 
@@ -1469,6 +1470,9 @@ ExecProgram(LPTSTR lpPath, LPTSTR lpParms, LPTSTR lpDir, BOOL bLoadIt, BOOL bRun
      lpszTitle++;
 
   SetErrorMode(0);
+  if (!bRunAs && AppsOpen(lpPath, lpParms, lpDir))
+     ret = 33;      // opened: any number above 32
+  else
   ret = (DWORD_PTR) ShellExecute(hwndFrame, bRunAs ? L"runas" : NULL, lpPath, lpParms, lpDir, bLoadIt ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL);
 
   SetErrorMode(1);

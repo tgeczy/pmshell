@@ -24,6 +24,14 @@
 /* TRUE if the folder can be opened; if not, the user has been told why. */
 BOOL MenuCheckFolder(LPCWSTR pszFolder);
 
+/*
+ * TRUE if the tree leaves out this folder of the folder pszPattern is for,
+ * "C:\\Users\\me\\*.*", because it is hidden or a junction; *pdwAttrs is
+ * then what it is. One that was asked for is shown all the same: File
+ * Manager used to go to the last folder on the way that it showed.
+ */
+BOOL MenuIsLeftOut(LPCWSTR pszPattern, LPCWSTR pszName, DWORD dwShown, DWORD *pdwAttrs);
+
 /* Puts "Open With..." under Edit in the File menu. */
 VOID MenuAddOpenWith(HMENU hmenu);
 

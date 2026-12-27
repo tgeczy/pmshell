@@ -46,6 +46,9 @@ VOID A11yForget(HWND hwnd);
 /* Says that the line iItem of the tree was opened or closed. */
 VOID A11yTreeItemChanged(HWND hwndLB, INT iItem);
 
+/* Chooses the line the keyboard comes to if none is chosen: Enter would do nothing. */
+VOID A11yListGotFocus(HWND hwndLB);
+
 /* Says that the arrow keys went to another drive on the drive bar. */
 VOID A11yDriveChanged(HWND hwndDrives);
 

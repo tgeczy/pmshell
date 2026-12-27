@@ -26,6 +26,13 @@ void Apps_AddGroup(PMMODEL *pm);
 /* TRUE for the path of an item that is an app and not a file. */
 BOOL Apps_IsApp(const WCHAR *pszPath);
 
+/*
+ * Opens an app of the Windows Apps group, and whatever an app opens where
+ * apps need a host. FALSE for all else, which is to be opened as ever.
+ * This does not wait; if it fails, the frame is told.
+ */
+BOOL Apps_OpenIfApp(const WCHAR *pszWhat);
+
 /* The app's place in the image list of the system. */
 int  Apps_GetIconIndex(const WCHAR *pszPath);
 

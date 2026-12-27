@@ -13,6 +13,12 @@
 
 #pragma once
 
+/* This PC, by whatever name the user's Windows calls it. */
+#define PLACE_THISPC    L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"
+
+/* The name of a place or folder as Windows says it. FALSE if this Windows does not have it. */
+BOOL Places_GetName(const WCHAR *pszPath, WCHAR *pszName, UINT cchName);
+
 /*
  * The place with this number, from 0; FALSE after the last. The path is
  * one that Windows can open: a folder, or a name such as ::{...}. Reached

@@ -11,6 +11,7 @@
 #include "test.h"
 #include "fixture.h"
 #include "hotkeys.h"
+#include "settings.h"
 #include "logon.h"
 
 static HWND s_hwndAlpha, s_hwndBeta;
@@ -229,6 +230,29 @@ static void windows_e_opens_file_manager(void)
     CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
 }
 
+/* With Explorer chosen on F3, Windows+E still went to File Manager. */
+static void windows_e_opens_explorer_if_that_opens_folders(void)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    Fixture_Reset();
+    g_settings.fFoldersInExplorer = TRUE;
+    g_settings.nExplorerStart = EXPLORER_THISPC;
+    Press(HOTKEY_FILEMANAGER);
+    CHECK_STR(g_outside.szLaunched, L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}");
+
+    g_settings.nExplorerStart = EXPLORER_USERFOLDER;
+    Press(HOTKEY_FILEMANAGER);
+    SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder);
+    CHECK_STR(g_outside.szLaunched, szFolder);
+
+    /* Ctrl+E has File Manager's name on the menu. */
+    Key('E', WITH_CTRL);
+    CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
+    g_settings.fFoldersInExplorer = FALSE;
+    g_settings.nExplorerStart = EXPLORER_THISPC;
+}
+
 static void the_keys_are_taken_and_given_back(void)
 {
     Fixture_Reset();
@@ -313,6 +337,7 @@ void Tests_Switcher(void)
     RUN(with_ctrl_the_list_waits_for_enter);
     RUN(what_is_no_program_is_not_listed);
     RUN(windows_e_opens_file_manager);
+    RUN(windows_e_opens_explorer_if_that_opens_folders);
     RUN(the_keys_are_taken_and_given_back);
     RUN(a_list_that_windows_has_itself_is_left_alone);
     RUN(a_dialog_of_a_window_that_is_not_listed_is);

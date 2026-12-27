@@ -12,6 +12,7 @@
 #define PUBLIC           // avoid collision with shell.h
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wfmenu.h"
 #include "treectl.h"
 #include "lfn.h"
 #include "wfcopy.h"
@@ -766,8 +767,12 @@ ReadDirLevel(
    // was for path "F:\IT\IS\FOO\BAR": the second we stop off the
    // path, we null it.)
 
+   DWORD dwLeftOut = 0;
+   BOOL bLeftOut = bFound && szAutoExpand && *szAutoExpand &&
+      MenuIsLeftOut(szPath, szAutoExpand, dwAttribs, &dwLeftOut);
+
    // Must now check if szAutoExpand == NULL
-   if (!bFound && szAutoExpand && *szAutoExpand) {
+   if ((!bFound || bLeftOut) && szAutoExpand && *szAutoExpand) {
       LPTSTR p;
 
       p = szAutoExpand;
@@ -780,9 +785,10 @@ ReadDirLevel(
                                &pNode,
                                IsCasePreservedDrive(DRIVEID(szPath)),
                                bPartialSort,
-                               lfndta.fd.dwFileAttributes );
+                               bLeftOut ? dwLeftOut : lfndta.fd.dwFileAttributes );
 
-      pParentNode->wFlags |= TF_DISABLED;
+      if (!bLeftOut)
+         pParentNode->wFlags |= TF_DISABLED;
 
       /* Construct the path to this new subdirectory. */
       *szEndPath = CHAR_NULL;           // remove old stuff
@@ -794,6 +800,9 @@ ReadDirLevel(
 
       ReadDirLevel(hwndTreeCtl, pNode, szPath, uLevel+1,
          iNode, dwAttribs, bFullyExpand, szAutoExpand, bPartialSort);
+
+      if (bLeftOut)
+         szAutoExpand = NULL;    // done; the others follow
   }
 
   BOOL bCasePreserved = IsCasePreservedDrive(DRIVEID(szPath));

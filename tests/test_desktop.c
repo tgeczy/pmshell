@@ -10,6 +10,8 @@
 #include "test.h"
 #include "fixture.h"
 #include "actions.h"
+#include "appfiles.h"
+#include "apphost.h"
 #include "desktop.h"
 #include "group.h"
 #include "grouporder.h"
@@ -175,6 +177,131 @@ static void enter_opens_documents_programs_and_folders(void)
     CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"Old Stuff");
     CHECK_INT(g_outside.cLaunches, 2);
     End();
+}
+
+/* Without the host "The app didn't start in the required time" came after a long wait. */
+static void a_file_that_a_store_app_opens_gets_the_host_first(void)
+{
+    Begin();
+    g_outside.fHasAppHost = TRUE;
+    g_outside.pszForApp = L".pdf";
+    Choose(L"Report.pdf");
+    Key(VK_RETURN, 0);
+    CHECK_STR(PathFindFileNameW(g_outside.szApp), L"Report.pdf");
+    CHECK_INT(g_outside.cLaunches, 0);
+
+    Choose(L"Report.doc");
+    Key(VK_RETURN, 0);
+    CHECK_INT(g_outside.cLaunches, 1);
+
+    /* An older Windows has none, and is left to do what it can. */
+    g_outside.fHasAppHost = FALSE;
+    Choose(L"Report.pdf");
+    Key(VK_RETURN, 0);
+    CHECK_INT(g_outside.cLaunches, 2);
+    End();
+}
+
+static BOOL AskAsFileManager(const WCHAR *pszFile, UINT cch)
+{
+    COPYDATASTRUCT cds;
+
+    cds.dwData = COPYDATA_OPENAPP;
+    cds.cbData = cch * sizeof(WCHAR);
+    cds.lpData = (void *)pszFile;
+    return (BOOL)SendMessageW(g_hwndFrame, WM_COPYDATA, 0, (LPARAM)&cds);
+}
+
+static void file_manager_hands_over_what_a_store_app_opens(void)
+{
+    static const WCHAR c_szSong[] = L"C:\\Music\\Song.mp3";
+
+    Fixture_Reset();
+    g_outside.fHasAppHost = TRUE;
+    g_outside.pszForApp = L".mp3";
+    CHECK(AskAsFileManager(c_szSong, ARRAYSIZE(c_szSong)));
+    CHECK_STR(g_outside.szApp, c_szSong);
+
+    /* What is not for an app it opens itself, and what has no end is no name. */
+    CHECK(!AskAsFileManager(L"C:\\Text.txt", 12));
+    CHECK(!AskAsFileManager(c_szSong, ARRAYSIZE(c_szSong) - 1));
+    CHECK(!AskAsFileManager(c_szSong, 0));
+    CHECK_INT(g_outside.cLaunches, 0);
+}
+
+/* The dialog itself is Windows' own; this is what it asks before it opens something. */
+static void the_run_dialog_does_the_same(void)
+{
+    struct { NMHDR hdr; const WCHAR *pszFile; const WCHAR *pszDirectory; int nShow; } nm;
+
+    Fixture_Reset();
+    g_outside.fHasAppHost = TRUE;
+    g_outside.pszForApp = L"ms-settings:";
+    ZeroMemory(&nm, sizeof(nm));
+    nm.hdr.code = (UINT)-510;
+    nm.pszFile = L"ms-settings:about";
+    CHECK_INT((int)SendMessageW(g_hwndFrame, WM_NOTIFY, 0, (LPARAM)&nm), 1);
+    CHECK_STR(g_outside.szApp, L"ms-settings:about");
+
+    g_outside.szApp[0] = L'\0';
+    nm.pszFile = L"notepad ms-settings:about";
+    CHECK_INT((int)SendMessageW(g_hwndFrame, WM_NOTIFY, 0, (LPARAM)&nm), 0);
+    nm.pszFile = L"notepad";
+    CHECK_INT((int)SendMessageW(g_hwndFrame, WM_NOTIFY, 0, (LPARAM)&nm), 0);
+    CHECK_STR(g_outside.szApp, L"");
+}
+
+/* A shortcut to something that has no path. */
+static BOOL LinkTo(const WCHAR *pszLinkFile, const WCHAR *pszPlace)
+{
+    IShellLinkW *pLink;
+    IPersistFile *pFile;
+    LPITEMIDLIST pidl;
+    BOOL fDone = FALSE;
+
+    if (FAILED(SHParseDisplayName(pszPlace, NULL, &pidl, 0, NULL)))
+        return FALSE;
+    if (SUCCEEDED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&pLink)))
+    {
+        IShellLinkW_SetIDList(pLink, pidl);
+        if (SUCCEEDED(IShellLinkW_QueryInterface(pLink, &IID_IPersistFile, (void **)&pFile)))
+        {
+            fDone = SUCCEEDED(IPersistFile_Save(pFile, pszLinkFile, TRUE));
+            IPersistFile_Release(pFile);
+        }
+        IShellLinkW_Release(pLink);
+    }
+    CoTaskMemFree(pidl);
+    return fDone;
+}
+
+/* Asks Windows itself, and opens nothing. */
+static void windows_says_what_a_store_app_opens(void)
+{
+    CHECK(!AppFiles_NeedHost(L"C:\\Text.txt"));
+    CHECK(!AppFiles_NeedHost(L"C:\\no such\\link.lnk"));
+    CHECK(!AppFiles_NeedHost(L"http://example.com/"));
+    CHECK(!AppFiles_NeedHost(L"::{645FF040-5081-101B-9F08-00AA002F954E}"));
+    CHECK(!AppFiles_NeedHost(L"notepad"));
+    CHECK(!AppFiles_NeedHost(L""));
+    if (AppHost_IsThere())
+    {
+        CHECK(AppFiles_NeedHost(L"ms-settings:"));
+        CHECK(AppFiles_NeedHost(L"ms-settings:about"));
+
+        CHECK(LinkTo(Fixture_Path(L"app.lnk"),
+            L"shell:AppsFolder\\windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"));
+        CHECK(AppFiles_NeedHost(Fixture_Path(L"app.lnk")));
+        CHECK(LinkTo(Fixture_Path(L"app.lnk"), L"::{645FF040-5081-101B-9F08-00AA002F954E}"));
+        CHECK(!AppFiles_NeedHost(Fixture_Path(L"app.lnk")));
+        DeleteFileW(Fixture_Path(L"app.lnk"));
+
+        WritePrivateProfileStringW(L"InternetShortcut", L"URL", L"ms-settings:about", Fixture_Path(L"app.url"));
+        CHECK(AppFiles_NeedHost(Fixture_Path(L"app.url")));
+        WritePrivateProfileStringW(L"InternetShortcut", L"URL", L"http://example.com/", Fixture_Path(L"app.url"));
+        CHECK(!AppFiles_NeedHost(Fixture_Path(L"app.url")));
+        DeleteFileW(Fixture_Path(L"app.url"));
+    }
 }
 
 static void it_is_not_renamed_or_deleted_itself(void)
@@ -465,6 +592,10 @@ void Tests_Desktop(void)
     RUN(the_places_of_windows_come_first_and_open);
     RUN(the_places_of_windows_cannot_be_deleted_moved_or_renamed);
     RUN(enter_opens_documents_programs_and_folders);
+    RUN(a_file_that_a_store_app_opens_gets_the_host_first);
+    RUN(file_manager_hands_over_what_a_store_app_opens);
+    RUN(the_run_dialog_does_the_same);
+    RUN(windows_says_what_a_store_app_opens);
     RUN(it_is_not_renamed_or_deleted_itself);
     RUN(what_lands_there_is_found_and_disturbs_nobody);
     RUN(windows_d_goes_there_and_back);

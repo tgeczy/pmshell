@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "frame.h"
 #include "apphost.h"
+#include "apps.h"
 #include "desktop.h"
 #include "appwatch.h"
 #include "a11y.h"
@@ -23,6 +24,7 @@
 #include "icons.h"
 #include "itemops.h"
 #include "notify.h"
+#include "rundlg.h"
 #include "search.h"
 #include "settings.h"
 #include "settingsdlg.h"
@@ -291,8 +293,20 @@ static void OnSize(int cx, int cy)
     Icons_Update();
 }
 
+/* FALSE if the sender is to open the file itself. */
+static BOOL OnCopyData(const COPYDATASTRUCT *pcds)
+{
+    const WCHAR *pszFile = (const WCHAR *)pcds->lpData;
+    DWORD cch = pcds->cbData / sizeof(WCHAR);
+
+    return pcds->dwData == COPYDATA_OPENAPP && cch > 0 && cch <= MAX_PATH && pszFile[cch - 1] == L'\0' &&
+        Apps_OpenIfApp(pszFile);
+}
+
 static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+    LRESULT lResult;
+
     switch (uMsg)
     {
     case WM_CREATE:
@@ -379,6 +393,14 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam))
             return 0;
         break;
+
+    case WM_NOTIFY:
+        if (RunDlg_OnNotify(lParam, &lResult))
+            return lResult;
+        break;
+
+    case WM_COPYDATA:
+        return OnCopyData((const COPYDATASTRUCT *)lParam);
 
     case WM_ENDSESSION:
         if (wParam && g_settings.fSaveOnExit)

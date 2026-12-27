@@ -136,6 +136,8 @@ void Settings_Load(void)
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
     g_settings.fFoldersInExplorer = ReadInt(c_szSettings, L"FoldersInExplorer", FALSE);
+    g_settings.nExplorerStart = ReadInt(c_szSettings, L"ExplorerStart", EXPLORER_THISPC) == EXPLORER_USERFOLDER ?
+        EXPLORER_USERFOLDER : EXPLORER_THISPC;
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
     g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME);
     if (g_settings.nGroupOrder != GROUPS_BYVISITS && g_settings.nGroupOrder != GROUPS_BYHAND)
@@ -161,6 +163,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
         WriteInt(c_szSettings, L"FoldersInExplorer", g_settings.fFoldersInExplorer) &&
+        WriteInt(c_szSettings, L"ExplorerStart", g_settings.nExplorerStart) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
         WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups);

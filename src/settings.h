@@ -16,6 +16,10 @@
 #define MENUGROUPS_DEFAULT  9
 #define MENUGROUPS_MAX      999
 
+/* Where Explorer starts, in the order of the list on F3. */
+#define EXPLORER_THISPC     0
+#define EXPLORER_USERFOLDER 1
+
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
@@ -23,6 +27,7 @@ typedef struct PMSETTINGS {
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
     BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */
+    int  nExplorerStart;    /* and where it starts on Windows+E: EXPLORER_* */
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
     int  nMenuGroups;       /* how many the workspace and the Window menu show */

@@ -198,6 +198,15 @@ static void the_minutes_for_notifications_are_typed_and_kept(void)
 
 static WCHAR s_aszFolders[2][32];
 static int   s_iFolders;
+static BOOL  s_fStartShownBefore;
+static BOOL  s_fStartShownAfter;
+static WCHAR s_szStart[64];
+
+static BOOL IsStartShown(HWND hwndDlg)
+{
+    return IsWindowVisible(GetDlgItem(hwndDlg, IDC_EXPLORERSTART)) &&
+        IsWindowVisible(GetDlgItem(hwndDlg, IDC_EXPLORERSTARTLABEL));
+}
 
 static void ChooseExplorerForFolders(HWND hwndDlg)
 {
@@ -207,7 +216,11 @@ static void ChooseExplorerForFolders(HWND hwndDlg)
     SendMessageW(hwndList, CB_GETLBTEXT, 0, (LPARAM)s_aszFolders[0]);
     SendMessageW(hwndList, CB_GETLBTEXT, 1, (LPARAM)s_aszFolders[1]);
     SetFocus(hwndList);
+    s_fStartShownBefore = IsStartShown(hwndDlg);
     SendMessageW(hwndList, WM_KEYDOWN, VK_DOWN, 0);
+    s_fStartShownAfter = IsStartShown(hwndDlg);
+    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_GETLBTEXT, 1, (LPARAM)s_szStart);
+    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_SETCURSEL, EXPLORER_USERFOLDER, 0);
     Dialog_Press(hwndDlg, IDOK);
 }
 
@@ -226,9 +239,16 @@ static void what_opens_folders_is_chosen_and_kept(void)
     CHECK_STR(s_aszFolders[1], L"Explorer");
     CHECK(g_settings.fFoldersInExplorer);
 
+    /* Where Explorer starts is asked for only when it opens the folders. */
+    CHECK(!s_fStartShownBefore && s_fStartShownAfter);
+    CHECK_STR(s_szStart, L"My own folder");
+    CHECK_INT(g_settings.nExplorerStart, EXPLORER_USERFOLDER);
+
     g_settings.fFoldersInExplorer = FALSE;
+    g_settings.nExplorerStart = EXPLORER_THISPC;
     Settings_Load();
     CHECK(g_settings.fFoldersInExplorer);
+    CHECK_INT(g_settings.nExplorerStart, EXPLORER_USERFOLDER);
     PressF3(LookAtFolders);
     CHECK_INT(s_iFolders, 1);
 }

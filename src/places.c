@@ -43,8 +43,7 @@ static BOOL GetPlacePath(const PLACE *pPlace, WCHAR *pszPath, UINT cchPath)
     return TRUE;
 }
 
-/* The name as Windows says it, in the user's language. FALSE if this Windows does not have the place. */
-static BOOL GetPlaceName(const WCHAR *pszPath, WCHAR *pszName, UINT cchName)
+BOOL Places_GetName(const WCHAR *pszPath, WCHAR *pszName, UINT cchName)
 {
     LPITEMIDLIST pidl;
     SHFILEINFOW sfi;
@@ -66,7 +65,7 @@ BOOL Places_Get(UINT iPlace, WCHAR *pszName, UINT cchName, WCHAR *pszPath, UINT 
     for (i = 0; i < ARRAYSIZE(c_aPlaces); i++)
     {
         if (OpenReg_IsPlaceShown(c_aPlaces[i].pszId, c_aPlaces[i].fShown) &&
-            GetPlacePath(&c_aPlaces[i], pszPath, cchPath) && GetPlaceName(pszPath, pszName, cchName) && cShown++ == iPlace)
+            GetPlacePath(&c_aPlaces[i], pszPath, cchPath) && Places_GetName(pszPath, pszName, cchName) && cShown++ == iPlace)
             return TRUE;
     }
     return FALSE;

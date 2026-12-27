@@ -123,7 +123,7 @@ void HotKeys_On(int idHotKey)
         g_sysint.ShowRunDialog(NULL);
         break;
 
-    case HOTKEY_FILEMANAGER:  Items_OpenFileManager(g_hwndFrame);  break;
+    case HOTKEY_FILEMANAGER:  Items_OpenFolders(g_hwndFrame);      break;
     case HOTKEY_SWITCH:       Switcher_Step(1, FALSE);             break;
     case HOTKEY_SWITCHBACK:   Switcher_Step(-1, FALSE);            break;
     case HOTKEY_SWITCHSTAY:   Switcher_Step(1, TRUE);              break;

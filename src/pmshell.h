@@ -31,6 +31,9 @@
 #define KEY_CONSUMED    1   /* acted on: drop the message */
 #define KEY_NOACCEL     2   /* for the control with the keyboard: no accelerators */
 
+/* What WM_COPYDATA to the frame carries: a file that File Manager wants opened if an app opens it. */
+#define COPYDATA_OPENAPP    0x504D4F41
+
 /* The program instance, the frame window and its MDI client. */
 extern HINSTANCE g_hInst;
 extern HWND      g_hwndFrame;

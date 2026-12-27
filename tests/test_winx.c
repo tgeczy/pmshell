@@ -208,6 +208,14 @@ static void what_was_explorers_goes_to_pmshell(void)
     Press("e");
     CHECK_INT(g_outside.cLaunches, 1);
     CHECK(StrStrIW(g_outside.szLaunched, L"winfile") != NULL);
+    CHECK(StrStrW(s_szMenu, L"xplorer") == NULL);
+
+    /* Unless Explorer opens the folders. */
+    g_settings.fFoldersInExplorer = TRUE;
+    Press("e");
+    CHECK_STR(g_outside.szLaunched, L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}");
+    CHECK(StrStrW(s_szMenu, L"xplorer") != NULL);
+    g_settings.fFoldersInExplorer = FALSE;
 
     Press("s");
     CHECK_INT(g_outside.cSwitches, 2);

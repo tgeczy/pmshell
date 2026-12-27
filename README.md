@@ -96,7 +96,12 @@ Settings as well, with volume, network and battery.
 themselves: Explorer does it for them. In its place PMShell uses a program of
 Microsoft's that is part of Windows 11 24H2 and later. What you may notice:
 
-- It is started when you press Windows+I or open an app, and not before. It has a
+- It is started when you press Windows+I or open an app, also when that is by a
+  file the app opens, such as a song in Media Player, from PMShell, File Manager
+  or Windows+R. It is not started when another program, such as a browser, opens
+  such a file: Windows then says, after a long wait, that the app did not start.
+  Open the file from your downloads folder instead.
+- It has a
   desktop window of its own, so a screen reader may begin to say "Program
   Manager" and "Desktop 1" before it says "Settings". We cannot turn that off.
 - A few seconds after you close the last app, PMShell ends it, and the other
@@ -209,9 +214,9 @@ In every program, when PMShell is in place of Explorer:
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
-| Windows+E | File Manager |
+| Windows+E | File Manager, or Explorer if you chose it on F3 |
 | Windows+I | Settings, from Windows 11 24H2 on; the Control Panel before that. The first time takes a moment longer |
-| Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer, Search and Desktop go to File Manager, the Find box and the Desktop window |
+| Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
 | The Windows key by itself | The same. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
@@ -241,7 +246,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 293 tests of PMShell's logic
+Either builds one plain C program and runs it: 298 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -282,6 +287,7 @@ thing:
 | `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
 | `places.c` | What is on the desktop without being a file there: your own folder, the Recycle Bin, This PC |
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
+| `appfiles.c` | Which files and addresses such an app opens |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `appwatch.c` | Ends that program when no app is open any more |
 | `tray.c` | The notification area: where programs send their icons |
@@ -298,6 +304,7 @@ thing:
 | `model.c` | Groups and items as plain data |
 | `settings.c` | The settings file |
 | `a11y.c` | What a screen reader needs from a plain list |
+| `rundlg.c` | The Run dialog of Windows |
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
 | `util.c` | Memory, strings, paths, windows, message boxes |
 | `nocrt.c` | The few routines a compiler needs when there is no C runtime |
@@ -309,6 +316,8 @@ thing:
   battery, clock), the buttons and pictures of toasts, the programs of the RunOnce keys (they wait until
   Explorer runs again), shortcut keys of shortcuts, and Explorer's other
   Windows key combinations. On Windows XP also what a CD or a USB drive brings up by itself.
+- A file that an app of the Microsoft Store opens, opened by another program than
+  PMShell or File Manager.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
@@ -322,7 +331,8 @@ from there; the rest was written anew for this fork.
 
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
-Added here: `wfa11y.c`, which gives a screen reader its names, `wfmenu.c`, which
+Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
+hands PMShell the files that a Store app opens, `wfmenu.c`, which
 has Open With and the Windows menu of a file, `wfxp.c`, which lets it start on
 Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
 

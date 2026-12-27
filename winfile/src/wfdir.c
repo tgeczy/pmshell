@@ -887,6 +887,7 @@ DirWndProc(
          // routine that was losing the focus.
          //
          if (SetDirFocus(hwnd)) {
+            A11yListGotFocus(GET_WM_COMMAND_HWND(wParam, lParam));
             SetWindowLongPtr(hwndParent, GWL_LASTFOCUS, (LPARAM)GET_WM_COMMAND_HWND(wParam, lParam));
             UpdateSelection(GET_WM_COMMAND_HWND(wParam, lParam));
          }

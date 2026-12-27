@@ -115,6 +115,8 @@
 #define IDC_DELETE              1024
 #define IDC_NAMELABEL           1025
 #define IDC_FOLDERS             1026
+#define IDC_EXPLORERSTART       1034    /* these two come and go together */
+#define IDC_EXPLORERSTARTLABEL  1035
 #define IDC_OWNWINDOWS          1027
 #define IDC_MOVEUP              1028
 #define IDC_MOVEDOWN            1029
@@ -228,3 +230,5 @@
 #define IDS_PLACE               110
 #define IDS_PLACEFIRST          111
 #define IDS_PLACEFIXED          112
+#define IDS_START_THISPC        113
+#define IDS_START_USERFOLDER    114

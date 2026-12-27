@@ -12,6 +12,7 @@
 #include "grouporder.h"
 #include "hotkeys.h"
 #include "logon.h"
+#include "places.h"
 #include "settings.h"
 #include "sysint.h"
 #include "util.h"
@@ -42,6 +43,32 @@ static const struct {
 /* What opens folders, in the order of the list and of the strings from IDS_FOLDERS_FILEMANAGER on. */
 #define FOLDERS_FILEMANAGER 0
 #define FOLDERS_EXPLORER    1
+
+static BOOL IsExplorerChosen(HWND hwndDlg)
+{
+    return SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_GETCURSEL, 0, 0) == FOLDERS_EXPLORER;
+}
+
+/* Where Explorer starts matters only if it opens the folders. */
+static void ShowExplorerStart(HWND hwndDlg)
+{
+    int nShow = IsExplorerChosen(hwndDlg) ? SW_SHOWNA : SW_HIDE;
+
+    ShowWindow(GetDlgItem(hwndDlg, IDC_EXPLORERSTARTLABEL), nShow);
+    ShowWindow(GetDlgItem(hwndDlg, IDC_EXPLORERSTART), nShow);
+}
+
+/* In the order of EXPLORER_. The first is called what this Windows calls it. */
+static void FillExplorerStart(HWND hwndDlg)
+{
+    WCHAR szName[MAX_PATH];
+
+    if (!Places_GetName(PLACE_THISPC, szName, ARRAYSIZE(szName)))
+        Str_Copy(szName, ARRAYSIZE(szName), Str_Load(IDS_START_THISPC));
+    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_ADDSTRING, 0, (LPARAM)szName);
+    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_ADDSTRING, 0, (LPARAM)Str_Load(IDS_START_USERFOLDER));
+    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_SETCURSEL, (WPARAM)g_settings.nExplorerStart, 0);
+}
 
 /* The radio buttons, in the order of LOGONCHOICE. */
 #define IDC_LOGON_FIRST     IDC_LOGON_EXPLORER
@@ -74,6 +101,8 @@ static void Fill(HWND hwndDlg)
         SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_ADDSTRING, 0, (LPARAM)Str_Load(IDS_FOLDERS_FILEMANAGER + i));
     SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL,
         g_settings.fFoldersInExplorer ? FOLDERS_EXPLORER : FOLDERS_FILEMANAGER, 0);
+    FillExplorerStart(hwndDlg);
+    ShowExplorerStart(hwndDlg);
 
     CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_OWN, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
@@ -160,8 +189,8 @@ static BOOL Apply(HWND hwndDlg)
     for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
         *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
 
-    g_settings.fFoldersInExplorer =
-        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_GETCURSEL, 0, 0) == FOLDERS_EXPLORER;
+    g_settings.fFoldersInExplorer = IsExplorerChosen(hwndDlg);
+    g_settings.nExplorerStart = (int)SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_GETCURSEL, 0, 0);
     g_settings.nGroupOrder = GROUPS_BYNAME;
     for (i = GROUPS_BYVISITS; i <= GROUPS_BYHAND; i++)
     {
@@ -195,6 +224,11 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
     case WM_COMMAND:
         switch (LOWORD(wParam))
         {
+        case IDC_FOLDERS:
+            if (HIWORD(wParam) == CBN_SELCHANGE)
+                ShowExplorerStart(hwndDlg);
+            break;
+
         case IDOK:
             if (Apply(hwndDlg))
                 EndDialog(hwndDlg, TRUE);

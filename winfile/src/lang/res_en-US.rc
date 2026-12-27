@@ -664,6 +664,7 @@ BEGIN
     IDS_A11Y_CDROM,               "CD or DVD"
     IDS_A11Y_RAMDISK,             "RAM disk"
     IDS_A11Y_CURRENT,             "current"
+    IDS_A11Y_PLACE,               "%d of %d"
 END
 
 #include "winfile_en-US.dlg"

@@ -11,26 +11,19 @@
 #include "pmshell.h"
 #include "sysint.h"
 #include "hotkeys.h"
+#include "appfiles.h"
 #include "apphost.h"
 #include "apps.h"
 #include "foldertalk.h"
 #include "logonreg.h"
 #include "openreg.h"
 #include "places.h"
+#include "rundlg.h"
 #include "shellplace.h"
 #include "startsound.h"
 #include "toast.h"
 #include "util.h"
 #include "winkey.h"
-
-/* shell32 exports the Run dialog by number only. */
-#define SHELL32_RUNFILEDLG      61
-
-/* Works the starting folder out from the file name that is typed. */
-#define RFF_CALCDIRECTORY       0x0004
-
-typedef void (WINAPI *RUNFILEDLGPROC)(HWND hwndOwner, HICON hIcon, LPCWSTR pszDirectory,
-    LPCWSTR pszTitle, LPCWSTR pszDescription, DWORD dwFlags);
 
 static int RealShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags)
 {
@@ -117,21 +110,6 @@ static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFi
 static void RealShowProperties(HWND hwndOwner, const WCHAR *pszPath)
 {
     SHObjectProperties(hwndOwner, SHOP_FILEPATH, pszPath, NULL);
-}
-
-static void RealShowRunDialog(HWND hwndOwner)
-{
-    HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
-    RUNFILEDLGPROC pfnRunFileDlg;
-
-    if (hShell32 == NULL)
-        return;
-
-    pfnRunFileDlg = (RUNFILEDLGPROC)(void *)GetProcAddress(hShell32, MAKEINTRESOURCEA(SHELL32_RUNFILEDLG));
-    if (pfnRunFileDlg != NULL)
-        pfnRunFileDlg(hwndOwner, NULL, NULL, NULL, NULL, RFF_CALCDIRECTORY);
-
-    FreeLibrary(hShell32);
 }
 
 static void RealShowAbout(HWND hwndOwner)
@@ -379,7 +357,7 @@ SYSINT g_sysint = {
     RealTryLaunch,
     RealFileOperation,
     RealShowProperties,
-    RealShowRunDialog,
+    RunDlg_Show,
     RealShowAbout,
     RealIsShell,
     RealCanLeaveWindows,
@@ -401,6 +379,7 @@ SYSINT g_sysint = {
     Apps_AreThere,
     Apps_List,
     AppHost_OpenApp,
+    AppFiles_NeedHost,
     AppHost_IsIdle,
     AppHost_End,
     RealHasSwitcher,

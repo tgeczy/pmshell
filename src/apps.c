@@ -56,6 +56,15 @@ BOOL Apps_IsApp(const WCHAR *pszPath)
     return StrCmpNIW(pszPath, c_szPrefix, ARRAYSIZE(c_szPrefix) - 1) == 0;
 }
 
+BOOL Apps_OpenIfApp(const WCHAR *pszWhat)
+{
+    if (!Apps_IsApp(pszWhat) && !(g_sysint.HasAppHost() && g_sysint.NeedsAppHost(pszWhat)))
+        return FALSE;
+
+    g_sysint.OpenApp(pszWhat);
+    return TRUE;
+}
+
 int Apps_GetIconIndex(const WCHAR *pszPath)
 {
     LPITEMIDLIST pidl;

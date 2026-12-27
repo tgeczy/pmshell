@@ -243,6 +243,26 @@ BOOL MenuCheckFolder(LPCWSTR pszFolder)
    return FALSE;
 }
 
+BOOL MenuIsLeftOut(LPCWSTR pszPattern, LPCWSTR pszName, DWORD dwShown, DWORD *pdwAttrs)
+{
+   WCHAR szPath[MAXPATHLEN];
+   DWORD dwAttrs;
+
+   lstrcpyn(szPath, pszPattern, COUNTOF(szPath));
+   PathRemoveFileSpec(szPath);
+   if (!PathAppend(szPath, pszName))
+      return FALSE;
+
+   dwAttrs = GetFileAttributes(szPath);
+   if (dwAttrs == INVALID_FILE_ATTRIBUTES || !(dwAttrs & ATTR_DIR))
+      return FALSE;
+
+   if (dwAttrs & ATTR_REPARSE_POINT)
+      dwAttrs |= ATTR_JUNCTION;
+   *pdwAttrs = dwAttrs;
+   return (dwAttrs & (ATTR_HS | ATTR_JUNCTION) & ~dwShown) != 0;
+}
+
 VOID MenuAddOpenWith(HMENU hmenu)
 {
    if (GetMenuState(hmenu, IDM_OPENWITH, MF_BYCOMMAND) == (UINT)-1)

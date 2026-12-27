@@ -18,6 +18,7 @@
 #include "desktop.h"
 #include "dialogs.h"
 #include "group.h"
+#include "places.h"
 #include "search.h"
 #include "settings.h"
 #include "shortcut.h"
@@ -122,12 +123,8 @@ static BOOL GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
 
 static BOOL Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
-    if (!Apps_IsApp(pszPath))
-        return g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
-
-    /* Apps do not run as administrator. This does not wait; if it fails, the frame is told. */
-    g_sysint.OpenApp(pszPath);
-    return TRUE;
+    /* Apps do not run as administrator. */
+    return Apps_OpenIfApp(pszPath) || g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
 }
 
 static void Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
@@ -171,6 +168,19 @@ void Items_OpenFileManager(HWND hwndOwner)
 
     if (Items_GetFileManager(szPath, ARRAYSIZE(szPath)))
         Launch(hwndOwner, szPath, FALSE);
+}
+
+void Items_OpenFolders(HWND hwndOwner)
+{
+    WCHAR szPath[MAX_PATH];
+
+    if (!g_settings.fFoldersInExplorer)
+        Items_OpenFileManager(hwndOwner);
+    else if (g_settings.nExplorerStart == EXPLORER_USERFOLDER &&
+        SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szPath)))
+        Launch(hwndOwner, szPath, FALSE);
+    else
+        Launch(hwndOwner, PLACE_THISPC, FALSE);
 }
 
 /* ---- Move, copy, rename, delete, properties ---- */

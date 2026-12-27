@@ -15,6 +15,9 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator);
 /* Opens File Manager, the program file that lies beside PMShell's own. */
 void Items_OpenFileManager(HWND hwndOwner);
 
+/* Windows+E: File Manager, or Explorer where the user wants it to start, if it opens the folders. */
+void Items_OpenFolders(HWND hwndOwner);
+
 /* Where that is. */
 BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut);
 
