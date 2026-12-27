@@ -116,6 +116,7 @@ static void dictation_tells_how_it_goes(void)
     CHECK_STR(g_outside.szApp, L"ms-settings:privacy-speech");
     SendMessageW(g_hwndFrame, WM_DICTATION, DICTATION_MICROPHONEOFF, 0);
     CHECK_STR(g_outside.szApp, L"ms-settings:privacy-microphone");
+    CHECK(StrStrW(g_outside.szMessage, L"microphone") != NULL);
 
     g_outside.szApp[0] = L'\0';
     SendMessageW(g_hwndFrame, WM_DICTATION, DICTATION_NOTEXTFIELD, 0);

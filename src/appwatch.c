@@ -24,9 +24,25 @@ static WCHAR s_szLast[MAX_PATH];    /* the last app that had to wait for the hos
 static BOOL  s_fShown;              /* an app has shown a window since */
 static UINT  s_cVain;               /* times the host was ended without that, for the same app */
 
-/* What was in front when it was helped, until its window is there. */
+/* What was in front when an app was asked for, and the app above all others, until the new window is there. */
 static BOOL  s_fToFront;
+static BOOL  s_fJustAsked;
 static HWND  s_hwndBefore;
+static HWND  s_hwndOtherApp;
+
+static void NoteFront(void)
+{
+    s_fToFront = TRUE;
+    s_fJustAsked = TRUE;
+    s_hwndBefore = g_sysint.GetFront();
+    s_hwndOtherApp = Tasks_FindApp();
+}
+
+void AppWatch_Open(const WCHAR *pszApp)
+{
+    NoteFront();
+    g_sysint.OpenApp(pszApp);
+}
 
 void AppWatch_Start(void)
 {
@@ -53,25 +69,34 @@ static void HelpWaitingApp(void)
 
     Str_Copy(s_szLast, ARRAYSIZE(s_szLast), szApp);
     s_fShown = FALSE;
-    s_fToFront = TRUE;
-    s_hwndBefore = g_sysint.GetFront();
+    NoteFront();
     g_sysint.HelpApp(szApp);
 }
 
 /*
- * It was opened from a program that PMShell knows nothing of, so its window
- * comes up behind that one. Left there if the user has gone elsewhere since.
+ * It was opened from a program that PMShell knows nothing of, or from a
+ * message of PMShell's own, after which the program before it is in front
+ * again. In both cases its window comes up behind that one. Left there if
+ * the user has gone elsewhere since.
  */
 static void BringToFront(void)
 {
     HWND hwndApp = s_fToFront ? Tasks_FindApp() : NULL;
     HWND hwndFront;
 
-    if (hwndApp == NULL)
+    if (!s_fToFront)
+        return;
+
+    /* The message is gone only now, and so soon nobody has gone anywhere. */
+    hwndFront = g_sysint.GetFront();
+    if (s_fJustAsked && hwndFront != hwndApp)
+        s_hwndBefore = hwndFront;
+    s_fJustAsked = FALSE;
+
+    if (hwndApp == NULL || hwndApp == s_hwndOtherApp)
         return;
 
     s_fToFront = FALSE;
-    hwndFront = g_sysint.GetFront();
     if (hwndFront == NULL || hwndFront == s_hwndBefore || AppHost_Owns(hwndFront))
         g_sysint.SwitchTo(hwndApp);
 }

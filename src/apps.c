@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "apps.h"
+#include "appwatch.h"
 #include "settings.h"
 #include "sysint.h"
 #include "util.h"
@@ -61,7 +62,7 @@ BOOL Apps_OpenIfApp(const WCHAR *pszWhat)
     if (!Apps_IsApp(pszWhat) && !(g_sysint.HasAppHost() && g_sysint.NeedsAppHost(pszWhat)))
         return FALSE;
 
-    g_sysint.OpenApp(pszWhat);
+    AppWatch_Open(pszWhat);
     return TRUE;
 }
 

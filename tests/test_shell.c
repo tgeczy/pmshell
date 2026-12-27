@@ -257,6 +257,32 @@ static void an_app_another_program_opened_comes_to_the_front(void)
     DestroyWindow(hwndApp);
 }
 
+/* A message of PMShell had the keyboard. The program before it gets it back, and the app comes up behind that. */
+static void settings_opened_from_a_message_come_to_the_front(void)
+{
+    const HWND hwndEditor = GetDesktopWindow();
+    HWND hwndPlayer;
+    HWND hwndApp;
+
+    SignIn();
+    hwndPlayer = MakeAppWindow();
+    g_outside.hwndFront = g_hwndFrame;
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_CLIPBOARD, 0);
+    CHECK_STR(g_outside.szApp, L"ms-settings:clipboard");
+
+    /* An app that was open already is not the one. */
+    g_outside.hwndFront = hwndEditor;
+    Ticks(2);
+    CHECK_INT(g_outside.cSwitches, 0);
+
+    hwndApp = MakeAppWindow();
+    Ticks(2);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == hwndApp);
+    DestroyWindow(hwndApp);
+    DestroyWindow(hwndPlayer);
+}
+
 /* With the host in place Explorer would open a folder, and not be the shell. */
 static void the_host_of_apps_ends_before_explorer_starts(void)
 {
@@ -603,6 +629,7 @@ void Tests_Shell(void)
     RUN(the_host_of_apps_ends_when_the_last_app_is_closed);
     RUN(the_host_of_apps_stays_while_an_app_is_on_its_way);
     RUN(an_app_another_program_opened_comes_to_the_front);
+    RUN(settings_opened_from_a_message_come_to_the_front);
     RUN(the_host_of_apps_ends_before_explorer_starts);
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);

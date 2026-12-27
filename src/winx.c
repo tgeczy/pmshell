@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "winx.h"
+#include "appwatch.h"
 #include "desktop.h"
 #include "apphost.h"
 #include "exitwin.h"
@@ -435,7 +436,7 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
             g_sysint.Launch(hwndOwner, pe->szPath, pe->fAdmin);
         break;
 
-    case DO_SETTINGS:    g_sysint.OpenApp(pe->pszPage);                       break;
+    case DO_SETTINGS:    AppWatch_Open(pe->pszPage);                       break;
     case DO_RUN:         g_sysint.ShowRunDialog(NULL);                        break;
     case DO_FILEMANAGER: Items_OpenFolders(g_hwndFrame);                      break;
     case DO_DESKTOP:

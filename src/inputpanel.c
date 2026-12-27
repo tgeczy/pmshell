@@ -11,6 +11,7 @@
 
 #include "pmshell.h"
 #include "inputpanel.h"
+#include "appwatch.h"
 #include "apphost.h"
 #include "sysint.h"
 #include "util.h"
@@ -307,7 +308,7 @@ void InputPanel_OnKey(int nPanel)
     if (nClipboard == CLIPBOARD_OFF)
     {
         if (Msg_Show(NULL, IDS_CLIPBOARD_OFF, NULL, NULL, MB_OKCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND) == IDOK)
-            g_sysint.OpenApp(L"ms-settings:clipboard");
+            AppWatch_Open(L"ms-settings:clipboard");
         return;
     }
 

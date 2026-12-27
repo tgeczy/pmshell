@@ -18,5 +18,8 @@
 /* When PMShell is the shell. */
 void AppWatch_Start(void);
 
+/* Opens an app, or Settings, as g_sysint.OpenApp does, and sees to it that its window comes to the front. */
+void AppWatch_Open(const WCHAR *pszApp);
+
 /* The frame's WM_TIMER; FALSE if the timer is not this one. */
 BOOL AppWatch_OnTimer(UINT_PTR idTimer);

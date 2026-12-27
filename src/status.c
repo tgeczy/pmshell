@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "status.h"
+#include "appwatch.h"
 #include "drives.h"
 #include "inputpanel.h"
 #include "network.h"
@@ -163,7 +164,7 @@ void Status_Open(int nWhat, BOOL fMore)
     else if (fMore)
         g_sysint.StartCommand(c_aOpens[nWhat].pszMore);
     else if (c_aOpens[nWhat].pszPage != NULL && g_sysint.HasAppHost())
-        g_sysint.OpenApp(c_aOpens[nWhat].pszPage);
+        AppWatch_Open(c_aOpens[nWhat].pszPage);
     else if (nWhat == STATUS_VOLUME && !Windows_IsAtLeast(6, 0))
         g_sysint.StartCommand(L"sndvol32.exe");
     else

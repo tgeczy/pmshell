@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "dictation.h"
+#include "appwatch.h"
 #include "apphost.h"
 #include "sysint.h"
 #include "util.h"
@@ -311,7 +312,7 @@ void Dictation_On(int nWhat)
         { DICTATION_NOTEXTFIELD,   IDS_DICT_NOTEXTFIELD,  NULL },
         { DICTATION_NOTALLOWED,    IDS_DICT_NOTALLOWED,   L"ms-settings:privacy-speech" },
         { DICTATION_NOLANGUAGE,    IDS_DICT_NOLANGUAGE,   L"ms-settings:regionlanguage" },
-        { DICTATION_MICROPHONEOFF, IDS_DICT_NOTALLOWED,   L"ms-settings:privacy-microphone" },
+        { DICTATION_MICROPHONEOFF, IDS_DICT_MICROPHONEOFF, L"ms-settings:privacy-microphone" },
     };
     UINT i;
 
@@ -330,7 +331,7 @@ void Dictation_On(int nWhat)
         if (c_aWhy[i].pszPage == NULL)
             Msg_Show(NULL, c_aWhy[i].idsWhy, NULL, NULL, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND);
         else if (Msg_Show(NULL, c_aWhy[i].idsWhy, NULL, NULL, MB_OKCANCEL | MB_ICONEXCLAMATION | MB_SETFOREGROUND) == IDOK)
-            g_sysint.OpenApp(c_aWhy[i].pszPage);
+            AppWatch_Open(c_aWhy[i].pszPage);
         return;
     }
 }

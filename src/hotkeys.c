@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "hotkeys.h"
+#include "appwatch.h"
 #include "desktop.h"
 #include "apphost.h"
 #include "itemops.h"
@@ -153,7 +154,7 @@ void HotKeys_UpdateWinKey(void)
 static void ShowSystem(void)
 {
     if (g_sysint.HasAppHost())
-        g_sysint.OpenApp(L"ms-settings:about");
+        AppWatch_Open(L"ms-settings:about");
     else
         g_sysint.StartCommand(Windows_IsAtLeast(6, 0) ?
             L"control.exe /name Microsoft.System" : L"control.exe sysdm.cpl");
@@ -194,7 +195,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
     case HOTKEY_PMSHELL:      WinKey_On();                         break;
-    case HOTKEY_SETTINGS:     g_sysint.OpenApp(APP_SETTINGS);      break;
+    case HOTKEY_SETTINGS:     AppWatch_Open(APP_SETTINGS);      break;
     case HOTKEY_WINX:         WinX_Show();                         break;
     case HOTKEY_DESKTOP:      Desktop_Show();                      break;
     case HOTKEY_SCREENS:      ScreensDlg_Show();                   break;
