@@ -15,6 +15,7 @@
 #include "apps.h"
 #include "logonreg.h"
 #include "openreg.h"
+#include "shellplace.h"
 #include "toast.h"
 #include "util.h"
 #include "winkey.h"
@@ -279,10 +280,11 @@ static BOOL RealStartCommand(const WCHAR *pszCommand)
     return ShellExecuteExW(&sei);
 }
 
-/* What Explorer says when it is up: the second one in Windows 8 and later, the first one before that. */
+/* What Explorer says when it is up: the second one in Windows 8 and later. The welcome screen of XP waits for the last. */
 static void RealShellIsReady(void)
 {
-    static const WCHAR *const c_apszEvents[] = { L"ShellReadyEvent", L"ShellDesktopSwitchEvent" };
+    static const WCHAR *const c_apszEvents[] = {
+        L"ShellReadyEvent", L"ShellDesktopSwitchEvent", L"msgina: ShellReadyEvent" };
     UINT i;
 
     for (i = 0; i < ARRAYSIZE(c_apszEvents); i++)
@@ -309,18 +311,10 @@ static BOOL RealIsFirstTimeInSession(void)
     return TRUE;
 }
 
-static BOOL IsAtLeast(DWORD dwMajor, DWORD dwMinor)
-{
-    DWORD dwVersion = GetVersion();
-    DWORD dwHas = MAKELONG(HIBYTE(LOWORD(dwVersion)), LOBYTE(LOWORD(dwVersion)));
-
-    return dwHas >= (DWORD)MAKELONG(dwMinor, dwMajor);
-}
-
 static BOOL RealTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
 {
     /* Windows Vista and older know no such flag, and would refuse the key. */
-    if (!IsAtLeast(6, 1))
+    if (!Windows_IsAtLeast(6, 1))
         fModifiers &= ~(UINT)MOD_NOREPEAT;
 
     return fTake ? RegisterHotKey(g_hwndFrame, idHotKey, fModifiers, vkKey) : UnregisterHotKey(g_hwndFrame, idHotKey);
@@ -412,4 +406,5 @@ SYSINT g_sysint = {
     RealGetFront,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
+    ShellPlace_Take,
 };

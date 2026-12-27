@@ -161,3 +161,11 @@ int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *ps
 
     return g_sysint.ShowMessage(hwndOwner, s_szText, pszTitle, uFlags);
 }
+
+BOOL Windows_IsAtLeast(DWORD dwMajor, DWORD dwMinor)
+{
+    DWORD dwVersion = GetVersion();
+    DWORD dwHas = MAKELONG(HIBYTE(LOWORD(dwVersion)), LOBYTE(LOWORD(dwVersion)));
+
+    return dwHas >= (DWORD)MAKELONG(dwMinor, dwMajor);
+}

@@ -50,6 +50,9 @@ void Shell_GiveUp(void)
 
 void Shell_Arrived(void)
 {
+    /* Before anything can start Explorer. */
+    g_sysint.TakeShellPlace(TRUE);
+
     /* Windows 8 and later show the desktop when the shell says it is there. */
     g_sysint.ShellIsReady();
     HotKeys_Take(TRUE);
@@ -83,15 +86,17 @@ void Shell_WantRestart(void)
     s_fRestart = TRUE;
 }
 
-void Shell_RestartIfWanted(void)
+BOOL Shell_RestartIfWanted(void)
 {
     WCHAR szCommand[MAX_PATH + 16];
     BOOL fShell = g_sysint.IsShell();
 
     if (!s_fRestart)
-        return;
+        return FALSE;
 
     s_fRestart = FALSE;
+    g_sysint.TakeShellPlace(FALSE);     /* for the next one */
     if ((!Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) || !g_sysint.StartCommand(szCommand)) && fShell)
         Shell_GiveUp();
+    return TRUE;
 }

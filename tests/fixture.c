@@ -408,6 +408,12 @@ static BOOL StandInSetRunName(const WCHAR *pszProgram)
     return TRUE;
 }
 
+static void StandInTakeShellPlace(BOOL fTake)
+{
+    g_outside.fHasPlace = fTake;
+    g_outside.cStartedAtPlace = g_outside.cStarted;
+}
+
 /* ---- Dialogs ---- */
 
 static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
@@ -829,6 +835,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInGetFront,
         StandInSetFolderOpener,
         StandInSetRunName,
+        StandInTakeShellPlace,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

@@ -31,4 +31,4 @@ void Shell_GiveUp(void);
 
 /* Help, Restart PMShell: asked for while it runs, and done as its last act. */
 void Shell_WantRestart(void);
-void Shell_RestartIfWanted(void);
+BOOL Shell_RestartIfWanted(void);

@@ -228,6 +228,8 @@ typedef struct OUTSIDE {
     HWND  hwndFront;                /* the window in front */
     HWND  hwndSwitchedTo;           /* the last one */
     WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */
+    BOOL  fHasPlace;                /* PMShell holds the shell's place */
+    int   cStartedAtPlace;          /* and what had been started when it took or gave it */
     WCHAR szRunName[MAX_PATH];      /* what "pmshell" starts, "" for nothing */
 
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */

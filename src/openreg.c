@@ -19,6 +19,10 @@ static const WCHAR *const c_apszClasses[] = { L"Directory", L"Drive" };
 /* The names that the Run dialog and Task Manager know without a folder. */
 static const WCHAR c_szRunName[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pmshell.exe";
 
+/* "Launch folder windows in a separate process", in Explorer's folder options. */
+static const WCHAR c_szAdvanced[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+static const WCHAR c_szSeparate[] = L"SeparateProcess";
+
 static const WCHAR c_szOpen[] = L"open";
 
 /* How our command ends; what another program calls winfile.exe has no /folder. */
@@ -116,6 +120,19 @@ BOOL OpenReg_SetRunName(const WCHAR *pszProgram)
 
     lResult = SHDeleteKeyW(HKEY_CURRENT_USER, c_szRunName);
     return lResult == ERROR_SUCCESS || lResult == ERROR_FILE_NOT_FOUND;
+}
+
+BOOL OpenReg_SetSeparateFolders(BOOL fSeparate)
+{
+    DWORD dwWas = 0;
+    DWORD dwNew = fSeparate ? 1 : 0;
+    DWORD cb = sizeof(dwWas);
+
+    if (SHGetValueW(HKEY_CURRENT_USER, c_szAdvanced, c_szSeparate, NULL, &dwWas, &cb) != ERROR_SUCCESS)
+        dwWas = 0;
+    if ((dwWas != 0) != fSeparate)
+        SHSetValueW(HKEY_CURRENT_USER, c_szAdvanced, c_szSeparate, REG_DWORD, &dwNew, sizeof(dwNew));
+    return dwWas != 0;
 }
 
 BOOL OpenReg_SetFolderOpener(const WCHAR *pszProgram)

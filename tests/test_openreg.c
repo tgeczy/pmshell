@@ -198,6 +198,30 @@ static void another_way_to_open_folders_is_left_alone(void)
     End();
 }
 
+/* Windows XP; see shellplace.h. The user may have had it on. */
+static void explorers_windows_get_a_program_of_their_own_and_back(void)
+{
+    static const WCHAR c_szKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+    DWORD dw = 7;
+    DWORD cb = sizeof(dw);
+
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    CHECK(!OpenReg_SetSeparateFolders(TRUE));
+    CHECK(SHGetValueW(HKEY_CURRENT_USER, c_szKey, L"SeparateProcess", NULL, &dw, &cb) == ERROR_SUCCESS);
+    CHECK_INT(dw, 1);
+    CHECK(OpenReg_SetSeparateFolders(TRUE));
+    CHECK(OpenReg_SetSeparateFolders(FALSE));
+    SHGetValueW(HKEY_CURRENT_USER, c_szKey, L"SeparateProcess", NULL, &dw, &cb);
+    CHECK_INT(dw, 0);
+    CHECK(!OpenReg_SetSeparateFolders(FALSE));
+    End();
+}
+
 void Tests_OpenReg(void)
 {
     Test_Suite("Which program opens folders");
@@ -208,4 +232,5 @@ void Tests_OpenReg(void)
     RUN(what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager);
     RUN(what_only_looks_like_ours_is_not_taken_away);
     RUN(another_way_to_open_folders_is_left_alone);
+    RUN(explorers_windows_get_a_program_of_their_own_and_back);
 }

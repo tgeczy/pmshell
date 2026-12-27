@@ -37,8 +37,9 @@ static int Run(void)
         App_ProcessMessage(&msg);
 
     App_Shutdown();
-    Shell_RestartIfWanted();
-    return (int)msg.wParam;
+
+    /* Windows XP starts Explorer when the shell ends, but not when it ends with 1. */
+    return Shell_RestartIfWanted() ? 1 : (int)msg.wParam;
 }
 
 /*

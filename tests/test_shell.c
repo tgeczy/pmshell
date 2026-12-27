@@ -90,6 +90,28 @@ static void the_startup_programs_are_marked_before_they_start(void)
     CHECK_INT(g_outside.cClaims, 1);
 }
 
+/* On Windows XP Explorer would take it, with the first window it is asked for. */
+static void the_shells_place_is_taken_before_anything_starts(void)
+{
+    Fixture_Reset();
+    g_outside.apszRun[0] = L"one.exe";
+    Shell_Arrived();
+    CHECK(g_outside.fHasPlace);
+    CHECK_INT(g_outside.cStartedAtPlace, 0);
+    CHECK_INT(g_outside.cStarted, 1);
+
+    g_outside.fIsShell = TRUE;
+    CHECK(!Shell_RestartIfWanted());
+    CHECK(g_outside.fHasPlace);
+
+    /* The next PMShell finds it free. */
+    Shell_WantRestart();
+    CHECK(Shell_RestartIfWanted());
+    CHECK(!g_outside.fHasPlace);
+    CHECK_INT(g_outside.cStartedAtPlace, 1);
+    CHECK_INT(g_outside.cStarted, 2);
+}
+
 static HWND MakeAppWindow(void)
 {
     WNDCLASSW wc;
@@ -429,6 +451,7 @@ void Tests_Shell(void)
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
     RUN(the_startup_programs_are_marked_before_they_start);
+    RUN(the_shells_place_is_taken_before_anything_starts);
     RUN(the_host_of_apps_ends_when_the_last_app_is_closed);
     RUN(the_host_of_apps_stays_while_an_app_is_on_its_way);
     RUN(the_host_of_apps_ends_before_explorer_starts);

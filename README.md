@@ -278,7 +278,8 @@ thing:
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `startup.c` | Starting the programs that start with Windows |
 | `logonreg.c` | What the registry holds about signing in |
-| `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell` |
+| `shellplace.c` | Windows XP: keeps Explorer from becoming the shell beside PMShell |
+| `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell`; and whether Explorer opens its windows in a program of their own |
 | `startmenu.c` | Reading and writing the Start Menu |
 | `model.c` | Groups and items as plain data |
 | `settings.c` | The settings file |
