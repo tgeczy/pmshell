@@ -9,6 +9,7 @@
  */
 
 #include "pmshell.h"
+#include <mmsystem.h>
 #include "sysint.h"
 #include "hotkeys.h"
 #include "apphost.h"
@@ -299,6 +300,26 @@ static void RealShellIsReady(void)
     }
 }
 
+/*
+ * On Windows XP Explorer plays it, as the sound "Windows Logon" of the
+ * Control Panel. Later versions have it in the sign-in screen's files.
+ */
+static void RealPlayLogonSound(void)
+{
+    typedef BOOL (WINAPI *PLAYSOUNDPROC)(LPCWSTR pszSound, HMODULE hmod, DWORD fdwSound);
+    PLAYSOUNDPROC pfnPlaySound;
+    HMODULE hWinMm;
+
+    if (Windows_IsAtLeast(6, 0))
+        return;
+
+    /* It stays loaded: the sound goes on after the call. */
+    hWinMm = LoadLibraryW(L"winmm.dll");
+    pfnPlaySound = hWinMm ? (PLAYSOUNDPROC)(void *)GetProcAddress(hWinMm, "PlaySoundW") : NULL;
+    if (pfnPlaySound != NULL)
+        pfnPlaySound(L"WindowsLogon", NULL, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
+}
+
 /* A global atom outlives the program that adds it, and goes when the user signs out. */
 static BOOL RealIsFirstTimeInSession(void)
 {
@@ -387,6 +408,7 @@ SYSINT g_sysint = {
     LogonReg_IsStartupItemOn,
     RealStartCommand,
     RealShellIsReady,
+    RealPlayLogonSound,
     RealIsFirstTimeInSession,
     LogonReg_ClaimStartup,
     RealTakeHotKey,

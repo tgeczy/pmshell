@@ -30,7 +30,8 @@ errors in both builds, so a change is done when both compile and pass.
 - **No C runtime.** PMShell is linked without it. Use the Windows API and
   `util.c`; `nocrt.c` holds only what the compiler itself asks for. The tests
   may use the runtime.
-- **Nothing newer than Windows XP** in the API calls.
+- **Nothing newer than Windows XP** in the API calls, nor in what File Manager
+  asks of the C runtime (`winfile/src/wfxp.c`).
 - **Each file does one thing.** Shared code goes in a module of its own, not in
   a second copy.
 - **Words the user sees** go in `src/lang/en-US.rc`, not in the C files.
@@ -41,8 +42,9 @@ errors in both builds, so a change is done when both compile and pass.
   the tests alike.
 - **Settings** go in `pmshell.ini`, never in the registry. The exceptions are what
   Windows has to know, for this user only: the `Shell` value and the marks that the
-  startup programs have run (`src/logonreg.c`), and what opens folders and the name
-  `pmshell` (`src/openreg.c`). No other file touches the registry. All of it is undone
+  startup programs have run (`src/logonreg.c`), and what opens folders, the name
+  `pmshell` and, on Windows XP, whether Explorer opens its windows in a program
+  of their own (`src/openreg.c`). No other file touches the registry. All of it is undone
   when Explorer is chosen again, but for the marks, which Windows drops at sign-out.
 - **Keys that work in every program** are taken through `g_sysint.TakeHotKey`, never
   directly: a test that took Alt+Tab for real would take it from the user.

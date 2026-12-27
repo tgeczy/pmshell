@@ -82,12 +82,14 @@ static void the_startup_programs_are_marked_before_they_start(void)
 
     Shell_Arrived();
     CHECK_INT(g_outside.cClaims, 1);
+    CHECK_INT(g_outside.cLogonSounds, 1);
     CHECK_INT(g_outside.cStartedAtClaim, 0);
     CHECK_INT(g_outside.cStarted, 1);
 
     g_outside.fNotFirstTime = TRUE;
     Shell_Arrived();
     CHECK_INT(g_outside.cClaims, 1);
+    CHECK_INT(g_outside.cLogonSounds, 1);
 }
 
 /* On Windows XP Explorer would take it, with the first window it is asked for. */

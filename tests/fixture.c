@@ -296,6 +296,11 @@ static void StandInShellIsReady(void)
 {
 }
 
+static void StandInPlayLogonSound(void)
+{
+    g_outside.cLogonSounds++;
+}
+
 static BOOL StandInIsFirstTimeInSession(void)
 {
     return !g_outside.fNotFirstTime;
@@ -816,6 +821,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsStartupItemOn,
         StandInStartCommand,
         StandInShellIsReady,
+        StandInPlayLogonSound,
         StandInIsFirstTimeInSession,
         StandInClaimStartup,
         StandInTakeHotKey,

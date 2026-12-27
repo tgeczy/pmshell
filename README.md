@@ -123,10 +123,9 @@ test on Windows 7, NVDA did not start by itself without Explorer, although it
 was set to. Shortcut keys such as Ctrl+Alt+N belong to Explorer and do not work
 without it either. Windows+R does: type `nvda` there to start NVDA.
 
-**What has been tried.** PMShell has been the shell of a real Windows 7 and a
-real Windows 11. On Windows 8 and 10 it uses the same setting, but nobody has
-signed in with it there yet. The choice is there on Windows XP as well, and
-untried there. Get to know it beside Explorer first.
+**What has been tried.** PMShell has been the shell of a real Windows 11, and
+of Windows 7 and Windows XP. On Windows 8 and 10 it uses the same setting, but
+nobody has signed in with it there yet. Get to know it beside Explorer first.
 
 ## Keys
 
@@ -230,7 +229,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 284 tests of PMShell's logic
+Either builds one plain C program and runs it: 286 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -296,8 +295,7 @@ thing:
   Explorer runs again), shortcut keys of shortcuts, and Explorer's other
   Windows key combinations.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
-- PMShell in place of Explorer on Windows XP. The choice is there, but nobody
-  has signed in with it yet.
+- The startup sound of Windows 11, which PMShell does not ask for.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
 

@@ -83,6 +83,9 @@ typedef struct SYSINT {
     /* Tells Windows that the shell is up. */
     void (*ShellIsReady)(void);
 
+    /* The sound of signing in, where it is the shell that plays it. */
+    void (*PlayLogonSound)(void);
+
     /* TRUE the first time it is asked after a sign-in, whichever PMShell asks. */
     BOOL (*IsFirstTimeInSession)(void);
 

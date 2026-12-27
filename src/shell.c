@@ -69,6 +69,7 @@ void Shell_Arrived(void)
      */
     if (g_sysint.IsFirstTimeInSession())
     {
+        g_sysint.PlayLogonSound();
         g_sysint.ClaimStartup();
         Startup_RunAll();
     }
