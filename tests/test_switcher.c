@@ -32,8 +32,17 @@ static void OpenPrograms(void)
     g_outside.fAltDown = TRUE;
 }
 
+static HWND List(void)
+{
+    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
+
+    return hwnd ? FindWindowExW(hwnd, NULL, L"TaskSwitcherWnd", NULL) : NULL;
+}
+
 static void ClosePrograms(void)
 {
+    /* One left open would take the keys of the next test. */
+    CHECK(List() == NULL);
     DestroyWindow(s_hwndAlpha);
     DestroyWindow(s_hwndBeta);
     Pump();
@@ -43,13 +52,6 @@ static void Press(int idHotKey)
 {
     SendMessageW(g_hwndFrame, WM_HOTKEY, (WPARAM)idHotKey, 0);
     Pump();
-}
-
-static HWND List(void)
-{
-    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
-
-    return hwnd ? FindWindowExW(hwnd, NULL, L"TaskSwitcherWnd", NULL) : NULL;
 }
 
 static const WCHAR *Selected(void)
@@ -210,6 +212,7 @@ static void what_is_no_program_is_not_listed(void)
     hwndNoName = OpenWindow(L"", 0);
     hwndDialog = CreateWindowExW(0, L"STATIC", L"Dialog", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, s_hwndAlpha, NULL, NULL, NULL);
     Press(HOTKEY_SWITCH);
+    Hold();
     CHECK_INT(ListView_GetItemCount(List()), 3);
     LetAltGo();
     DestroyWindow(hwndDialog);
@@ -260,6 +263,7 @@ static void a_dialog_of_a_window_that_is_not_listed_is(void)
     hwndNoName = OpenWindow(L"", 0);
     hwndDialog = CreateWindowExW(0, L"STATIC", L"Dialog", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, hwndNoName, NULL, NULL, NULL);
     Press(HOTKEY_SWITCH);
+    Hold();
     CHECK_INT(ListView_GetItemCount(List()), 4);
     LetAltGo();
     DestroyWindow(hwndDialog);

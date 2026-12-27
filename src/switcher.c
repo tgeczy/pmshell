@@ -69,7 +69,7 @@ static void CloseAndGo(HWND hwndTarget)
 
     /* It has closed since the list was made: back to the window that was in front. */
     if (hwndTarget != NULL && !IsWindow(hwndTarget))
-        hwndTarget = s_ahwnd[0];
+        hwndTarget = IsWindow(s_hwndBefore) ? s_hwndBefore : s_ahwnd[0];
 
     if (hwndTarget != NULL && IsWindow(hwndTarget))
         g_sysint.SwitchTo(hwndTarget);
