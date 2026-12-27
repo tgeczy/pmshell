@@ -24,12 +24,14 @@ static const WCHAR c_szGroups[]   = L"Groups";
 /* The group of Programs itself has no folder name; this stands for it. */
 static const WCHAR c_szMainKey[]  = L"*";
 
-static void WriteInt(const WCHAR *pszSection, const WCHAR *pszKey, int nValue)
+static BOOL WriteInt(const WCHAR *pszSection, const WCHAR *pszKey, int nValue)
 {
     WCHAR szValue[16];
 
     wnsprintfW(szValue, ARRAYSIZE(szValue), L"%d", nValue);
-    WritePrivateProfileStringW(pszSection, pszKey, szValue, s_szIniFile);
+
+    /* Without a file name Windows would write into its own win.ini. */
+    return s_szIniFile[0] != L'\0' && WritePrivateProfileStringW(pszSection, pszKey, szValue, s_szIniFile);
 }
 
 static int ReadInt(const WCHAR *pszSection, const WCHAR *pszKey, int nDefault)
@@ -121,6 +123,7 @@ void Settings_Load(void)
 
     g_settings.fMinOnRun = ReadInt(c_szSettings, L"MinimizeOnUse", FALSE);
     g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
+    g_settings.fWinKey = ReadInt(c_szSettings, L"WindowsKey", FALSE);
     g_settings.fShellKept = ReadInt(c_szSettings, L"ShellKept", FALSE);
 
     prc->left = ReadInt(c_szSettings, L"Left", 0);
@@ -133,26 +136,33 @@ void Settings_Load(void)
     g_settings.fHavePlacement = (prc->right > prc->left && prc->bottom > prc->top);
 }
 
-void Settings_SaveOptions(void)
+/* A file that takes one line takes the rest. */
+BOOL Settings_SaveOptions(void)
 {
-    WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun);
-    WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit);
-    WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
+    return WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun) &&
+        WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
+        WriteInt(c_szSettings, L"WindowsKey", g_settings.fWinKey) &&
+        WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
 }
 
-void Settings_SaveFramePlacement(HWND hwndFrame)
+void Settings_TellNotSaved(HWND hwndOwner)
+{
+    Msg_Show(hwndOwner, IDS_SAVEFAIL, s_szIniFile, NULL, MB_OK | MB_ICONERROR);
+}
+
+BOOL Settings_SaveFramePlacement(HWND hwndFrame)
 {
     WINDOWPLACEMENT wp;
 
     wp.length = sizeof(wp);
     if (!GetWindowPlacement(hwndFrame, &wp))
-        return;
+        return FALSE;
 
     WriteInt(c_szSettings, L"Left", wp.rcNormalPosition.left);
     WriteInt(c_szSettings, L"Top", wp.rcNormalPosition.top);
     WriteInt(c_szSettings, L"Right", wp.rcNormalPosition.right);
     WriteInt(c_szSettings, L"Bottom", wp.rcNormalPosition.bottom);
-    WriteInt(c_szSettings, L"Maximized", IsZoomed(hwndFrame));
+    return WriteInt(c_szSettings, L"Maximized", IsZoomed(hwndFrame));
 }
 
 int Settings_GetGroupState(const WCHAR *pszRel)

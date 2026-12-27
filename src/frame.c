@@ -24,6 +24,7 @@
 #include "sysint.h"
 #include "toolbar.h"
 #include "util.h"
+#include "winkey.h"
 #include "workspace.h"
 
 #define FRAME_CX_DEFAULT    800
@@ -51,7 +52,8 @@ static void UpdateOptionChecks(HWND hwnd)
 static void ToggleOption(HWND hwnd, BOOL *pfOption)
 {
     *pfOption = !*pfOption;
-    Settings_SaveOptions();
+    if (!Settings_SaveOptions())
+        Settings_TellNotSaved(hwnd);
     UpdateOptionChecks(hwnd);
 }
 
@@ -71,10 +73,12 @@ static void UpdateExitItem(HWND hwnd)
 }
 
 /* Remembers where the frame is and how each group window stands. */
-static void SaveWindows(HWND hwnd)
+static BOOL SaveWindows(HWND hwnd)
 {
-    Settings_SaveFramePlacement(hwnd);
+    BOOL fSaved = Settings_SaveFramePlacement(hwnd);
+
     Workspace_SaveStates();
+    return fSaved;
 }
 
 /* ---- Commands ---- */
@@ -142,7 +146,11 @@ static BOOL OnCommand(HWND hwnd, UINT id)
 
     case IDM_OPTIONS_MINONRUN:   ToggleOption(hwnd, &g_settings.fMinOnRun);   break;
     case IDM_OPTIONS_SAVEONEXIT: ToggleOption(hwnd, &g_settings.fSaveOnExit); break;
-    case IDM_OPTIONS_SAVENOW:    SaveWindows(hwnd);                           break;
+    case IDM_OPTIONS_SAVENOW:
+        if (!SaveWindows(hwnd))
+            Settings_TellNotSaved(hwnd);
+        break;
+
     case IDM_OPTIONS_SETTINGS:   ShowSettings(hwnd);                          break;
 
     case IDM_WINDOW_GROUPS:       ShowGroupList(hwnd);                                         break;
@@ -303,6 +311,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_ENDSESSION:
         if (wParam && g_settings.fSaveOnExit)
             SaveWindows(hwnd);
+        return 0;
+
+    case WM_WINKEY:
+        WinKey_On();
         return 0;
 
     case WM_HOTKEY:

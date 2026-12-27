@@ -13,6 +13,7 @@
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
+    BOOL fWinKey;           /* the Windows key by itself goes to PMShell */
     BOOL fShellKept;        /* the user has said to keep PMShell as the shell */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
@@ -27,8 +28,13 @@ extern PMSETTINGS g_settings;
 void Settings_SetFile(const WCHAR *pszFile);
 
 void Settings_Load(void);
-void Settings_SaveOptions(void);
-void Settings_SaveFramePlacement(HWND hwndFrame);
+
+/* These two return FALSE if the file could not be written. */
+BOOL Settings_SaveOptions(void);
+BOOL Settings_SaveFramePlacement(HWND hwndFrame);
+
+/* Tells the user so, with the name of the file. What was chosen holds until PMShell closes. */
+void Settings_TellNotSaved(HWND hwndOwner);
 
 /* How a group window was left: one of GS_*. */
 int  Settings_GetGroupState(const WCHAR *pszRel);

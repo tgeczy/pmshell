@@ -87,6 +87,10 @@ typedef struct SYSINT {
     /* TRUE while the key is held down, whichever program has the keyboard. */
     BOOL (*IsKeyDown)(UINT vkKey);
 
+    /* The Windows key by itself; winkey.h says what each does. */
+    BOOL (*WatchWinKey)(BOOL fWatch);
+    BOOL (*GetWinKeyHolder)(WCHAR *pszOut, UINT cchOut);
+
     /* TRUE if this Windows shows a list of its own on Alt+Tab, also without Explorer. */
     BOOL (*HasSwitcher)(void);
 

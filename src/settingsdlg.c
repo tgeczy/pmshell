@@ -10,6 +10,7 @@
 #include "settingsdlg.h"
 #include "logon.h"
 #include "settings.h"
+#include "sysint.h"
 #include "util.h"
 #include "workspace.h"
 
@@ -20,6 +21,7 @@ static const struct {
 } c_aChecks[] = {
     { IDC_MINONRUN,   &g_settings.fMinOnRun },
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
+    { IDC_WINKEY,     &g_settings.fWinKey },
 };
 
 /* The radio buttons, in the order of LOGONCHOICE. */
@@ -81,11 +83,29 @@ static BOOL SetLogonChoice(HWND hwndDlg, LOGONCHOICE choice)
     return FALSE;
 }
 
+/* The Windows key serves one program. If another has it, says which, and unticks the box. */
+static BOOL MayTakeWinKey(HWND hwndDlg)
+{
+    WCHAR szHolder[64];
+
+    if (g_settings.fWinKey || IsDlgButtonChecked(hwndDlg, IDC_WINKEY) != BST_CHECKED ||
+        !g_sysint.GetWinKeyHolder(szHolder, ARRAYSIZE(szHolder)))
+        return TRUE;
+
+    Msg_Show(hwndDlg, IDS_WINKEYHELD, szHolder, NULL, MB_OK | MB_ICONEXCLAMATION);
+    CheckDlgButton(hwndDlg, IDC_WINKEY, BST_UNCHECKED);
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_WINKEY), TRUE);
+    return FALSE;
+}
+
 /* FALSE if something could not be done; the user has been told and may try again. */
 static BOOL Apply(HWND hwndDlg)
 {
     LOGONCHOICE choice = ReadLogonChoice(hwndDlg);
     UINT i;
+
+    if (!MayTakeWinKey(hwndDlg))
+        return FALSE;
 
     if (choice != Logon_GetChoice())
     {
@@ -99,7 +119,9 @@ static BOOL Apply(HWND hwndDlg)
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)
         *c_aChecks[i].pfSetting = IsDlgButtonChecked(hwndDlg, c_aChecks[i].idControl) == BST_CHECKED;
 
-    Settings_SaveOptions();
+    g_sysint.WatchWinKey(g_settings.fWinKey && g_sysint.IsShell());
+    if (!Settings_SaveOptions())
+        Settings_TellNotSaved(hwndDlg);
     return TRUE;
 }
 

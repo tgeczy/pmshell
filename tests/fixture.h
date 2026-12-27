@@ -134,6 +134,9 @@ const WCHAR *FindBoxStatus(void);
 /* The name a screen reader is given for a window, through MSAA. */
 const WCHAR *AccessibleName(HWND hwnd);
 
+/* The number of children it is told a window has. */
+int  AccessibleChildCount(HWND hwnd);
+
 /* ---- Dialogs ---- */
 
 /*
@@ -198,6 +201,8 @@ typedef struct OUTSIDE {
 
     UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
     BOOL  fAltDown;
+    BOOL  fWinKeyWatched;           /* the Windows key by itself is watched for */
+    const WCHAR *pszWinKeyHolder;   /* the program that has it, or NULL */
     BOOL  fHasSwitcher;             /* a Windows with an Alt+Tab list of its own */
     int   cSwitches;                /* windows brought to the front */
     HWND  hwndSwitchedTo;           /* the last one */

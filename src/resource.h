@@ -82,6 +82,7 @@
 #define IDC_LOGON_SHELL         1012
 #define IDC_TRAYLIST            1013
 #define IDC_TRAYMENU            1014
+#define IDC_WINKEY              1015
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -146,3 +147,6 @@
 #define IDS_DELETESHARED        66
 #define IDS_GROUPNAMED          67
 #define IDS_HELPTITLE           68
+#define IDS_WINKEYHELD          69
+#define IDS_WINKEYOTHER         70
+#define IDS_SAVEFAIL            71

@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "hotkeys.h"
 #include "itemops.h"
+#include "settings.h"
 #include "switcher.h"
 #include "sysint.h"
 #include "traydlg.h"
@@ -39,6 +40,8 @@ void HotKeys_Take(BOOL fTake)
 
         g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake);
     }
+
+    g_sysint.WatchWinKey(fTake && g_settings.fWinKey);
 }
 
 void HotKeys_On(int idHotKey)

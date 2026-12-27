@@ -289,6 +289,7 @@ static void FillList(void)
     WCHAR szTitle[256];
     LVCOLUMNW lvc;
     LVITEMW lvi;
+    HWND hwndHeader;
     UINT i;
 
     /* The list view frees the images with itself. */
@@ -297,6 +298,17 @@ static void FillList(void)
     lvc.mask = LVCF_WIDTH;
     lvc.cx = LIST_CX - GetSystemMetrics(SM_CXVSCROLL);
     SendMessageW(s_hwndList, LVM_INSERTCOLUMNW, 0, (LPARAM)&lvc);
+
+    /*
+     * The list has a header even when none is shown, and a screen reader
+     * would count it as one more window. It goes beside the list.
+     */
+    hwndHeader = ListView_GetHeader(s_hwndList);
+    if (hwndHeader != NULL)
+    {
+        ShowWindow(hwndHeader, SW_HIDE);
+        SetParent(hwndHeader, GetParent(s_hwndList));
+    }
 
     ZeroMemory(&lvi, sizeof(lvi));
     lvi.mask = LVIF_TEXT | LVIF_IMAGE;

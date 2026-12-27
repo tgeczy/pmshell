@@ -304,6 +304,21 @@ static BOOL StandInIsKeyDown(UINT vkKey)
     return vkKey == VK_MENU && g_outside.fAltDown;
 }
 
+static BOOL StandInWatchWinKey(BOOL fWatch)
+{
+    g_outside.fWinKeyWatched = fWatch;
+    return TRUE;
+}
+
+static BOOL StandInGetWinKeyHolder(WCHAR *pszOut, UINT cchOut)
+{
+    if (g_outside.pszWinKeyHolder == NULL)
+        return FALSE;
+
+    Str_Copy(pszOut, cchOut, g_outside.pszWinKeyHolder);
+    return TRUE;
+}
+
 static BOOL StandInHasSwitcher(void)
 {
     return g_outside.fHasSwitcher;
@@ -647,6 +662,21 @@ const WCHAR *AccessibleName(HWND hwnd)
     return pszName;
 }
 
+int AccessibleChildCount(HWND hwnd)
+{
+    IAccessible *pAccessible = NULL;
+    LONG cChildren = -1;
+
+    if (hwnd != NULL &&
+        SUCCEEDED(AccessibleObjectFromWindow(hwnd, (DWORD)OBJID_CLIENT, &IID_IAccessible, (void **)&pAccessible)))
+    {
+        IAccessible_get_accChildCount(pAccessible, &cChildren);
+        IAccessible_Release(pAccessible);
+    }
+
+    return (int)cChildren;
+}
+
 /* ---- Setting up ---- */
 
 const char *Fixture_WhyNot(void)
@@ -682,6 +712,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsFirstTimeInSession,
         StandInTakeHotKey,
         StandInIsKeyDown,
+        StandInWatchWinKey,
+        StandInGetWinKeyHolder,
         StandInHasSwitcher,
         StandInSwitchTo,
         StandInSetFolderOpener,

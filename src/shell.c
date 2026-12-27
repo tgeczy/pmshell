@@ -73,7 +73,8 @@ void Shell_Arrived(void)
     }
 
     g_settings.fShellKept = TRUE;
-    Settings_SaveOptions();
+    if (!Settings_SaveOptions())
+        Settings_TellNotSaved(g_hwndFrame);
 
     if (!Logon_SetShell())
         Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);

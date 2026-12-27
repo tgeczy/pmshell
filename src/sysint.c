@@ -14,6 +14,7 @@
 #include "logonreg.h"
 #include "openreg.h"
 #include "util.h"
+#include "winkey.h"
 
 /* shell32 exports the Run dialog by number only. */
 #define SHELL32_RUNFILEDLG      61
@@ -332,6 +333,8 @@ SYSINT g_sysint = {
     RealIsFirstTimeInSession,
     RealTakeHotKey,
     RealIsKeyDown,
+    WinKey_Watch,
+    WinKey_GetHolder,
     RealHasSwitcher,
     RealSwitchTo,
     OpenReg_SetFolderOpener,

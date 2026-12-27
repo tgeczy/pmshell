@@ -102,6 +102,18 @@ static void alt_tab_opens_a_list_on_the_window_before(void)
     ClosePrograms();
 }
 
+/* Found by ear: "2 of 4" with three windows open. The list's own header was counted. */
+static void a_screen_reader_counts_the_windows_and_nothing_else(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCH);
+    Hold();
+    CHECK_INT(ListView_GetItemCount(List()), 3);
+    CHECK_INT(AccessibleChildCount(List()), 3);
+    LetAltGo();
+    ClosePrograms();
+}
+
 static void no_window_comes_to_the_front_until_alt_is_let_go(void)
 {
     OpenPrograms();
@@ -244,6 +256,7 @@ void Tests_Switcher(void)
     Test_Suite("Keys in every program");
 
     RUN(alt_tab_opens_a_list_on_the_window_before);
+    RUN(a_screen_reader_counts_the_windows_and_nothing_else);
     RUN(no_window_comes_to_the_front_until_alt_is_let_go);
     RUN(it_goes_round_both_ways);
     RUN(a_quick_tap_goes_to_the_window_before_without_a_list);

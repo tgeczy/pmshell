@@ -1,0 +1,215 @@
+/*
+ * WINKEY.C
+ *   The Windows key by itself.
+ *
+ *   A hot key would not do: Windows reports it when the key goes down,
+ *   also on the way to Windows+R. So the keyboard is watched, only while
+ *   the setting is on. Every key is passed on untouched.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "winkey.h"
+#include "sysint.h"
+#include "util.h"
+#include "workspace.h"
+
+#include <tlhelp32.h>
+
+/* Sent by the watching thread to itself. */
+#define TM_TAPPED       (WM_APP + 1)
+
+/* A key that no keyboard has and no program knows. */
+#define VK_NOBODYS      0xE8
+
+/* Programs that are known to want the key, and what the user calls them. */
+static const struct {
+    const WCHAR *pszFile;
+    const WCHAR *pszName;
+} c_aHolders[] = {
+    { L"StartMenu.exe",        L"Open-Shell" },
+    { L"ClassicStartMenu.exe", L"Classic Shell" },
+};
+
+static HANDLE s_hThread;
+static DWORD  s_idThread;
+
+/* ---- Which key was it ---- */
+
+BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fRepeat, BOOL fModifiers)
+{
+    static UINT s_vkAlone;      /* the Windows key that is down, with nothing after it */
+    BOOL fTap = FALSE;
+
+    if (vkKey == VK_LWIN || vkKey == VK_RWIN)
+    {
+        if (!fDown)
+        {
+            fTap = (s_vkAlone == vkKey);
+            s_vkAlone = 0;
+        }
+        else if (!fRepeat)
+            s_vkAlone = fModifiers ? 0 : vkKey;
+    }
+    else if (fDown)
+        s_vkAlone = 0;
+
+    return fTap;
+}
+
+/* ---- Watching ---- */
+
+static BOOL IsDown(int vkKey)
+{
+    return GetAsyncKeyState(vkKey) < 0;
+}
+
+/* Windows waits for this before the key goes on, so it does next to nothing. */
+static LRESULT CALLBACK OnKeyboard(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    if (nCode == HC_ACTION)
+    {
+        const KBDLLHOOKSTRUCT *pkey = (const KBDLLHOOKSTRUCT *)lParam;
+        BOOL fDown = (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN);
+
+        /* The state of the keys is still the one before this key. */
+        if (WinKey_IsTap(pkey->vkCode, fDown, IsDown((int)pkey->vkCode),
+            IsDown(VK_CONTROL) || IsDown(VK_MENU) || IsDown(VK_SHIFT)))
+            PostThreadMessageW(GetCurrentThreadId(), TM_TAPPED, 0, 0);
+    }
+
+    return CallNextHookEx(NULL, nCode, wParam, lParam);
+}
+
+/*
+ * Windows lets a program come to the front only if the last key was
+ * meant for it. The key nobody has is pressed to be that key.
+ */
+static void PressNobodysKey(void)
+{
+    INPUT aInput[2];
+
+    ZeroMemory(aInput, sizeof(aInput));
+    aInput[0].type = aInput[1].type = INPUT_KEYBOARD;
+    aInput[0].ki.wVk = aInput[1].ki.wVk = VK_NOBODYS;
+    aInput[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(ARRAYSIZE(aInput), aInput, sizeof(aInput[0]));
+}
+
+/* A thread of its own: no window that is busy may hold up the keyboard. */
+static DWORD WINAPI WatchThread(void *pv)
+{
+    HHOOK hHook = SetWindowsHookExW(WH_KEYBOARD_LL, OnKeyboard, g_hInst, 0);
+    MSG msg;
+
+    (void)pv;
+
+    if (hHook == NULL)
+        return 0;
+
+    while (GetMessageW(&msg, NULL, 0, 0) > 0)
+    {
+        if (msg.hwnd == NULL && msg.message == TM_TAPPED)
+        {
+            PressNobodysKey();
+            PostMessageW(g_hwndFrame, WM_WINKEY, 0, 0);
+        }
+    }
+
+    UnhookWindowsHookEx(hHook);
+    return 0;
+}
+
+BOOL WinKey_Watch(BOOL fWatch)
+{
+    if (fWatch == (s_hThread != NULL))
+        return TRUE;
+
+    if (fWatch)
+    {
+        s_hThread = CreateThread(NULL, 0, WatchThread, NULL, 0, &s_idThread);
+        if (s_hThread != NULL)
+            SetThreadPriority(s_hThread, THREAD_PRIORITY_HIGHEST);
+        return s_hThread != NULL;
+    }
+
+    /* It has no queue to take the message until it has started. */
+    while (!PostThreadMessageW(s_idThread, WM_QUIT, 0, 0) &&
+        WaitForSingleObject(s_hThread, 10) == WAIT_TIMEOUT)
+        ;
+
+    CloseHandle(s_hThread);
+    s_hThread = NULL;
+    return TRUE;
+}
+
+/* ---- Who else has it ---- */
+
+static const WCHAR *FindKnownHolder(void)
+{
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    const WCHAR *pszName = NULL;
+    PROCESSENTRY32W pe;
+    BOOL fMore;
+    UINT i;
+
+    if (hSnapshot == INVALID_HANDLE_VALUE)
+        return NULL;
+
+    pe.dwSize = sizeof(pe);
+    for (fMore = Process32FirstW(hSnapshot, &pe); fMore && pszName == NULL; fMore = Process32NextW(hSnapshot, &pe))
+    {
+        for (i = 0; i < ARRAYSIZE(c_aHolders); i++)
+        {
+            if (lstrcmpiW(pe.szExeFile, c_aHolders[i].pszFile) == 0)
+                pszName = c_aHolders[i].pszName;
+        }
+    }
+
+    CloseHandle(hSnapshot);
+    return pszName;
+}
+
+/* Windows gives a hot key to one program only. */
+static BOOL IsHotKeyFree(UINT vkKey)
+{
+    if (!RegisterHotKey(NULL, 1, MOD_WIN, vkKey))
+        return FALSE;
+
+    UnregisterHotKey(NULL, 1);
+    return TRUE;
+}
+
+BOOL WinKey_GetHolder(WCHAR *pszOut, UINT cchOut)
+{
+    const WCHAR *pszName = FindKnownHolder();
+
+    if (pszName == NULL)
+    {
+        /* Beside Explorer it is Explorer that has the key, as it should. */
+        if (!g_sysint.IsShell() || (IsHotKeyFree(VK_LWIN) && IsHotKeyFree(VK_RWIN)))
+            return FALSE;
+
+        pszName = Str_Load(IDS_WINKEYOTHER);
+    }
+
+    Str_Copy(pszOut, cchOut, pszName);
+    return TRUE;
+}
+
+/* ---- What it does ---- */
+
+void WinKey_On(void)
+{
+    if (GetActiveWindow() != g_hwndFrame)
+    {
+        g_sysint.SwitchTo(g_hwndFrame);
+        return;
+    }
+
+    /* There already. An open menu closes, and the keyboard goes to the group. */
+    EndMenu();
+    Workspace_FocusActive();
+}

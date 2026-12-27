@@ -146,8 +146,32 @@ static void a_setting_and_its_menu_item_agree(void)
     CHECK(!(GetMenuState(GetMenu(g_hwndFrame), IDM_OPTIONS_MINONRUN, MF_BYCOMMAND) & MF_CHECKED));
 }
 
+/* A file that may not be written to: said, and not only lost at the next start. */
+static void settings_that_cannot_be_saved_are_not_lost_in_silence(void)
+{
+    Fixture_Reset();
+    Settings_SaveOptions();
+    SetFileAttributesW(Fixture_Path(L"pmshell.ini"), FILE_ATTRIBUTE_READONLY);
+
+    PressF3(TickMinimize);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrIW(g_outside.szMessage, L"pmshell.ini") != NULL);
+    CHECK(g_settings.fMinOnRun);
+
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_OPTIONS_MINONRUN, 0);
+    CHECK_INT(g_outside.cMessages, 2);
+
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_OPTIONS_SAVENOW, 0);
+    CHECK_INT(g_outside.cMessages, 3);
+
+    SetFileAttributesW(Fixture_Path(L"pmshell.ini"), FILE_ATTRIBUTE_NORMAL);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_OPTIONS_SAVENOW, 0);
+    CHECK_INT(g_outside.cMessages, 3);
+}
+
 void Tests_SettingsDlg(void)
 {
+    RUN(settings_that_cannot_be_saved_are_not_lost_in_silence);
     Test_Suite("Settings, F3");
 
     RUN(f3_shows_the_settings_as_they_are);

@@ -72,7 +72,8 @@ did:
   notification, the toast, belongs to Explorer and does not come.
 
 Windows itself goes on answering Windows+L, which locks the computer, and
-Ctrl+Shift+Esc for Task Manager.
+Ctrl+Shift+Esc for Task Manager. On our Windows 11, Windows+A still opens Quick
+Settings as well, with volume, network and battery.
 
 **The way back.** Choose Explorer on F3 and sign out. If PMShell cannot start,
 Explorer is the shell again at the next sign-in, because PMShell gives the
@@ -163,6 +164,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done |
 | Windows+R | Run a command |
 | Windows+E | File Manager |
+| The Windows key by itself | To PMShell, from any program. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
 
 ## Building
 
@@ -189,7 +191,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 150 tests of PMShell's logic
+Either builds one plain C program and runs it: 160 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -220,6 +222,7 @@ thing:
 | `shortcut.c` | Writing shortcut files |
 | `shell.c` | PMShell in place of Explorer |
 | `hotkeys.c` | The keys that work in every program |
+| `winkey.c` | The Windows key by itself |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
