@@ -43,6 +43,7 @@
 #include "winkey.h"
 #include "workspace.h"
 
+#define STUCK_MS            5000    /* after which another PMShell takes over */
 #define FRAME_CX_DEFAULT    800
 #define FRAME_CY_DEFAULT    600
 #define IDC_MDICLIENT       1
@@ -502,11 +503,35 @@ void Frame_ForgetFocus(void)
     s_hwndLastFocus = NULL;
 }
 
+/*
+ * A PMShell that does not answer is of no use to the user, who has just
+ * started another. It makes way; there is nothing in it to be lost.
+ */
+static BOOL EndIfStuck(HWND hwnd)
+{
+    DWORD_PTR dwUnused;
+    DWORD idProcess = 0;
+    HANDLE hProcess;
+    BOOL fEnded;
+
+    if (SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, STUCK_MS, &dwUnused))
+        return FALSE;
+
+    GetWindowThreadProcessId(hwnd, &idProcess);
+    hProcess = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, idProcess);
+    if (hProcess == NULL)
+        return FALSE;
+
+    fEnded = TerminateProcess(hProcess, 1) && WaitForSingleObject(hProcess, STUCK_MS) == WAIT_OBJECT_0;
+    CloseHandle(hProcess);
+    return fEnded;
+}
+
 BOOL Frame_ActivatePrevious(void)
 {
     HWND hwnd = FindWindowW(c_szFrameClass, NULL);
 
-    if (hwnd == NULL)
+    if (hwnd == NULL || EndIfStuck(hwnd))
         return FALSE;
 
     if (IsIconic(hwnd))

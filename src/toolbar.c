@@ -95,12 +95,17 @@ int Toolbar_Layout(int cxFrame)
     int xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow) + 2 * BAR_MARGIN;
     int yText = BAR_MARGIN + (s_cyRow - s_cyText) / 2;
     int xEnd = cxFrame - BAR_MARGIN;
+    RECT rcBar;
 
     xEnd -= Clock_Layout(xEnd, yText, s_cyText);
     MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, s_cyRow, s_cyRow, TRUE);
     Search_Layout(xSearch, yText, max(0, xEnd - xSearch), s_cyText);
 
-    return s_cyRow + 2 * BAR_MARGIN;
+    /* What has moved leaves its picture behind where another control comes at once. */
+    SetRect(&rcBar, 0, 0, cxFrame, s_cyRow + 2 * BAR_MARGIN);
+    RedrawWindow(g_hwndFrame, &rcBar, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN);
+
+    return rcBar.bottom;
 }
 
 /* TRUE if the keyboard is in a group: on its list, or on the MDI client. */

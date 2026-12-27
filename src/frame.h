@@ -9,7 +9,7 @@
 
 #pragma once
 
-/* If PMShell is running already, brings it forward and returns TRUE. */
+/* If PMShell is running already, brings it forward and returns TRUE. One that does not answer is ended. */
 BOOL Frame_ActivatePrevious(void);
 
 /* On coming to the front the keyboard goes to the current group, not to where it was. */

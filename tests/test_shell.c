@@ -11,6 +11,7 @@
 #include "fixture.h"
 #include "apphost.h"
 #include "appwatch.h"
+#include "crash.h"
 #include "hotkeys.h"
 #include "itemops.h"
 #include "logon.h"
@@ -567,6 +568,26 @@ static void windows_tells_of_the_volume_keys_only_in_place_of_explorer(void)
     CHECK(g_outside.fMediaKeysHeard);
 }
 
+static void after_a_crash_it_is_known_and_a_second_one_soon_ends_it(void)
+{
+    WCHAR szLeft[8];
+
+    Fixture_Reset();
+    CHECK_INT(Crash_LookBack(), CRASH_NONE);
+    CHECK_INT(Crash_Judge(10), CRASH_ONCE);
+
+    /* No process has this number. */
+    SetEnvironmentVariableW(L"PMSHELL_CRASHED", L"3");
+    CHECK_INT(Crash_LookBack(), CRASH_ONCE);
+    CHECK_INT(GetEnvironmentVariableW(L"PMSHELL_CRASHED", szLeft, ARRAYSIZE(szLeft)), 0);
+    CHECK_INT(Crash_Judge(10 * 60000), CRASH_ONCE);
+    CHECK_INT(Crash_Judge(5000), CRASH_AGAIN);
+
+    SetEnvironmentVariableW(L"PMSHELL_CRASHED", L"+3");
+    CHECK_INT(Crash_LookBack(), CRASH_AGAIN);
+    CHECK_INT(Crash_LookBack(), CRASH_NONE);
+}
+
 void Tests_Shell(void)
 {
     Test_Suite("In place of Explorer");
@@ -597,4 +618,5 @@ void Tests_Shell(void)
     RUN(a_refused_choice_keeps_the_shortcut);
     RUN(the_shell_switch_is_known_with_more_spaces);
     RUN(windows_tells_of_the_volume_keys_only_in_place_of_explorer);
+    RUN(after_a_crash_it_is_known_and_a_second_one_soon_ends_it);
 }

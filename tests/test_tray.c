@@ -269,6 +269,15 @@ static void WaitForTip(void)
     Pump();
 }
 
+static BOOL IsAllOnTheScreen(HWND hwnd)
+{
+    RECT rc, rcWork, rcBoth;
+
+    GetWindowRect(hwnd, &rc);
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
+    return IntersectRect(&rcBoth, &rc, &rcWork) && EqualRect(&rcBoth, &rc);
+}
+
 static void a_balloon_is_shown_and_can_be_read_again(void)
 {
     Begin();
@@ -276,6 +285,7 @@ static void a_balloon_is_shown_and_can_be_read_again(void)
     CHECK(Balloon(1, L"New mail", L"From Anna"));
     WaitForTip();
     CHECK(Tip() != NULL);
+    CHECK(IsAllOnTheScreen(Tip()));
     CHECK(StrStrW(AccessibleName(Tip()), L"From Anna") != NULL);
     CHECK(StrStrW(AccessibleName(Tip()), L"New mail") != NULL);
     CHECK(Told(WM_USER + 2));

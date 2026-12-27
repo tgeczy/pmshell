@@ -299,6 +299,8 @@ STRINGTABLE
     IDS_WINKEYHELD      "%s is holding the Windows key. It must be removed from this computer, or at least closed, before the key can go to PMShell.\n\nThe setting has been switched off again."
     IDS_WINKEYOTHER     "Another program"
     IDS_LOGONFAIL       "What starts when you sign in could not be changed."
+    IDS_CRASHED         "PMShell stopped because of an error and has started again."
+    IDS_CRASHEDAGAIN    "PMShell stopped twice in a short time because of an error. Explorer is the shell again, also at the next sign-in. To try PMShell again, open it and choose it on F3."
     IDS_SHELLCONFIRM    "The next time you sign in, PMShell starts in place of Explorer. There will be no taskbar and no Start button; what is on your desktop is in the window Desktop, on Windows+D. Only your account is changed.\n\nWindows+R runs a command, Ctrl+E opens File Manager, and Exit Windows is on the File menu. To have Explorer back, choose it here and sign out.\n\nShould you ever be left without a shell, press Ctrl+Shift+Esc for Task Manager and run explorer.exe from there."
     IDS_SHELLFALLBACK   "Windows did not allow PMShell to take the place of Explorer. PMShell will open after you sign in instead, beside Explorer."
     IDS_KEYSHELD        "Another program has these keys, and they do not reach PMShell: %s"

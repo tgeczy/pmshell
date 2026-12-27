@@ -15,6 +15,7 @@
 
 #define NOTES_MAX           20
 #define TIP_CX              300
+#define TIP_MARGIN          8
 #define SECONDS_DEFAULT     7
 
 /* "Show notifications for" in the Ease of Access settings; Windows Vista and later. */
@@ -162,6 +163,7 @@ static BOOL MakeTip(const NOTE *pn)
 {
     TOOLINFOW ti;
     RECT rcWork;
+    RECT rcTip;
 
     s_hwndTip = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE, TOOLTIPS_CLASSW, NULL,
         WS_POPUP | TTS_BALLOON | TTS_NOPREFIX | TTS_ALWAYSTIP,
@@ -184,8 +186,13 @@ static BOOL MakeTip(const NOTE *pn)
 
     /* Where the notification area would be. */
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
-    SendMessageW(s_hwndTip, TTM_TRACKPOSITION, 0, MAKELPARAM(rcWork.right - 24, rcWork.bottom - 8));
+    SendMessageW(s_hwndTip, TTM_TRACKPOSITION, 0, MAKELPARAM(rcWork.right, rcWork.bottom));
     SendMessageW(s_hwndTip, TTM_TRACKACTIVATE, TRUE, (LPARAM)&ti);
+
+    /* It is as large as its text only now, and Windows would let it hang over the edge. */
+    GetWindowRect(s_hwndTip, &rcTip);
+    SetWindowPos(s_hwndTip, NULL, rcWork.right - (rcTip.right - rcTip.left) - TIP_MARGIN,
+        rcWork.bottom - (rcTip.bottom - rcTip.top) - TIP_MARGIN, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     return TRUE;
 }
 

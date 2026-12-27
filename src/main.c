@@ -8,11 +8,14 @@
 
 #include "pmshell.h"
 #include "app.h"
+#include "crash.h"
 #include "frame.h"
 #include "shell.h"
+#include "util.h"
 
 static int Run(void)
 {
+    int nCrash = Crash_LookBack();
     BOOL fShell = Shell_WasAsked();
     MSG msg;
 
@@ -21,7 +24,19 @@ static int Run(void)
         return 0;
 
     if (fShell)
+    {
         Shell_Arriving();
+
+        /* PMShell cannot keep itself up here, and an empty screen helps nobody. */
+        if (nCrash == CRASH_AGAIN)
+        {
+            Shell_GiveUp();
+            g_hInst = GetModuleHandleW(NULL);
+            Msg_Show(NULL, IDS_CRASHEDAGAIN, NULL, NULL, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+            return 0;
+        }
+        Crash_Watch();
+    }
 
     if (!App_Init())
     {
@@ -31,7 +46,10 @@ static int Run(void)
     }
 
     if (fShell)
+    {
         Shell_Arrived();
+        Crash_Tell();
+    }
 
     while (GetMessageW(&msg, NULL, 0, 0) > 0)
         App_ProcessMessage(&msg);

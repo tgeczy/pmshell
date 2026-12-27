@@ -321,6 +321,7 @@ thing:
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `status.c` | The volume, the network, the battery and the clock, in words |
 | `network.c` | Whether there is a network, and its name |
+| `crash.c` | A PMShell that crashes in place of Explorer starts the next one |
 | `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
 | `follow.c` | Shows it in the groups, without disturbing the user |
 | `clock.c` | The clock at the end of the bar |

@@ -165,6 +165,8 @@
 #define IDS_FINDNONE            30
 #define IDS_EXITFAIL            32
 #define IDS_LOGONFAIL           33
+#define IDS_CRASHED             138
+#define IDS_CRASHEDAGAIN        139
 #define IDS_SHELLCONFIRM        34
 #define IDS_SHELLFALLBACK       36
 #define IDS_SHELLDRIVE          37
