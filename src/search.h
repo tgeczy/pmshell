@@ -22,6 +22,9 @@ void Search_Layout(int x, int y, int cx, int cy);
 /* Puts the keyboard in the search box. */
 void Search_Focus(void);
 
+/* The same from any program: PMShell comes to the front. */
+void Search_Show(void);
+
 /* TRUE if the keyboard is in the search box. */
 BOOL Search_HasFocus(void);
 

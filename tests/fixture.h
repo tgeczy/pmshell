@@ -249,6 +249,9 @@ typedef struct OUTSIDE {
     int   nScreens;                 /* SCREENS_*, or -1 for one that does not say */
     BOOL  fScreensFail;             /* there is no second screen */
     int   cScreensSet;
+
+    UINT  afShortcutKeys[16];       /* the keys of shortcuts, by their number: MAKELONG(key, modifiers) */
+    const WCHAR *pszProgram;        /* what opens any kind of file; NULL is nothing */
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */
 

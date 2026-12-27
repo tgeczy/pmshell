@@ -17,6 +17,7 @@
 #include "itemops.h"
 #include "search.h"
 #include "settings.h"
+#include "shortcutkeys.h"
 #include "startmenu.h"
 #include "util.h"
 
@@ -176,6 +177,8 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
     if (fHadFocus)
         Workspace_FocusActive();
+
+    ShortcutKeys_Update();
 }
 
 void Workspace_SaveStates(void)

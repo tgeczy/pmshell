@@ -22,6 +22,7 @@
 #include "search.h"
 #include "settings.h"
 #include "shortcut.h"
+#include "shortcutkeys.h"
 #include "startmenu.h"
 #include "sysint.h"
 #include "util.h"
@@ -100,6 +101,8 @@ static void GroupChanged(PMGROUP *pg)
     iItem = Model_FindItemByPath(pg, szChosen);
     if (iItem >= 0)
         GroupWnd_Select(pg, iItem);
+
+    ShortcutKeys_Update();
 }
 
 void Items_UpdateDesktop(void)
@@ -121,7 +124,7 @@ static BOOL GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
 
 /* ---- Open ---- */
 
-static BOOL Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
     /* Apps do not run as administrator. */
     return Apps_OpenIfApp(pszPath) || g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
@@ -129,7 +132,7 @@ static BOOL Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 
 static void Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
-    if (Start(hwndOwner, pszPath, fAsAdministrator) && g_settings.fMinOnRun)
+    if (Items_Start(hwndOwner, pszPath, fAsAdministrator) && g_settings.fMinOnRun)
         ShowWindow(g_hwndFrame, SW_MINIMIZE);
 }
 

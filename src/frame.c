@@ -30,6 +30,7 @@
 #include "settings.h"
 #include "settingsdlg.h"
 #include "shell.h"
+#include "shortcutkeys.h"
 #include "sysint.h"
 #include "toast.h"
 #include "toolbar.h"
@@ -430,6 +431,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_APPFAILED:
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)wParam);
         Msg_Show(hwnd, IDS_APPFAIL, szNumber, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+
+    case WM_SHORTCUTKEYS:
+        ShortcutKeys_OnRead(lParam);
         return 0;
 
     case WM_HOTKEY:

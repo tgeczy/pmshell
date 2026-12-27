@@ -2,7 +2,9 @@
  * HOTKEYS.H
  *   The keys that work in every program when PMShell is the shell, and
  *   that Explorer would have answered. Windows itself still answers
- *   Windows+L and Ctrl+Shift+Esc, and before Windows 11 24H2 Alt+Tab.
+ *   Windows+L, Windows+U and Ctrl+Shift+Esc, before Windows 11 24H2
+ *   Alt+Tab, and in Windows 7 Windows+P. The keys that shortcuts have of
+ *   their own are in shortcutkeys.h.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -29,6 +31,12 @@ enum {
     HOTKEY_WINX,
     HOTKEY_DESKTOP,
     HOTKEY_SCREENS,
+    HOTKEY_TASKS,
+    HOTKEY_TASKLIST,
+    HOTKEY_FIND,
+    HOTKEY_FINDFILE,
+    HOTKEY_FINDANY,
+    HOTKEY_SYSTEM,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

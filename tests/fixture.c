@@ -17,6 +17,7 @@
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
+#include "shortcutkeys.h"
 #include "sysint.h"
 #include "util.h"
 #include "winx.h"
@@ -323,7 +324,13 @@ static void StandInEndAppHost(BOOL fNow)
 
 static BOOL StandInTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
 {
-    (void)vkKey;
+    if (idHotKey >= HOTKEY_SHORTCUTS)
+    {
+        if (idHotKey - HOTKEY_SHORTCUTS < (int)ARRAYSIZE(g_outside.afShortcutKeys))
+            g_outside.afShortcutKeys[idHotKey - HOTKEY_SHORTCUTS] = fTake ? (UINT)MAKELONG(vkKey, fModifiers) : 0;
+        return TRUE;
+    }
+
     if (fTake && idHotKey == g_outside.idKeyHeld)
         return FALSE;
     g_outside.fModifiersTaken[idHotKey] = fTake ? fModifiers : 0;
@@ -438,6 +445,16 @@ static BOOL StandInSetScreens(int nChoice)
         return FALSE;
 
     g_outside.nScreens = nChoice;
+    return TRUE;
+}
+
+static BOOL StandInFindProgram(const WCHAR *pszKind, WCHAR *pszOut, UINT cchOut)
+{
+    (void)pszKind;
+    if (g_outside.pszProgram == NULL)
+        return FALSE;
+
+    Str_Copy(pszOut, cchOut, g_outside.pszProgram);
     return TRUE;
 }
 
@@ -943,6 +960,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInCanChooseScreens,
         StandInGetScreens,
         StandInSetScreens,
+        StandInFindProgram,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1038,6 +1056,9 @@ void Fixture_Reset(void)
 {
     PMGROUP *pgMain;
     UINT i;
+
+    /* A test of the shell may have left them on. */
+    ShortcutKeys_Take(FALSE);
 
     DialogCameUp();
     Fixture_BuildStartMenu();

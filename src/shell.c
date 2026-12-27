@@ -12,6 +12,7 @@
 #include "appwatch.h"
 #include "hotkeys.h"
 #include "logon.h"
+#include "shortcutkeys.h"
 #include "startup.h"
 #include "sysint.h"
 #include "tray.h"
@@ -73,6 +74,7 @@ void Shell_Arrived(void)
     g_sysint.ShellIsReady();
     HotKeys_Take(TRUE);
     g_sysint.HearMediaKeys(TRUE);
+    ShortcutKeys_Take(TRUE);
 
     /* Before the startup programs, which bring their icons. */
     Actions_ShowTray(Tray_Start());

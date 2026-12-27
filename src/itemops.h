@@ -12,6 +12,9 @@
 /* Starts the selected item; on a minimized group, opens the group. */
 void Items_Open(HWND hwndOwner, BOOL fAsAdministrator);
 
+/* Starts a shortcut, whichever group it is in; one of an app opens the app. */
+BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
+
 /* Opens File Manager, the program file that lies beside PMShell's own. */
 void Items_OpenFileManager(HWND hwndOwner);
 

@@ -10,6 +10,7 @@
 #include "fixture.h"
 
 #include "hotkeys.h"
+#include "notify.h"
 #include "screens.h"
 #include "sysint.h"
 #include "util.h"
@@ -112,6 +113,13 @@ static void the_key_is_taken_where_windows_can(void)
     HotKeys_Take(TRUE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SCREENS], MOD_WIN);
     HotKeys_Take(FALSE);
+
+    /* Windows 7 has it, and shows a list of its own. That is no cause for complaint. */
+    g_outside.idKeyHeld = HOTKEY_SCREENS;
+    HotKeys_Take(TRUE);
+    CHECK(Notify_Get(0) == NULL);
+    HotKeys_Take(FALSE);
+    g_outside.idKeyHeld = 0;
 
     g_outside.fNoScreens = TRUE;
     HotKeys_Take(TRUE);

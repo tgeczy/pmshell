@@ -1,6 +1,6 @@
 /*
  * SHORTCUT.C
- *   Writing shortcut files.
+ *   Reading and writing shortcut files.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -49,4 +49,61 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
 
     IShellLinkW_Release(pLink);
     return fDone;
+}
+
+/* ---- What the file itself says; Microsoft has published how, as MS-SHLLINK ---- */
+
+#define HEADER_CB       76
+#define AT_FLAGS        20
+#define AT_KEY          64
+#define FLAG2_ADMIN     0x20    /* in the second byte of the flags */
+
+static BOOL ReadHeader(const WCHAR *pszLinkFile, BYTE *ab)
+{
+    DWORD cb = 0;
+    HANDLE hFile = CreateFileW(pszLinkFile, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+        OPEN_EXISTING, 0, NULL);
+
+    if (hFile == INVALID_HANDLE_VALUE)
+        return FALSE;
+
+    if (!ReadFile(hFile, ab, HEADER_CB, &cb, NULL))
+        cb = 0;
+    CloseHandle(hFile);
+
+    return cb == HEADER_CB && ab[0] == HEADER_CB;
+}
+
+BOOL Shortcut_IsForAdmin(const WCHAR *pszLinkFile)
+{
+    BYTE ab[HEADER_CB];
+
+    return ReadHeader(pszLinkFile, ab) && (ab[AT_FLAGS + 1] & FLAG2_ADMIN) != 0;
+}
+
+/* The key, and in the high byte what is held with it, HOTKEYF_*. */
+static WORD ReadKey(const WCHAR *pszLinkFile)
+{
+    const WCHAR *pszExtension = PathFindExtensionW(pszLinkFile);
+    BYTE ab[HEADER_CB];
+
+    if (lstrcmpiW(pszExtension, L".url") == 0)
+        return (WORD)GetPrivateProfileIntW(L"InternetShortcut", L"HotKey", 0, pszLinkFile);
+
+    if (lstrcmpiW(pszExtension, L".lnk") != 0 || !ReadHeader(pszLinkFile, ab))
+        return 0;
+
+    return MAKEWORD(ab[AT_KEY], ab[AT_KEY + 1]);
+}
+
+BOOL Shortcut_GetKey(const WCHAR *pszLinkFile, UINT *pfModifiers, UINT *pvkKey)
+{
+    WORD wKey = ReadKey(pszLinkFile);
+    BYTE fHeld = HIBYTE(wKey);
+
+    *pvkKey = LOBYTE(wKey);
+    *pfModifiers = (fHeld & HOTKEYF_SHIFT ? MOD_SHIFT : 0u) | (fHeld & HOTKEYF_CONTROL ? MOD_CONTROL : 0u) |
+        (fHeld & HOTKEYF_ALT ? MOD_ALT : 0u);
+
+    return *pvkKey != 0 && ((*pfModifiers & (MOD_CONTROL | MOD_ALT)) != 0 || (*pvkKey >= VK_F1 && *pvkKey <= VK_F24));
 }

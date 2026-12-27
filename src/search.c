@@ -21,6 +21,7 @@
 #include "search.h"
 #include "a11y.h"
 #include "group.h"
+#include "sysint.h"
 #include "util.h"
 #include "workspace.h"
 
@@ -236,6 +237,15 @@ void Search_Focus(void)
 {
     SetFocus(s_hwndBox);
     SendMessageW(s_hwndBox, EM_SETSEL, 0, -1);
+}
+
+void Search_Show(void)
+{
+    g_sysint.SwitchTo(g_hwndFrame);
+
+    /* Later: coming to the front, the frame first gives the keyboard back to where it was. */
+    if (IsWindowEnabled(g_hwndFrame))
+        PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_FIND, 0);
 }
 
 BOOL Search_HasFocus(void)

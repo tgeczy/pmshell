@@ -13,6 +13,8 @@
 #include "exitwin.h"
 #include "itemops.h"
 #include "settings.h"
+#include "search.h"
+#include "shortcut.h"
 #include "sysint.h"
 #include "util.h"
 
@@ -213,23 +215,6 @@ static const WCHAR *WithoutNumber(const WCHAR *pszPath)
     return pszDash != NULL ? pszDash + 3 : pszFile;
 }
 
-/* A shortcut's own mark that its program runs as administrator: a bit of the flags at byte 20. */
-static BOOL IsForAdmin(const WCHAR *pszPath)
-{
-    BYTE ab[24];
-    DWORD cb = 0;
-    HANDLE hFile = CreateFileW(pszPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-
-    if (hFile == INVALID_HANDLE_VALUE)
-        return FALSE;
-
-    if (!ReadFile(hFile, ab, sizeof(ab), &cb, NULL))
-        cb = 0;
-    CloseHandle(hFile);
-
-    return cb == sizeof(ab) && (ab[21] & 0x20) != 0;
-}
-
 /* The name with & before the first chKey in it; in another language it may not be there. */
 static void MakeName(WCHAR *pszOut, UINT cchOut, const WCHAR *pszName, WCHAR chKey)
 {
@@ -278,7 +263,7 @@ static void Describe(const ENTRYLIST *pel, ENTRY *pe)
     WCHAR chKey = L'\0';
     UINT i;
 
-    pe->fAdmin = IsForAdmin(pe->szPath);
+    pe->fAdmin = Shortcut_IsForAdmin(pe->szPath);
 
     if (pel->fTerminal && lstrcmpiW(pszFile, c_szPowerShell) == 0)
     {
@@ -459,11 +444,7 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
         break;
 
     case DO_FIND:
-        g_sysint.SwitchTo(g_hwndFrame);
-
-        /* Later: coming to the front, the frame first gives the keyboard back to where it was. */
-        if (IsWindowEnabled(g_hwndFrame))
-            PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_FIND, 0);
+        Search_Show();
         break;
     }
 }

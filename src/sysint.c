@@ -16,6 +16,7 @@
 #include "apphost.h"
 #include "apps.h"
 #include "foldertalk.h"
+#include "launchkeys.h"
 #include "logonreg.h"
 #include "media.h"
 #include "mediakeys.h"
@@ -414,4 +415,5 @@ SYSINT g_sysint = {
     Screens_CanChoose,
     Screens_Get,
     Screens_Set,
+    LaunchKeys_FindProgram,
 };

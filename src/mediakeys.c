@@ -1,6 +1,7 @@
 /*
  * MEDIAKEYS.C
- *   The volume keys and the keys for play, pause and skip.
+ *   The volume keys and the keys for play, pause and skip. Those that
+ *   start a program come the same way, and go to launchkeys.h.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -8,6 +9,7 @@
 
 #include "pmshell.h"
 #include "mediakeys.h"
+#include "launchkeys.h"
 #include "media.h"
 #include "sysint.h"
 #include "volume.h"
@@ -62,6 +64,9 @@ BOOL MediaKeys_OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
         s_uShellHook = RegisterWindowMessageW(L"SHELLHOOK");
     if (uMsg != s_uShellHook || uMsg == 0)
         return FALSE;
+
+    if (wParam == HSHELL_APPCOMMAND && LaunchKeys_On((UINT)COMMAND_OF(lParam)))
+        return TRUE;
 
     for (i = 0; wParam == HSHELL_APPCOMMAND && i < ARRAYSIZE(c_aCommands); i++)
     {

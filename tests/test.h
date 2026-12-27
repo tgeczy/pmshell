@@ -54,6 +54,7 @@ void Tests_Help(void);
 void Tests_WinKey(void);
 void Tests_MediaKeys(void);
 void Tests_Screens(void);
+void Tests_ShortcutKeys(void);
 void Tests_WinX(void);
 void Tests_Desktop(void);
 void Tests_ExitWin(void);

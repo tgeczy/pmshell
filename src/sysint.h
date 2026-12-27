@@ -163,6 +163,9 @@ typedef struct SYSINT {
     BOOL (*CanChooseScreens)(void);
     int  (*GetScreens)(void);
     BOOL (*SetScreens)(int nChoice);
+
+    /* The program for a kind of file or address; see launchkeys.h. */
+    BOOL (*FindProgram)(const WCHAR *pszKind, WCHAR *pszOut, UINT cchOut);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */
