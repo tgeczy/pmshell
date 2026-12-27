@@ -328,12 +328,30 @@ static void the_same_key_closes_it(void)
     End();
 }
 
+/* An account that has never run Explorer has no folder yet; Windows has one for new accounts. */
+static void without_a_folder_of_the_users_the_one_for_new_accounts_is_read(void)
+{
+    Begin();
+    End();
+    CHECK(!WinX_IsThere());
+
+    SHCreateDirectoryExW(NULL, Fixture_Path(L"winx-default\\Group1"), NULL);
+    MakeShortcut(L"winx-default\\Group1\\1 - Desktop.lnk", FALSE);
+    CHECK(WinX_IsThere());
+    Press("");
+    CHECK(StrStrW(s_szMenu, L"&Desktop") != NULL);
+
+    DeleteFileW(Fixture_Path(L"winx-default\\Group1\\1 - Desktop.lnk"));
+    RemoveDirectoryW(Fixture_Path(L"winx-default\\Group1"));
+    RemoveDirectoryW(Fixture_Path(L"winx-default"));
+}
+
 /* On Windows 7 the key would open an empty menu, so it is not taken there. */
 static void the_key_is_taken_only_where_windows_has_the_menu(void)
 {
     Begin();
     HotKeys_Take(TRUE);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_WINX], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_WINX], MOD_WIN | MOD_NOREPEAT);
     HotKeys_Take(FALSE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_WINX], 0);
     End();
@@ -356,7 +374,7 @@ static void the_key_comes_back_when_the_host_of_the_apps_has_gone(void)
 
     g_outside.idKeyHeld = 0;
     AppWatch_OnTimer(IDT_APPWATCH);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_WINX], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_WINX], MOD_WIN | MOD_NOREPEAT);
     HotKeys_Take(FALSE);
     End();
 }
@@ -374,6 +392,7 @@ void Tests_WinX(void)
     RUN(without_powershell_there_is_the_command_prompt);
     RUN(an_entry_of_the_users_own_is_there_too);
     RUN(the_same_key_closes_it);
+    RUN(without_a_folder_of_the_users_the_one_for_new_accounts_is_read);
     RUN(the_key_is_taken_only_where_windows_has_the_menu);
     RUN(the_key_comes_back_when_the_host_of_the_apps_has_gone);
 }

@@ -100,16 +100,20 @@ static const struct {
 };
 
 static WCHAR s_szFolder[MAX_PATH];
+static WCHAR s_szDefault[MAX_PATH]; /* what Windows gives a new account */
 static WCHAR s_szTerminal[MAX_PATH];
 static BOOL  s_fOpen;               /* the menu is on the screen */
 
 /* ---- Where it all is ---- */
 
-void WinX_SetFolder(const WCHAR *pszFolder, const WCHAR *pszTerminal)
+void WinX_SetFolder(const WCHAR *pszFolder, const WCHAR *pszDefault, const WCHAR *pszTerminal)
 {
     Str_Copy(s_szFolder, ARRAYSIZE(s_szFolder), pszFolder);
+    Str_Copy(s_szDefault, ARRAYSIZE(s_szDefault), pszDefault);
     Str_Copy(s_szTerminal, ARRAYSIZE(s_szTerminal), pszTerminal);
 }
+
+#define DEFAULT_USER    ((HANDLE)(LONG_PTR)-1)      /* SHGetFolderPathW takes this for the account new ones are made from */
 
 static void FindFolder(void)
 {
@@ -121,12 +125,21 @@ static void FindFolder(void)
 
     Path_Join(s_szFolder, ARRAYSIZE(s_szFolder), szLocal, L"Microsoft\\Windows\\WinX");
     Path_Join(s_szTerminal, ARRAYSIZE(s_szTerminal), szLocal, L"Microsoft\\WindowsApps\\wt.exe");
+
+    if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, DEFAULT_USER, SHGFP_TYPE_CURRENT, szLocal)))
+        Path_Join(s_szDefault, ARRAYSIZE(s_szDefault), szLocal, L"Microsoft\\Windows\\WinX");
+}
+
+/* The user's folder. Explorer makes it at its first start, from the one for new accounts; without it, we read that one. */
+static const WCHAR *GetFolder(void)
+{
+    FindFolder();
+    return PathIsDirectoryW(s_szFolder) ? s_szFolder : s_szDefault;
 }
 
 BOOL WinX_IsThere(void)
 {
-    FindFolder();
-    return PathIsDirectoryW(s_szFolder);
+    return PathIsDirectoryW(GetFolder());
 }
 
 /* ---- Reading the shortcuts ---- */
@@ -334,7 +347,7 @@ static void ReadEntries(ENTRYLIST *pel)
 {
     UINT i;
 
-    ReadFolder(pel, s_szFolder, TRUE);
+    ReadFolder(pel, GetFolder(), TRUE);
     pel->fTerminal = GetFileAttributesW(s_szTerminal) != INVALID_FILE_ATTRIBUTES;
 
     for (i = 0; i < pel->c; i++)
@@ -513,7 +526,6 @@ void WinX_Show(void)
         return;
     }
 
-    FindFolder();
     pel = (ENTRYLIST *)Mem_Alloc(sizeof(*pel));
     if (pel == NULL)
         return;

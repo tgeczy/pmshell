@@ -14,8 +14,8 @@
 
 #pragma once
 
-/* Where the shortcuts and Windows Terminal are, in place of the user's own; for the tests. */
-void WinX_SetFolder(const WCHAR *pszFolder, const WCHAR *pszTerminal);
+/* Where the shortcuts, those for new accounts and Windows Terminal are, in place of the real ones; for the tests. */
+void WinX_SetFolder(const WCHAR *pszFolder, const WCHAR *pszDefault, const WCHAR *pszTerminal);
 
 /* TRUE if this Windows has such a folder. Windows 7 and older do not. */
 BOOL WinX_IsThere(void);

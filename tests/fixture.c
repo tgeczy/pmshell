@@ -854,7 +854,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
     StartMenu_SetRoots(Fixture_Path(L"user"), Fixture_Path(L"common"));
     Settings_SetFile(Fixture_Path(L"pmshell.ini"));
     Help_SetFile(Fixture_Path(L"pmshell.chm"));
-    WinX_SetFolder(Fixture_Path(L"winx"), Fixture_Path(L"winx\\wt.exe"));
+    WinX_SetFolder(Fixture_Path(L"winx"), Fixture_Path(L"winx-default"), Fixture_Path(L"winx\\wt.exe"));
     Fixture_BuildStartMenu();
 
     return TRUE;

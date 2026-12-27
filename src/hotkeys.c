@@ -19,6 +19,9 @@
 #include "winkey.h"
 #include "winx.h"
 
+/* Held down a moment longer, the key would close the menu again. Windows 7 and later know this, and the menu is for 8. */
+#define WINX_MODIFIERS  (MOD_WIN | MOD_NOREPEAT)
+
 static const struct {
     int  id;
     UINT fModifiers;
@@ -31,7 +34,7 @@ static const struct {
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N',    IDS_KEY_TRAYNOTES },
     { HOTKEY_PMSHELL,     MOD_WIN,               'M',    IDS_KEY_PMSHELL },
     { HOTKEY_SETTINGS,    MOD_WIN,               'I',    IDS_KEY_SETTINGS },
-    { HOTKEY_WINX,        MOD_WIN,               'X',    IDS_KEY_WINX },
+    { HOTKEY_WINX,        WINX_MODIFIERS,        'X',    IDS_KEY_WINX },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB, IDS_KEY_SWITCH },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB, IDS_KEY_SWITCHBACK },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB, IDS_KEY_SWITCHSTAY },
@@ -94,7 +97,7 @@ void HotKeys_Take(BOOL fTake)
 
 void HotKeys_Retry(void)
 {
-    if (s_fWinXOwed && g_sysint.TakeHotKey(HOTKEY_WINX, MOD_WIN, 'X', TRUE))
+    if (s_fWinXOwed && g_sysint.TakeHotKey(HOTKEY_WINX, WINX_MODIFIERS, 'X', TRUE))
         s_fWinXOwed = FALSE;
 }
 

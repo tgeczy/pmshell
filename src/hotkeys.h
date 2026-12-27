@@ -10,6 +10,11 @@
 
 #pragma once
 
+/* Newer than the Windows XP the headers may be set to; see where it is used. */
+#ifndef MOD_NOREPEAT
+#define MOD_NOREPEAT    0x4000
+#endif
+
 /* What WM_HOTKEY says was pressed. */
 enum {
     HOTKEY_RUN = 1,
