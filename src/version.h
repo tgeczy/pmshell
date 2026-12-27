@@ -9,11 +9,11 @@
 #pragma once
 
 #define VER_MAJOR               0
-#define VER_MINOR               1
+#define VER_MINOR               2
 #define VER_PATCH               0
 
 #define VER_NUMBERS             VER_MAJOR,VER_MINOR,VER_PATCH,0
-#define VER_STRING              "0.1.0"
+#define VER_STRING              "0.2.0"
 
 #define VER_PRODUCTNAME         "PMShell"
 #define VER_FILEDESCRIPTION     "PMShell Program Manager"
