@@ -65,3 +65,7 @@ dkms.conf
 
 release
 /build/
+
+# Coding assistants; .claude/CLAUDE.md is in the repo all the same
+/.claude/
+/.codex/

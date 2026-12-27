@@ -84,6 +84,20 @@ Windows itself goes on answering Windows+L, which locks the computer, and
 Ctrl+Shift+Esc for Task Manager. On our Windows 11, Windows+A still opens Quick
 Settings as well, with volume, network and battery.
 
+**Settings and the apps of the Microsoft Store** cannot open their windows by
+themselves: Explorer does it for them. In its place PMShell uses a program of
+Microsoft's that is part of Windows 11 24H2 and later. What you may notice:
+
+- It is started when you press Windows+I or open an app, and not before. It has a
+  desktop window of its own, so a screen reader may begin to say "Program
+  Manager" and "Desktop 1" before it says "Settings". We cannot turn that off.
+- A few seconds after you close the last app, PMShell ends it, and the other
+  programs that Windows started along with it: `ShellAppRuntime.exe`,
+  `StartMenuExperienceHost.exe`, `ShellExperienceHost.exe`,
+  `ApplicationFrameHost.exe` and `TextInputHost.exe`. A minimized app keeps them.
+- `ShellHost.exe` goes on running, with some 20 to 30 MB. It does not come with
+  the apps: Windows starts it when you sign in, and it shows Quick Settings.
+
 **The way back.** Choose Explorer on F3 and sign out. If PMShell cannot start,
 Explorer is the shell again at the next sign-in, because PMShell gives the
 place back each time it starts and takes it again only once it is up. If you
