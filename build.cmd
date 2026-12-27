@@ -73,6 +73,10 @@ popd
 call :winfile
 if errorlevel 1 goto stopped
 
+rem With NORUN set the tests are only built, to be run on another machine:
+rem their dialogs can be heard here, though nobody sees them.
+if not "%NORUN%"=="" exit /b 0
+
 "%OUT%\tests\pmshell_tests.exe" --work "%WORK%"
 if errorlevel 1 exit /b 1
 "%OUT%\tests\winfile_tests.exe" --exe "%OUT%\winfile.exe" --work "%WORK%"
