@@ -49,7 +49,11 @@ With GCC for Windows:
 Either builds the tests and runs them. The program can also be run on its
 own:
 
-    pmshell_tests [--work FOLDER] [--keep]
+    pmshell_tests [--work FOLDER] [--keep] [--part N M]
+
+`--part 1 4` to `--part 4 4` are a quarter of the suites each, to run at the same
+time; only the four together are every test. A test that takes longer than a
+second and a half is named, as it is most likely waiting for something.
 
 It ends with 0 if every test passed and with the number of failed tests
 otherwise, so a build script can stop on a failure. It ends with 98 if it
