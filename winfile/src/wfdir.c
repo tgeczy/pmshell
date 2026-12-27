@@ -116,7 +116,9 @@ DrawItem(
       // Set Text color of Compressed items to BLUE, Encrypted items to GREEN, 
       // Hardlinks to orange, and Compressed Hardlinks to Dark Cyan
       //
-      if (lpxdta)
+      // Line -1 is none, and its data is not a pointer.
+      //
+      if (lpxdta && lpLBItem->itemID != (UINT)-1)
       {
          if (lpxdta->dwAttrs & ATTR_COMPRESSED)
          {

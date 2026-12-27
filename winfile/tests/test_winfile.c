@@ -784,8 +784,20 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
 {
     HWND hwndFiles = FindList(IDC_FILELIST);
     DWORD dwStart = GetTickCount();
-    int iLine = LineNamed(hwndFiles, pszLine) - 1;
+    int iLine;
     int i;
+
+    /* The folder may still be on its way from the disk. */
+    while ((iLine = LineNamed(hwndFiles, pszLine) - 1) < 0)
+    {
+        if (GetTickCount() - dwStart >= 3000)
+        {
+            ShowAll("no such line", hwndFiles);
+            return FALSE;
+        }
+        Settle();
+        hwndFiles = FindList(IDC_FILELIST);
+    }
 
     for (i = 0; i < 4 && FocusWindow() != hwndFiles; i++)
         Key(VK_TAB);
