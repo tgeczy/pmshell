@@ -510,12 +510,22 @@ static void the_network_drive_dialog_is_in_the_disk_menu(void)
     CHECK(GetMenuState(hMenu, IDM_DISCONNECT, MF_BYCOMMAND) != (UINT)-1);
 }
 
+/* Windows XP keeps the window of a menu that was closed, but does not show it. */
+static HWND FindOpenMenu(HWND hwndAfter)
+{
+    HWND hwnd = hwndAfter;
+
+    while ((hwnd = FindWindowExW(NULL, hwnd, L"#32768", NULL)) != NULL && !IsWindowVisible(hwnd))
+        ;
+    return hwnd;
+}
+
 static HWND FindMenu(HWND hwndAfter)
 {
     DWORD dwStart = GetTickCount();
     HWND hwnd;
 
-    while ((hwnd = FindWindowExW(NULL, hwndAfter, L"#32768", NULL)) == NULL && GetTickCount() - dwStart < WAIT_MS)
+    while ((hwnd = FindOpenMenu(hwndAfter)) == NULL && GetTickCount() - dwStart < WAIT_MS)
         Sleep(50);
     return hwnd;
 }
@@ -555,13 +565,13 @@ static void CloseMenus(void)
     HWND hwnd;
     int i;
 
-    for (i = 0; i < 6 && (hwnd = FindWindowExW(NULL, NULL, L"#32768", NULL)) != NULL; i++)
+    for (i = 0; i < 6 && (hwnd = FindOpenMenu(NULL)) != NULL; i++)
     {
         PostMessageW(hwnd, WM_KEYDOWN, VK_ESCAPE, 0);
         Sleep(150);
     }
     Settle();
-    CHECK(FindWindowExW(NULL, NULL, L"#32768", NULL) == NULL);
+    CHECK(FindOpenMenu(NULL) == NULL);
 }
 
 static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
