@@ -308,12 +308,46 @@ static void ctrl_f4_goes_back_to_the_window_used_before(void)
     End();
 }
 
-static void ctrl_tab_with_one_window_says_so(void)
+/* The list of groups is what is there beside the one window; a user was told that there was nothing. */
+static void ctrl_tab_from_the_only_window_goes_to_the_names_of_the_groups(void)
 {
     Fixture_Reset();
     Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Accessories");
+    CHECK_STR(Focus(), L"workspace");
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Accessories, minimized group");
+    CHECK(!IsIconic(Group(L"Main")->hwnd));
+    Key(VK_TAB, WITH_CTRL);
     CHECK_STR(Focus(), L"list of Main");
-    CHECK(StrStrW(FindBoxStatus(), L"No other window") != NULL);
+    Key(VK_TAB, WITH_CTRL | WITH_SHIFT);
+    CHECK_STR(ActiveGroup(), L"Tools, Deep");
+    CHECK_STR(Focus(), L"workspace");
+}
+
+static void ctrl_tab_with_none_open_goes_round_the_names(void)
+{
+    Fixture_Reset();
+    Key(VK_F4, WITH_CTRL);
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Accessories");
+    Key(VK_TAB, WITH_CTRL | WITH_SHIFT);
+    CHECK_STR(ActiveGroup(), L"Main");
+    Key(VK_TAB, WITH_CTRL | WITH_SHIFT);
+    CHECK_STR(ActiveGroup(), L"Tools, Deep");
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_STR(Focus(), L"workspace");
+    CHECK_STR(FindBoxStatus(), L"");
+}
+
+/* F3 can keep all names out of the workspace. The key is not dead then either. */
+static void ctrl_tab_with_no_names_shown_goes_to_the_next_group(void)
+{
+    Fixture_Reset();
+    g_settings.nMenuGroups = 0;
+    Workspace_Reload(NULL, FALSE);
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Accessories");
 }
 
 static void groups_can_take_each_others_place_instead(void)
@@ -348,6 +382,8 @@ void Tests_Desktop(void)
     RUN(ctrl_tab_goes_between_open_windows_only);
     RUN(ctrl_tab_goes_first_to_the_window_used_last);
     RUN(ctrl_f4_goes_back_to_the_window_used_before);
-    RUN(ctrl_tab_with_one_window_says_so);
+    RUN(ctrl_tab_from_the_only_window_goes_to_the_names_of_the_groups);
+    RUN(ctrl_tab_with_none_open_goes_round_the_names);
+    RUN(ctrl_tab_with_no_names_shown_goes_to_the_next_group);
     RUN(groups_can_take_each_others_place_instead);
 }

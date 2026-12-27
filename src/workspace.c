@@ -327,9 +327,15 @@ void Workspace_StepOpen(BOOL fBack)
     }
 
     pgTo = FindOpen(pgFrom, fBack);
-    Search_Tell(pgTo == NULL ? Str_Load(IDS_NOOTHERWINDOW) : L"");
     if (pgTo == NULL)
+    {
+        /* What there is beside it is the names of the groups. If F3 shows none, the next group. */
+        if (Icons_Step(fBack))
+            Workspace_FocusActive();
+        else
+            Workspace_Step(fBack);
         return;
+    }
 
     if (pgTo->fDesktop)
         Items_UpdateDesktop();

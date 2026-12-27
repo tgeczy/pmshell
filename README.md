@@ -159,7 +159,7 @@ Groups:
 | F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Sort button puts the groups in order of name, or those you open most often first. F2 or the Rename button gives the chosen group another name; Delete or the Delete button deletes it, and Shift+Delete deletes it for good |
 | Ctrl+F2 | Give the group you are in another name |
 | Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, the Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
-| Ctrl+Tab, Ctrl+Shift+Tab | Between the windows that are open, first to the one you were in before. If F3 says that groups take each other\'s place, the same as Ctrl+F6 and Shift+F6 |
+| Ctrl+Tab, Ctrl+Shift+Tab | Between the windows that are open, first to the one you were in before. With no other open: to the names of the minimized groups. If F3 says that groups take each other\'s place, the same as Ctrl+F6 and Shift+F6 |
 | Ctrl+F6 | To the list of the next group, open or not, in the order of F6. A minimized group is open only while you are on it |
 | Shift+F6, Ctrl+Shift+F6 | To the list of the previous group |
 | Arrow keys, Home, End or a letter, on a minimized group | Go to another of the minimized groups shown. Groups that are open are passed over |
@@ -229,7 +229,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 277 tests of PMShell's logic
+Either builds one plain C program and runs it: 279 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

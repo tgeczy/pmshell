@@ -37,3 +37,6 @@ void Icons_UpdateSoon(void);
  * is to be dropped.
  */
 BOOL Icons_PreTranslate(const MSG *pmsg);
+
+/* To the next icon, or the one before, going round; also from a group that is open. FALSE if no other is shown. */
+BOOL Icons_Step(BOOL fBack);

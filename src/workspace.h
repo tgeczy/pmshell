@@ -42,8 +42,8 @@ void Workspace_Step(BOOL fBack);
 void Workspace_PutAway(PMGROUP *pg);
 
 /*
- * Ctrl+Tab: to the window used last before this one, and on to the others; with Shift the other way. With
- * groups that take each other's place (F3), the same as Workspace_Step.
+ * Ctrl+Tab: to the window used last before this one, and on to the others; with Shift the other way.
+ * With no other open, to the names of the minimized groups, and round those. With groups that take each other's place (F3), the same as Workspace_Step.
  */
 void Workspace_StepOpen(BOOL fBack);
 

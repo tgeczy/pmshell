@@ -107,13 +107,6 @@ static void SetStatus(const WCHAR *pszStatus)
         A11y_AnnounceStatus(s_hwndStatus);
 }
 
-void Search_Tell(const WCHAR *pszText)
-{
-    /* The same again is news too: the key was pressed again. */
-    SetStatus(L"");
-    SetStatus(pszText);
-}
-
 /* The typing has rested: tell the best match, as "Item, Group, 1 of 7". */
 static void TellStatus(void)
 {

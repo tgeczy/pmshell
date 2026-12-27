@@ -220,4 +220,3 @@
 #define IDS_DESKTOP             107
 #define IDS_KEY_DESKTOP         108
 #define IDS_WORKSPACE           109
-#define IDS_NOOTHERWINDOW       110

@@ -305,7 +305,6 @@ STRINGTABLE
     IDS_DESKTOP         "Desktop"
     IDS_KEY_DESKTOP     "Windows+D"
     IDS_WORKSPACE       "Workspace"
-    IDS_NOOTHERWINDOW   "No other window is open. Ctrl+F6 goes to the next group."
     IDS_KEY_SWITCH      "Alt+Tab"
     IDS_KEY_SWITCHBACK  "Alt+Shift+Tab"
     IDS_KEY_SWITCHSTAY  "Ctrl+Alt+Tab"

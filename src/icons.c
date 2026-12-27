@@ -152,6 +152,48 @@ static BOOL OnKey(PMGROUP **ppGroups, const PMGROUP *pgCurrent, int iCurrent, UI
     return FALSE;
 }
 
+/* The place of the current group in the order; -1 for the search results, so that the first group is next. */
+static int FindPlace(PMGROUP **ppGroups, const PMGROUP *pgCurrent)
+{
+    int i;
+
+    for (i = (int)g_model.cGroups - 1; i >= 0 && ppGroups[i] != pgCurrent; i--)
+        ;
+
+    return i;
+}
+
+BOOL Icons_Step(BOOL fBack)
+{
+    PMGROUP **ppGroups = GroupOrder_Make();
+    PMGROUP *pgCurrent = Workspace_GetActive();
+    int cGroups = (int)g_model.cGroups;
+    int iCurrent, iStep;
+    BOOL fFound = FALSE;
+
+    if (ppGroups == NULL)
+        return FALSE;
+
+    iCurrent = FindPlace(ppGroups, pgCurrent);
+    if (iCurrent < 0 && fBack)
+        iCurrent = 0;
+
+    for (iStep = 1; iStep <= cGroups && !fFound; iStep++)
+    {
+        int iPlace = (iCurrent + (fBack ? cGroups - iStep : iStep)) % cGroups;
+        PMGROUP *pg = ppGroups[iPlace];
+
+        if (pg != pgCurrent && IsIcon(pg) && HasPlace(pg, iPlace, pgCurrent))
+        {
+            SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)pg->hwnd, 0);
+            fFound = TRUE;
+        }
+    }
+
+    Mem_Free(ppGroups);
+    return fFound;
+}
+
 BOOL Icons_PreTranslate(const MSG *pmsg)
 {
     const PMGROUP *pgCurrent;
@@ -170,10 +212,8 @@ BOOL Icons_PreTranslate(const MSG *pmsg)
     if (ppGroups == NULL)
         return FALSE;
 
-    /* The search results are not one of the groups: from there, start at the first. */
     pgCurrent = Workspace_GetActive();
-    for (iCurrent = (int)g_model.cGroups - 1; iCurrent >= 0 && ppGroups[iCurrent] != pgCurrent; iCurrent--)
-        ;
+    iCurrent = FindPlace(ppGroups, pgCurrent);
 
     if (pmsg->message == WM_KEYDOWN)
         fDone = OnKey(ppGroups, pgCurrent, iCurrent, (UINT)pmsg->wParam);
