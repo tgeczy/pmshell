@@ -83,6 +83,7 @@
 #define IDC_TRAYLIST            1013
 #define IDC_TRAYMENU            1014
 #define IDC_WINKEY              1015
+#define IDC_NOTEMINUTES         1016
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1

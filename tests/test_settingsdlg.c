@@ -169,8 +169,36 @@ static void settings_that_cannot_be_saved_are_not_lost_in_silence(void)
     CHECK_INT(g_outside.cMessages, 3);
 }
 
+static void SetMinutes(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NOTEMINUTES, L"15");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void EmptyMinutes(HWND hwndDlg)
+{
+    CHECK_INT(GetDlgItemInt(hwndDlg, IDC_NOTEMINUTES, NULL, FALSE), 15);
+    Dialog_SetText(hwndDlg, IDC_NOTEMINUTES, L"");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void the_minutes_for_notifications_are_typed_and_kept(void)
+{
+    Fixture_Reset();
+    PressF3(SetMinutes);
+    CHECK_INT(g_settings.nNoteMinutes, 15);
+    g_settings.nNoteMinutes = 0;
+    Settings_Load();
+    CHECK_INT(g_settings.nNoteMinutes, 15);
+
+    /* An empty box is the same as 0. */
+    PressF3(EmptyMinutes);
+    CHECK_INT(g_settings.nNoteMinutes, 0);
+}
+
 void Tests_SettingsDlg(void)
 {
+    RUN(the_minutes_for_notifications_are_typed_and_kept);
     RUN(settings_that_cannot_be_saved_are_not_lost_in_silence);
     Test_Suite("Settings, F3");
 

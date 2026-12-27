@@ -144,7 +144,7 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 240, 150
+DLG_SETTINGS DIALOGEX 0, 0, 240, 170
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
@@ -152,17 +152,19 @@ FONT 8, "MS Shell Dlg"
     AUTOCHECKBOX    "&Minimize PMShell when it starts a program", IDC_MINONRUN, 7, 7, 226, 10
     AUTOCHECKBOX    "&Save settings on exit", IDC_SAVEONEXIT, 7, 21, 226, 10
     AUTOCHECKBOX    "The &Windows key goes to PMShell (in place of Explorer only)", IDC_WINKEY, 7, 35, 226, 10
-    GROUPBOX        "When I sign in to Windows, start", -1, 7, 52, 226, 60
-    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 15, 65, 210, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 15, 79, 210, 10
-    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 15, 93, 210, 10
-    DEFPUSHBUTTON   "OK", IDOK, 129, 129, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 183, 129, 50, 14
+    LTEXT           "Clear &notifications after this many minutes (0 keeps them):", -1, 7, 53, 194, 8
+    EDITTEXT        IDC_NOTEMINUTES, 203, 50, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    GROUPBOX        "When I sign in to Windows, start", -1, 7, 72, 226, 60
+    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 15, 85, 210, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 15, 99, 210, 10
+    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 15, 113, 210, 10
+    DEFPUSHBUTTON   "OK", IDOK, 129, 149, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 183, 149, 50, 14
 }
 
 DLG_TRAY DIALOGEX 0, 0, 260, 156
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Notification Area"
+CAPTION "Tray Icons"
 FONT 8, "MS Shell Dlg"
 {
     LISTBOX         IDC_TRAYLIST, 7, 7, 246, 118, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
@@ -242,5 +244,5 @@ STRINGTABLE
     IDS_SHELLFALLBACK   "Windows did not allow PMShell to take the place of Explorer. PMShell will open after you sign in instead, beside Explorer."
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
-    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\nWith no items in the group, Alt+Enter and Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nAlt+Enter on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the icons of the notification area; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications\nWindows+R: run a command\nWindows+E: File Manager\nThe Windows key by itself: to PMShell, if you have chosen that in the settings"
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\nWith no items in the group, Alt+Enter and Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nAlt+Enter on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications; Enter does what a click would have done\nWindows+R: run a command\nWindows+E: File Manager\nThe Windows key by itself: to PMShell, if you have chosen that in the settings"
 }

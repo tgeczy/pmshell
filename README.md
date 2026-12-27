@@ -68,7 +68,8 @@ did:
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads
-  them out. The last twenty can be read again with Windows+N.
+  them out. Several that come together take turns. The last twenty can be read
+  again with Windows+N; F3 can have them cleared after some minutes.
 - **Toasts**, the newer kind of notification, come up the same way, with the
   name of the app that sent them, and are in the same list. This is for Windows
   10 version 1607 and later, where a program may read them. Windows 8 and 8.1
@@ -163,7 +164,7 @@ In every program, when PMShell is in place of Explorer:
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
 | Ctrl+Alt+Tab | The same list, which stays until Enter or Escape |
-| Windows+B | The icons of the notification area. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
+| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
 | Windows+E | File Manager |
@@ -194,7 +195,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 163 tests of PMShell's logic
+Either builds one plain C program and runs it: 168 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

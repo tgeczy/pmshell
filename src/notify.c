@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "notify.h"
+#include "settings.h"
 #include "sysint.h"
 #include "tray.h"
 #include "util.h"
@@ -22,33 +23,78 @@
 static NOTE     s_aNotes[NOTES_MAX];    /* a ring */
 static UINT     s_cNotes;
 static UINT     s_iNewest;
+static DWORD    s_idNewest;             /* the last number given to a notification */
+static DWORD    s_idHad;                /* the last one that has had its turn */
+static DWORD    s_idShown;              /* the one that is up, or about to be; or 0 */
 static HWND     s_hwndTip;
-static BOOL     s_fShown;               /* the newest is up, or about to be */
-static DWORD    s_idLast;
 static UINT_PTR s_idTimer;
 static WNDPROC  s_pfnTip;
 
-/* ---- The balloon ---- */
+/* ---- Taking turns ---- */
+
+static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime);
+
+static NOTE *Find(DWORD idNote)
+{
+    UINT i;
+
+    for (i = 0; i < NOTES_MAX && idNote != 0; i++)
+    {
+        if (s_aNotes[i].idNote == idNote)
+            return &s_aNotes[i];
+    }
+
+    return NULL;
+}
 
 /* A toast has no icon to tell. */
 static void Tell(const NOTE *pn, int nWhat)
 {
-    if (pn->idIcon != 0)
+    if (pn != NULL && pn->idIcon != 0)
         Tray_Tell(pn->idIcon, nWhat);
+}
+
+/*
+ * The next one that waits, if none is up. It is shown a moment later:
+ * asked for from another program's call, that is answered first.
+ */
+static void ShowNext(void)
+{
+    const NOTE *pn = NULL;
+
+    while (s_idShown == 0 && s_idHad < s_idNewest)
+    {
+        pn = Find(++s_idHad);
+        if (pn != NULL && !pn->fTakenBack)
+        {
+            s_idShown = pn->idNote;
+            s_idTimer = SetTimer(NULL, 0, USER_TIMER_MINIMUM, TipTimerProc);
+        }
+    }
 }
 
 static void Hide(void)
 {
-    if (!s_fShown)
-        return;
-
-    s_fShown = FALSE;
+    s_idShown = 0;
     KillTimer(NULL, s_idTimer);
 
     /* A new one is made each time, or the text of the last would be read again. */
-    DestroyWindow(s_hwndTip);
+    if (s_hwndTip != NULL)
+        DestroyWindow(s_hwndTip);
     s_hwndTip = NULL;
 }
+
+/* The one that is up has had its time. */
+static void End(void)
+{
+    const NOTE *pn = Find(s_idShown);
+
+    Hide();
+    Tell(pn, TRAY_BALLOONGONE);
+    ShowNext();
+}
+
+/* ---- The balloon ---- */
 
 static LRESULT CALLBACK TipProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -56,8 +102,11 @@ static LRESULT CALLBACK TipProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     if (uMsg == WM_LBUTTONUP)
     {
+        DWORD idNote = s_idShown;
+
         Hide();
-        Notify_Click(s_aNotes[s_iNewest].idNote);
+        Notify_Click(idNote);
+        ShowNext();
         return 0;
     }
 
@@ -73,9 +122,6 @@ static UINT GetDuration(void)
 
     return (UINT)cSeconds * 1000;
 }
-
-/* Also shows the balloon: asked for from another program's call, it is put off until that is answered. */
-static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime);
 
 static BOOL MakeTip(const NOTE *pn)
 {
@@ -108,81 +154,98 @@ static BOOL MakeTip(const NOTE *pn)
     return TRUE;
 }
 
+/* Shows the balloon, and the next time takes it away. */
 static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
 {
+    const NOTE *pn = Find(s_idShown);
+
     (void)hwnd;
     (void)uMsg;
     (void)dwTime;
 
     if (s_hwndTip != NULL)
     {
-        Notify_Stop();
+        End();
         return;
     }
 
     KillTimer(NULL, idTimer);
-    if (MakeTip(&s_aNotes[s_iNewest]))
+    if (pn != NULL && MakeTip(pn))
     {
         s_idTimer = SetTimer(NULL, 0, GetDuration(), TipTimerProc);
-        Tell(&s_aNotes[s_iNewest], TRAY_BALLOONSHOWN);
+        Tell(pn, TRAY_BALLOONSHOWN);
     }
     else
     {
-        s_fShown = FALSE;
+        s_idShown = 0;
+        ShowNext();
     }
 }
 
 /* ---- For the rest of the program ---- */
 
-static void Show(const NOTE *pnNew)
+static void Add(const NOTE *pnNew)
 {
     NOTE *pn;
-
-    Notify_Stop();
 
     s_iNewest = (s_iNewest + 1) % NOTES_MAX;
     s_cNotes = min(s_cNotes + 1, NOTES_MAX);
 
     pn = &s_aNotes[s_iNewest];
     *pn = *pnNew;
-    pn->idNote = ++s_idLast;
+    pn->idNote = ++s_idNewest;
+    pn->dwCame = GetTickCount();
+    ShowNext();
+}
 
-    s_fShown = TRUE;
-    s_idTimer = SetTimer(NULL, 0, USER_TIMER_MINIMUM, TipTimerProc);
+/* What is up and what still waits. It stays in the list. */
+static void TakeBack(DWORD idIcon)
+{
+    const NOTE *pn = Find(s_idShown);
+    UINT i;
+
+    for (i = 0; i < NOTES_MAX; i++)
+    {
+        if (s_aNotes[i].idIcon == idIcon)
+            s_aNotes[i].fTakenBack = TRUE;
+    }
+
+    if (pn != NULL && pn->idIcon == idIcon)
+        End();
 }
 
 void Notify_Show(DWORD idIcon, const WCHAR *pszTitle, const WCHAR *pszText, DWORD dwFlags)
 {
+    const NOTE *pn = Find(s_idShown);
     NOTE note;
 
     if (pszText[0] == L'\0')
     {
-        if (idIcon == s_aNotes[s_iNewest].idIcon)
-            Notify_Stop();
+        TakeBack(idIcon);
         return;
     }
+
+    /* The icon's own last one, if it has been seen, makes way at once. */
+    if (pn != NULL && pn->idIcon == idIcon && s_hwndTip != NULL)
+        End();
 
     ZeroMemory(&note, sizeof(note));
     note.idIcon = idIcon;
     note.dwFlags = dwFlags;
     Str_Copy(note.szTitle, ARRAYSIZE(note.szTitle), pszTitle);
     Str_Copy(note.szText, ARRAYSIZE(note.szText), pszText);
-    Show(&note);
+    Add(&note);
 }
 
 void Notify_ShowToast(const NOTE *pn)
 {
-    Show(pn);
+    Add(pn);
 }
 
 void Notify_Click(DWORD idNote)
 {
     WCHAR szPath[ARRAYSIZE(s_aNotes[0].szApp) + 32];
-    const NOTE *pn;
-    UINT i;
-
-    for (i = 0; (pn = Notify_Get(i)) != NULL && pn->idNote != idNote; i++)
-        ;
+    const NOTE *pn = Find(idNote);
 
     if (pn == NULL)
         return;
@@ -201,14 +264,23 @@ void Notify_Click(DWORD idNote)
 
 void Notify_Stop(void)
 {
-    if (!s_fShown)
-        return;
-
-    Hide();
-    Tell(&s_aNotes[s_iNewest], TRAY_BALLOONGONE);
+    s_idHad = s_idNewest;
+    if (s_idShown != 0)
+        End();
 }
 
 const NOTE *Notify_Get(UINT iNote)
 {
-    return iNote < s_cNotes ? &s_aNotes[(s_iNewest + NOTES_MAX - iNote) % NOTES_MAX] : NULL;
+    const NOTE *pn;
+
+    if (iNote >= s_cNotes)
+        return NULL;
+
+    /* From the newest back: after one that is too old there are only older ones. */
+    pn = &s_aNotes[(s_iNewest + NOTES_MAX - iNote) % NOTES_MAX];
+    if (g_settings.nNoteMinutes > 0 &&
+        GetTickCount() - pn->dwCame >= (DWORD)g_settings.nNoteMinutes * 60000)
+        return NULL;
+
+    return pn;
 }

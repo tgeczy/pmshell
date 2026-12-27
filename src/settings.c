@@ -124,6 +124,7 @@ void Settings_Load(void)
     g_settings.fMinOnRun = ReadInt(c_szSettings, L"MinimizeOnUse", FALSE);
     g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
     g_settings.fWinKey = ReadInt(c_szSettings, L"WindowsKey", FALSE);
+    g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
     g_settings.fShellKept = ReadInt(c_szSettings, L"ShellKept", FALSE);
 
     prc->left = ReadInt(c_szSettings, L"Left", 0);
@@ -142,6 +143,7 @@ BOOL Settings_SaveOptions(void)
     return WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun) &&
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
         WriteInt(c_szSettings, L"WindowsKey", g_settings.fWinKey) &&
+        WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
 }
 

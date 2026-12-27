@@ -13,6 +13,7 @@
 #include "fixture.h"
 #include "hotkeys.h"
 #include "notify.h"
+#include "settings.h"
 #include "toast.h"
 #include "util.h"
 #include "tray.h"
@@ -297,6 +298,14 @@ static void a_balloon_is_shown_and_can_be_read_again(void)
     End();
 }
 
+static WCHAR s_szTitle[64];
+
+static void LookAtTitle(HWND hwndDlg)
+{
+    GetWindowTextW(hwndDlg, s_szTitle, ARRAYSIZE(s_szTitle));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
 /* ---- Toasts ---- */
 
 static void Toast(const WCHAR *pszApp, const WCHAR *pszTitle, const WCHAR *pszText)
@@ -350,6 +359,85 @@ static void a_toast_goes_away_like_a_balloon(void)
     End();
 }
 
+static void Click(HWND hwndTip)
+{
+    SendMessageW(hwndTip, WM_LBUTTONUP, 0, 0);
+    WaitForTip();
+}
+
+/* Else a screen reader reads only the last of them. */
+static void notifications_that_come_together_each_have_their_turn(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    Toast(L"", L"Chat", L"First");
+    Toast(L"", L"Chat", L"Second");
+    CHECK(Balloon(1, L"", L"Third"));
+    CHECK(Balloon(1, L"", L"Fourth"));
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"First") != NULL);
+    Click(Tip());
+    CHECK(StrStrW(AccessibleName(Tip()), L"Second") != NULL);
+    Click(Tip());
+    CHECK(StrStrW(AccessibleName(Tip()), L"Third") != NULL);
+    Click(Tip());
+    CHECK(StrStrW(AccessibleName(Tip()), L"Fourth") != NULL);
+    Click(Tip());
+    CHECK(Tip() == NULL);
+    End();
+}
+
+static void a_balloon_taken_back_while_it_waits_is_not_shown(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    Toast(L"", L"Chat", L"First");
+    CHECK(Balloon(1, L"", L"Waiting"));
+    CHECK(Balloon(1, L"", L""));
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"First") != NULL);
+    Click(Tip());
+    CHECK(Tip() == NULL);
+
+    /* None waits for the next time PMShell is the shell. */
+    Toast(L"", L"", L"One");
+    Toast(L"", L"", L"Two");
+    Notify_Stop();
+    WaitForTip();
+    CHECK(Tip() == NULL);
+    End();
+}
+
+static void notifications_are_cleared_after_the_minutes_chosen(void)
+{
+    Begin();
+    Toast(L"", L"", L"Old");
+    Toast(L"", L"", L"New");
+    ((NOTE *)Notify_Get(1))->dwCame -= 3 * 60000 + 1000;
+    CHECK_STR(Notify_Get(1)->szText, L"Old");
+
+    g_settings.nNoteMinutes = 4;
+    CHECK(Notify_Get(1) != NULL);
+    g_settings.nNoteMinutes = 3;
+    CHECK(Notify_Get(1) == NULL);
+    CHECK_STR(Notify_Get(0)->szText, L"New");
+    g_settings.nNoteMinutes = 0;
+    CHECK(Notify_Get(1) != NULL);
+    End();
+}
+
+static void the_two_lists_have_names_of_their_own(void)
+{
+    Begin();
+    OnNextDialog(LookAtTitle);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYICONS, 0);
+    CHECK_STR(s_szTitle, L"Tray Icons");
+    OnNextDialog(LookAtTitle);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYNOTES, 0);
+    CHECK_STR(s_szTitle, L"Notifications");
+    End();
+}
+
 static void toasts_are_asked_for_only_as_the_shell(void)
 {
     Fixture_Reset();
@@ -372,5 +460,9 @@ void Tests_Tray(void)
     RUN(a_balloon_is_shown_and_can_be_read_again);
     RUN(a_toast_is_shown_and_enter_opens_its_app);
     RUN(a_toast_goes_away_like_a_balloon);
+    RUN(notifications_that_come_together_each_have_their_turn);
+    RUN(a_balloon_taken_back_while_it_waits_is_not_shown);
+    RUN(notifications_are_cleared_after_the_minutes_chosen);
+    RUN(the_two_lists_have_names_of_their_own);
     RUN(toasts_are_asked_for_only_as_the_shell);
 }

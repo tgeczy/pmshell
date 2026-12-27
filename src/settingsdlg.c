@@ -24,6 +24,16 @@ static const struct {
     { IDC_WINKEY,     &g_settings.fWinKey },
 };
 
+/* The boxes a number is typed in. */
+static const struct {
+    int  idControl;
+    int *pnSetting;
+} c_aNumbers[] = {
+    { IDC_NOTEMINUTES, &g_settings.nNoteMinutes },
+};
+
+#define NUMBER_DIGITS       4
+
 /* The radio buttons, in the order of LOGONCHOICE. */
 #define IDC_LOGON_FIRST     IDC_LOGON_EXPLORER
 #define IDC_LOGON_LAST      IDC_LOGON_SHELL
@@ -44,6 +54,12 @@ static void Fill(HWND hwndDlg)
 
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)
         CheckDlgButton(hwndDlg, c_aChecks[i].idControl, *c_aChecks[i].pfSetting ? BST_CHECKED : BST_UNCHECKED);
+
+    for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
+    {
+        SendDlgItemMessageW(hwndDlg, c_aNumbers[i].idControl, EM_LIMITTEXT, NUMBER_DIGITS, 0);
+        SetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, (UINT)*c_aNumbers[i].pnSetting, FALSE);
+    }
 
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
     EnableWindow(GetDlgItem(hwndDlg, IDC_LOGON_SHELL), Logon_CanBeShell());
@@ -118,6 +134,9 @@ static BOOL Apply(HWND hwndDlg)
 
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)
         *c_aChecks[i].pfSetting = IsDlgButtonChecked(hwndDlg, c_aChecks[i].idControl) == BST_CHECKED;
+
+    for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
+        *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
 
     g_sysint.WatchWinKey(g_settings.fWinKey && g_sysint.IsShell());
     if (!Settings_SaveOptions())

@@ -17,13 +17,18 @@
 typedef struct NOTE {
     DWORD idNote;           /* ours; never used twice, never 0 */
     DWORD idIcon;           /* whose it is, see tray.h; 0 for a toast */
+    DWORD dwCame;           /* when, by GetTickCount */
+    BOOL  fTakenBack;       /* by its program, before it was shown */
     DWORD dwFlags;          /* NIIF_*; the low bits say which picture */
     WCHAR szTitle[64];
     WCHAR szText[512];
     WCHAR szApp[130];       /* of a toast: the app, by Windows' name for it, or "" */
 } NOTE;
 
-/* Shows a balloon in place of the one before. No text takes the icon's own balloon away. */
+/*
+ * Shows a balloon; those that come together take turns. No text takes
+ * back the icon's own, the one that is up and those that wait.
+ */
 void Notify_Show(DWORD idIcon, const WCHAR *pszTitle, const WCHAR *pszText, DWORD dwFlags);
 
 /* The same for a toast; the text, the title and the app are taken from *pn. */
@@ -32,8 +37,11 @@ void Notify_ShowToast(const NOTE *pn);
 /* What a click on the balloon does: its program is told, or the app of a toast is opened. */
 void Notify_Click(DWORD idNote);
 
-/* Takes the balloon away. */
+/* Takes the balloon away, and shows none of those that wait. */
 void Notify_Stop(void);
 
-/* The balloons there were, the newest first, counted from 0; NULL after the last one kept. */
+/*
+ * The balloons there were, the newest first, counted from 0; NULL after
+ * the last one kept, or the last one the settings have not cleared.
+ */
 const NOTE *Notify_Get(UINT iNote);
