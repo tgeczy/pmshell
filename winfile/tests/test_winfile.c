@@ -409,16 +409,23 @@ static void right_arrow_opens_a_folder_and_left_arrow_closes_it(void)
 /* Each of these events is something a screen reader speaks. */
 static HWND s_hwndWatched;
 static int  s_cFocusEvents, s_cStateEvents;
+static LONG s_iToldLast;
 
 static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
     DWORD idThread, DWORD dwTime)
 {
-    (void)hHook; (void)idObject; (void)idChild; (void)idThread; (void)dwTime;
+    (void)hHook; (void)idObject; (void)idThread;
 
     if (hwnd != s_hwndWatched)
         return;
-    if (dwEvent == EVENT_OBJECT_FOCUS)
+    if (s_fShow)
+        printf("    event 0x%lX line %ld at %lu\n", dwEvent, idChild, dwTime);
+    /* The list itself comes first each time; what is spoken is the line. */
+    if (dwEvent == EVENT_OBJECT_FOCUS && idChild != CHILDID_SELF)
+    {
         s_cFocusEvents++;
+        s_iToldLast = idChild;
+    }
     if (dwEvent == EVENT_OBJECT_STATECHANGE)
         s_cStateEvents++;
 }
@@ -509,6 +516,50 @@ static void tab_goes_round_and_every_stop_has_a_name(void)
     CHECK(ahwndStops[0] == hwndTree);
     CHECK(ahwndStops[1] != ahwndStops[0] && ahwndStops[2] != ahwndStops[1]);
     CHECK(FocusWindow() == hwndTree);
+}
+
+/* The line that was told last is the one the keyboard is on, and it alone is chosen. */
+static BOOL IsToldAndChosen(HWND hwndLB)
+{
+    return s_iToldLast == FocusedLine(hwndLB) && SendMessageW(hwndLB, LB_GETSELCOUNT, 0, 0) == 1
+        && SendMessageW(hwndLB, LB_GETSEL, (WPARAM)s_iToldLast - 1, 0) > 0;
+}
+
+/*
+ * By Tab and by going into a folder. The line that is left may be told
+ * once more at the same moment; a screen reader takes the last.
+ */
+static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
+{
+    HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_STATECHANGE, NULL, WatchProc,
+        s_pi.dwProcessId, 0, WINEVENT_OUTOFCONTEXT);
+    HWND hwndTree = FindList(IDC_TREELIST);
+
+    CHECK(hHook != NULL);
+    s_hwndWatched = FindList(IDC_FILELIST);
+    CHECK(FocusWindow() == hwndTree);
+    SendMessageW(s_hwndWatched, LB_SETSEL, FALSE, -1);
+
+    KeyWatched(VK_TAB);
+    CHECK(FocusWindow() == s_hwndWatched);
+    CHECK(s_cFocusEvents == 1);
+    CHECK(IsToldAndChosen(s_hwndWatched));
+    CHECK_STR(FocusedName(s_hwndWatched), L"Inner, folder");
+
+    /* Into Inner, which is empty but for the way up, and back. */
+    KeyWatched(VK_RETURN);
+    CHECK(s_cFocusEvents <= 2);
+    CHECK_STR(FocusedName(s_hwndWatched), L"Up one folder");
+    CHECK(IsToldAndChosen(s_hwndWatched));
+    KeyWatched(VK_RETURN);
+    CHECK(s_cFocusEvents <= 2);
+    CHECK_STR(FocusedName(s_hwndWatched), L"Inner, folder");
+    CHECK(IsToldAndChosen(s_hwndWatched));
+
+    Key(VK_TAB);
+    Key(VK_TAB);
+    CHECK(FocusWindow() == hwndTree);
+    UnhookWinEvent(hHook);
 }
 
 static void the_arrows_on_the_drive_bar_say_each_drive(void)
@@ -1093,6 +1144,7 @@ int main(void)
     RUN(a_closed_folder_says_that_it_can_be_opened);
     RUN(opening_and_closing_a_folder_is_told_once);
     RUN(tab_goes_round_and_every_stop_has_a_name);
+    RUN(the_line_come_to_in_the_list_of_files_is_told_and_chosen);
     RUN(the_arrows_on_the_drive_bar_say_each_drive);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
     RUN(a_folder_that_is_not_there_is_told_and_not_started);

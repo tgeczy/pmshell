@@ -888,7 +888,7 @@ DirWndProc(
          // routine that was losing the focus.
          //
          if (SetDirFocus(hwnd)) {
-            A11yListGotFocus(GET_WM_COMMAND_HWND(wParam, lParam));
+            A11yChooseLine(GET_WM_COMMAND_HWND(wParam, lParam));
             SetWindowLongPtr(hwndParent, GWL_LASTFOCUS, (LPARAM)GET_WM_COMMAND_HWND(wParam, lParam));
             UpdateSelection(GET_WM_COMMAND_HWND(wParam, lParam));
          }
@@ -1547,7 +1547,8 @@ ResetSelection:
          pSelInfo = NULL;
       }
 
-      if (bResetFocus)
+      // Not when it is there already: a screen reader would tell of it again.
+      if (bResetFocus && GetFocus() != hwndLB)
          if (SetDirFocus(hwnd))
                 SetFocus(hwnd);
 
@@ -1722,6 +1723,7 @@ SelectFirst:
    // SETCARETINDEX will scroll item into view
    //
    SendMessage(hwndLB, LB_SETCARETINDEX, iSel, 0L);
+   A11yChooseLine(hwndLB);
 
    return FALSE;
 }
