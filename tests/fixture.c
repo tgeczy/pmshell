@@ -405,18 +405,19 @@ static BOOL StandInHearMediaKeys(BOOL fHear)
     return TRUE;
 }
 
-static BOOL StandInGetVolume(VOLUME *pv)
+static BOOL StandInPressVolumeKey(int nKey, VOLUME *pv)
 {
+    if (g_outside.fNoSound)
+        return FALSE;
+
+    g_outside.cVolumeKeys++;
+    if (nKey == VOLUME_UP)
+        g_outside.uVolume += 2;
+    else if (nKey == VOLUME_DOWN)
+        g_outside.uVolume -= 2;
+    g_outside.fMuted = nKey == VOLUME_MUTE && !g_outside.fMuted;
     pv->uPercent = g_outside.uVolume;
     pv->fMuted = g_outside.fMuted;
-    return !g_outside.fNoSound;
-}
-
-static BOOL StandInSetVolume(const VOLUME *pv)
-{
-    g_outside.uVolume = pv->uPercent;
-    g_outside.fMuted = pv->fMuted;
-    g_outside.cVolumeSets++;
     return TRUE;
 }
 
@@ -917,8 +918,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInPlayStartSound,
         StandInGetPlace,
         StandInHearMediaKeys,
-        StandInGetVolume,
-        StandInSetVolume,
+        StandInPressVolumeKey,
         StandInTellMedia,
     };
 

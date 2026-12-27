@@ -58,57 +58,30 @@ static void LetItGo(void)
         SendMessageW(hwndBox, WM_TIMER, 1, 0);
 }
 
-static UINT After(UINT uPercent, int nKey, BOOL fOld)
-{
-    VOLUME volume;
-
-    volume.uPercent = uPercent;
-    volume.fMuted = FALSE;
-    Volume_Step(&volume, nKey, fOld);
-    return volume.uPercent;
-}
-
-static BOOL MutedAfter(UINT uPercent, int nKey, BOOL fOld)
+static UINT After(UINT uPercent, int nKey)
 {
     VOLUME volume;
 
     volume.uPercent = uPercent;
     volume.fMuted = TRUE;
-    Volume_Step(&volume, nKey, fOld);
-    return volume.fMuted;
-}
+    Volume_StepOld(&volume, nKey);
 
-static void a_key_goes_to_the_next_even_step(void)
-{
-    CHECK_INT(After(50, VOLUME_UP, FALSE), 52);
-    CHECK_INT(After(51, VOLUME_UP, FALSE), 52);
-    CHECK_INT(After(51, VOLUME_DOWN, FALSE), 50);
-    CHECK_INT(After(50, VOLUME_DOWN, FALSE), 48);
-    CHECK_INT(After(1, VOLUME_DOWN, FALSE), 0);
-    CHECK_INT(After(0, VOLUME_DOWN, FALSE), 0);
-    CHECK_INT(After(99, VOLUME_UP, FALSE), 100);
-    CHECK_INT(After(100, VOLUME_UP, FALSE), 100);
+    /* Up and down leave the sound off if it is. */
+    CHECK(volume.fMuted);
+    return volume.uPercent;
 }
 
 /* As measured with Explorer on Windows XP. */
 static void windows_xp_has_its_own_steps(void)
 {
-    CHECK_INT(After(50, VOLUME_UP, TRUE), 52);
-    CHECK_INT(After(52, VOLUME_UP, TRUE), 56);
-    CHECK_INT(After(50, VOLUME_DOWN, TRUE), 48);
-    CHECK_INT(After(47, VOLUME_UP, TRUE), 48);
-    CHECK_INT(After(100, VOLUME_UP, TRUE), 100);
-    CHECK_INT(After(0, VOLUME_DOWN, TRUE), 0);
-    CHECK(MutedAfter(50, VOLUME_UP, TRUE));
-}
-
-static void a_louder_or_softer_sound_is_heard_again(void)
-{
-    CHECK(!MutedAfter(50, VOLUME_UP, FALSE));
-    CHECK(!MutedAfter(50, VOLUME_DOWN, FALSE));
-    CHECK(MutedAfter(2, VOLUME_DOWN, FALSE));
-    CHECK(!MutedAfter(50, VOLUME_MUTE, FALSE));
-    CHECK(!MutedAfter(50, VOLUME_MUTE, TRUE));
+    CHECK_INT(After(50, VOLUME_UP), 52);
+    CHECK_INT(After(52, VOLUME_UP), 56);
+    CHECK_INT(After(50, VOLUME_DOWN), 48);
+    CHECK_INT(After(47, VOLUME_UP), 48);
+    CHECK_INT(After(97, VOLUME_UP), 100);
+    CHECK_INT(After(100, VOLUME_UP), 100);
+    CHECK_INT(After(3, VOLUME_DOWN), 0);
+    CHECK_INT(After(0, VOLUME_DOWN), 0);
 }
 
 static void the_volume_changes_and_is_shown(void)
@@ -118,8 +91,9 @@ static void the_volume_changes_and_is_shown(void)
     Fixture_Reset();
     g_outside.uVolume = 48;
     Press(KEY_UP);
-    CHECK(g_outside.uVolume > 48);
-    CHECK_INT(g_outside.cVolumeSets, 1);
+    CHECK_INT(g_outside.uVolume, 50);
+    CHECK_INT(g_outside.cVolumeKeys, 1);
+    CHECK_STR(Shown(), L"50%");
     hwndBox = Box();
     CHECK(hwndBox != NULL);
     CHECK(IsWindowVisible(hwndBox));
@@ -141,6 +115,7 @@ static void the_keyboard_stays_where_it_is(void)
     HWND hwndFocus, hwndActive;
 
     Fixture_Reset();
+    g_outside.uVolume = 50;
     hwndFocus = GetFocus();
     hwndActive = GetActiveWindow();
     Press(KEY_DOWN);
@@ -171,7 +146,7 @@ static void without_a_sound_device_the_key_says_so(void)
     g_outside.fNoSound = TRUE;
     Press(KEY_UP);
     CHECK_STR(Shown(), L"No sound device");
-    CHECK_INT(g_outside.cVolumeSets, 0);
+    CHECK_INT(g_outside.cVolumeKeys, 0);
     LetItGo();
 }
 
@@ -189,7 +164,7 @@ static void play_and_skip_go_to_what_plays(void)
         CHECK_INT(g_outside.cMediaTold, (int)i + 1);
         CHECK_INT(g_outside.nMediaTold, c_aKeys[i].nMedia);
     }
-    CHECK_INT(g_outside.cVolumeSets, 0);
+    CHECK_INT(g_outside.cVolumeKeys, 0);
     CHECK(Box() == NULL);
 }
 
@@ -199,7 +174,7 @@ static void other_news_for_the_shell_is_no_key(void)
     Fixture_Reset();
     SendMessageW(g_hwndFrame, RegisterWindowMessageW(L"SHELLHOOK"), 1, MAKELPARAM(0, KEY_UP));
     Press(1);
-    CHECK_INT(g_outside.cVolumeSets, 0);
+    CHECK_INT(g_outside.cVolumeKeys, 0);
     CHECK_INT(g_outside.cMediaTold, 0);
     CHECK(Box() == NULL);
 }
@@ -208,9 +183,7 @@ void Tests_MediaKeys(void)
 {
     Test_Suite("The keys for volume and media");
 
-    RUN(a_key_goes_to_the_next_even_step);
     RUN(windows_xp_has_its_own_steps);
-    RUN(a_louder_or_softer_sound_is_heard_again);
     RUN(the_volume_changes_and_is_shown);
     RUN(the_keyboard_stays_where_it_is);
     RUN(mute_is_a_switch);

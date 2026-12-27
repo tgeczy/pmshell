@@ -156,8 +156,7 @@ typedef struct SYSINT {
 
     /* The keys for volume and media; see mediakeys.h, volume.h and media.h. */
     BOOL (*HearMediaKeys)(BOOL fHear);
-    BOOL (*GetVolume)(struct VOLUME *pv);
-    BOOL (*SetVolume)(const struct VOLUME *pv);
+    BOOL (*PressVolumeKey)(int nKey, struct VOLUME *pv);
     void (*TellMedia)(int nWhat);
 } SYSINT;
 

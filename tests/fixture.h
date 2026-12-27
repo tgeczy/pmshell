@@ -243,7 +243,7 @@ typedef struct OUTSIDE {
     BOOL  fNoSound;                 /* there is no sound device */
     UINT  uVolume;
     BOOL  fMuted;
-    int   cVolumeSets;
+    int   cVolumeKeys;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */
 

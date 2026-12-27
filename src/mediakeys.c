@@ -10,7 +10,6 @@
 #include "mediakeys.h"
 #include "media.h"
 #include "sysint.h"
-#include "util.h"
 #include "volume.h"
 #include "volumebox.h"
 
@@ -51,15 +50,7 @@ static void ChangeVolume(int nKey)
 {
     VOLUME volume;
 
-    if (!g_sysint.GetVolume(&volume))
-    {
-        VolumeBox_Show(NULL);
-        return;
-    }
-
-    Volume_Step(&volume, nKey, !Windows_IsAtLeast(6, 0));
-    g_sysint.SetVolume(&volume);
-    VolumeBox_Show(&volume);
+    VolumeBox_Show(g_sysint.PressVolumeKey(nKey, &volume) ? &volume : NULL);
 }
 
 BOOL MediaKeys_OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)

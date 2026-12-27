@@ -408,7 +408,6 @@ SYSINT g_sysint = {
     StartSound_PlayIfNecessary,
     Places_Get,
     MediaKeys_Hear,
-    Volume_Get,
-    Volume_Set,
+    Volume_Press,
     Media_Tell,
 };

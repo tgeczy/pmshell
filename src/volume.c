@@ -13,32 +13,6 @@
 #include <mmsystem.h>
 
 #define PERCENT     100
-#define STEP        2       /* that of Windows Vista and later */
-#define STEP_OLD    4       /* that of Windows XP, as measured */
-
-/* Always to a multiple of the step, as Explorer does. */
-void Volume_Step(VOLUME *pv, int nKey, BOOL fOld)
-{
-    UINT uStep = fOld ? STEP_OLD : STEP;
-
-    switch (nKey)
-    {
-    case VOLUME_UP:
-        pv->uPercent = min((pv->uPercent / uStep + 1) * uStep, PERCENT);
-        break;
-
-    case VOLUME_DOWN:
-        pv->uPercent = pv->uPercent > 0 ? (pv->uPercent - 1) / uStep * uStep : 0;
-        break;
-
-    case VOLUME_MUTE:
-        pv->fMuted = !pv->fMuted;
-        return;
-    }
-
-    if (!fOld && pv->uPercent > 0)
-        pv->fMuted = FALSE;
-}
 
 /* ---- Windows Vista and later ---- */
 
@@ -75,6 +49,9 @@ typedef struct ENDPOINTVTBL {
     PFNOTHER SetChannelVolumeLevel, SetChannelVolumeLevelScalar, GetChannelVolumeLevel, GetChannelVolumeLevelScalar;
     HRESULT (STDMETHODCALLTYPE *SetMute)(ENDPOINT *pThis, BOOL fMute, const GUID *pguidEvent);
     HRESULT (STDMETHODCALLTYPE *GetMute)(ENDPOINT *pThis, BOOL *pfMute);
+    PFNOTHER GetVolumeStepInfo;
+    HRESULT (STDMETHODCALLTYPE *VolumeStepUp)(ENDPOINT *pThis, const GUID *pguidEvent);
+    HRESULT (STDMETHODCALLTYPE *VolumeStepDown)(ENDPOINT *pThis, const GUID *pguidEvent);
 } ENDPOINTVTBL;
 
 struct ENUMERATOR { const ENUMERATORVTBL *lpVtbl; };
@@ -111,40 +88,41 @@ static ENDPOINT *GetEndpoint(void)
     return pvEndpoint;
 }
 
-static BOOL GetNew(VOLUME *pv)
+/*
+ * Windows knows how large a step is. As with Explorer on Windows 7, up and
+ * down also turn the sound on again. Headphones that set their loudness
+ * themselves stay where they are.
+ */
+static BOOL PressNew(int nKey, VOLUME *pv)
 {
     ENDPOINT *pEndpoint = GetEndpoint();
     float fLevel = 0;
-    BOOL fGot;
+    BOOL fMuted = FALSE;
+    BOOL fDone;
 
     if (pEndpoint == NULL)
         return FALSE;
 
-    fGot = SUCCEEDED(pEndpoint->lpVtbl->GetMasterVolumeLevelScalar(pEndpoint, &fLevel)) &&
+    fDone = SUCCEEDED(pEndpoint->lpVtbl->GetMute(pEndpoint, &fMuted));
+    if (nKey == VOLUME_UP)
+        pEndpoint->lpVtbl->VolumeStepUp(pEndpoint, NULL);
+    else if (nKey == VOLUME_DOWN)
+        pEndpoint->lpVtbl->VolumeStepDown(pEndpoint, NULL);
+    pEndpoint->lpVtbl->SetMute(pEndpoint, nKey == VOLUME_MUTE && !fMuted, NULL);
+
+    /* What it is now, whatever was asked for. */
+    fDone = fDone && SUCCEEDED(pEndpoint->lpVtbl->GetMasterVolumeLevelScalar(pEndpoint, &fLevel)) &&
         SUCCEEDED(pEndpoint->lpVtbl->GetMute(pEndpoint, &pv->fMuted));
     pv->uPercent = min((UINT)(int)(fLevel * PERCENT + 0.5f), PERCENT);
     pEndpoint->lpVtbl->Release(pEndpoint);
-    return fGot;
-}
-
-static BOOL SetNew(const VOLUME *pv)
-{
-    ENDPOINT *pEndpoint = GetEndpoint();
-    BOOL fSet;
-
-    if (pEndpoint == NULL)
-        return FALSE;
-
-    fSet = SUCCEEDED(pEndpoint->lpVtbl->SetMasterVolumeLevelScalar(pEndpoint, (float)(int)pv->uPercent / PERCENT, NULL)) &&
-        SUCCEEDED(pEndpoint->lpVtbl->SetMute(pEndpoint, pv->fMuted, NULL));
-    pEndpoint->lpVtbl->Release(pEndpoint);
-    return fSet;
+    return fDone;
 }
 
 /* ---- Windows XP ---- */
 
 #define CHANNELS_MAX    8
 #define LEVELS          65535
+#define STEP_OLD        4       /* that of Explorer there, as measured */
 
 typedef MMRESULT (WINAPI *MIXERGETLINEPROC)(HMIXEROBJ hmx, MIXERLINEW *pml, DWORD fdw);
 typedef MMRESULT (WINAPI *MIXERGETCONTROLSPROC)(HMIXEROBJ hmx, MIXERLINECONTROLSW *pmlc, DWORD fdw);
@@ -261,14 +239,37 @@ static BOOL SetOld(const VOLUME *pv)
     return TRUE;
 }
 
-/* ---- Whichever it is ---- */
-
-BOOL Volume_Get(VOLUME *pv)
+/* Always to a multiple of the step. The mute switch stays as it is but for its own key. */
+void Volume_StepOld(VOLUME *pv, int nKey)
 {
-    return Windows_IsAtLeast(6, 0) ? GetNew(pv) : GetOld(pv);
+    switch (nKey)
+    {
+    case VOLUME_UP:
+        pv->uPercent = min((pv->uPercent / STEP_OLD + 1) * STEP_OLD, PERCENT);
+        break;
+
+    case VOLUME_DOWN:
+        pv->uPercent = pv->uPercent > 0 ? (pv->uPercent - 1) / STEP_OLD * STEP_OLD : 0;
+        break;
+
+    case VOLUME_MUTE:
+        pv->fMuted = !pv->fMuted;
+        break;
+    }
 }
 
-BOOL Volume_Set(const VOLUME *pv)
+static BOOL PressOld(int nKey, VOLUME *pv)
 {
-    return Windows_IsAtLeast(6, 0) ? SetNew(pv) : SetOld(pv);
+    if (!GetOld(pv))
+        return FALSE;
+
+    Volume_StepOld(pv, nKey);
+    return SetOld(pv);
+}
+
+/* ---- Whichever it is ---- */
+
+BOOL Volume_Press(int nKey, VOLUME *pv)
+{
+    return Windows_IsAtLeast(6, 0) ? PressNew(nKey, pv) : PressOld(nKey, pv);
 }

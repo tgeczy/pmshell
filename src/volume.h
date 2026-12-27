@@ -13,15 +13,11 @@ typedef struct VOLUME {
     BOOL fMuted;
 } VOLUME;
 
-/* FALSE if there is no sound device, or it has no volume. */
-BOOL Volume_Get(VOLUME *pv);
-BOOL Volume_Set(const VOLUME *pv);
-
 /* What the volume keys of Windows do. */
 enum { VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE };
 
-/*
- * The volume after one of these keys. fOld is for Windows XP, whose steps
- * are wider, and where up and down leave the sound off if it is.
- */
-void Volume_Step(VOLUME *pv, int nKey, BOOL fOld);
+/* Does it. *pv is the volume after that; FALSE if there is no sound device, or it has no volume. */
+BOOL Volume_Press(int nKey, VOLUME *pv);
+
+/* The steps of Windows XP, which leaves them to the shell. Later versions have steps of their own. */
+void Volume_StepOld(VOLUME *pv, int nKey);
