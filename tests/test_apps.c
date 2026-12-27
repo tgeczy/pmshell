@@ -199,8 +199,9 @@ static void the_search_finds_apps_too(void)
 static void an_app_that_does_not_open_is_told(void)
 {
     Fixture_Reset();
-    SendMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+    SendMessageW(g_hwndFrame, WM_APPFAILED, ERROR_TIMEOUT, 0);
     CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"1460") != NULL);
 }
 
 /* A song played, and PMShell said that the app had not opened: Windows had said so of one that was on its way. */
@@ -210,9 +211,10 @@ static void an_app_that_is_there_is_not_told_as_missing(void)
     CHECK(!AppHost_MustTell(FALSE, ERROR_TIMEOUT, TRUE));
     CHECK(AppHost_MustTell(FALSE, ERROR_TIMEOUT, FALSE));
 
-    /* No file, or nothing that opens it: another app on the screen changes nothing. */
-    CHECK(AppHost_MustTell(FALSE, ERROR_FILE_NOT_FOUND, TRUE));
-    CHECK(AppHost_MustTell(FALSE, ERROR_NO_ASSOCIATION, TRUE));
+    /* An app that has come counts for more than any word of Windows. */
+    CHECK(!AppHost_MustTell(FALSE, ERROR_FILE_NOT_FOUND, TRUE));
+    CHECK(AppHost_MustTell(FALSE, ERROR_FILE_NOT_FOUND, FALSE));
+    CHECK(AppHost_MustTell(FALSE, ERROR_NO_ASSOCIATION, FALSE));
     CHECK(!AppHost_MustTell(FALSE, ERROR_CANCELLED, FALSE));
 
     /* PMShell was not asked. */

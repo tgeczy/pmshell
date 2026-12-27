@@ -306,6 +306,7 @@ static BOOL OnCopyData(const COPYDATASTRUCT *pcds)
 
 static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+    WCHAR szNumber[16];
     LRESULT lResult;
 
     if (MediaKeys_OnMessage(uMsg, wParam, lParam))
@@ -427,7 +428,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_APPFAILED:
-        Msg_Show(hwnd, IDS_APPFAIL, NULL, NULL, MB_OK | MB_ICONEXCLAMATION);
+        wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)wParam);
+        Msg_Show(hwnd, IDS_APPFAIL, szNumber, NULL, MB_OK | MB_ICONEXCLAMATION);
         return 0;
 
     case WM_HOTKEY:

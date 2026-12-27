@@ -62,6 +62,7 @@ BOOL AppHost_IsThere(void)
 #define HOST_POLL_MS    100
 #define HOST_SETTLE_MS  300         /* from there until apps can be opened */
 #define OPEN_TRIES      3
+#define LATE_MS         2500        /* one may still come after Windows gave it up */
 #define OPENING_MS      10000       /* the most an app may take to show its window */
 
 static LONG  s_cOpening;            /* threads on their way */
@@ -162,7 +163,7 @@ static DWORD Open(const WCHAR *pszWhat)
     return max(GetLastError(), 1);
 }
 
-/* These are true at once; all else may be said of an app that is on its way. */
+/* It makes no sense to ask again after these. */
 static BOOL IsFinal(DWORD dwError)
 {
     return dwError == ERROR_FILE_NOT_FOUND || dwError == ERROR_PATH_NOT_FOUND ||
@@ -172,10 +173,7 @@ static BOOL IsFinal(DWORD dwError)
 BOOL AppHost_MustTell(BOOL fHelped, DWORD dwError, BOOL fCome)
 {
     /* The user said no to Windows, and knows. */
-    if (fHelped || dwError == 0 || dwError == ERROR_CANCELLED)
-        return FALSE;
-
-    return IsFinal(dwError) || !fCome;
+    return !fHelped && !fCome && dwError != 0 && dwError != ERROR_CANCELLED;
 }
 
 /* TRUE if an app has come up since these were noted, or one that was open has come to the front. */
@@ -198,11 +196,11 @@ static DWORD OpenWithPatience(const WCHAR *pszApp, BOOL *pfCome)
     DWORD dwError = Open(pszApp);
     UINT cTries = 1;
 
-    while (!(*pfCome = HasCome(hwndBefore, hwndFront)) && dwError != 0 && !IsFinal(dwError) &&
-        GetTickCount() - dwBegan < OPENING_MS)
+    while (!(*pfCome = HasCome(hwndBefore, hwndFront)) && dwError != 0 && dwError != ERROR_CANCELLED &&
+        GetTickCount() - dwBegan < (DWORD)(IsFinal(dwError) ? LATE_MS : OPENING_MS))
     {
         Sleep(HOST_SETTLE_MS);
-        if (cTries < OPEN_TRIES && !HasCome(hwndBefore, hwndFront))
+        if (cTries < OPEN_TRIES && !IsFinal(dwError) && !HasCome(hwndBefore, hwndFront))
         {
             dwError = Open(pszApp);
             cTries++;
@@ -266,7 +264,7 @@ static DWORD WINAPI OpenAppThread(void *pv)
     InterlockedDecrement(&s_cOpening);
 
     if (fTell)
-        PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+        PostMessageW(g_hwndFrame, WM_APPFAILED, dwError, 0);
     return 0;
 }
 
@@ -303,7 +301,7 @@ static void Begin(const WCHAR *pszApp, BOOL fHelped)
     InterlockedDecrement(&s_cOpening);
     Mem_Free(po);
     if (!fHelped)
-        PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+        PostMessageW(g_hwndFrame, WM_APPFAILED, ERROR_NOT_ENOUGH_MEMORY, 0);
 }
 
 void AppHost_OpenApp(const WCHAR *pszApp)

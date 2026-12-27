@@ -260,7 +260,7 @@ STRINGTABLE
     IDS_GROUPNAMED      "Windows itself names the group %s. It cannot be renamed."
     IDS_GROUPHOLDS      "The group %s holds another group, %s. Delete that one first."
     IDS_APPSFIXED       "The group %s holds the apps of the Microsoft Store. They can be opened here, but nothing can be added, moved, copied, deleted or changed."
-    IDS_APPFAIL         "Windows did not open the app. It may still be getting ready: try again in a moment."
+    IDS_APPFAIL         "Windows did not open the app. It may still be getting ready: try again in a moment.\n\nWindows gave the number %s."
     IDS_GROUPFAIL       "The group %s could not be renamed."
     IDS_DELETEGROUP     "Delete the group %s and every item in it?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
     IDS_DELETESHARED    "The group %s is shared by everyone who uses this computer. Delete it and every item in it, for all of them?\n\nIt goes to the Recycle Bin. Choose OK to delete it."

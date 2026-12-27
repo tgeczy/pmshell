@@ -175,14 +175,25 @@ static HWND FindList(int id)
     return fc.hwnd;
 }
 
+/*
+ * A Shift that the user presses while the tests run is seen here too, and
+ * its release is not: it made Shift+Tab of every Tab that came after. So
+ * the keys are all let go for as long as this one is on its way.
+ */
 static void Key(UINT vkKey)
 {
     HWND hwnd = FocusWindow();
     LPARAM lParam = 1 | ((LPARAM)MapVirtualKeyW(vkKey, 0) << 16);
+    BOOL fAttached = AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, TRUE);
+    BYTE abKeys[256];
 
+    ZeroMemory(abKeys, sizeof(abKeys));
+    SetKeyboardState(abKeys);
     PostMessageW(hwnd ? hwnd : s_hwndFrame, WM_KEYDOWN, vkKey, lParam);
     PostMessageW(hwnd ? hwnd : s_hwndFrame, WM_KEYUP, vkKey, lParam | ((LPARAM)3 << 30));
     Settle();
+    if (fAttached)
+        AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
 }
 
 static void Command(UINT id)
