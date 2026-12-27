@@ -88,6 +88,28 @@ static void in_pmshell_it_goes_to_the_current_group(void)
     CHECK_INT(g_outside.cSwitches, 0);
 }
 
+/* For who leaves the setting off. In Explorer it cleared the way to the desktop. */
+static void windows_m_brings_pmshell_forward_without_a_setting(void)
+{
+    HWND hwndOther;
+
+    Fixture_Reset();
+    g_settings.fWinKey = FALSE;
+    HotKeys_Take(TRUE);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_PMSHELL], MOD_WIN);
+    CHECK(!g_outside.fWinKeyWatched);
+
+    hwndOther = CreateWindowW(L"STATIC", L"Other", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
+    SetActiveWindow(hwndOther);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_PMSHELL, 0);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+    DestroyWindow(hwndOther);
+
+    HotKeys_Take(FALSE);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_PMSHELL], 0);
+}
+
 static void Tick(HWND hwndDlg)
 {
     CheckDlgButton(hwndDlg, IDC_WINKEY, BST_CHECKED);
@@ -177,6 +199,7 @@ void Tests_WinKey(void)
     RUN(a_release_that_was_missed_does_no_harm);
     RUN(it_brings_pmshell_forward);
     RUN(in_pmshell_it_goes_to_the_current_group);
+    RUN(windows_m_brings_pmshell_forward_without_a_setting);
     RUN(it_is_a_setting_that_works_at_once);
     RUN(beside_explorer_the_key_is_left_alone);
     RUN(a_program_that_has_the_key_is_named);

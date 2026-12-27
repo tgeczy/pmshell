@@ -200,7 +200,10 @@ UINT Settings_GetVisits(const WCHAR *pszRel)
 
 void Settings_SetVisits(const WCHAR *pszRel, UINT cVisits)
 {
-    WriteInt(c_szVisits, GroupKey(pszRel), (int)cVisits);
+    if (cVisits != 0)
+        WriteInt(c_szVisits, GroupKey(pszRel), (int)cVisits);
+    else
+        WritePrivateProfileStringW(c_szVisits, GroupKey(pszRel), NULL, s_szIniFile);
 }
 
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
@@ -211,6 +214,6 @@ void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
         return;
 
     /* The old one first: only the capitals may be new. */
-    WritePrivateProfileStringW(c_szVisits, GroupKey(pszRel), NULL, s_szIniFile);
+    Settings_SetVisits(pszRel, 0);
     Settings_SetVisits(pszNewRel, cVisits);
 }

@@ -168,7 +168,8 @@ In every program, when PMShell is in place of Explorer:
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
 | Windows+E | File Manager |
-| The Windows key by itself | To PMShell, from any program. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
+| Windows+M | To PMShell, from any program |
+| The Windows key by itself | The same. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
 
 ## Building
 
@@ -195,7 +196,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 179 tests of PMShell's logic
+Either builds one plain C program and runs it: 184 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

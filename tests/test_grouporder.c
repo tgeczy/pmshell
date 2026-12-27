@@ -153,6 +153,40 @@ static void a_group_with_a_new_name_keeps_its_visits(void)
     CHECK_INT(Settings_GetVisits(L"Games"), 0);
 }
 
+static void NameItPlay(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"Play");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void a_group_inside_a_renamed_one_keeps_its_visits_too(void)
+{
+    Fixture_Reset();
+    Fixture_MakeFile(L"user\\Tools\\Hammer.lnk");
+    Key(VK_F5, 0);
+    Workspace_VisitGroup(Group(L"Tools, Deep"));
+    Workspace_VisitGroup(Group(L"Tools"));
+    Key(VK_F4, WITH_CTRL);
+    OnNextDialog(NameItPlay);
+    Key(VK_RETURN, WITH_ALT);
+    CHECK(DialogCameUp());
+    CHECK(Group(L"Play, Deep") != NULL);
+    CHECK_INT(Settings_GetVisits(L"Play"), 1);
+    CHECK_INT(Settings_GetVisits(L"Play\\Deep"), 1);
+    CHECK_INT(Settings_GetVisits(L"Tools\\Deep"), 0);
+}
+
+static void a_deleted_group_is_forgotten(void)
+{
+    Fixture_Reset();
+    Workspace_VisitGroup(Group(L"Games"));
+    CHECK_INT(Settings_GetVisits(L"Games"), 1);
+    Key(VK_F4, WITH_CTRL);
+    Key(VK_DELETE, 0);
+    CHECK(Group(L"Games") == NULL);
+    CHECK_INT(Settings_GetVisits(L"Games"), 0);
+}
+
 static void the_menu_shows_as_many_groups_as_the_user_wants(void)
 {
     Fixture_Reset();
@@ -207,6 +241,8 @@ void Tests_GroupOrder(void)
     RUN(the_groups_opened_most_come_first_but_main_stays);
     RUN(passing_a_group_is_not_a_visit);
     RUN(a_group_with_a_new_name_keeps_its_visits);
+    RUN(a_group_inside_a_renamed_one_keeps_its_visits_too);
+    RUN(a_deleted_group_is_forgotten);
     RUN(the_menu_shows_as_many_groups_as_the_user_wants);
     RUN(both_are_in_the_settings_too);
     RUN(moving_an_item_has_no_sort_button);

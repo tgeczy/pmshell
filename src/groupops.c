@@ -103,6 +103,26 @@ static BOOL IsTaken(const WCHAR *pszRel, const WCHAR *pszNewRel)
          StartMenu_FindFolder(pszNewRel, TRUE, szFolder, ARRAYSIZE(szFolder)));
 }
 
+/* The group and those inside it, all still under their old names in the model. */
+static void KeepVisits(const WCHAR *pszRel, const WCHAR *pszNewRel)
+{
+    WCHAR szNew[MAX_PATH];
+    int cch = lstrlenW(pszRel);
+    UINT i;
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        const WCHAR *pszOld = g_model.ppGroups[i]->pszRel;
+
+        if (StrCmpNIW(pszOld, pszRel, cch) != 0 || (pszOld[cch] != L'\0' && pszOld[cch] != L'\\'))
+            continue;
+
+        Str_Copy(szNew, ARRAYSIZE(szNew), pszNewRel);
+        Str_Cat(szNew, ARRAYSIZE(szNew), pszOld + cch);
+        Settings_RenameGroup(pszOld, szNew);
+    }
+}
+
 void Groups_Rename(HWND hwndOwner)
 {
     WCHAR szName[NAME_CCH];
@@ -148,7 +168,7 @@ void Groups_Rename(HWND hwndOwner)
         return;
     }
 
-    Settings_RenameGroup(szRel, szNewRel);
+    KeepVisits(szRel, szNewRel);
     Workspace_Reload(szNewRel, fOpen);
 }
 
@@ -212,6 +232,9 @@ void Groups_Delete(HWND hwndOwner)
         if (szFolder[fCommon][0] != L'\0')
             fDone = g_sysint.FileOperation(hwndOwner, FILEOP_DELETE, szFolder[fCommon], NULL);
     }
+
+    if (fDone)
+        Settings_SetVisits(pg->pszRel, 0);
 
     Workspace_Reload(fDone ? szNextRel : NULL, FALSE);
 }

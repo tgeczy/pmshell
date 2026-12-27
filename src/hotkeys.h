@@ -19,6 +19,7 @@ enum {
     HOTKEY_SWITCHSTAY,
     HOTKEY_TRAYICONS,
     HOTKEY_TRAYNOTES,
+    HOTKEY_PMSHELL,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

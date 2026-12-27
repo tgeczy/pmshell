@@ -13,6 +13,7 @@
 #include "switcher.h"
 #include "sysint.h"
 #include "traydlg.h"
+#include "winkey.h"
 
 static const struct {
     int  id;
@@ -23,6 +24,7 @@ static const struct {
     { HOTKEY_FILEMANAGER, MOD_WIN,               'E' },
     { HOTKEY_TRAYICONS,   MOD_WIN,               'B' },
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N' },
+    { HOTKEY_PMSHELL,     MOD_WIN,               'M' },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB },
@@ -59,6 +61,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_SWITCHSTAY:   Switcher_Step(1, TRUE);              break;
     case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
+    case HOTKEY_PMSHELL:      WinKey_On();                         break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
     }
 }

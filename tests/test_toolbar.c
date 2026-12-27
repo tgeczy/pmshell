@@ -124,6 +124,55 @@ static void enter_and_space_press_the_action_and_start_no_item(void)
     CHECK_INT(g_outside.cProperties, 0);
 }
 
+static void Click(UINT idCommand)
+{
+    HWND hwndBar = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
+    RECT rc;
+    LPARAM lPoint;
+
+    CHECK(SendMessageW(hwndBar, TB_GETITEMRECT,
+        (WPARAM)SendMessageW(hwndBar, TB_COMMANDTOINDEX, idCommand, 0), (LPARAM)&rc));
+    lPoint = MAKELPARAM((rc.left + rc.right) / 2, (rc.top + rc.bottom) / 2);
+    PostMessageW(hwndBar, WM_LBUTTONDOWN, MK_LBUTTON, lPoint);
+    PostMessageW(hwndBar, WM_LBUTTONUP, 0, lPoint);
+    Pump();
+}
+
+static void the_mouse_presses_the_actions_too(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    Actions_ShowTray(TRUE);
+
+    OnNextDialog(NoteTitleAndClose);
+    Click(IDM_ACTION_TRAYICONS);
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szDialog, L"Tray Icons");
+
+    OnNextDialog(NoteTitleAndClose);
+    Click(IDM_ACTION_NOTES);
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szDialog, L"Notifications");
+
+    Click(IDM_ACTION_HOME);
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_STR(Focus(), L"list of Main");
+}
+
+/* Two marks, one here and one where the keyboard is, would leave a sighted user guessing. */
+static void no_button_is_marked_once_the_keyboard_has_left(void)
+{
+    HWND hwndBar;
+
+    Fixture_Reset();
+    hwndBar = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
+    Actions_Focus();
+    CHECK_INT(SendMessageW(hwndBar, TB_GETHOTITEM, 0, 0), 0);
+    Key(VK_TAB, 0);
+    CHECK_STR(Focus(), L"find box");
+    CHECK_INT(SendMessageW(hwndBar, TB_GETHOTITEM, 0, 0), -1);
+}
+
 /* Beside Explorer the tray and the notifications are Explorer's. */
 static void beside_explorer_there_is_only_the_house(void)
 {
@@ -297,6 +346,8 @@ void Tests_Toolbar(void)
 
     RUN(the_arrows_go_round_the_main_actions_and_each_is_heard);
     RUN(enter_and_space_press_the_action_and_start_no_item);
+    RUN(the_mouse_presses_the_actions_too);
+    RUN(no_button_is_marked_once_the_keyboard_has_left);
     RUN(beside_explorer_there_is_only_the_house);
     RUN(tab_goes_from_the_list_to_the_button_to_the_find_box_and_back);
     RUN(shift_tab_goes_the_other_way_round);
