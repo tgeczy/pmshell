@@ -32,3 +32,6 @@ void Items_Properties(HWND hwndOwner);
 
 /* Makes a new item in the current group. */
 void Items_New(HWND hwndOwner);
+
+/* The Desktop is read again if something on it has changed. The user stays where they are. */
+void Items_UpdateDesktop(void);

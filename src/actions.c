@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "actions.h"
 #include "a11y.h"
+#include "desktop.h"
 #include "util.h"
 
 static const struct {
@@ -19,6 +20,7 @@ static const struct {
 } c_aActions[] = {
     { IDM_ACTION_TRAYICONS, IDS_ACTION_TRAYICONS, IDI_TRAY,  TRUE },
     { IDM_ACTION_NOTES,     IDS_ACTION_NOTES,     IDI_NOTES, TRUE },
+    { IDM_ACTION_DESKTOP,   IDS_DESKTOP,          IDI_DESKTOP, FALSE },
     { IDM_ACTION_HOME,      IDS_ACTION_HOME,      IDI_HOME,  FALSE },
 };
 
@@ -49,10 +51,15 @@ static LRESULT CALLBACK BarProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
     return lResult;
 }
 
+int Actions_GetPictureSize(void)
+{
+    return MulDiv(GetSystemMetrics(SM_CXSMICON), 3, 2);
+}
+
 static HIMAGELIST LoadPictures(void)
 {
-    int cx = GetSystemMetrics(SM_CXSMICON);
-    int cy = GetSystemMetrics(SM_CYSMICON);
+    int cx = Actions_GetPictureSize();
+    int cy = cx;
     HIMAGELIST himl = ImageList_Create(cx, cy, ILC_COLOR32 | ILC_MASK, ARRAYSIZE(c_aActions), 0);
     HICON hIcon;
     UINT i;
@@ -70,7 +77,7 @@ static HIMAGELIST LoadPictures(void)
 BOOL Actions_Create(HWND hwndFrame, HFONT hFont)
 {
     s_hwndBar = CreateWindowExW(0, TOOLBARCLASSNAMEW, NULL,
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBSTYLE_FLAT | TBSTYLE_LIST |
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBSTYLE_FLAT | TBSTYLE_LIST | TBSTYLE_TOOLTIPS |
         CCS_NODIVIDER | CCS_NORESIZE | CCS_NOPARENTALIGN,
         0, 0, 0, 0, hwndFrame, (HMENU)(UINT_PTR)IDC_ACTIONS, g_hInst, NULL);
     if (s_hwndBar == NULL)
@@ -78,6 +85,8 @@ BOOL Actions_Create(HWND hwndFrame, HFONT hFont)
 
     s_pfnBar = (WNDPROC)SetWindowLongPtrW(s_hwndBar, GWLP_WNDPROC, (LONG_PTR)BarProc);
     SendMessageW(s_hwndBar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+    /* Only pictures to see. A button keeps its text all the same, for the tooltip and for a screen reader. */
+    SendMessageW(s_hwndBar, TB_SETEXTENDEDSTYLE, 0, TBSTYLE_EX_MIXEDBUTTONS);
     SendMessageW(s_hwndBar, WM_SETFONT, (WPARAM)hFont, FALSE);
     SendMessageW(s_hwndBar, TB_SETIMAGELIST, 0, (LPARAM)LoadPictures());
     A11y_SetName(s_hwndBar, Str_Load(IDS_ACTIONSNAME));
@@ -98,7 +107,7 @@ void Actions_ShowTray(BOOL fShow)
 
     for (i = 0; i < ARRAYSIZE(c_aActions); i++)
     {
-        if (c_aActions[i].fTray && !fShow)
+        if ((c_aActions[i].fTray && !fShow) || (c_aActions[i].idCommand == IDM_ACTION_DESKTOP && !Desktop_IsThere()))
             continue;
 
         ZeroMemory(&tb, sizeof(tb));

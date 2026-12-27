@@ -125,6 +125,9 @@ typedef struct SYSINT {
     /* TRUE if the user is in this program, and not in another one that is in front of it. */
     BOOL (*IsInFront)(void);
 
+    /* The window in front, whosever it is. */
+    HWND (*GetFront)(void);
+
     /* How Windows finds our programs; openreg.h says what each does. */
     BOOL (*SetFolderOpener)(const WCHAR *pszProgram);
     BOOL (*SetRunName)(const WCHAR *pszProgram);

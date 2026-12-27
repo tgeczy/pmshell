@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "frame.h"
 #include "apphost.h"
+#include "desktop.h"
 #include "appwatch.h"
 #include "a11y.h"
 #include "dialogs.h"
@@ -119,6 +120,14 @@ static void GoHome(void)
         Workspace_OpenGroup(pg, -1);
 }
 
+static void GoToDesktop(void)
+{
+    PMGROUP *pg = Desktop_GetGroup();
+
+    if (pg != NULL)
+        Workspace_VisitGroup(pg);
+}
+
 /* F3. The same settings are on the Options menu, whose marks must follow. */
 static void ShowSettings(HWND hwnd)
 {
@@ -129,8 +138,10 @@ static void ShowSettings(HWND hwnd)
     Icons_Update();
 }
 
+static int s_cCommands;     /* commands under way; they hold on to items, which must stay where they are */
+
 /* TRUE if the command was one of ours. */
-static BOOL OnCommand(HWND hwnd, UINT id)
+static BOOL DoCommand(HWND hwnd, UINT id)
 {
     switch (id)
     {
@@ -188,6 +199,7 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_ACTION_TRAYICONS:    TrayDlg_ShowIcons(hwnd);                                     break;
     case IDM_ACTION_NOTES:        TrayDlg_ShowNotes(hwnd);                                     break;
     case IDM_ACTION_HOME:         GoHome();                                                    break;
+    case IDM_ACTION_DESKTOP:      GoToDesktop();                                               break;
     case IDM_WINDOW_CASCADE:      SendMessageW(g_hwndMDI, WM_MDICASCADE, 0, 0);                break;
     case IDM_WINDOW_TILE:         SendMessageW(g_hwndMDI, WM_MDITILE, MDITILE_HORIZONTAL, 0);  break;
     case IDM_WINDOW_ARRANGEICONS: Icons_Update();                                              break;
@@ -216,6 +228,16 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     }
 
     return TRUE;
+}
+
+static BOOL OnCommand(HWND hwnd, UINT id)
+{
+    BOOL fOurs;
+
+    s_cCommands++;
+    fOurs = DoCommand(hwnd, id);
+    s_cCommands--;
+    return fOurs;
 }
 
 /* ---- Messages ---- */
@@ -291,6 +313,12 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             if (hwndFocus != NULL && IsChild(hwnd, hwndFocus))
                 s_hwndLastFocus = hwndFocus;
         }
+        break;
+
+    case WM_ACTIVATEAPP:
+        /* The user may have saved a file there in the meantime. */
+        if (wParam && s_cCommands == 0 && IsWindowEnabled(hwnd))
+            Items_UpdateDesktop();
         break;
 
     case WM_SETFOCUS:
@@ -402,6 +430,11 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 }
 
 /* ---- For the rest of the program ---- */
+
+void Frame_ForgetFocus(void)
+{
+    s_hwndLastFocus = NULL;
+}
 
 BOOL Frame_ActivatePrevious(void)
 {

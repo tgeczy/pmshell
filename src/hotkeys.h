@@ -27,6 +27,7 @@ enum {
     HOTKEY_PMSHELL,
     HOTKEY_SETTINGS,
     HOTKEY_WINX,
+    HOTKEY_DESKTOP,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

@@ -15,12 +15,12 @@
 #include "workspace.h"
 
 #define BAR_MARGIN          4
-#define BUTTON_PADDING      24
+#define BUTTON_PADDING      10
 
 static HWND  s_hwndGroups;      /* the "Show all groups" button */
 static HFONT s_hFont;
-static int   s_cyRow;           /* height of the controls */
-static int   s_cxGroups;        /* width of the button */
+static int   s_cyText;          /* height of the Find box */
+static int   s_cyRow;           /* height of the buttons, which have pictures; also their width */
 
 /* The font of message boxes: what the rest of Windows writes its controls in. */
 static HFONT CreateBarFont(void)
@@ -35,22 +35,34 @@ static HFONT CreateBarFont(void)
     return hFont ? hFont : (HFONT)GetStockObject(DEFAULT_GUI_FONT);
 }
 
-/* Takes the height of a row and the width of the button from the font. */
-static void MeasureBar(HWND hwndFrame, const WCHAR *pszButton)
+static void MeasureBar(HWND hwndFrame)
 {
     TEXTMETRICW tm;
-    SIZE size;
     HDC hdc = GetDC(hwndFrame);
     HFONT hFontOld = SelectObject(hdc, s_hFont);
 
     GetTextMetricsW(hdc, &tm);
-    GetTextExtentPoint32W(hdc, pszButton, lstrlenW(pszButton), &size);
 
     SelectObject(hdc, hFontOld);
     ReleaseDC(hwndFrame, hdc);
 
-    s_cyRow = tm.tmHeight + 8;
-    s_cxGroups = size.cx + BUTTON_PADDING;
+    s_cyText = tm.tmHeight + 8;
+    s_cyRow = max(s_cyText, Actions_GetPictureSize() + BUTTON_PADDING);
+}
+
+static void AddTooltip(HWND hwndFrame, HWND hwndControl, const WCHAR *pszText)
+{
+    HWND hwndTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP,
+        0, 0, 0, 0, hwndFrame, NULL, g_hInst, NULL);
+    TOOLINFOW ti;
+
+    ZeroMemory(&ti, sizeof(ti));
+    ti.cbSize = TTTOOLINFOW_V1_SIZE;
+    ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    ti.hwnd = hwndFrame;
+    ti.uId = (UINT_PTR)hwndControl;
+    ti.lpszText = (WCHAR *)pszText;
+    SendMessageW(hwndTip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
 }
 
 BOOL Toolbar_Create(HWND hwndFrame)
@@ -58,28 +70,31 @@ BOOL Toolbar_Create(HWND hwndFrame)
     const WCHAR *pszButton = Str_Load(IDS_GROUPSBUTTON);
 
     s_hFont = CreateBarFont();
-    MeasureBar(hwndFrame, pszButton);
+    MeasureBar(hwndFrame);
 
     /* The button sends the command of the Window menu's Groups entry. */
     s_hwndGroups = CreateWindowExW(0, L"BUTTON", pszButton,
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_ICON,
         0, 0, 0, 0, hwndFrame, (HMENU)(UINT_PTR)IDM_WINDOW_GROUPS, g_hInst, NULL);
 
     if (s_hwndGroups == NULL)
         return FALSE;
 
-    SendMessageW(s_hwndGroups, WM_SETFONT, (WPARAM)s_hFont, FALSE);
+    /* Only the picture is seen; the text is the name a screen reader reads, and the tooltip. */
+    SendMessageW(s_hwndGroups, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_GROUPS),
+        IMAGE_ICON, Actions_GetPictureSize(), Actions_GetPictureSize(), LR_SHARED));
+    AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 
     return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont);
 }
 
 int Toolbar_Layout(int cxFrame)
 {
-    int xActions = s_cxGroups + 3 * BAR_MARGIN;
+    int xActions = s_cyRow + 2 * BAR_MARGIN;
     int xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow) + 2 * BAR_MARGIN;
 
-    MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, s_cxGroups, s_cyRow, TRUE);
-    Search_Layout(xSearch, BAR_MARGIN, max(0, cxFrame - xSearch - BAR_MARGIN), s_cyRow);
+    MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, s_cyRow, s_cyRow, TRUE);
+    Search_Layout(xSearch, BAR_MARGIN + (s_cyRow - s_cyText) / 2, max(0, cxFrame - xSearch - BAR_MARGIN), s_cyText);
 
     return s_cyRow + 2 * BAR_MARGIN;
 }

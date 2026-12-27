@@ -26,6 +26,7 @@ static const struct {
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
     { IDC_WINKEY,     &g_settings.fWinKey },
     { IDC_APPS,       &g_settings.fApps },
+    { IDC_OWNWINDOWS, &g_settings.fOwnWindows },
 };
 
 /* The boxes a number is typed in. */

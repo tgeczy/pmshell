@@ -221,6 +221,7 @@ typedef struct OUTSIDE {
     BOOL  fHasSwitcher;             /* a Windows with an Alt+Tab list of its own */
     int   cSwitches;                /* windows brought to the front */
     BOOL  fBehind;                  /* another program is in front of PMShell */
+    HWND  hwndFront;                /* the window in front */
     HWND  hwndSwitchedTo;           /* the last one */
     WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */
     WCHAR szRunName[MAX_PATH];      /* what "pmshell" starts, "" for nothing */

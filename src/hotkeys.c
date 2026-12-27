@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "hotkeys.h"
+#include "desktop.h"
 #include "apphost.h"
 #include "itemops.h"
 #include "notify.h"
@@ -19,8 +20,8 @@
 #include "winkey.h"
 #include "winx.h"
 
-/* Held down a moment longer, the key would close the menu again. Windows 7 and later know this, and the menu is for 8. */
-#define WINX_MODIFIERS  (MOD_WIN | MOD_NOREPEAT)
+/* For keys whose second press takes the first one back: held down a moment longer, they would do that by themselves. */
+#define ONCE_MODIFIERS  (MOD_WIN | MOD_NOREPEAT)
 
 static const struct {
     int  id;
@@ -34,13 +35,14 @@ static const struct {
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N',    IDS_KEY_TRAYNOTES },
     { HOTKEY_PMSHELL,     MOD_WIN,               'M',    IDS_KEY_PMSHELL },
     { HOTKEY_SETTINGS,    MOD_WIN,               'I',    IDS_KEY_SETTINGS },
-    { HOTKEY_WINX,        WINX_MODIFIERS,        'X',    IDS_KEY_WINX },
+    { HOTKEY_WINX,        ONCE_MODIFIERS,        'X',    IDS_KEY_WINX },
+    { HOTKEY_DESKTOP,     ONCE_MODIFIERS,        'D',    IDS_KEY_DESKTOP },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB, IDS_KEY_SWITCH },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB, IDS_KEY_SWITCHBACK },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB, IDS_KEY_SWITCHSTAY },
 };
 
-static BOOL s_fWinXOwed;     /* what runs apps has Windows+X */
+static UINT s_fOwed;         /* a bit for each of c_aKeys that what runs apps has */
 
 /* As a notification: a box would stand in the way at every sign-in. */
 static void TellHeld(const WCHAR *pszKeys)
@@ -59,7 +61,7 @@ void HotKeys_Take(BOOL fTake)
     BOOL fHasSwitcher = g_sysint.HasSwitcher();
     UINT i;
 
-    s_fWinXOwed = FALSE;
+    s_fOwed = 0;
 
     for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
     {
@@ -77,10 +79,10 @@ void HotKeys_Take(BOOL fTake)
         if (c_aKeys[i].id == HOTKEY_SETTINGS && g_sysint.HasAppHost())
             continue;
 
-        /* It takes this one as well, but shows nothing. */
-        if (c_aKeys[i].id == HOTKEY_WINX && g_sysint.HasAppHost())
+        /* It takes these as well, but shows nothing. */
+        if ((c_aKeys[i].id == HOTKEY_WINX || c_aKeys[i].id == HOTKEY_DESKTOP) && g_sysint.HasAppHost())
         {
-            s_fWinXOwed = TRUE;
+            s_fOwed |= 1u << i;
             continue;
         }
 
@@ -97,8 +99,13 @@ void HotKeys_Take(BOOL fTake)
 
 void HotKeys_Retry(void)
 {
-    if (s_fWinXOwed && g_sysint.TakeHotKey(HOTKEY_WINX, WINX_MODIFIERS, 'X', TRUE))
-        s_fWinXOwed = FALSE;
+    UINT i;
+
+    for (i = 0; s_fOwed != 0 && i < ARRAYSIZE(c_aKeys); i++)
+    {
+        if ((s_fOwed & (1u << i)) && g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, TRUE))
+            s_fOwed &= ~(1u << i);
+    }
 }
 
 void HotKeys_UpdateWinKey(void)
@@ -125,6 +132,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_PMSHELL:      WinKey_On();                         break;
     case HOTKEY_SETTINGS:     g_sysint.OpenApp(APP_SETTINGS);      break;
     case HOTKEY_WINX:         WinX_Show();                         break;
+    case HOTKEY_DESKTOP:      Desktop_Show();                      break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
     }
 }

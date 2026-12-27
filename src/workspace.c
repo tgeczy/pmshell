@@ -9,10 +9,12 @@
 #include "pmshell.h"
 #include "workspace.h"
 #include "apps.h"
+#include "desktop.h"
 #include "a11y.h"
 #include "group.h"
 #include "grouporder.h"
 #include "icons.h"
+#include "itemops.h"
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
@@ -72,6 +74,7 @@ static void CreateWindows(const WCHAR *pszActiveRel, BOOL fOpenActive)
 static void ReadGroups(void)
 {
     StartMenu_Scan(&g_model);
+    Desktop_AddGroup(&g_model);
     Apps_AddGroup(&g_model);
 }
 
@@ -194,6 +197,19 @@ PMGROUP *Workspace_GetActive(void)
     return hwnd ? (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA) : NULL;
 }
 
+static void PutOthersAway(const PMGROUP *pgKeep)
+{
+    UINT i;
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        PMGROUP *pg = g_model.ppGroups[i];
+
+        if (pg != pgKeep && pg->hwnd != NULL && !IsIconic(pg->hwnd))
+            ShowWindow(pg->hwnd, SW_SHOWMINNOACTIVE);
+    }
+}
+
 void Workspace_OpenGroup(PMGROUP *pg, int iItem)
 {
     PMGROUP *pgFrom = Workspace_GetActive();
@@ -214,6 +230,9 @@ void Workspace_OpenGroup(PMGROUP *pg, int iItem)
 
     if (pgFrom != NULL && pgFrom != pg && pgFrom->fPassing)
         ShowWindow(pgFrom->hwnd, SW_SHOWMINNOACTIVE);
+
+    if (!g_settings.fOwnWindows && !pg->fResults)
+        PutOthersAway(pg);
 }
 
 /* The search results are a window beside the groups, but not in the model. */
@@ -232,18 +251,18 @@ static PMGROUP *FindResults(void)
     return NULL;
 }
 
-void Workspace_Step(BOOL fBack)
+/* The next group from the current one in the order of F6, round and round; the results come last. NULL if there is none. */
+static PMGROUP *FindNext(BOOL fBack, BOOL fOpenOnly)
 {
     PMGROUP **ppGroups = GroupOrder_Make();
     PMGROUP *pgFrom = Workspace_GetActive();
     PMGROUP *pgResults = FindResults();
-    PMGROUP *pgTo;
+    PMGROUP *pgFound = NULL;
     UINT cGroups = g_model.cGroups;
-    UINT i;
-    BOOL fWasIcon;
+    UINT i, iStep;
 
     if (ppGroups == NULL)
-        return;
+        return NULL;
 
     /* GroupOrder_Make leaves room for one more. */
     if (pgResults != NULL)
@@ -252,19 +271,67 @@ void Workspace_Step(BOOL fBack)
     for (i = 0; i < cGroups && ppGroups[i] != pgFrom; i++)
         ;
 
-    if (cGroups > 0)
+    for (iStep = 1; iStep <= cGroups && pgFound == NULL; iStep++)
     {
-        pgTo = ppGroups[(i + (fBack ? cGroups - 1 : 1)) % cGroups];
-        fWasIcon = pgTo->hwnd != NULL && IsIconic(pgTo->hwnd);
-        Workspace_OpenGroup(pgTo, -1);
-        pgTo->fPassing = fWasIcon;
+        PMGROUP *pg = ppGroups[(i + (fBack ? cGroups - iStep : iStep)) % cGroups];
+
+        if (!fOpenOnly || (pg != pgFrom && pg->hwnd != NULL && !IsIconic(pg->hwnd)))
+            pgFound = pg;
     }
 
     Mem_Free(ppGroups);
+    return pgFound;
+}
+
+void Workspace_Step(BOOL fBack)
+{
+    PMGROUP *pgTo = FindNext(fBack, FALSE);
+    BOOL fWasIcon;
+
+    if (pgTo == NULL)
+        return;
+
+    if (pgTo->fDesktop)
+        Items_UpdateDesktop();
+    fWasIcon = pgTo->hwnd != NULL && IsIconic(pgTo->hwnd);
+    Workspace_OpenGroup(pgTo, -1);
+    pgTo->fPassing = fWasIcon;
+}
+
+void Workspace_StepOpen(BOOL fBack)
+{
+    PMGROUP *pgTo;
+
+    if (!g_settings.fOwnWindows)
+    {
+        Workspace_Step(fBack);
+        return;
+    }
+
+    pgTo = FindNext(fBack, TRUE);
+    Search_Tell(pgTo == NULL ? Str_Load(IDS_NOOTHERWINDOW) : L"");
+    if (pgTo == NULL)
+        return;
+
+    if (pgTo->fDesktop)
+        Items_UpdateDesktop();
+    Workspace_OpenGroup(pgTo, -1);
+}
+
+BOOL Workspace_PreTranslate(const MSG *pmsg)
+{
+    if (pmsg->message != WM_KEYDOWN || pmsg->wParam != VK_TAB || GetKeyState(VK_CONTROL) >= 0)
+        return FALSE;
+
+    Workspace_StepOpen(GetKeyState(VK_SHIFT) < 0);
+    return TRUE;
 }
 
 void Workspace_VisitGroup(PMGROUP *pg)
 {
+    if (pg->fDesktop)
+        Items_UpdateDesktop();
+
     GroupOrder_CountVisit(pg);
     Workspace_OpenGroup(pg, -1);
 
@@ -298,7 +365,7 @@ void Workspace_DescribeActive(void)
 
     if (pg == NULL)
     {
-        A11y_ClearName(g_hwndMDI);
+        A11y_SetName(g_hwndMDI, Str_Load(IDS_WORKSPACE));
         return;
     }
 

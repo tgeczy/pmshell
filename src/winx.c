@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "winx.h"
+#include "desktop.h"
 #include "apphost.h"
 #include "exitwin.h"
 #include "itemops.h"
@@ -27,7 +28,7 @@ enum {
     DO_RUN,
     DO_FIND,
     DO_FILEMANAGER,
-    DO_PMSHELL
+    DO_DESKTOP
 };
 
 typedef struct ENTRY {
@@ -83,7 +84,7 @@ static const struct {
     { L"File Explorer.lnk",         L'E', DO_FILEMANAGER, NULL, 0, L'E' },
     { L"Search.lnk",                L'S', DO_FIND,        NULL, 0, L'S' },
     { L"Run.lnk",                   L'R', DO_RUN,         NULL, 0, L'R' },
-    { L"Desktop.lnk",               L'D', DO_PMSHELL,     NULL, 0, L'D' },
+    { L"Desktop.lnk",               L'D', DO_DESKTOP,     NULL, 0, L'D' },
 };
 
 /* The ways to leave Windows, in the order and with the letters of Windows' own menu. */
@@ -451,7 +452,10 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
     case DO_SETTINGS:    g_sysint.OpenApp(pe->pszPage);                       break;
     case DO_RUN:         g_sysint.ShowRunDialog(NULL);                        break;
     case DO_FILEMANAGER: Items_OpenFileManager(g_hwndFrame);                  break;
-    case DO_PMSHELL:     g_sysint.SwitchTo(g_hwndFrame);                      break;
+    case DO_DESKTOP:
+        if (!Desktop_Show())
+            g_sysint.SwitchTo(g_hwndFrame);
+        break;
 
     case DO_FIND:
         g_sysint.SwitchTo(g_hwndFrame);

@@ -19,6 +19,7 @@ typedef struct PMSETTINGS {
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
     BOOL fWinKey;           /* the Windows key by itself goes to PMShell */
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
+    BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */

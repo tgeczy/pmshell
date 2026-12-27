@@ -41,7 +41,7 @@ static BOOL IsChangeable(HWND hwndOwner, const PMGROUP *pg)
         return FALSE;
     }
 
-    if (StartMenu_IsFixed(pg->pszRel))
+    if (pg->fDesktop || StartMenu_IsFixed(pg->pszRel))
     {
         Msg_Show(hwndOwner, IDS_GROUPFIXED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
         return FALSE;

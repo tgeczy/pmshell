@@ -37,6 +37,7 @@
 </UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Settings"><param name="Local" value="settings.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows Apps"><param name="Local" value="windows_apps.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="The Desktop"><param name="Local" value="desktop.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell with a screen reader"><param name="Local" value="screenreader.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Keyboard commands"><param name="Local" value="keys.htm"></OBJECT>
 </UL>

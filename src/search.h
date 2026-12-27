@@ -25,6 +25,9 @@ void Search_Focus(void);
 /* TRUE if the keyboard is in the search box. */
 BOOL Search_HasFocus(void);
 
+/* A word for the user in the place beside the box, read out too. "" takes it away. */
+void Search_Tell(const WCHAR *pszText);
+
 /* Empties the box, removes the results, and goes back to the group before. */
 void Search_Cancel(void);
 

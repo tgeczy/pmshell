@@ -15,6 +15,7 @@
 #include "pmshell.h"
 #include "itemops.h"
 #include "apps.h"
+#include "desktop.h"
 #include "dialogs.h"
 #include "group.h"
 #include "search.h"
@@ -78,13 +79,33 @@ static void GroupChanged(PMGROUP *pg)
     if (iItem >= 0 && (UINT)iItem < pg->cItems)
         Str_Copy(szChosen, ARRAYSIZE(szChosen), pg->pItems[iItem].pszPath);
 
-    StartMenu_RescanGroup(pg);
+    if (pg->fDesktop)
+        Desktop_Rescan(pg);
+    else
+        StartMenu_RescanGroup(pg);
     GroupWnd_Refresh(pg);
 
     /* The refresh keeps the place in the list; an item that is still there may have another one now. */
     iItem = Model_FindItemByPath(pg, szChosen);
     if (iItem >= 0)
         GroupWnd_Select(pg, iItem);
+}
+
+void Items_UpdateDesktop(void)
+{
+    PMGROUP *pg = Desktop_GetGroup();
+
+    if (pg == NULL || !Desktop_HasChanged())
+        return;
+
+    GroupChanged(pg);
+    Search_Update();
+}
+
+/* Where something new in the group is put. */
+static BOOL GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
+{
+    return pg->fDesktop ? Desktop_GetUserFolder(pszOut, cchOut) : StartMenu_GetUserFolder(pg, pszOut, cchOut);
 }
 
 /* ---- Open ---- */
@@ -149,6 +170,7 @@ void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
     WCHAR szToFolder[MAX_PATH];
     SELECTION sel;
     PMGROUP *pgTarget;
+    BOOL fFolder;
     UINT i, cTargets = 0;
 
     if (!GetFileSelection(hwndOwner, &sel))
@@ -167,23 +189,37 @@ void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
     if (pgTarget == NULL)
         return;
 
-    if (!StartMenu_GetUserFolder(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
+    if (!GetFolderFor(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
     {
         Msg_Show(hwndOwner, IDS_CREATEFAIL, pgTarget->pszName, NULL, MB_OK | MB_ICONERROR);
         return;
     }
 
+    /* From the Desktop. In the Start Menu a folder is a group. */
+    fFolder = PathIsDirectoryW(sel.pi->pszPath) != 0;
     g_sysint.FileOperation(hwndOwner, fMove ? FILEOP_MOVE : FILEOP_COPY, sel.pi->pszPath, szToFolder);
+
+    if (fFolder)
+    {
+        Workspace_Reload(NULL, FALSE);
+        return;
+    }
 
     GroupChanged(sel.pgHome);
     GroupChanged(pgTarget);
     Search_Update();
 }
 
+/* What follows the name of a file. A folder's name may have a dot too, but is all name. */
+static const WCHAR *GetExtension(const WCHAR *pszPath)
+{
+    return PathIsDirectoryW(pszPath) ? L"" : PathFindExtensionW(pszPath);
+}
+
 /* The name as the user reads it, but without the extension: that stays as it is. */
 static void GetNameToEdit(const PMITEM *pi, WCHAR *pszOut, UINT cchOut)
 {
-    const WCHAR *pszExt = PathFindExtensionW(pi->pszPath);
+    const WCHAR *pszExt = GetExtension(pi->pszPath);
     int cchExt = lstrlenW(pszExt);
     int cch;
 
@@ -215,7 +251,7 @@ void Items_Rename(HWND hwndOwner)
         return;
 
     Str_Copy(szPath, ARRAYSIZE(szPath), sel.pi->pszPath);
-    pszExt = PathFindExtensionW(szPath);
+    pszExt = GetExtension(szPath);
     Str_Copy(szNewPath, ARRAYSIZE(szNewPath), szPath);
     PathRemoveFileSpecW(szNewPath);
 
@@ -302,7 +338,7 @@ void Items_New(HWND hwndOwner)
     if (!Dlg_NewItem(hwndOwner, szName, ARRAYSIZE(szName) - 8, s_szCommand, ARRAYSIZE(s_szCommand)))
         return;
 
-    if (!StartMenu_GetUserFolder(pg, szFolder, ARRAYSIZE(szFolder)))
+    if (!GetFolderFor(pg, szFolder, ARRAYSIZE(szFolder)))
     {
         Msg_Show(hwndOwner, IDS_CREATEFAIL, pg->pszName, NULL, MB_OK | MB_ICONERROR);
         return;

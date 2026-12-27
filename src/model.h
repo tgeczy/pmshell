@@ -37,6 +37,7 @@ typedef struct PMGROUP {
     BOOL    fPopulated;     /* the list holds the items */
     BOOL    fPassing;       /* open only while the user passes through, see Workspace_Step */
     BOOL    fResults;       /* this is the list of search results, not a folder */
+    BOOL    fDesktop;       /* this is the Desktop, not a folder of the Start Menu; see desktop.h */
     BOOL    fApps;          /* this is the Windows Apps group, not a folder; see apps.h */
 } PMGROUP;
 

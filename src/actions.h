@@ -27,3 +27,6 @@ void Actions_Focus(void);
 
 /* A key pressed on the toolbar; TRUE if it was acted on. */
 BOOL Actions_OnKey(UINT vkKey);
+
+/* Width and height of the pictures on the bar. */
+int Actions_GetPictureSize(void);

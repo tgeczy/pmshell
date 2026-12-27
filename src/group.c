@@ -226,7 +226,7 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (pg != NULL && IsIconic(hwnd) && ((wParam & 0xFFF0) == SC_RESTORE || (wParam & 0xFFF0) == SC_MAXIMIZE))
             GroupOrder_CountVisit(pg);
 
-        /* Ctrl+F6 and Ctrl+Tab. The MDI client would go by the order the windows lie in. */
+        /* Ctrl+F6. The MDI client would go by the order the windows lie in. */
         if ((wParam & 0xFFF0) == SC_NEXTWINDOW || (wParam & 0xFFF0) == SC_PREVWINDOW)
         {
             Workspace_Step((wParam & 0xFFF0) == SC_PREVWINDOW);

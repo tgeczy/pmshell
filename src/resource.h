@@ -14,6 +14,8 @@
 #define IDI_TRAY                3
 #define IDI_NOTES               4
 #define IDI_HOME                5
+#define IDI_DESKTOP             6
+#define IDI_GROUPS              7
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
@@ -67,6 +69,7 @@
 #define IDM_ACTION_TRAYICONS    181
 #define IDM_ACTION_NOTES        182
 #define IDM_ACTION_HOME         183
+#define IDM_ACTION_DESKTOP      184
 
 /* Help menu */
 #define IDM_HELP_KEYS           171
@@ -113,6 +116,7 @@
 #define IDC_DELETE              1024
 #define IDC_NAMELABEL           1025
 #define IDC_FOLDERS             1026
+#define IDC_OWNWINDOWS          1027
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -213,3 +217,7 @@
 #define IDS_WINX_LEAVE          104
 #define IDS_FOLDERS_FILEMANAGER 105     /* these follow each other */
 #define IDS_FOLDERS_EXPLORER    106
+#define IDS_DESKTOP             107
+#define IDS_KEY_DESKTOP         108
+#define IDS_WORKSPACE           109
+#define IDS_NOOTHERWINDOW       110

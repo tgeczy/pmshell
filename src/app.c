@@ -90,6 +90,9 @@ void App_ProcessMessage(MSG *pmsg)
     if (Icons_PreTranslate(pmsg))
         return;
 
+    if (Workspace_PreTranslate(pmsg))
+        return;
+
     if (TranslateMDISysAccel(g_hwndMDI, pmsg))
         return;
 

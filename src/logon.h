@@ -25,7 +25,7 @@ typedef enum LOGONCHOICE {
 
 LOGONCHOICE Logon_GetChoice(void);
 
-/* FALSE on a Windows older than Vista, where a shell of one's own is untried. */
+/* FALSE on a Windows older than XP, which has no shell of the user's own. */
 BOOL Logon_CanBeShell(void);
 
 /* FALSE if PMShell is on a drive that may not be there at the next sign-in. */

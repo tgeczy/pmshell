@@ -12,6 +12,9 @@
 /* If PMShell is running already, brings it forward and returns TRUE. */
 BOOL Frame_ActivatePrevious(void);
 
+/* On coming to the front the keyboard goes to the current group, not to where it was. */
+void Frame_ForgetFocus(void);
+
 /* Makes the frame, hidden, with its bar and MDI client. */
 BOOL Frame_Create(void);
 

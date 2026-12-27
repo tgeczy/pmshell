@@ -33,6 +33,11 @@ before you do.
   group, and takes it out again.
 - The Applications key on a file in File Manager has Open With, and the whole
   menu Windows has for the file, with 7-Zip and whatever else has added to it.
+- The Desktop is a window beside the groups, with everything that is on it:
+  shortcuts, documents, downloads and folders. It has a button on the toolbar,
+  and in place of Explorer it is on Windows+D as well.
+- Every group you open is a window of its own, and Ctrl+Tab goes between them.
+  F3 can have one group take the place of the other instead.
 - F3 can add a Windows Apps group, for the apps of the Microsoft Store, which have
   no shortcut in the Start Menu. In place of Explorer that takes Windows 11 24H2
   or later.
@@ -52,7 +57,7 @@ F3 has three choices for what starts when you sign in:
 - **Explorer, then PMShell (after logon)**: PMShell is put in your Startup
   group.
 - **PMShell in place of Explorer (integrated)**: PMShell is the shell. There is
-  no taskbar, no desktop and no Start button.
+  no taskbar and no Start button. What is on your desktop is in a window.
 
 The third is for your account only and needs no administrator rights.
 
@@ -120,8 +125,8 @@ without it either. Windows+R does: type `nvda` there to start NVDA.
 
 **What has been tried.** PMShell has been the shell of a real Windows 7 and a
 real Windows 11. On Windows 8 and 10 it uses the same setting, but nobody has
-signed in with it there yet. On Windows XP PMShell has not been run at all yet,
-though it is written for it. Get to know it beside Explorer first.
+signed in with it there yet. The choice is there on Windows XP as well, and
+untried there. Get to know it beside Explorer first.
 
 ## Keys
 
@@ -153,9 +158,10 @@ Groups:
 |---|---|
 | F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Sort button puts the groups in order of name, or those you open most often first. F2 or the Rename button gives the chosen group another name; Delete or the Delete button deletes it, and Shift+Delete deletes it for good |
 | Ctrl+F2 | Give the group you are in another name |
-| Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, or the little house that goes back to the Main group. Beside Explorer there is only the house |
-| Ctrl+F6, Ctrl+Tab | To the list of the next group, in the order of F6. A minimized group is open only while you are on it |
-| Shift+F6, Ctrl+Shift+F6, Ctrl+Shift+Tab | To the list of the previous group |
+| Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, the Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
+| Ctrl+Tab, Ctrl+Shift+Tab | To the next and the previous window that is open. If F3 says that groups take each other\'s place, the same as Ctrl+F6 and Shift+F6 |
+| Ctrl+F6 | To the list of the next group, open or not, in the order of F6. A minimized group is open only while you are on it |
+| Shift+F6, Ctrl+Shift+F6 | To the list of the previous group |
 | Arrow keys, Home, End or a letter, on a minimized group | Go to another of the minimized groups shown. Groups that are open are passed over |
 | Enter on a minimized group | Open it |
 | F2 or Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
@@ -193,8 +199,9 @@ In every program, when PMShell is in place of Explorer:
 | Windows+R | Run a command |
 | Windows+E | File Manager |
 | Windows+I | Settings, from Windows 11 24H2 on; the Control Panel before that. The first time takes a moment longer |
-| Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer, Search and Desktop go to File Manager, the Find box and PMShell |
+| Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer, Search and Desktop go to File Manager, the Find box and the Desktop window |
 | Windows+M | To PMShell, from any program |
+| Windows+D | To the Desktop, from any program. Once more: back to where you were |
 | The Windows key by itself | The same. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
 
 ## Building
@@ -222,7 +229,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 264 tests of PMShell's logic
+Either builds one plain C program and runs it: 275 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -241,7 +248,7 @@ thing:
 | `frame.c` | The main window and where every command arrives |
 | `workspace.c` | All the group windows together |
 | `group.c` | One group window and its list |
-| `actions.c` | The "Main actions" toolbar: tray icons, notifications, back to Main |
+| `actions.c` | The "Main actions" toolbar: tray icons, notifications, the Desktop, back to Main |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `search.c` | The search box and its results |
 | `itemops.c` | The commands that act on an item |
@@ -260,6 +267,7 @@ thing:
 | `winx.c` | The menu on Windows+X |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
+| `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `appwatch.c` | Ends that program when no app is open any more |
@@ -286,7 +294,8 @@ thing:
   Explorer runs again), shortcut keys of shortcuts, and Explorer's other
   Windows key combinations.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
-- PMShell in place of Explorer on Windows XP; the choice is greyed there.
+- PMShell in place of Explorer on Windows XP. The choice is there, but nobody
+  has signed in with it yet.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
 

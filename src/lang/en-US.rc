@@ -165,7 +165,7 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 240, 271
+DLG_SETTINGS DIALOGEX 0, 0, 240, 285
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
@@ -174,21 +174,22 @@ FONT 8, "MS Shell Dlg"
     AUTOCHECKBOX    "&Save settings on exit", IDC_SAVEONEXIT, 7, 21, 226, 10
     AUTOCHECKBOX    "The &Windows key goes to PMShell (in place of Explorer only)", IDC_WINKEY, 7, 35, 226, 10
     AUTOCHECKBOX    "Show a Windows Apps group, for the apps of the Microsoft S&tore", IDC_APPS, 7, 49, 226, 10
-    LTEXT           "Clear &notifications after this many minutes (0 keeps them):", -1, 7, 67, 194, 8
-    EDITTEXT        IDC_NOTEMINUTES, 203, 64, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    LTEXT           "&Groups in the workspace and on the Window menu:", -1, 7, 86, 194, 8
-    EDITTEXT        IDC_MENUGROUPS, 203, 83, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    LTEXT           "Open &folders with (in place of Explorer only):", -1, 7, 105, 160, 8
-    COMBOBOX        IDC_FOLDERS, 169, 102, 64, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    GROUPBOX        "Order of the groups", -1, 7, 124, 226, 45
-    AUTORADIOBUTTON "By n&ame", IDC_ORDER_NAME, 15, 137, 210, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "By most &visited", IDC_ORDER_VISITS, 15, 151, 210, 10
-    GROUPBOX        "When I sign in to Windows, start", -1, 7, 174, 226, 60, WS_GROUP
-    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 15, 187, 210, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 15, 201, 210, 10
-    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 15, 215, 210, 10
-    DEFPUSHBUTTON   "OK", IDOK, 129, 250, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 183, 250, 50, 14
+    AUTOCHECKBOX    "&Open each group in its own window", IDC_OWNWINDOWS, 7, 63, 226, 10
+    LTEXT           "Clear &notifications after this many minutes (0 keeps them):", -1, 7, 81, 194, 8
+    EDITTEXT        IDC_NOTEMINUTES, 203, 78, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT           "&Groups in the workspace and on the Window menu:", -1, 7, 100, 194, 8
+    EDITTEXT        IDC_MENUGROUPS, 203, 97, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT           "Open &folders with (in place of Explorer only):", -1, 7, 119, 160, 8
+    COMBOBOX        IDC_FOLDERS, 169, 116, 64, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "Order of the groups", -1, 7, 138, 226, 45
+    AUTORADIOBUTTON "By n&ame", IDC_ORDER_NAME, 15, 151, 210, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "By most &visited", IDC_ORDER_VISITS, 15, 165, 210, 10
+    GROUPBOX        "When I sign in to Windows, start", -1, 7, 188, 226, 60, WS_GROUP
+    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 15, 201, 210, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 15, 215, 210, 10
+    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 15, 229, 210, 10
+    DEFPUSHBUTTON   "OK", IDOK, 129, 264, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 183, 264, 50, 14
 }
 
 DLG_TRAY DIALOGEX 0, 0, 260, 156
@@ -281,7 +282,7 @@ STRINGTABLE
     IDS_WINKEYHELD      "%s is holding the Windows key. It must be removed from this computer, or at least closed, before the key can go to PMShell.\n\nThe setting has been switched off again."
     IDS_WINKEYOTHER     "Another program"
     IDS_LOGONFAIL       "What starts when you sign in could not be changed."
-    IDS_SHELLCONFIRM    "The next time you sign in, PMShell starts in place of Explorer. There will be no taskbar, desktop or Start button. Only your account is changed.\n\nWindows+R runs a command, Ctrl+E opens File Manager, and Exit Windows is on the File menu. To have Explorer back, choose it here and sign out.\n\nShould you ever be left without a shell, press Ctrl+Shift+Esc for Task Manager and run explorer.exe from there."
+    IDS_SHELLCONFIRM    "The next time you sign in, PMShell starts in place of Explorer. There will be no taskbar and no Start button; what is on your desktop is in the window Desktop, on Windows+D. Only your account is changed.\n\nWindows+R runs a command, Ctrl+E opens File Manager, and Exit Windows is on the File menu. To have Explorer back, choose it here and sign out.\n\nShould you ever be left without a shell, press Ctrl+Shift+Esc for Task Manager and run explorer.exe from there."
     IDS_SHELLFALLBACK   "Windows did not allow PMShell to take the place of Explorer. PMShell will open after you sign in instead, beside Explorer."
     IDS_KEYSHELD        "Another program has these keys, and they do not reach PMShell: %s"
     IDS_KEY_RUN         "Windows+R"
@@ -301,10 +302,14 @@ STRINGTABLE
     IDS_WINX_LEAVE      "Sh&ut Down or Sign Out"
     IDS_FOLDERS_FILEMANAGER "File Manager"
     IDS_FOLDERS_EXPLORER "Explorer"
+    IDS_DESKTOP         "Desktop"
+    IDS_KEY_DESKTOP     "Windows+D"
+    IDS_WORKSPACE       "Workspace"
+    IDS_NOOTHERWINDOW   "No other window is open. Ctrl+F6 goes to the next group."
     IDS_KEY_SWITCH      "Alt+Tab"
     IDS_KEY_SWITCHBACK  "Alt+Shift+Tab"
     IDS_KEY_SWITCHSTAY  "Ctrl+Alt+Tab"
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
-    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, and the Sort button puts those you open most first\nCtrl+F2: give the group you are in another name\nTab: from the group to the Show all groups button, to the main actions, to the Find box, and back\nOn the main actions, arrow keys go from button to button and Enter presses: tray icons, notifications, back to the Main group\nCtrl+F6 or Ctrl+Tab: next group\nShift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another one of those shown\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+F4: minimize the group\nAlt+W: the Window menu, with the groups the workspace shows at its end; F3 says how many, and in what order\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications; Enter does what a click would have done\nWindows+R: run a command\nWindows+E: File Manager\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+X: the menu of Windows tools, such as Device Manager, Terminal and Task Manager, and shut down\nWindows+M: to PMShell\nThe Windows key by itself: the same, if you have chosen that in the settings"
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, and the Sort button puts those you open most first\nCtrl+F2: give the group you are in another name\nTab: from the group to the Show all groups button, to the main actions, to the Find box, and back\nOn the main actions, arrow keys go from button to button and Enter presses: tray icons, notifications, the Desktop, back to the Main group\nCtrl+Tab, Ctrl+Shift+Tab: the next and the previous open window\nCtrl+F6: next group, open or not\nShift+F6: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another one of those shown\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+F4: minimize the group\nAlt+W: the Window menu, with the groups the workspace shows at its end; F3 says how many, and in what order\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications; Enter does what a click would have done\nWindows+R: run a command\nWindows+E: File Manager\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+X: the menu of Windows tools, such as Device Manager, Terminal and Task Manager, and shut down\nWindows+D: the Desktop; once more, back to where you were\nWindows+M: to PMShell\nThe Windows key by itself: the same, if you have chosen that in the settings"
 }

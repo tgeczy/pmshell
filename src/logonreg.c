@@ -51,7 +51,9 @@ BOOL LogonReg_GetShell(WCHAR *pszOut, UINT cchOut)
 BOOL LogonReg_SetShell(const WCHAR *pszCommand)
 {
     HKEY hKey;
-    LONG lResult = RegOpenKeyExW(HKEY_CURRENT_USER, c_szWinlogon, 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey);
+    LONG lResult = pszCommand != NULL ?
+        RegCreateKeyExW(HKEY_CURRENT_USER, c_szWinlogon, 0, NULL, 0, KEY_SET_VALUE | KEY_QUERY_VALUE, NULL, &hKey, NULL) :
+        RegOpenKeyExW(HKEY_CURRENT_USER, c_szWinlogon, 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey);
 
     if (lResult != ERROR_SUCCESS)
         return pszCommand == NULL && lResult == ERROR_FILE_NOT_FOUND;

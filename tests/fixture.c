@@ -8,6 +8,7 @@
  */
 
 #include "fixture.h"
+#include "desktop.h"
 #include "help.h"
 #include "app.h"
 #include "actions.h"
@@ -382,6 +383,11 @@ static BOOL StandInHasSwitcher(void)
 static BOOL StandInIsInFront(void)
 {
     return !g_outside.fBehind;
+}
+
+static HWND StandInGetFront(void)
+{
+    return g_outside.hwndFront;
 }
 
 static void StandInSwitchTo(HWND hwnd)
@@ -796,6 +802,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInHasSwitcher,
         StandInSwitchTo,
         StandInIsInFront,
+        StandInGetFront,
         StandInSetFolderOpener,
         StandInSetRunName,
     };
@@ -852,6 +859,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
     g_outside.nAnswer = IDOK;
 
     StartMenu_SetRoots(Fixture_Path(L"user"), Fixture_Path(L"common"));
+    Desktop_SetFolders(Fixture_Path(L"desktop"), Fixture_Path(L"desktop-common"));
     Settings_SetFile(Fixture_Path(L"pmshell.ini"));
     Help_SetFile(Fixture_Path(L"pmshell.chm"));
     WinX_SetFolder(Fixture_Path(L"winx"), Fixture_Path(L"winx-default"), Fixture_Path(L"winx\\wt.exe"));
@@ -899,6 +907,7 @@ void Fixture_Reset(void)
     Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
     g_settings.fApps = FALSE;
+    g_settings.fOwnWindows = TRUE;
     g_settings.fFoldersInExplorer = FALSE;
     g_settings.nNoteMinutes = 0;
     g_settings.nGroupOrder = GROUPS_BYNAME;

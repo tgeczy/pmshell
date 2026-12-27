@@ -30,6 +30,13 @@ void StartMenu_Scan(PMMODEL *pm);
 void StartMenu_RescanGroup(PMGROUP *pg);
 
 /*
+ * Adds what is in one folder to the group. With fAll that is everything
+ * that is not hidden, folders too, and only shortcuts lose the end of
+ * their name; "Report.doc" and "Report.pdf" can lie side by side.
+ */
+void StartMenu_ReadFolder(PMGROUP *pg, const WCHAR *pszDir, BOOL fAll);
+
+/*
  * The group's folder in the user's own Start Menu, made if it is not
  * there yet. New and copied items go here.
  */

@@ -63,11 +63,17 @@ static BOOL IsGroupFolder(const WIN32_FIND_DATAW *pfd)
         !IsDots(pfd->cFileName);
 }
 
-/* A file that becomes an item. Hidden files such as desktop.ini are not. */
+/* Hidden files such as desktop.ini are not shown. */
+static BOOL IsShown(const WIN32_FIND_DATAW *pfd)
+{
+    return !(pfd->dwFileAttributes & FILE_ATTRIBUTE_HIDDEN) && !IsDots(pfd->cFileName) &&
+        lstrcmpiW(pfd->cFileName, L"desktop.ini") != 0;
+}
+
+/* A file that becomes an item. */
 static BOOL IsItemFile(const WIN32_FIND_DATAW *pfd)
 {
-    return !(pfd->dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN)) &&
-        lstrcmpiW(pfd->cFileName, L"desktop.ini") != 0;
+    return !(pfd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && IsShown(pfd);
 }
 
 /* The name the shell shows for a file or folder: translated, no ".lnk". */
@@ -81,7 +87,7 @@ static void GetDisplayName(const WCHAR *pszPath, const WCHAR *pszFallback, WCHAR
         Str_Copy(pszOut, cchOut, pszFallback);
 }
 
-static void AddItemFile(PMGROUP *pg, const WCHAR *pszDir, const WCHAR *pszFile)
+static void AddItemFile(PMGROUP *pg, const WCHAR *pszDir, const WCHAR *pszFile, BOOL fWholeName)
 {
     WCHAR szPath[MAX_PATH];
     WCHAR szName[NAME_CCH];
@@ -89,7 +95,10 @@ static void AddItemFile(PMGROUP *pg, const WCHAR *pszDir, const WCHAR *pszFile)
     if (!Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFile))
         return;
 
-    GetDisplayName(szPath, pszFile, szName, ARRAYSIZE(szName));
+    if (fWholeName)
+        Str_Copy(szName, ARRAYSIZE(szName), pszFile);
+    else
+        GetDisplayName(szPath, pszFile, szName, ARRAYSIZE(szName));
     Model_AddItem(pg, szName, szPath);
 }
 
@@ -160,7 +169,7 @@ static void ScanFolder(PMMODEL *pm, int iRoot, const WCHAR *pszRel, const WCHAR 
                 pg = GetGroup(pm, pszRel, pszName);
 
             if (pg != NULL)
-                AddItemFile(pg, szDir, fd.cFileName);
+                AddItemFile(pg, szDir, fd.cFileName, FALSE);
         }
     } while (FindNextFileW(hFind, &fd));
 
@@ -190,36 +199,49 @@ void StartMenu_Scan(PMMODEL *pm)
     Model_SortGroups(pm);
 }
 
+/* "Calculator.lnk" and the like, whose end Windows never shows. */
+static BOOL IsShortcut(const WCHAR *pszFile)
+{
+    const WCHAR *pszExt = PathFindExtensionW(pszFile);
+
+    return lstrcmpiW(pszExt, L".lnk") == 0 || lstrcmpiW(pszExt, L".url") == 0 || lstrcmpiW(pszExt, L".pif") == 0;
+}
+
+void StartMenu_ReadFolder(PMGROUP *pg, const WCHAR *pszDir, BOOL fAll)
+{
+    WCHAR szPattern[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE hFind;
+
+    if (pszDir[0] == L'\0' || !Path_Join(szPattern, ARRAYSIZE(szPattern), pszDir, L"*"))
+        return;
+
+    hFind = FindFirstFileW(szPattern, &fd);
+    if (hFind == INVALID_HANDLE_VALUE)
+        return;
+
+    do
+    {
+        BOOL fFolder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+
+        if (fAll ? IsShown(&fd) : IsItemFile(&fd))
+            AddItemFile(pg, pszDir, fd.cFileName, fAll && !fFolder && !IsShortcut(fd.cFileName));
+    } while (FindNextFileW(hFind, &fd));
+
+    FindClose(hFind);
+}
+
 void StartMenu_RescanGroup(PMGROUP *pg)
 {
+    WCHAR szDir[MAX_PATH];
     int iRoot;
 
     Model_ClearItems(pg);
 
     for (iRoot = 0; iRoot < ROOT_COUNT; iRoot++)
     {
-        WCHAR szDir[MAX_PATH];
-        WCHAR szPattern[MAX_PATH];
-        WIN32_FIND_DATAW fd;
-        HANDLE hFind;
-
-        if (s_szRoots[iRoot][0] == L'\0')
-            continue;
-
-        Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pg->pszRel);
-        Path_Join(szPattern, ARRAYSIZE(szPattern), szDir, L"*");
-
-        hFind = FindFirstFileW(szPattern, &fd);
-        if (hFind == INVALID_HANDLE_VALUE)
-            continue;
-
-        do
-        {
-            if (IsItemFile(&fd))
-                AddItemFile(pg, szDir, fd.cFileName);
-        } while (FindNextFileW(hFind, &fd));
-
-        FindClose(hFind);
+        if (s_szRoots[iRoot][0] != L'\0' && Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pg->pszRel))
+            StartMenu_ReadFolder(pg, szDir, FALSE);
     }
 
     Model_SortItems(pg, 0);

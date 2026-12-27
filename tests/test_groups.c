@@ -61,7 +61,7 @@ static void ctrl_f6_and_shift_f6_go_from_one_list_of_programs_to_the_next(void)
     CHECK_STR(Focus(), L"list of Accessories");
     CHECK_STR(SelectedItem(), L"Character Map");
 
-    Key(VK_TAB, WITH_CTRL);
+    Key(VK_F6, WITH_CTRL);
     CHECK_STR(Focus(), L"list of Empty");
     Key(VK_F6, WITH_CTRL);
     CHECK_STR(Focus(), L"list of Games");
@@ -70,7 +70,7 @@ static void ctrl_f6_and_shift_f6_go_from_one_list_of_programs_to_the_next(void)
     CHECK_STR(Focus(), L"list of Empty");
     Key(VK_F6, WITH_CTRL | WITH_SHIFT);
     CHECK_STR(Focus(), L"list of Accessories");
-    Key(VK_TAB, WITH_CTRL | WITH_SHIFT);
+    Key(VK_F6, WITH_SHIFT);
     CHECK_STR(Focus(), L"list of Main");
     Key(VK_F6, WITH_SHIFT);
     CHECK_STR(Focus(), L"list of Tools, Deep");

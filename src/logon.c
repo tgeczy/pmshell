@@ -59,12 +59,15 @@ static void TakeRunName(void)
 BOOL Logon_CanBeShell(void)
 {
     OSVERSIONINFOEXW vi;
+    DWORDLONG dwlMask = VerSetConditionMask(0, VER_MAJORVERSION, VER_GREATER_EQUAL);
 
     ZeroMemory(&vi, sizeof(vi));
     vi.dwOSVersionInfoSize = sizeof(vi);
-    vi.dwMajorVersion = 6;
+    vi.dwMajorVersion = 5;
+    vi.dwMinorVersion = 1;
 
-    return VerifyVersionInfoW(&vi, VER_MAJORVERSION, VerSetConditionMask(0, VER_MAJORVERSION, VER_GREATER_EQUAL));
+    return VerifyVersionInfoW(&vi, VER_MAJORVERSION | VER_MINORVERSION,
+        VerSetConditionMask(dwlMask, VER_MINORVERSION, VER_GREATER_EQUAL));
 }
 
 BOOL Logon_IsOnFixedDrive(void)

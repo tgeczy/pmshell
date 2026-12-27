@@ -10,6 +10,7 @@
 
 #include "pmshell.h"
 #include "sysint.h"
+#include "hotkeys.h"
 #include "apphost.h"
 #include "apps.h"
 #include "logonreg.h"
@@ -278,14 +279,21 @@ static BOOL RealStartCommand(const WCHAR *pszCommand)
     return ShellExecuteExW(&sei);
 }
 
+/* What Explorer says when it is up: the second one in Windows 8 and later, the first one before that. */
 static void RealShellIsReady(void)
 {
-    HANDLE hEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"ShellDesktopSwitchEvent");
+    static const WCHAR *const c_apszEvents[] = { L"ShellReadyEvent", L"ShellDesktopSwitchEvent" };
+    UINT i;
 
-    if (hEvent != NULL)
+    for (i = 0; i < ARRAYSIZE(c_apszEvents); i++)
     {
-        SetEvent(hEvent);
-        CloseHandle(hEvent);
+        HANDLE hEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, c_apszEvents[i]);
+
+        if (hEvent != NULL)
+        {
+            SetEvent(hEvent);
+            CloseHandle(hEvent);
+        }
     }
 }
 
@@ -301,8 +309,20 @@ static BOOL RealIsFirstTimeInSession(void)
     return TRUE;
 }
 
+static BOOL IsAtLeast(DWORD dwMajor, DWORD dwMinor)
+{
+    DWORD dwVersion = GetVersion();
+    DWORD dwHas = MAKELONG(HIBYTE(LOWORD(dwVersion)), LOBYTE(LOWORD(dwVersion)));
+
+    return dwHas >= (DWORD)MAKELONG(dwMinor, dwMajor);
+}
+
 static BOOL RealTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
 {
+    /* Windows Vista and older know no such flag, and would refuse the key. */
+    if (!IsAtLeast(6, 1))
+        fModifiers &= ~(UINT)MOD_NOREPEAT;
+
     return fTake ? RegisterHotKey(g_hwndFrame, idHotKey, fModifiers, vkKey) : UnregisterHotKey(g_hwndFrame, idHotKey);
 }
 
@@ -338,6 +358,11 @@ static BOOL RealIsInFront(void)
 
     GetWindowThreadProcessId(GetForegroundWindow(), &idProcess);
     return idProcess == GetCurrentProcessId();
+}
+
+static HWND RealGetFront(void)
+{
+    return GetForegroundWindow();
 }
 
 static void RealSwitchTo(HWND hwnd)
@@ -384,6 +409,7 @@ SYSINT g_sysint = {
     RealHasSwitcher,
     RealSwitchTo,
     RealIsInFront,
+    RealGetFront,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
 };

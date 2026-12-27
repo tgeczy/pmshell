@@ -75,8 +75,19 @@ test: $(TEST_EXE)
 	$(TEST_EXE) --work $(TEST_WORK)
 	$(MAKE) -C winfile test OUT=$(abspath $(OUT)) TEST_WORK=$(abspath $(TEST_WORK))
 
-$(TEST_EXE): $(TEST_SOURCES) $(TEST_HEADERS) $(OUT)/pmshell.res.o | $(OUT)
-	$(CC) $(TEST_CFLAGS) -mconsole -o $@ $(TEST_SOURCES) $(OUT)/pmshell.res.o $(TEST_LIBS)
+# Compiled apart from the program's own objects, which know no C runtime. One
+# file at a time, so that "make -j8 test" can use all of the processor.
+TEST_OBJECTS = $(patsubst %.c,$(OUT)/tests/%.o,$(notdir $(TEST_SOURCES)))
+vpath %.c $(SRC) tests
+
+$(TEST_EXE): $(TEST_OBJECTS) $(OUT)/pmshell.res.o
+	$(CC) -mconsole -o $@ $(TEST_OBJECTS) $(OUT)/pmshell.res.o $(TEST_LIBS)
+
+$(OUT)/tests/%.o: %.c $(TEST_HEADERS) | $(OUT)/tests
+	$(CC) $(TEST_CFLAGS) -c -o $@ $<
+
+$(OUT)/tests:
+	mkdir -p $@
 
 clean:
 	rm -rf $(OUT)

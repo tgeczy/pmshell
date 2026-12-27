@@ -38,6 +38,15 @@ void Workspace_OpenGroup(PMGROUP *pg, int iItem);
  */
 void Workspace_Step(BOOL fBack);
 
+/*
+ * Ctrl+Tab: to the next window that is open, or the one before. With
+ * groups that take each other's place (F3), the same as Workspace_Step.
+ */
+void Workspace_StepOpen(BOOL fBack);
+
+/* Takes Ctrl+Tab. TRUE if the message was that. */
+BOOL Workspace_PreTranslate(const MSG *pmsg);
+
 /* As Workspace_OpenGroup, for a group the user asked for by itself; it counts as a visit. */
 void Workspace_VisitGroup(PMGROUP *pg);
 

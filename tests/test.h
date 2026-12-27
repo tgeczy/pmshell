@@ -53,6 +53,7 @@ void Tests_Toolbar(void);
 void Tests_Help(void);
 void Tests_WinKey(void);
 void Tests_WinX(void);
+void Tests_Desktop(void);
 void Tests_ExitWin(void);
 void Tests_SettingsDlg(void);
 void Tests_Shell(void);
