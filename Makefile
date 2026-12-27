@@ -39,7 +39,7 @@ $(EXE): $(OBJECTS)
 $(OUT)/%.o: $(SRC)/%.c $(HEADERS) | $(OUT)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OUT)/pmshell.res.o: $(SRC)/pmshell.rc $(SRC)/lang/en-US.rc $(HEADERS) | $(OUT)
+$(OUT)/pmshell.res.o: $(SRC)/pmshell.rc $(SRC)/lang/en-US.rc $(wildcard $(SRC)/icons/*.ico) $(HEADERS) | $(OUT)
 	$(WINDRES) -I $(SRC) -o $@ $<
 
 $(OUT):
