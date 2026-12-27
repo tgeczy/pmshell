@@ -13,7 +13,7 @@
 #include <tlhelp32.h>
 
 #define STR_BUFFERS     4
-#define STR_BUFFER_CCH  3072
+#define STR_BUFFER_CCH  6144
 
 void *Mem_Alloc(SIZE_T cb)
 {

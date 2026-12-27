@@ -121,8 +121,30 @@ static void the_mark_of_a_download_is_taken_off_the_help_file(void)
     CHECK(Fixture_Exists(L"pmshell.chm"));
 }
 
+/* The list of keys outgrew the room for it once, and its last lines were missing without a word. */
+static void no_text_is_cut_off(void)
+{
+    const WCHAR *pszWhole;
+    UINT cTexts = 0;
+    UINT ids;
+
+    for (ids = 1; ids < 0x2000; ids++)
+    {
+        /* With no room given, Windows answers with the length of the text itself. */
+        int cch = LoadStringW(g_hInst, ids, (WCHAR *)&pszWhole, 0);
+
+        if (cch <= 0)
+            continue;
+        cTexts++;
+        if (lstrlenW(Str_Load(ids)) != cch)
+            CHECK_INT(ids, 0);
+    }
+    CHECK(cTexts > 100);
+}
+
 void Tests_Help(void)
 {
+    RUN(no_text_is_cut_off);
     RUN(f1_opens_the_help_file);
     RUN(shift_f1_shows_the_list_of_keys);
     RUN(the_list_of_keys_is_whole);
