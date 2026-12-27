@@ -1,6 +1,7 @@
 /*
  * APPWATCH.C
- *   Ends the host of the apps when no app is open any more.
+ *   Starts the host of the apps for an app that waits for it, and ends it
+ *   when no app is open any more.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -8,15 +9,24 @@
 
 #include "pmshell.h"
 #include "appwatch.h"
+#include "apphost.h"
 #include "hotkeys.h"
 #include "resource.h"
 #include "sysint.h"
 #include "tasks.h"
+#include "util.h"
 
-#define WATCH_MS        2000
-#define IDLE_TICKS      3       /* an app may be about to show its window */
+#define WATCH_MS        400
+#define MAX_VAIN        2
 
-static UINT s_cIdle;
+static UINT  s_cIdle;
+static WCHAR s_szLast[MAX_PATH];    /* the last app that had to wait for the host */
+static BOOL  s_fShown;              /* an app has shown a window since */
+static UINT  s_cVain;               /* times the host was ended without that, for the same app */
+
+/* What was in front when it was helped, until its window is there. */
+static BOOL  s_fToFront;
+static HWND  s_hwndBefore;
 
 void AppWatch_Start(void)
 {
@@ -24,20 +34,69 @@ void AppWatch_Start(void)
     SetTimer(g_hwndFrame, IDT_APPWATCH, WATCH_MS, NULL);
 }
 
+/* An app that never shows a window is given up, or the host would come and go for ever. */
+static void HelpWaitingApp(void)
+{
+    WCHAR szApp[MAX_PATH];
+
+    if (!g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp)))
+        return;
+
+    if (lstrcmpW(szApp, s_szLast) != 0)
+        s_cVain = 0;
+    else if (s_cVain >= MAX_VAIN)
+        return;
+
+    Str_Copy(s_szLast, ARRAYSIZE(s_szLast), szApp);
+    s_fShown = FALSE;
+    s_fToFront = TRUE;
+    s_hwndBefore = g_sysint.GetFront();
+    g_sysint.OpenApp(szApp);
+}
+
+/*
+ * It was opened from a program that PMShell knows nothing of, so its window
+ * comes up behind that one. Left there if the user has gone elsewhere since.
+ */
+static void BringToFront(void)
+{
+    HWND hwndApp = s_fToFront ? Tasks_FindApp() : NULL;
+    HWND hwndFront;
+
+    if (hwndApp == NULL)
+        return;
+
+    s_fToFront = FALSE;
+    hwndFront = g_sysint.GetFront();
+    if (hwndFront == NULL || hwndFront == s_hwndBefore || AppHost_Owns(hwndFront))
+        g_sysint.SwitchTo(hwndApp);
+}
+
+static void EndHost(void)
+{
+    s_cIdle = 0;
+    s_cVain = s_fShown ? 0 : s_cVain + 1;
+    g_sysint.EndAppHost(FALSE);
+}
+
 BOOL AppWatch_OnTimer(UINT_PTR idTimer)
 {
+    BOOL fApp;
+
     if (idTimer != IDT_APPWATCH)
         return FALSE;
 
     HotKeys_Retry();
+    HelpWaitingApp();
 
-    if (!g_sysint.IsAppHostIdle() || Tasks_HasApp())
+    fApp = Tasks_HasApp();
+    s_fShown |= fApp;
+    BringToFront();
+
+    if (fApp || !g_sysint.IsAppHostIdle())
         s_cIdle = 0;
-    else if (++s_cIdle >= IDLE_TICKS)
-    {
-        s_cIdle = 0;
-        g_sysint.EndAppHost(FALSE);
-    }
+    else if (++s_cIdle >= APPWATCH_IDLE_TICKS)
+        EndHost();
 
     return TRUE;
 }

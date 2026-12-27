@@ -93,26 +93,32 @@ static BOOL IsOfClass(HWND hwnd, const WCHAR *pszClass)
 }
 
 /* One that has just started may have no title yet, so that is not asked for. */
-static BOOL CALLBACK FindApp(HWND hwnd, LPARAM lParam)
+static BOOL CALLBACK LookForApp(HWND hwnd, LPARAM lParam)
 {
     if (!IsOfClass(hwnd, L"ApplicationFrameWindow") || !IsWindowVisible(hwnd) || IsCloaked(hwnd))
         return TRUE;
 
-    *(BOOL *)lParam = TRUE;
+    *(HWND *)lParam = hwnd;
     return FALSE;
+}
+
+HWND Tasks_FindApp(void)
+{
+    HWND hwndApp = NULL;
+
+    EnumWindows(LookForApp, (LPARAM)&hwndApp);
+    return hwndApp;
 }
 
 BOOL Tasks_HasApp(void)
 {
     HWND hwndFront = GetForegroundWindow();
-    BOOL fFound = FALSE;
 
     /* Panels, like the one for emoji, have no frame. They close when something else comes to the front. */
     if (hwndFront != NULL && IsOfClass(hwndFront, L"Windows.UI.Core.CoreWindow"))
         return TRUE;
 
-    EnumWindows(FindApp, (LPARAM)&fFound);
-    return fFound;
+    return Tasks_FindApp() != NULL;
 }
 
 /* Windows that always stay on top come first by nature; the one in use belongs there. */

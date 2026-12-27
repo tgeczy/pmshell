@@ -77,6 +77,13 @@ static BOOL IsUp(void)
     return hwndShell != NULL && idProcess != GetCurrentProcessId();
 }
 
+APPHOSTSTATE AppHost_GetState(void)
+{
+    if (IsUp())
+        return APPHOST_UP;
+    return InterlockedExchangeAdd(&s_cOpening, 0) > 0 ? APPHOST_COMING : APPHOST_GONE;
+}
+
 /* Only one thread at a time comes here, see HaveHost. */
 static BOOL StartHost(void)
 {
@@ -253,19 +260,33 @@ static const WCHAR *const c_apszHelpers[] = {
     L"ShellExperienceHost.exe",
     L"ApplicationFrameHost.exe",
     L"TextInputHost.exe",
+    L"SearchApp.exe",           /* Windows 10 */
 };
 
-static BOOL IsHelper(const WCHAR *pszFileName)
+static BOOL IsInList(const WCHAR *pszFileName, const WCHAR *const *ppszList, UINT cList)
 {
     UINT i;
 
-    for (i = 0; i < ARRAYSIZE(c_apszHelpers); i++)
+    for (i = 0; i < cList; i++)
     {
-        if (lstrcmpiW(pszFileName, c_apszHelpers[i]) == 0)
+        if (lstrcmpiW(pszFileName, ppszList[i]) == 0)
             return TRUE;
     }
 
     return FALSE;
+}
+
+/* Windows starts these for itself, and they are left alone. */
+static const WCHAR *const c_apszOfWindows[] = {
+    L"LockApp.exe",
+    L"SearchHost.exe",
+    L"ShellHost.exe",
+};
+
+BOOL AppHost_IsHelper(const WCHAR *pszFileName)
+{
+    return IsInList(pszFileName, c_apszHelpers, ARRAYSIZE(c_apszHelpers)) ||
+        IsInList(pszFileName, c_apszOfWindows, ARRAYSIZE(c_apszOfWindows));
 }
 
 static BOOL EndProgram(DWORD idProcess)
@@ -298,7 +319,7 @@ static void EndHelpers(void)
         pe.dwSize = sizeof(pe);
         for (fMore = Process32FirstW(hSnapshot, &pe); fMore; fMore = Process32NextW(hSnapshot, &pe))
         {
-            if (IsHelper(pe.szExeFile) && ProcessIdToSessionId(pe.th32ProcessID, &idTheirs) && idTheirs == idMine)
+            if (IsInList(pe.szExeFile, c_apszHelpers, ARRAYSIZE(c_apszHelpers)) && ProcessIdToSessionId(pe.th32ProcessID, &idTheirs) && idTheirs == idMine)
                 EndProgram(pe.th32ProcessID);
         }
     }

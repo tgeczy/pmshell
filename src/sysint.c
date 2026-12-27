@@ -12,6 +12,7 @@
 #include "sysint.h"
 #include "hotkeys.h"
 #include "appfiles.h"
+#include "appwait.h"
 #include "apphost.h"
 #include "apps.h"
 #include "foldertalk.h"
@@ -380,6 +381,7 @@ SYSINT g_sysint = {
     Apps_List,
     AppHost_OpenApp,
     AppFiles_NeedHost,
+    AppWait_Find,
     AppHost_IsIdle,
     AppHost_End,
     RealHasSwitcher,

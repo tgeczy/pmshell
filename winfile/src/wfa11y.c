@@ -372,6 +372,7 @@ NameOfDriveBar(HWND hwndDrives, LPWSTR pszName)
    if (iFocus == (INT)GetWindowLongPtr(hwndDrives, GWL_CURDRIVEIND))
       AppendWord(pszName, IDS_A11Y_CURRENT);
 
+   AppendPlace(pszName, iFocus + 1, cDrives);
    return TRUE;
 }
 

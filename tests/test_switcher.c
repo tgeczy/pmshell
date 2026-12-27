@@ -226,6 +226,13 @@ static void windows_e_opens_file_manager(void)
 {
     Fixture_Reset();
     Press(HOTKEY_FILEMANAGER);
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /drives") != NULL);
+    CHECK_INT(g_outside.cLaunches, 0);
+
+    /* One that does not start is asked for in the way that tells the user. */
+    g_outside.fStartFails = TRUE;
+    Press(HOTKEY_FILEMANAGER);
     CHECK_INT(g_outside.cLaunches, 1);
     CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
 }

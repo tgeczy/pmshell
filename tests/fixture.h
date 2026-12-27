@@ -220,6 +220,7 @@ typedef struct OUTSIDE {
     BOOL  fHasApps;                 /* a Windows that knows of apps */
     WCHAR szApp[MAX_PATH];          /* the last app opened, or what an app opens */
     const WCHAR *pszForApp;         /* the end of the names that an app opens, or NULL */
+    const WCHAR *pszWaitingApp;     /* one that another program has opened, or NULL */
     BOOL  fAppHostIdle;             /* Microsoft's host of the apps runs, and nothing is on its way */
     int   cHostEnds;                /* times it was ended */
     int   cStartedAtHostEnd;        /* command lines started before the last end */

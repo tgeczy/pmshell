@@ -115,6 +115,9 @@ typedef struct SYSINT {
     /* TRUE for a file or an address that such an app opens; see appfiles.h. */
     BOOL (*NeedsAppHost)(const WCHAR *pszWhat);
 
+    /* TRUE if one waits that another program has opened; see appwait.h. */
+    BOOL (*FindWaitingApp)(WCHAR *pszApp, UINT cchApp);
+
     /* Whether that program runs with nothing on its way, and its end; see apphost.h. */
     BOOL (*IsAppHostIdle)(void);
     void (*EndAppHost)(BOOL fNow);

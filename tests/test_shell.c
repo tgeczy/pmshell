@@ -10,6 +10,7 @@
 #include "test.h"
 #include "fixture.h"
 #include "apphost.h"
+#include "appwatch.h"
 #include "hotkeys.h"
 #include "itemops.h"
 #include "logon.h"
@@ -153,17 +154,17 @@ static void the_host_of_apps_ends_when_the_last_app_is_closed(void)
     hwndApp = MakeAppWindow();
     CHECK(hwndApp != NULL);
 
-    Ticks(10);
+    Ticks(2 * APPWATCH_IDLE_TICKS);
     CHECK_INT(g_outside.cHostEnds, 0);
 
     ShowWindow(hwndApp, SW_SHOWMINNOACTIVE);
-    Ticks(10);
+    Ticks(2 * APPWATCH_IDLE_TICKS);
     CHECK_INT(g_outside.cHostEnds, 0);
 
     DestroyWindow(hwndApp);
-    Ticks(1);
+    Ticks(APPWATCH_IDLE_TICKS - 1);
     CHECK_INT(g_outside.cHostEnds, 0);
-    Ticks(2);
+    Ticks(1);
     CHECK_INT(g_outside.cHostEnds, 1);
 }
 
@@ -171,14 +172,42 @@ static void the_host_of_apps_stays_while_an_app_is_on_its_way(void)
 {
     SignIn();
     g_outside.fAppHostIdle = TRUE;
-    Ticks(2);
+    Ticks(APPWATCH_IDLE_TICKS - 1);
     g_outside.fAppHostIdle = FALSE;
-    Ticks(10);
+    Ticks(2 * APPWATCH_IDLE_TICKS);
     g_outside.fAppHostIdle = TRUE;
-    Ticks(2);
+    Ticks(APPWATCH_IDLE_TICKS - 1);
     CHECK_INT(g_outside.cHostEnds, 0);
     Ticks(1);
     CHECK_INT(g_outside.cHostEnds, 1);
+}
+
+/* The program that opened it stays in front otherwise, and the app comes up behind it. */
+static void an_app_another_program_opened_comes_to_the_front(void)
+{
+    const HWND hwndBrowser = GetDesktopWindow();
+    HWND hwndApp;
+
+    SignIn();
+    g_outside.hwndFront = hwndBrowser;
+    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    Ticks(3);
+    CHECK_INT(g_outside.cSwitches, 0);
+
+    hwndApp = MakeAppWindow();
+    Ticks(3);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == hwndApp);
+    DestroyWindow(hwndApp);
+
+    /* Not if the user has gone somewhere else by then. */
+    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    Ticks(1);
+    g_outside.hwndFront = g_hwndFrame;
+    hwndApp = MakeAppWindow();
+    Ticks(3);
+    CHECK_INT(g_outside.cSwitches, 1);
+    DestroyWindow(hwndApp);
 }
 
 /* With the host in place Explorer would open a folder, and not be the shell. */
@@ -468,6 +497,7 @@ void Tests_Shell(void)
     RUN(the_shells_place_is_taken_before_anything_starts);
     RUN(the_host_of_apps_ends_when_the_last_app_is_closed);
     RUN(the_host_of_apps_stays_while_an_app_is_on_its_way);
+    RUN(an_app_another_program_opened_comes_to_the_front);
     RUN(the_host_of_apps_ends_before_explorer_starts);
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);

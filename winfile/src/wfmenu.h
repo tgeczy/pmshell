@@ -21,6 +21,9 @@
  */
 #define FOLDER_SWITCH   L"/folder"
 
+/* PMShell's Windows+E: the keyboard begins on the drives, as in Explorer's This PC. */
+#define DRIVES_SWITCH   L"/drives"
+
 /* TRUE if the folder can be opened; if not, the user has been told why. */
 BOOL MenuCheckFolder(LPCWSTR pszFolder);
 

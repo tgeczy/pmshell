@@ -1,14 +1,19 @@
 /*
  * APPWATCH.H
- *   Ends Microsoft's host of the apps, see apphost.h, when no app is open
- *   any more. With what it brings it takes some hundred megabytes, and
- *   none of it goes by itself.
+ *   Microsoft's host of the apps, see apphost.h, is there only while an app
+ *   needs it: with what it brings it takes some hundred megabytes, and none
+ *   of it goes by itself. This starts it when an app waits for it that
+ *   another program has opened, see appwait.h, and ends it when no app is
+ *   open any more.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
  */
 
 #pragma once
+
+/* The host is ended when it has been idle at this many ticks: an app may be about to show its window. */
+#define APPWATCH_IDLE_TICKS     15
 
 /* When PMShell is the shell. */
 void AppWatch_Start(void);

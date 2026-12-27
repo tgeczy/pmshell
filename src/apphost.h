@@ -3,8 +3,10 @@
  *   Settings and the apps of the Microsoft Store without Explorer.
  *
  *   They cannot run by themselves: something has to give them their
- *   windows, and that is Explorer. From Windows 11 24H2 on Microsoft has
- *   a smaller program that does it too, ShellAppRuntime.exe. It takes the
+ *   windows, and that is Explorer. Microsoft has a smaller
+ *   program that does it too, ShellAppRuntime.exe: every Windows 11, and
+ *   Windows 10 1809 and 20H2 to 22H2 with the updates since the middle of
+ *   2022. Older ones do not have it, so it is looked for, not reckoned. It takes the
  *   shell window for itself, so whoever asks who is the shell has to
  *   know it.
  *
@@ -22,6 +24,17 @@ BOOL AppHost_Owns(HWND hwnd);
 
 /* TRUE if this Windows has the host. */
 BOOL AppHost_IsThere(void);
+
+typedef enum APPHOSTSTATE {
+    APPHOST_GONE,
+    APPHOST_COMING,     /* an app is being opened, and the host is started for it */
+    APPHOST_UP          /* also when Explorer is the one that gives apps their windows */
+} APPHOSTSTATE;
+
+APPHOSTSTATE AppHost_GetState(void);
+
+/* TRUE for the programs that come with the host and are no apps of their own. */
+BOOL AppHost_IsHelper(const WCHAR *pszFileName);
 
 /* Sent to the frame when an app could not be opened. */
 #define WM_APPFAILED    (WM_APP + 4)

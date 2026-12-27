@@ -170,12 +170,33 @@ void Items_OpenFileManager(HWND hwndOwner)
         Launch(hwndOwner, szPath, FALSE);
 }
 
+/* DRIVES_SWITCH in winfile/src/wfmenu.h. */
+static BOOL OpenDrives(void)
+{
+    WCHAR szPath[MAX_PATH];
+    WCHAR szCommand[MAX_PATH + 16];
+
+    if (!Items_GetFileManager(szPath, ARRAYSIZE(szPath)))
+        return FALSE;
+
+    Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), szPath);
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" /drives");
+    return g_sysint.StartCommand(szCommand);
+}
+
 void Items_OpenFolders(HWND hwndOwner)
 {
     WCHAR szPath[MAX_PATH];
 
     if (!g_settings.fFoldersInExplorer)
-        Items_OpenFileManager(hwndOwner);
+    {
+        /* If it does not start, the other way says why. */
+        if (!OpenDrives())
+            Items_OpenFileManager(hwndOwner);
+        else if (g_settings.fMinOnRun)
+            ShowWindow(g_hwndFrame, SW_MINIMIZE);
+    }
     else if (g_settings.nExplorerStart == EXPLORER_USERFOLDER &&
         SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szPath)))
         Launch(hwndOwner, szPath, FALSE);

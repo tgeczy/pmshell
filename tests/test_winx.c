@@ -206,8 +206,8 @@ static void what_was_explorers_goes_to_pmshell(void)
     CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
 
     Press("e");
-    CHECK_INT(g_outside.cLaunches, 1);
-    CHECK(StrStrIW(g_outside.szLaunched, L"winfile") != NULL);
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK(StrStrIW(g_outside.szStarted, L"winfile") != NULL);
     CHECK(StrStrW(s_szMenu, L"xplorer") == NULL);
 
     /* Unless Explorer opens the folders. */

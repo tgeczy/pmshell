@@ -381,6 +381,17 @@ static BOOL StandInNeedsAppHost(const WCHAR *pszWhat)
     return g_outside.pszForApp != NULL && StrStrIW(pszWhat, g_outside.pszForApp) != NULL;
 }
 
+/* Told of once, as the real one does. */
+static BOOL StandInFindWaitingApp(WCHAR *pszApp, UINT cchApp)
+{
+    if (g_outside.pszWaitingApp == NULL)
+        return FALSE;
+
+    Str_Copy(pszApp, cchApp, g_outside.pszWaitingApp);
+    g_outside.pszWaitingApp = NULL;
+    return TRUE;
+}
+
 static BOOL StandInHasSwitcher(void)
 {
     return g_outside.fHasSwitcher;
@@ -857,6 +868,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInListApps,
         StandInOpenApp,
         StandInNeedsAppHost,
+        StandInFindWaitingApp,
         StandInIsAppHostIdle,
         StandInEndAppHost,
         StandInHasSwitcher,

@@ -1084,6 +1084,7 @@ InitFileManager(
    DWORD         dwRetval;
    DWORD         dwExStyle = 0L;
    LPWSTR        pszInitialDir = NULL;
+   BOOL          bStartAtDrives = FALSE;
 
    hThread = GetCurrentThread();
 
@@ -1193,7 +1194,11 @@ JAPANEND
       else
          lpCmdLine = pszRemoveSurroundingQuotes(lpCmdLine);
 
-      if (WFIsDir(lpCmdLine))
+      if (lstrcmpi(lpCmdLine, DRIVES_SWITCH) == 0)
+      {
+         bStartAtDrives = TRUE;
+      }
+      else if (WFIsDir(lpCmdLine))
       {
          pszInitialDir = lpCmdLine;
       }
@@ -1709,6 +1714,9 @@ JAPANEND
    {
       StartBuildingDirectoryTrie();
    }
+
+   if (bStartAtDrives && bDriveBar)
+      SetFocus(hwndDriveBar);
 
    return TRUE;
 }

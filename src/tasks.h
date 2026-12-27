@@ -15,5 +15,8 @@
  */
 UINT Tasks_List(HWND *phwnd, UINT cMax);
 
+/* The window of such an app that is uppermost, or NULL if there is none on the screen. */
+HWND Tasks_FindApp(void);
+
 /* TRUE if an app of the newer kind has a window, also a minimized one: Settings, or one from the Store. */
 BOOL Tasks_HasApp(void);

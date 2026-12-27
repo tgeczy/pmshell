@@ -818,15 +818,17 @@ DrivesWndProc(HWND hWnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
                 break;
 
           case VK_LEFT:
+          case VK_UP:
                 nDrive = max(nDriveFocus-1, 0);
                 break;
 
           case VK_RIGHT:
+          case VK_DOWN:
                 nDrive = min(nDriveFocus+1, cDrives-1);
                 break;
           }
 
-          if ((wParam == VK_LEFT) || (wParam == VK_RIGHT)) {
+          if ((wParam == VK_LEFT) || (wParam == VK_RIGHT) || (wParam == VK_UP) || (wParam == VK_DOWN)) {
 
                 SetWindowLongPtr(hWnd, GWL_CURDRIVEFOCUS, nDrive);
 

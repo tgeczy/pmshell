@@ -46,8 +46,8 @@ before you do.
 - Every group you open is a window of its own, and Ctrl+Tab goes between them.
   F3 can have one group take the place of the other instead.
 - F3 can add a Windows Apps group, for the apps of the Microsoft Store, which have
-  no shortcut in the Start Menu. In place of Explorer that takes Windows 11 24H2
-  or later.
+  no shortcut in the Start Menu. In place of Explorer that takes Windows 11,
+  or an up-to-date Windows 10; see below.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
   registry is written to only for what Windows itself has to know, and only for
   your account: that PMShell is the shell, that folders open in File Manager
@@ -97,15 +97,16 @@ Settings as well, with volume, network and battery.
 
 **Settings and the apps of the Microsoft Store** cannot open their windows by
 themselves: Explorer does it for them. In its place PMShell uses a program of
-Microsoft's that is part of Windows 11 24H2 and later. What you may notice:
+Microsoft's, `ShellAppRuntime.exe`. Every Windows 11 has it, and so do Windows
+10 1809 and 20H2 to 22H2 with the updates since the middle of 2022. We have run
+it on Windows 11 only. Windows 8, 8.1 and other versions of Windows 10 do not
+have it: there these apps need Explorer. What you may notice:
 
-- It is started when you press Windows+I or open an app, also when that is by a
-  file the app opens, such as a song in Media Player, from PMShell, File Manager
-  or Windows+R. It is not started when another program, such as a browser, opens
-  such a file: Windows then says, after a long wait, that the app did not start.
-  Open the file from your downloads folder instead.
-- It has a
-  desktop window of its own, so a screen reader may begin to say "Program
+- It is started when you press Windows+I or open an app. If another program
+  opens one, such as a browser or Explorer with a song for Media Player, PMShell
+  sees that the app waits for a window and starts it then, so that takes a
+  second or two.
+- It has a desktop window of its own, so a screen reader may begin to say "Program
   Manager" and "Desktop 1" before it says "Settings". We cannot turn that off.
 - A few seconds after you close the last app, PMShell ends it, and the other
   programs that Windows started along with it: `ShellAppRuntime.exe`,
@@ -217,8 +218,8 @@ In every program, when PMShell is in place of Explorer:
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
-| Windows+E | File Manager, or Explorer if you chose it on F3 |
-| Windows+I | Settings, from Windows 11 24H2 on; the Control Panel before that. The first time takes a moment longer |
+| Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. Explorer if you chose it on F3 |
+| Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
 | Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
@@ -229,7 +230,7 @@ In every program, when PMShell is in place of Explorer:
 PMShell needs no library beyond what Windows itself provides, and it is
 linked without the C runtime library. (File Manager has the runtime linked in.) It calls nothing newer than Windows
 XP offers, so that it can be built for old versions of Windows as well; so
-far it has been run on Windows 7 and Windows 11.
+far it has been run on Windows XP, 7 and 11.
 
 With Microsoft's compiler, from a Developer Command Prompt:
 
@@ -249,7 +250,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 298 tests of PMShell's logic
+Either builds one plain C program and runs it: 301 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -292,7 +293,8 @@ thing:
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `appfiles.c` | Which files and addresses such an app opens |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
-| `appwatch.c` | Ends that program when no app is open any more |
+| `appwait.c` | Finds apps that another program has opened and that wait for a window |
+| `appwatch.c` | Starts that program for them, and ends it when no app is open any more |
 | `tray.c` | The notification area: where programs send their icons |
 | `notify.c` | Balloons, and the last ones there were |
 | `toast.c` | Reads toasts, the newer kind of notification |

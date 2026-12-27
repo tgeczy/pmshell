@@ -9,7 +9,9 @@
 #include "test.h"
 #include "fixture.h"
 #include "apphost.h"
+#include "appwatch.h"
 #include "group.h"
+#include "resource.h"
 #include "settings.h"
 #include "workspace.h"
 
@@ -201,6 +203,55 @@ static void an_app_that_does_not_open_is_told(void)
     CHECK_INT(g_outside.cMessages, 1);
 }
 
+/* As the timer would, until the host is ended or it is clear that it stays. */
+static void LetTheHostEnd(void)
+{
+    int cEnds = g_outside.cHostEnds;
+    UINT i;
+
+    g_outside.fAppHostIdle = TRUE;
+    for (i = 0; i < 100 && g_outside.cHostEnds == cEnds; i++)
+        AppWatch_OnTimer(IDT_APPWATCH);
+    CHECK_INT(g_outside.cHostEnds, cEnds + 1);
+    g_outside.fAppHostIdle = FALSE;
+}
+
+/* A song opened in Explorer or a browser: PMShell is not asked, and the app waits for a window. */
+static void an_app_opened_by_another_program_gets_its_window(void)
+{
+    Fixture_Reset();
+    AppWatch_OnTimer(IDT_APPWATCH);
+    CHECK_STR(g_outside.szApp, L"");
+
+    g_outside.pszWaitingApp = c_szTerminal;
+    AppWatch_OnTimer(IDT_APPWATCH);
+    CHECK_STR(g_outside.szApp, c_szTerminal);
+    LetTheHostEnd();
+}
+
+/* Or the host would come and go for ever. */
+static void one_that_never_shows_a_window_is_given_up(void)
+{
+    static const WCHAR c_szOther[] = L"shell:AppsFolder\\Test.Paint_0123456789abc!Paint";
+    UINT i;
+
+    Fixture_Reset();
+    for (i = 0; i < 3; i++)
+    {
+        g_outside.szApp[0] = L'\0';
+        g_outside.pszWaitingApp = c_szOther;
+        AppWatch_OnTimer(IDT_APPWATCH);
+        CHECK_STR(g_outside.szApp, i < 2 ? c_szOther : L"");
+        if (i < 2)
+            LetTheHostEnd();
+    }
+
+    g_outside.pszWaitingApp = c_szTerminal;
+    AppWatch_OnTimer(IDT_APPWATCH);
+    CHECK_STR(g_outside.szApp, c_szTerminal);
+    LetTheHostEnd();
+}
+
 void Tests_Apps(void)
 {
     Test_Suite("The Windows Apps group");
@@ -213,4 +264,6 @@ void Tests_Apps(void)
     RUN(f5_reads_the_apps_again_and_keeps_your_place);
     RUN(the_search_finds_apps_too);
     RUN(an_app_that_does_not_open_is_told);
+    RUN(an_app_opened_by_another_program_gets_its_window);
+    RUN(one_that_never_shows_a_window_is_given_up);
 }

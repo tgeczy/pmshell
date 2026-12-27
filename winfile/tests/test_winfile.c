@@ -565,6 +565,7 @@ static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
 static void the_arrows_on_the_drive_bar_say_each_drive(void)
 {
     WCHAR szBefore[TEXT_CCH];
+    WCHAR szLast[TEXT_CCH] = L"";
     HWND hwndDrives;
 
     Key(VK_TAB);
@@ -583,6 +584,16 @@ static void the_arrows_on_the_drive_bar_say_each_drive(void)
         if (s_fShow)
             printf("    \"%ls\" then \"%ls\"\n", szBefore, NameOf(hwndDrives, 0));
         CHECK(lstrcmpW(NameOf(hwndDrives, 0), szBefore) != 0);
+
+        /* Up and Down as well, as in any list. */
+        while (lstrcmpW(NameOf(hwndDrives, 0), szLast) != 0)
+        {
+            lstrcpynW(szLast, NameOf(hwndDrives, 0), TEXT_CCH);
+            Key(VK_UP);
+        }
+        CHECK(StrStrW(szLast, L", 1 of ") != NULL);
+        Key(VK_DOWN);
+        CHECK(StrStrW(NameOf(hwndDrives, 0), L", 2 of ") != NULL);
     }
 }
 
@@ -968,6 +979,50 @@ static void a_folder_inside_a_hidden_one_opens(void)
     RemoveDirectoryW(InRoot(L"files\\Alpha\\secret"));
 }
 
+/* Windows+E in PMShell: Explorer begins at This PC, and this is what File Manager has for it. */
+static void it_can_start_at_the_drives(void)
+{
+    WCHAR szCommand[MAX_PATH + 16];
+    WCHAR szDesktop[64];
+    WCHAR szClass[64] = L"";
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    GUITHREADINFO gui;
+    HWND hwndFrame = NULL;
+    DWORD dwStart = GetTickCount();
+
+    wnsprintfW(szDesktop, 64, L"winfile-tests-%u", GetCurrentProcessId());
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /drives", s_szExe);
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
+    s_idSecond = pi.dwProcessId;
+
+    while (hwndFrame == NULL && GetTickCount() - dwStart < WAIT_MS)
+    {
+        Sleep(50);
+        EnumDesktopWindows(GetThreadDesktop(GetCurrentThreadId()), FindSecondProc, (LPARAM)&hwndFrame);
+    }
+    CHECK(hwndFrame != NULL);
+
+    /* And stays there while the folders are read. */
+    Sleep(1000);
+    ZeroMemory(&gui, sizeof(gui));
+    gui.cbSize = sizeof(gui);
+    CHECK(GetGUIThreadInfo(GetWindowThreadProcessId(hwndFrame, NULL), &gui));
+    GetClassNameW(gui.hwndFocus, szClass, ARRAYSIZE(szClass));
+    CHECK(lstrcmpiW(szClass, L"WFS_Drives") == 0);
+    if (s_fShow)
+        printf("    focus on \"%ls\"\n", szClass);
+
+    PostMessageW(hwndFrame, WM_CLOSE, 0, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
 /* File Manager does not show hidden folders unless told to, nor what is in them. */
 static BOOL IsInHiddenFolder(const WCHAR *pszPath)
 {
@@ -1150,6 +1205,7 @@ int main(void)
     RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
     RUN(a_folder_inside_a_hidden_one_opens);
+    RUN(it_can_start_at_the_drives);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
 
     Stop();
