@@ -14,6 +14,9 @@
 
 #pragma once
 
+/* How long one is up while others wait, in milliseconds. The last has the time Windows is set to. */
+#define NOTE_TURN   3000
+
 typedef struct NOTE {
     DWORD idNote;           /* ours; never used twice, never 0 */
     DWORD idIcon;           /* whose it is, see tray.h; 0 for a toast */

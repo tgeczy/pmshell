@@ -10,7 +10,9 @@
 #include "fixture.h"
 #include "help.h"
 #include "app.h"
+#include "actions.h"
 #include "group.h"
+#include "grouporder.h"
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
@@ -545,6 +547,8 @@ const WCHAR *Focus(void)
         return L"find box";
     if (hwnd == GetDlgItem(g_hwndFrame, IDM_WINDOW_GROUPS))
         return L"groups button";
+    if (hwnd == GetDlgItem(g_hwndFrame, IDC_ACTIONS))
+        return L"actions";
 
     if (Results() != NULL && hwnd == Results()->hwndList)
         return L"list of results";
@@ -822,7 +826,14 @@ void Fixture_Reset(void)
     DialogCameUp();
     Fixture_BuildStartMenu();
 
+    Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
+    g_settings.nNoteMinutes = 0;
+    g_settings.nGroupOrder = GROUPS_BYNAME;
+    g_settings.nMenuGroups = MENUGROUPS_DEFAULT;
+    WritePrivateProfileStringW(L"Visits", NULL, NULL, Fixture_Path(L"pmshell.ini"));
+    for (i = 0; i < g_model.cGroups; i++)
+        g_model.ppGroups[i]->cVisits = 0;
     Workspace_Reload(NULL, FALSE);
 
     for (i = 0; i < g_model.cGroups; i++)

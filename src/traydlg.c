@@ -144,8 +144,7 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     return FALSE;
 }
 
-/* No owner: it may be asked for in any program, with PMShell minimized. */
-static void Show(BOOL fNotes)
+static void Show(HWND hwndOwner, BOOL fNotes)
 {
     if (s_hwndDlg != NULL)
     {
@@ -154,15 +153,15 @@ static void Show(BOOL fNotes)
     }
 
     s_fNotes = fNotes;
-    DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_TRAY), NULL, TrayDlgProc, 0);
+    DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_TRAY), hwndOwner, TrayDlgProc, 0);
 }
 
-void TrayDlg_ShowIcons(void)
+void TrayDlg_ShowIcons(HWND hwndOwner)
 {
-    Show(FALSE);
+    Show(hwndOwner, FALSE);
 }
 
-void TrayDlg_ShowNotes(void)
+void TrayDlg_ShowNotes(HWND hwndOwner)
 {
-    Show(TRUE);
+    Show(hwndOwner, TRUE);
 }

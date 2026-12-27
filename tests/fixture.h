@@ -105,7 +105,7 @@ void Pump(void);
 /*
  * Where the keyboard is, in words: "list of Main", "workspace" (the MDI
  * client, when the current group is minimized), "find box",
- * "groups button", or "elsewhere".
+ * "groups button", "actions", or "elsewhere".
  */
 const WCHAR *Focus(void);
 

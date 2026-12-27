@@ -57,8 +57,8 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_SWITCH:       Switcher_Step(1, FALSE);             break;
     case HOTKEY_SWITCHBACK:   Switcher_Step(-1, FALSE);            break;
     case HOTKEY_SWITCHSTAY:   Switcher_Step(1, TRUE);              break;
-    case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons();                 break;
-    case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes();                 break;
+    case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
+    case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
     }
 }

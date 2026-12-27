@@ -387,6 +387,24 @@ static void notifications_that_come_together_each_have_their_turn(void)
     End();
 }
 
+/* Windows may be set to show a notification for minutes. */
+static void one_that_waits_does_not_wait_long(void)
+{
+    Begin();
+    Toast(L"", L"Chat", L"First");
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"First") != NULL);
+    Toast(L"", L"Chat", L"Second");
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"First") != NULL);
+
+    Sleep(NOTE_TURN);
+    Pump();
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"Second") != NULL);
+    End();
+}
+
 static void a_balloon_taken_back_while_it_waits_is_not_shown(void)
 {
     Begin();
@@ -461,6 +479,7 @@ void Tests_Tray(void)
     RUN(a_toast_is_shown_and_enter_opens_its_app);
     RUN(a_toast_goes_away_like_a_balloon);
     RUN(notifications_that_come_together_each_have_their_turn);
+    RUN(one_that_waits_does_not_wait_long);
     RUN(a_balloon_taken_back_while_it_waits_is_not_shown);
     RUN(notifications_are_cleared_after_the_minutes_chosen);
     RUN(the_two_lists_have_names_of_their_own);

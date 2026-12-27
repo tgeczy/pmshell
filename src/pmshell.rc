@@ -15,6 +15,9 @@
 /* Icons. The first one is the icon of the program file. */
 IDI_APP     ICON    "icons\\pmshell.ico"
 IDI_GROUP   ICON    "icons\\pmgroup.ico"
+IDI_TRAY    ICON    "icons\\tray.ico"
+IDI_NOTES   ICON    "icons\\notes.ico"
+IDI_HOME    ICON    "icons\\home.ico"
 
 /* Version 6 of the common controls, and DPI awareness. */
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "pmshell.exe.manifest"

@@ -1,7 +1,7 @@
 /*
  * TOOLBAR.C
- *   The bar under the menu: the "Show all groups" button and the search
- *   box, and the Tab key that goes round them.
+ *   The bar under the menu: the "Show all groups" button, the main
+ *   actions and the search box, and the Tab key that goes round them.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "toolbar.h"
+#include "actions.h"
 #include "search.h"
 #include "util.h"
 #include "workspace.h"
@@ -69,12 +70,13 @@ BOOL Toolbar_Create(HWND hwndFrame)
 
     SendMessageW(s_hwndGroups, WM_SETFONT, (WPARAM)s_hFont, FALSE);
 
-    return Search_Create(hwndFrame, s_hFont);
+    return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont);
 }
 
 int Toolbar_Layout(int cxFrame)
 {
-    int xSearch = s_cxGroups + 3 * BAR_MARGIN;
+    int xActions = s_cxGroups + 3 * BAR_MARGIN;
+    int xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow) + 2 * BAR_MARGIN;
 
     MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, s_cxGroups, s_cyRow, TRUE);
     Search_Layout(xSearch, BAR_MARGIN, max(0, cxFrame - xSearch - BAR_MARGIN), s_cyRow);
@@ -89,8 +91,8 @@ static BOOL IsInGroups(HWND hwndFocus)
 }
 
 /*
- * Tab goes from the groups to the button, to the search box, and back;
- * Shift+Tab the other way. Leaving the search box forwards is the
+ * Tab goes from the groups to the button, to the main actions, to the
+ * search box, and back; Shift+Tab the other way. Leaving the search box forwards is the
  * search's own business: with text in it, Tab goes to the results.
  */
 static int OnTab(HWND hwndFocus, BOOL fBack)
@@ -99,6 +101,15 @@ static int OnTab(HWND hwndFocus, BOOL fBack)
     {
         if (fBack)
             Workspace_FocusActive();
+        else
+            Actions_Focus();
+        return KEY_CONSUMED;
+    }
+
+    if (Actions_HasFocus())
+    {
+        if (fBack)
+            SetFocus(s_hwndGroups);
         else
             Search_Focus();
         return KEY_CONSUMED;
@@ -109,7 +120,7 @@ static int OnTab(HWND hwndFocus, BOOL fBack)
         if (!fBack)
             return KEY_NORMAL;
 
-        SetFocus(s_hwndGroups);
+        Actions_Focus();
         return KEY_CONSUMED;
     }
 
@@ -128,9 +139,10 @@ static int OnTab(HWND hwndFocus, BOOL fBack)
 int Toolbar_PreTranslate(const MSG *pmsg)
 {
     HWND hwndFocus = GetFocus();
-    BOOL fOnButton = (hwndFocus != NULL && hwndFocus == s_hwndGroups);
+    BOOL fOnActions = Actions_HasFocus();
+    BOOL fOnButton = fOnActions || (hwndFocus != NULL && hwndFocus == s_hwndGroups);
 
-    /* Alt+Enter on the button is not Properties of an item in the group behind. */
+    /* Alt+Enter on a button is not Properties of an item in the group behind. */
     if (pmsg->message == WM_SYSKEYDOWN && pmsg->wParam == VK_RETURN && fOnButton)
         return KEY_NOACCEL;
 
@@ -143,9 +155,15 @@ int Toolbar_PreTranslate(const MSG *pmsg)
     if (!fOnButton)
         return KEY_NORMAL;
 
+    if (fOnActions && GetKeyState(VK_CONTROL) >= 0 && Actions_OnKey((UINT)pmsg->wParam))
+        return KEY_CONSUMED;
+
     switch (pmsg->wParam)
     {
     case VK_RETURN:
+        if (fOnActions)
+            return KEY_NOACCEL;
+
         /* Enter is the accelerator of Open; on the button it presses the button. */
         PostMessageW(g_hwndFrame, WM_COMMAND, IDM_WINDOW_GROUPS, 0);
         return KEY_CONSUMED;
@@ -153,7 +171,7 @@ int Toolbar_PreTranslate(const MSG *pmsg)
     case VK_DELETE:
     case VK_F7:
     case VK_F8:
-        /* None of these acts on the group behind the button. */
+        /* None of these acts on the group behind the buttons. */
         return KEY_NOACCEL;
     }
 

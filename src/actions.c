@@ -1,0 +1,177 @@
+/*
+ * ACTIONS.C
+ *   The "Main actions" toolbar.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "actions.h"
+#include "a11y.h"
+#include "util.h"
+
+static const struct {
+    UINT idCommand;
+    UINT idsText;
+    UINT idIcon;
+    BOOL fTray;             /* only while there is a notification area */
+} c_aActions[] = {
+    { IDM_ACTION_TRAYICONS, IDS_ACTION_TRAYICONS, IDI_TRAY,  TRUE },
+    { IDM_ACTION_NOTES,     IDS_ACTION_NOTES,     IDI_NOTES, TRUE },
+    { IDM_ACTION_HOME,      IDS_ACTION_HOME,      IDI_HOME,  FALSE },
+};
+
+static HWND    s_hwndBar;
+static WNDPROC s_pfnBar;
+static int     s_iCurrent;      /* the button the keyboard is on, or was on last */
+
+static int CountButtons(void)
+{
+    return (int)SendMessageW(s_hwndBar, TB_BUTTONCOUNT, 0, 0);
+}
+
+/* The toolbar itself tells a screen reader which button it is. */
+static void GoTo(int iButton)
+{
+    s_iCurrent = iButton;
+    SendMessageW(s_hwndBar, TB_SETHOTITEM, (WPARAM)iButton, 0);
+}
+
+static LRESULT CALLBACK BarProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    LRESULT lResult = CallWindowProcW(s_pfnBar, hwnd, uMsg, wParam, lParam);
+
+    /* Back on the button where the keyboard was, after a dialog for example. */
+    if (uMsg == WM_SETFOCUS)
+        GoTo(min(s_iCurrent, CountButtons() - 1));
+
+    return lResult;
+}
+
+static HIMAGELIST LoadPictures(void)
+{
+    int cx = GetSystemMetrics(SM_CXSMICON);
+    int cy = GetSystemMetrics(SM_CYSMICON);
+    HIMAGELIST himl = ImageList_Create(cx, cy, ILC_COLOR32 | ILC_MASK, ARRAYSIZE(c_aActions), 0);
+    HICON hIcon;
+    UINT i;
+
+    for (i = 0; himl != NULL && i < ARRAYSIZE(c_aActions); i++)
+    {
+        hIcon = LoadImageW(g_hInst, MAKEINTRESOURCEW(c_aActions[i].idIcon), IMAGE_ICON, cx, cy, 0);
+        ImageList_ReplaceIcon(himl, -1, hIcon);
+        DestroyIcon(hIcon);
+    }
+
+    return himl;
+}
+
+BOOL Actions_Create(HWND hwndFrame, HFONT hFont)
+{
+    s_hwndBar = CreateWindowExW(0, TOOLBARCLASSNAMEW, NULL,
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBSTYLE_FLAT | TBSTYLE_LIST |
+        CCS_NODIVIDER | CCS_NORESIZE | CCS_NOPARENTALIGN,
+        0, 0, 0, 0, hwndFrame, (HMENU)(UINT_PTR)IDC_ACTIONS, g_hInst, NULL);
+    if (s_hwndBar == NULL)
+        return FALSE;
+
+    s_pfnBar = (WNDPROC)SetWindowLongPtrW(s_hwndBar, GWLP_WNDPROC, (LONG_PTR)BarProc);
+    SendMessageW(s_hwndBar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+    SendMessageW(s_hwndBar, WM_SETFONT, (WPARAM)hFont, FALSE);
+    SendMessageW(s_hwndBar, TB_SETIMAGELIST, 0, (LPARAM)LoadPictures());
+    A11y_SetName(s_hwndBar, Str_Load(IDS_ACTIONSNAME));
+
+    Actions_ShowTray(FALSE);
+    return TRUE;
+}
+
+void Actions_ShowTray(BOOL fShow)
+{
+    BOOL fHadFocus = Actions_HasFocus();
+    TBBUTTON tb;
+    RECT rc;
+    UINT i;
+
+    while (SendMessageW(s_hwndBar, TB_DELETEBUTTON, 0, 0))
+        ;
+
+    for (i = 0; i < ARRAYSIZE(c_aActions); i++)
+    {
+        if (c_aActions[i].fTray && !fShow)
+            continue;
+
+        ZeroMemory(&tb, sizeof(tb));
+        tb.iBitmap = (int)i;
+        tb.idCommand = (int)c_aActions[i].idCommand;
+        tb.fsState = TBSTATE_ENABLED;
+        tb.fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE;
+        tb.iString = (INT_PTR)Str_Load(c_aActions[i].idsText);
+        SendMessageW(s_hwndBar, TB_ADDBUTTONSW, 1, (LPARAM)&tb);
+    }
+
+    s_iCurrent = 0;
+    if (fHadFocus)
+        GoTo(0);
+
+    /* The bar beside it moves. */
+    if (GetClientRect(GetParent(s_hwndBar), &rc))
+        SendMessageW(GetParent(s_hwndBar), WM_SIZE, SIZE_RESTORED, MAKELPARAM(rc.right, rc.bottom));
+}
+
+int Actions_Layout(int x, int y, int cyRow)
+{
+    SIZE size;
+
+    if (!SendMessageW(s_hwndBar, TB_GETMAXSIZE, 0, (LPARAM)&size))
+        return 0;
+
+    /* In the middle of the row, or from its top if it is the taller one. */
+    MoveWindow(s_hwndBar, x, y + max(0, (cyRow - size.cy) / 2), size.cx, min(size.cy, cyRow), TRUE);
+    return size.cx;
+}
+
+BOOL Actions_HasFocus(void)
+{
+    return s_hwndBar != NULL && GetFocus() == s_hwndBar;
+}
+
+void Actions_Focus(void)
+{
+    SetFocus(s_hwndBar);
+}
+
+BOOL Actions_OnKey(UINT vkKey)
+{
+    int cButtons = CountButtons();
+    TBBUTTON tb;
+
+    switch (vkKey)
+    {
+    case VK_LEFT:
+    case VK_UP:
+        GoTo((s_iCurrent + cButtons - 1) % cButtons);
+        return TRUE;
+
+    case VK_RIGHT:
+    case VK_DOWN:
+        GoTo((s_iCurrent + 1) % cButtons);
+        return TRUE;
+
+    case VK_HOME:
+        GoTo(0);
+        return TRUE;
+
+    case VK_END:
+        GoTo(cButtons - 1);
+        return TRUE;
+
+    case VK_RETURN:
+    case VK_SPACE:
+        if (SendMessageW(s_hwndBar, TB_GETBUTTON, (WPARAM)s_iCurrent, (LPARAM)&tb))
+            PostMessageW(g_hwndFrame, WM_COMMAND, (WPARAM)tb.idCommand, 0);
+        return TRUE;
+    }
+
+    return FALSE;
+}

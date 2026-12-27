@@ -9,5 +9,6 @@
 
 #pragma once
 
-void TrayDlg_ShowIcons(void);
-void TrayDlg_ShowNotes(void);
+/* No owner if it may be asked for in any program: with PMShell minimized it would be hidden too. */
+void TrayDlg_ShowIcons(HWND hwndOwner);
+void TrayDlg_ShowNotes(HWND hwndOwner);

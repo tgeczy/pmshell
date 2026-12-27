@@ -17,6 +17,7 @@
 #include "pmshell.h"
 #include "group.h"
 #include "a11y.h"
+#include "grouporder.h"
 #include "workspace.h"
 
 static const WCHAR c_szGroupClass[] = L"PMShellGroup";
@@ -208,6 +209,12 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_SIZE:
         if (pg != NULL)
             OnSize(pg, (UINT)wParam, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+        break;
+
+    case WM_SYSCOMMAND:
+        /* A double click on the icon, or Restore on its own menu. */
+        if (pg != NULL && IsIconic(hwnd) && ((wParam & 0xFFF0) == SC_RESTORE || (wParam & 0xFFF0) == SC_MAXIMIZE))
+            GroupOrder_CountVisit(pg);
         break;
 
     case WM_SETFOCUS:

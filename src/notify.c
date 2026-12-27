@@ -28,6 +28,7 @@ static DWORD    s_idHad;                /* the last one that has had its turn */
 static DWORD    s_idShown;              /* the one that is up, or about to be; or 0 */
 static HWND     s_hwndTip;
 static UINT_PTR s_idTimer;
+static DWORD    s_dwUp;                 /* since when the balloon is up */
 static WNDPROC  s_pfnTip;
 
 /* ---- Taking turns ---- */
@@ -123,6 +124,19 @@ static UINT GetDuration(void)
     return (UINT)cSeconds * 1000;
 }
 
+/* How long the balloon stays from now on: not long if another one waits. */
+static void SetTurn(void)
+{
+    DWORD dwUp = GetTickCount() - s_dwUp;
+    UINT uTime = GetDuration();
+
+    if (s_idHad < s_idNewest)
+        uTime = min(uTime, NOTE_TURN);
+
+    KillTimer(NULL, s_idTimer);
+    s_idTimer = SetTimer(NULL, 0, uTime > dwUp ? uTime - dwUp : USER_TIMER_MINIMUM, TipTimerProc);
+}
+
 static BOOL MakeTip(const NOTE *pn)
 {
     TOOLINFOW ti;
@@ -172,7 +186,8 @@ static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD 
     KillTimer(NULL, idTimer);
     if (pn != NULL && MakeTip(pn))
     {
-        s_idTimer = SetTimer(NULL, 0, GetDuration(), TipTimerProc);
+        s_dwUp = GetTickCount();
+        SetTurn();
         Tell(pn, TRAY_BALLOONSHOWN);
     }
     else
@@ -195,7 +210,11 @@ static void Add(const NOTE *pnNew)
     *pn = *pnNew;
     pn->idNote = ++s_idNewest;
     pn->dwCame = GetTickCount();
-    ShowNext();
+
+    if (s_hwndTip != NULL)
+        SetTurn();
+    else
+        ShowNext();
 }
 
 /* What is up and what still waits. It stays in the list. */

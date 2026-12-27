@@ -11,12 +11,16 @@
 /* Icons */
 #define IDI_APP                 1
 #define IDI_GROUP               2
+#define IDI_TRAY                3
+#define IDI_NOTES               4
+#define IDI_HOME                5
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
 #define IDM_ITEMMENU            101
 #define IDM_GROUPMENU           102
 #define IDA_ACCELS              102
+#define IDM_SORTMENU            103
 
 /* File menu */
 #define IDM_FILE_NEW_GROUP      111
@@ -41,13 +45,22 @@
 #define IDM_OPTIONS_SAVENOW     133
 #define IDM_OPTIONS_SETTINGS    134
 
-/* Window menu; the MDI client appends the groups from CHILDSTART on */
+/* The menu of the Sort button; these follow each other */
+#define IDM_SORT_NAME           161
+#define IDM_SORT_VISITS         162
+
+/* Window menu; the groups come at its end, from CHILDSTART on, see grouporder.h */
 #define IDM_WINDOW_CASCADE      151
 #define IDM_WINDOW_TILE         152
 #define IDM_WINDOW_ARRANGEICONS 153
 #define IDM_WINDOW_GROUPS       154
 #define IDM_WINDOW_CHILDSTART   5000
 #define IDM_WINDOW_CHILDEND     5999
+
+/* The "Main actions" toolbar */
+#define IDM_ACTION_TRAYICONS    181
+#define IDM_ACTION_NOTES        182
+#define IDM_ACTION_HOME         183
 
 /* Help menu */
 #define IDM_HELP_KEYS           171
@@ -84,6 +97,11 @@
 #define IDC_TRAYMENU            1014
 #define IDC_WINKEY              1015
 #define IDC_NOTEMINUTES         1016
+#define IDC_ORDER_NAME          1017    /* these follow each other */
+#define IDC_ORDER_VISITS        1018
+#define IDC_MENUGROUPS          1019
+#define IDC_SORT                1020
+#define IDC_ACTIONS             1021
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -151,3 +169,7 @@
 #define IDS_WINKEYHELD          69
 #define IDS_WINKEYOTHER         70
 #define IDS_SAVEFAIL            71
+#define IDS_ACTIONSNAME         72
+#define IDS_ACTION_TRAYICONS    73
+#define IDS_ACTION_NOTES        74
+#define IDS_ACTION_HOME         75

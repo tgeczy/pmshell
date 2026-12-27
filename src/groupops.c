@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "groupops.h"
 #include "dialogs.h"
+#include "settings.h"
 #include "startmenu.h"
 #include "sysint.h"
 #include "util.h"
@@ -147,6 +148,7 @@ void Groups_Rename(HWND hwndOwner)
         return;
     }
 
+    Settings_RenameGroup(szRel, szNewRel);
     Workspace_Reload(szNewRel, fOpen);
 }
 

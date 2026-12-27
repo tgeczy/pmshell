@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "shell.h"
+#include "actions.h"
 #include "hotkeys.h"
 #include "logon.h"
 #include "settings.h"
@@ -54,7 +55,7 @@ void Shell_Arrived(void)
     HotKeys_Take(TRUE);
 
     /* Before the startup programs, which bring their icons. */
-    Tray_Start();
+    Actions_ShowTray(Tray_Start());
 
     /* Started again from another program, it would stay behind that one. */
     SetForegroundWindow(g_hwndFrame);
@@ -67,6 +68,7 @@ void Shell_Arrived(void)
     {
         HotKeys_Take(FALSE);
         Tray_Stop();
+        Actions_ShowTray(FALSE);
         g_sysint.SetRunName(NULL);
         g_sysint.StartCommand(c_szExplorer);
         return;

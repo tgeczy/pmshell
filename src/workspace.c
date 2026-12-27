@@ -10,6 +10,7 @@
 #include "workspace.h"
 #include "a11y.h"
 #include "group.h"
+#include "grouporder.h"
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
@@ -35,7 +36,7 @@ static PMGROUP *ChooseActive(const WCHAR *pszRel)
 
 /*
  * Makes a window for every group of the model, in the model's order,
- * which is also the order of the Window menu.
+ * which is also the order of the icons.
  */
 static void CreateWindows(const WCHAR *pszActiveRel, BOOL fOpenActive)
 {
@@ -76,7 +77,12 @@ void Workspace_Load(void)
     StartMenu_Scan(&g_model);
 
     for (i = 0; i < g_model.cGroups; i++)
-        g_model.ppGroups[i]->nState = Settings_GetGroupState(g_model.ppGroups[i]->pszRel);
+    {
+        PMGROUP *pg = g_model.ppGroups[i];
+
+        pg->nState = Settings_GetGroupState(pg->pszRel);
+        pg->cVisits = Settings_GetVisits(pg->pszRel);
+    }
 
     CreateWindows(NULL, FALSE);
 }
@@ -131,6 +137,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
         const PMGROUP *pgOld = Model_FindGroup(&old, pg->pszRel);
 
         pg->nState = pgOld ? pgOld->nState : Settings_GetGroupState(pg->pszRel);
+        pg->cVisits = pgOld ? pgOld->cVisits : Settings_GetVisits(pg->pszRel);
     }
 
     Model_Free(&old);
@@ -175,6 +182,12 @@ void Workspace_OpenGroup(PMGROUP *pg, int iItem)
         GroupWnd_Select(pg, iItem);
 
     GroupWnd_TakeFocus(pg);
+}
+
+void Workspace_VisitGroup(PMGROUP *pg)
+{
+    GroupOrder_CountVisit(pg);
+    Workspace_OpenGroup(pg, -1);
 }
 
 void Workspace_FocusActive(void)

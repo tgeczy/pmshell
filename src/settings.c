@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "settings.h"
+#include "grouporder.h"
 #include "model.h"
 #include "util.h"
 
@@ -20,6 +21,7 @@ static WCHAR s_szIniFile[MAX_PATH];
 
 static const WCHAR c_szSettings[] = L"Settings";
 static const WCHAR c_szGroups[]   = L"Groups";
+static const WCHAR c_szVisits[]   = L"Visits";
 
 /* The group of Programs itself has no folder name; this stands for it. */
 static const WCHAR c_szMainKey[]  = L"*";
@@ -125,6 +127,9 @@ void Settings_Load(void)
     g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
     g_settings.fWinKey = ReadInt(c_szSettings, L"WindowsKey", FALSE);
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
+    g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME) == GROUPS_BYVISITS ?
+        GROUPS_BYVISITS : GROUPS_BYNAME;
+    g_settings.nMenuGroups = min(max(0, ReadInt(c_szSettings, L"GroupsOnMenu", MENUGROUPS_DEFAULT)), MENUGROUPS_MAX);
     g_settings.fShellKept = ReadInt(c_szSettings, L"ShellKept", FALSE);
 
     prc->left = ReadInt(c_szSettings, L"Left", 0);
@@ -144,6 +149,8 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
         WriteInt(c_szSettings, L"WindowsKey", g_settings.fWinKey) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
+        WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
+        WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups) &&
         WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
 }
 
@@ -184,4 +191,26 @@ void Settings_ClearGroupStates(void)
 void Settings_SetGroupState(const WCHAR *pszRel, int nState)
 {
     WriteInt(c_szGroups, GroupKey(pszRel), nState);
+}
+
+UINT Settings_GetVisits(const WCHAR *pszRel)
+{
+    return (UINT)max(0, ReadInt(c_szVisits, GroupKey(pszRel), 0));
+}
+
+void Settings_SetVisits(const WCHAR *pszRel, UINT cVisits)
+{
+    WriteInt(c_szVisits, GroupKey(pszRel), (int)cVisits);
+}
+
+void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
+{
+    UINT cVisits = Settings_GetVisits(pszRel);
+
+    if (cVisits == 0)
+        return;
+
+    /* The old one first: only the capitals may be new. */
+    WritePrivateProfileStringW(c_szVisits, GroupKey(pszRel), NULL, s_szIniFile);
+    Settings_SetVisits(pszNewRel, cVisits);
 }

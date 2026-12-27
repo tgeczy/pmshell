@@ -31,6 +31,7 @@ typedef struct PMGROUP {
     UINT    cItems;
     UINT    cItemsAlloc;
     int     nState;         /* GS_* the window starts in */
+    UINT    cVisits;        /* times the user has opened it, see grouporder.h */
     HWND    hwnd;           /* the group window, once it exists */
     HWND    hwndList;       /* its list of items */
     BOOL    fPopulated;     /* the list holds the items */

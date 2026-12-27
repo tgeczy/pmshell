@@ -9,6 +9,8 @@
 #include "pmshell.h"
 #include "dialogs.h"
 #include "group.h"
+#include "grouporder.h"
+#include "settings.h"
 #include "util.h"
 
 /* ---- The name of a group ---- */
@@ -227,14 +229,18 @@ static void FormatGroupEntry(const PMGROUP *pg, const PICKGROUPDATA *pData, WCHA
     wnsprintfW(pszEntry, (int)cchEntry, Str_Load(idsState), pg->pszName);
 }
 
-static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData)
+/* Lists the groups anew, on pgSelect. */
+static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGROUP *pgSelect)
 {
+    PMGROUP **ppGroups = GroupOrder_Make();
     LRESULT iCurrent = 0;
     UINT i;
 
-    for (i = 0; i < g_model.cGroups; i++)
+    SendMessageW(hwndList, LB_RESETCONTENT, 0, 0);
+
+    for (i = 0; ppGroups != NULL && i < g_model.cGroups; i++)
     {
-        PMGROUP *pg = g_model.ppGroups[i];
+        PMGROUP *pg = ppGroups[i];
         WCHAR szEntry[MAX_PATH + 32];
         LRESULT iEntry;
 
@@ -248,11 +254,49 @@ static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData)
             continue;
 
         SendMessageW(hwndList, LB_SETITEMDATA, (WPARAM)iEntry, (LPARAM)pg);
-        if (pg == pData->pgCurrent)
+        if (pg == pgSelect)
             iCurrent = iEntry;
     }
 
+    Mem_Free(ppGroups);
+
     SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iCurrent, 0);
+}
+
+static PMGROUP *GetSelectedGroup(HWND hwndList)
+{
+    LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+
+    return iEntry >= 0 ? (PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, (WPARAM)iEntry, 0) : NULL;
+}
+
+/* Under the button, with a mark at the order there is. */
+static void ShowSortMenu(HWND hwndDlg)
+{
+    HMENU hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(IDM_SORTMENU));
+    RECT rc;
+
+    if (hMenu == NULL)
+        return;
+
+    CheckMenuRadioItem(hMenu, IDM_SORT_NAME, IDM_SORT_VISITS,
+        g_settings.nGroupOrder == GROUPS_BYVISITS ? IDM_SORT_VISITS : IDM_SORT_NAME, MF_BYCOMMAND);
+    GetWindowRect(GetDlgItem(hwndDlg, IDC_SORT), &rc);
+    TrackPopupMenu(GetSubMenu(hMenu, 0), TPM_LEFTALIGN, rc.left, rc.bottom, 0, hwndDlg, NULL);
+    DestroyMenu(hMenu);
+}
+
+/* The keyboard goes to the list, still on the same group, so that the new order can be read. */
+static void Sort(HWND hwndDlg, const PICKGROUPDATA *pData, int nOrder)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
+
+    g_settings.nGroupOrder = nOrder;
+    FillGroupList(hwndList, pData, GetSelectedGroup(hwndList));
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+
+    if (!Settings_SaveOptions())
+        Settings_TellNotSaved(hwndDlg);
 }
 
 static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -268,7 +312,12 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
         SetWindowTextW(hwndDlg, Str_Load(pData->idsTitle));
         if (pData->idsLabel != 0)
             SetDlgItemTextW(hwndDlg, IDC_GROUPSLABEL, Str_Load(pData->idsLabel));
-        FillGroupList(hwndList, pData);
+        if (!pData->fShowState)
+        {
+            EnableWindow(GetDlgItem(hwndDlg, IDC_SORT), FALSE);
+            ShowWindow(GetDlgItem(hwndDlg, IDC_SORT), SW_HIDE);
+        }
+        FillGroupList(hwndList, pData, pData->pgCurrent);
         return TRUE;
 
     case WM_COMMAND:
@@ -281,16 +330,22 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
             /* fall through */
 
         case IDOK:
-        {
-            LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
-
-            if (iEntry < 0)
-                return TRUE;
-
-            pData->pgPicked = (PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, (WPARAM)iEntry, 0);
-            EndDialog(hwndDlg, TRUE);
+            pData->pgPicked = GetSelectedGroup(hwndList);
+            if (pData->pgPicked != NULL)
+                EndDialog(hwndDlg, TRUE);
             return TRUE;
-        }
+
+        case IDC_SORT:
+            ShowSortMenu(hwndDlg);
+            return TRUE;
+
+        case IDM_SORT_NAME:
+            Sort(hwndDlg, pData, GROUPS_BYNAME);
+            return TRUE;
+
+        case IDM_SORT_VISITS:
+            Sort(hwndDlg, pData, GROUPS_BYVISITS);
+            return TRUE;
 
         case IDCANCEL:
             EndDialog(hwndDlg, FALSE);

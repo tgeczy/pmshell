@@ -14,6 +14,7 @@
 #include "exitwin.h"
 #include "hotkeys.h"
 #include "group.h"
+#include "grouporder.h"
 #include "groupops.h"
 #include "help.h"
 #include "itemops.h"
@@ -25,6 +26,7 @@
 #include "sysint.h"
 #include "toast.h"
 #include "toolbar.h"
+#include "traydlg.h"
 #include "util.h"
 #include "winkey.h"
 #include "workspace.h"
@@ -86,21 +88,27 @@ static BOOL SaveWindows(HWND hwnd)
 /* ---- Commands ---- */
 
 /* A group picked from the Window menu is opened, not only made current. */
-static LRESULT OnWindowMenuChoice(HWND hwnd, WPARAM wParam, LPARAM lParam)
+static void OnWindowMenuChoice(UINT id)
 {
-    LRESULT lResult = DefFrameProcW(hwnd, g_hwndMDI, WM_COMMAND, wParam, lParam);
-    PMGROUP *pg = Workspace_GetActive();
+    PMGROUP *pg = GroupOrder_FromMenu(id);
 
     if (pg != NULL)
-        Workspace_OpenGroup(pg, -1);
-
-    return lResult;
+        Workspace_VisitGroup(pg);
 }
 
 /* F6: the list of all groups, and on to the one the user chooses. */
 static void ShowGroupList(HWND hwnd)
 {
     PMGROUP *pg = Dlg_ChooseGroup(hwnd, Workspace_GetActive());
+
+    if (pg != NULL)
+        Workspace_VisitGroup(pg);
+}
+
+/* The little house. Main is always there, see startmenu.h. */
+static void GoHome(void)
+{
+    PMGROUP *pg = Model_FindGroup(&g_model, L"");
 
     if (pg != NULL)
         Workspace_OpenGroup(pg, -1);
@@ -156,6 +164,9 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_OPTIONS_SETTINGS:   ShowSettings(hwnd);                          break;
 
     case IDM_WINDOW_GROUPS:       ShowGroupList(hwnd);                                         break;
+    case IDM_ACTION_TRAYICONS:    TrayDlg_ShowIcons(hwnd);                                     break;
+    case IDM_ACTION_NOTES:        TrayDlg_ShowNotes(hwnd);                                     break;
+    case IDM_ACTION_HOME:         GoHome();                                                    break;
     case IDM_WINDOW_CASCADE:      SendMessageW(g_hwndMDI, WM_MDICASCADE, 0, 0);                break;
     case IDM_WINDOW_TILE:         SendMessageW(g_hwndMDI, WM_MDITILE, MDITILE_HORIZONTAL, 0);  break;
     case IDM_WINDOW_ARRANGEICONS: SendMessageW(g_hwndMDI, WM_MDIICONARRANGE, 0, 0);            break;
@@ -194,8 +205,8 @@ static BOOL OnCreate(HWND hwnd)
 
     g_hwndFrame = hwnd;
 
-    /* The MDI client keeps the list of groups at the end of the Window menu. */
-    ccs.hWindowMenu = GetSubMenu(GetMenu(hwnd), MENUPOS_WINDOW);
+    /* The MDI client would put nine groups on the Window menu, never more; we do it, see grouporder.h. */
+    ccs.hWindowMenu = NULL;
     ccs.idFirstChild = IDM_WINDOW_CHILDSTART;
 
     g_hwndMDI = CreateWindowExW(WS_EX_CLIENTEDGE, L"MDICLIENT", NULL,
@@ -270,7 +281,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         UINT id = LOWORD(wParam);
 
         if (id >= IDM_WINDOW_CHILDSTART && id <= IDM_WINDOW_CHILDEND)
-            return OnWindowMenuChoice(hwnd, wParam, lParam);
+        {
+            OnWindowMenuChoice(id);
+            return 0;
+        }
 
         if (Search_OnCommand(id, HIWORD(wParam)) || OnCommand(hwnd, id))
             return 0;
@@ -300,6 +314,12 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (GetFocus() == g_hwndMDI)
             A11y_TellFocus(g_hwndMDI);
         return 0;
+
+    case WM_INITMENUPOPUP:
+        /* By a command it has: a maximized group puts a menu of its own before the others. */
+        if (GetMenuState((HMENU)wParam, IDM_WINDOW_CASCADE, MF_BYCOMMAND) != (UINT)-1)
+            GroupOrder_FillMenu((HMENU)wParam, Workspace_GetActive());
+        break;
 
     case WM_INITMENU:
         UpdateExitItem(hwnd);

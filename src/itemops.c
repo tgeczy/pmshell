@@ -78,7 +78,7 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator)
     /* Open on a group's icon opens the group. */
     if (pg != NULL && pg->hwnd != NULL && IsIconic(pg->hwnd))
     {
-        Workspace_OpenGroup(pg, -1);
+        Workspace_VisitGroup(pg);
         return;
     }
 

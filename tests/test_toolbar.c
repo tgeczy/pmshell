@@ -9,11 +9,137 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "actions.h"
 #include "settings.h"
+#include "workspace.h"
+
+#include <oleacc.h>
 
 static void CancelTheDialog(HWND hwndDlg)
 {
     Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* ---- The main actions ---- */
+
+static WCHAR s_szHeard[64];
+
+/* What a screen reader is told when the keyboard goes to a button of the toolbar. */
+static void CALLBACK OnFocusEvent(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject,
+    LONG idChild, DWORD idThread, DWORD dwTime)
+{
+    IAccessible *pacc;
+    VARIANT varChild;
+    BSTR bstr = NULL;
+
+    (void)hHook;
+    (void)dwEvent;
+    (void)idThread;
+    (void)dwTime;
+
+    if (hwnd != GetDlgItem(g_hwndFrame, IDC_ACTIONS) || idChild == CHILDID_SELF ||
+        FAILED(AccessibleObjectFromEvent(hwnd, (DWORD)idObject, (DWORD)idChild, &pacc, &varChild)))
+        return;
+
+    if (SUCCEEDED(IAccessible_get_accName(pacc, varChild, &bstr)) && bstr != NULL)
+    {
+        lstrcpynW(s_szHeard, bstr, ARRAYSIZE(s_szHeard));
+        SysFreeString(bstr);
+    }
+    IAccessible_Release(pacc);
+}
+
+static const WCHAR *HeardAfter(UINT vkKey)
+{
+    s_szHeard[0] = L'\0';
+    Key(vkKey, 0);
+    Pump();
+    return s_szHeard;
+}
+
+static void the_arrows_go_round_the_main_actions_and_each_is_heard(void)
+{
+    HWINEVENTHOOK hHook;
+
+    Fixture_Reset();
+    Actions_ShowTray(TRUE);
+    CHECK_STR(AccessibleName(GetDlgItem(g_hwndFrame, IDC_ACTIONS)), L"Main actions");
+    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, OnFocusEvent,
+        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+
+    Key(VK_TAB, 0);
+    CHECK_STR(HeardAfter(VK_TAB), L"Tray Icons");
+    CHECK_STR(HeardAfter(VK_RIGHT), L"Notifications");
+    CHECK_STR(HeardAfter(VK_DOWN), L"Main Group");
+    CHECK_STR(HeardAfter(VK_RIGHT), L"Tray Icons");
+    CHECK_STR(HeardAfter(VK_UP), L"Main Group");
+    CHECK_STR(HeardAfter(VK_LEFT), L"Notifications");
+
+    /* Tab leaves and comes back to the same button. */
+    Key(VK_TAB, 0);
+    CHECK_STR(Focus(), L"find box");
+    s_szHeard[0] = L'\0';
+    Key(VK_TAB, WITH_SHIFT);
+    Pump();
+    CHECK_STR(s_szHeard, L"Notifications");
+    UnhookWinEvent(hHook);
+}
+
+static WCHAR s_szDialog[64];
+
+static void NoteTitleAndClose(HWND hwndDlg)
+{
+    GetWindowTextW(hwndDlg, s_szDialog, ARRAYSIZE(s_szDialog));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void enter_and_space_press_the_action_and_start_no_item(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    Actions_ShowTray(TRUE);
+    Key(VK_TAB, 0);
+    Key(VK_TAB, 0);
+
+    OnNextDialog(NoteTitleAndClose);
+    Key(VK_RETURN, 0);
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szDialog, L"Tray Icons");
+    CHECK_STR(Focus(), L"actions");
+
+    Key(VK_RIGHT, 0);
+    OnNextDialog(NoteTitleAndClose);
+    Key(VK_SPACE, 0);
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szDialog, L"Notifications");
+
+    Key(VK_DELETE, 0);
+    Key(VK_RETURN, WITH_ALT);
+    Key(VK_RIGHT, 0);
+    Key(VK_RETURN, 0);
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_STR(Focus(), L"list of Main");
+    CHECK_INT(g_outside.cLaunches, 0);
+    CHECK_INT(g_outside.cMessages, 0);
+    CHECK_INT(g_outside.cProperties, 0);
+}
+
+/* Beside Explorer the tray and the notifications are Explorer's. */
+static void beside_explorer_there_is_only_the_house(void)
+{
+    HWND hwndBar;
+
+    Fixture_Reset();
+    hwndBar = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
+    CHECK_INT(SendMessageW(hwndBar, TB_BUTTONCOUNT, 0, 0), 1);
+    CHECK_INT(SendMessageW(hwndBar, TB_COMMANDTOINDEX, IDM_ACTION_HOME, 0), 0);
+    Key(VK_F4, WITH_CTRL);
+    Key(VK_TAB, 0);
+    Key(VK_TAB, 0);
+    Key(VK_RIGHT, 0);
+    CHECK_STR(Focus(), L"actions");
+    Key(VK_SPACE, 0);
+    CHECK_STR(Focus(), L"list of Main");
 }
 
 /* ---- Tab ---- */
@@ -25,6 +151,9 @@ static void tab_goes_from_the_list_to_the_button_to_the_find_box_and_back(void)
 
     Key(VK_TAB, 0);
     CHECK_STR(Focus(), L"groups button");
+
+    Key(VK_TAB, 0);
+    CHECK_STR(Focus(), L"actions");
 
     Key(VK_TAB, 0);
     CHECK_STR(Focus(), L"find box");
@@ -39,6 +168,9 @@ static void shift_tab_goes_the_other_way_round(void)
 
     Key(VK_TAB, WITH_SHIFT);
     CHECK_STR(Focus(), L"find box");
+
+    Key(VK_TAB, WITH_SHIFT);
+    CHECK_STR(Focus(), L"actions");
 
     Key(VK_TAB, WITH_SHIFT);
     CHECK_STR(Focus(), L"groups button");
@@ -163,6 +295,9 @@ void Tests_Toolbar(void)
 {
     Test_Suite("The bar, the Tab key and the menu");
 
+    RUN(the_arrows_go_round_the_main_actions_and_each_is_heard);
+    RUN(enter_and_space_press_the_action_and_start_no_item);
+    RUN(beside_explorer_there_is_only_the_house);
     RUN(tab_goes_from_the_list_to_the_button_to_the_find_box_and_back);
     RUN(shift_tab_goes_the_other_way_round);
     RUN(tab_works_from_a_minimized_group_too);

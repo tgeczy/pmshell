@@ -10,11 +10,17 @@
 
 #pragma once
 
+/* Groups on the Window menu: as many as Windows itself would show there, and the most there may be. */
+#define MENUGROUPS_DEFAULT  9
+#define MENUGROUPS_MAX      999
+
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
     BOOL fWinKey;           /* the Windows key by itself goes to PMShell */
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
+    int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
+    int  nMenuGroups;       /* how many the Window menu shows */
     BOOL fShellKept;        /* the user has said to keep PMShell as the shell */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
@@ -39,6 +45,11 @@ void Settings_TellNotSaved(HWND hwndOwner);
 
 /* How a group window was left: one of GS_*. */
 int  Settings_GetGroupState(const WCHAR *pszRel);
+
+/* How often the user has opened a group, and a group that has another folder name now. */
+UINT Settings_GetVisits(const WCHAR *pszRel);
+void Settings_SetVisits(const WCHAR *pszRel, UINT cVisits);
+void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel);
 
 /* Forgets every group's state, to write them afresh. */
 void Settings_ClearGroupStates(void);

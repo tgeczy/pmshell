@@ -1,0 +1,29 @@
+/*
+ * ACTIONS.H
+ *   The "Main actions" toolbar: the tray icons, the notifications, and
+ *   the little house that goes back to the Main group. The first two are
+ *   there only when PMShell is the shell; beside Explorer they are
+ *   Explorer's.
+ *
+ *   It is one stop for the Tab key. On it the arrow keys go from button
+ *   to button, round and round, and Enter or Space presses.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+BOOL Actions_Create(HWND hwndFrame, HFONT hFont);
+
+/* Puts it at x with a row height of cyRow; returns its width. */
+int  Actions_Layout(int x, int y, int cyRow);
+
+/* The two buttons of the notification area come or go. */
+void Actions_ShowTray(BOOL fShow);
+
+BOOL Actions_HasFocus(void);
+void Actions_Focus(void);
+
+/* A key pressed on the toolbar; TRUE if it was acted on. */
+BOOL Actions_OnKey(UINT vkKey);

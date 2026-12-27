@@ -30,6 +30,9 @@ PMGROUP *Workspace_GetActive(void);
 /* Opens a group, makes it current and, if iItem is not -1, selects an item. */
 void Workspace_OpenGroup(PMGROUP *pg, int iItem);
 
+/* The same for a group the user asked for by itself; it counts as a visit. */
+void Workspace_VisitGroup(PMGROUP *pg);
+
 /*
  * Looks at a message before the accelerators do. While the current
  * group is minimized the keyboard is on the MDI client, which does

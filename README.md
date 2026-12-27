@@ -129,8 +129,8 @@ Groups:
 
 | Key | What it does |
 |---|---|
-| F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose |
-| Tab, Shift+Tab | From the group to the "Show all groups" button, to the Find box, and back |
+| F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Sort button puts the groups in order of name, or those you open most often first |
+| Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, or the little house that goes back to the Main group. Beside Explorer there is only the house |
 | Ctrl+F6, Ctrl+Tab | Next group |
 | Ctrl+Shift+F6, Ctrl+Shift+Tab | Previous group |
 | Arrow keys, Home, End or a letter, on a minimized group | Go to another group |
@@ -139,7 +139,7 @@ Groups:
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4 | Minimize the group |
-| Alt+W | The Window menu, which lists every group |
+| Alt+W | The Window menu, with the first groups at its end, nine or as many as F3 says |
 | Shift+F5 | Cascade |
 | Shift+F4 | Tile |
 
@@ -195,7 +195,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 168 tests of PMShell's logic
+Either builds one plain C program and runs it: 179 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -214,6 +214,7 @@ thing:
 | `frame.c` | The main window and where every command arrives |
 | `workspace.c` | All the group windows together |
 | `group.c` | One group window and its list |
+| `actions.c` | The "Main actions" toolbar: tray icons, notifications, back to Main |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `search.c` | The search box and its results |
 | `itemops.c` | The commands that act on an item |
@@ -226,6 +227,7 @@ thing:
 | `shortcut.c` | Writing shortcut files |
 | `shell.c` | PMShell in place of Explorer |
 | `hotkeys.c` | The keys that work in every program |
+| `grouporder.c` | Which groups come first on F6 and on the Window menu |
 | `winkey.c` | The Windows key by itself |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |

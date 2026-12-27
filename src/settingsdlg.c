@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "settingsdlg.h"
+#include "grouporder.h"
 #include "logon.h"
 #include "settings.h"
 #include "sysint.h"
@@ -28,11 +29,11 @@ static const struct {
 static const struct {
     int  idControl;
     int *pnSetting;
+    int  cDigits;
 } c_aNumbers[] = {
-    { IDC_NOTEMINUTES, &g_settings.nNoteMinutes },
+    { IDC_NOTEMINUTES, &g_settings.nNoteMinutes, 4 },
+    { IDC_MENUGROUPS,  &g_settings.nMenuGroups,  3 },   /* MENUGROUPS_MAX */
 };
-
-#define NUMBER_DIGITS       4
 
 /* The radio buttons, in the order of LOGONCHOICE. */
 #define IDC_LOGON_FIRST     IDC_LOGON_EXPLORER
@@ -57,10 +58,11 @@ static void Fill(HWND hwndDlg)
 
     for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
     {
-        SendDlgItemMessageW(hwndDlg, c_aNumbers[i].idControl, EM_LIMITTEXT, NUMBER_DIGITS, 0);
+        SendDlgItemMessageW(hwndDlg, c_aNumbers[i].idControl, EM_LIMITTEXT, (WPARAM)c_aNumbers[i].cDigits, 0);
         SetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, (UINT)*c_aNumbers[i].pnSetting, FALSE);
     }
 
+    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
     EnableWindow(GetDlgItem(hwndDlg, IDC_LOGON_SHELL), Logon_CanBeShell());
 }
@@ -137,6 +139,8 @@ static BOOL Apply(HWND hwndDlg)
 
     for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
         *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
+
+    g_settings.nGroupOrder = IsDlgButtonChecked(hwndDlg, IDC_ORDER_VISITS) == BST_CHECKED ? GROUPS_BYVISITS : GROUPS_BYNAME;
 
     g_sysint.WatchWinKey(g_settings.fWinKey && g_sysint.IsShell());
     if (!Settings_SaveOptions())

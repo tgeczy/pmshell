@@ -244,6 +244,7 @@ int main(void)
 
     Tests_Lists();
     Tests_Groups();
+    Tests_GroupOrder();
     Tests_Search();
     Tests_Toolbar();
     Tests_Help();
