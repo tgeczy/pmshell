@@ -473,6 +473,52 @@ static void the_applications_key_on_a_minimized_group_opens_its_menu(void)
     CHECK_INT(s_idFirstInMenu, IDM_FILE_DELETE);
 }
 
+static int s_cToldFocus;
+
+static void CALLBACK OnToldFocus(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject,
+    LONG idChild, DWORD idThread, DWORD dwTime)
+{
+    (void)hHook;
+    (void)dwEvent;
+    (void)idThread;
+    (void)dwTime;
+    if (hwnd == g_hwndMDI && idObject == OBJID_CLIENT && idChild == CHILDID_SELF)
+        s_cToldFocus++;
+}
+
+/*
+ * Found by ear: a menu was closed, and the arrow keys went from group to
+ * group without a word. NVDA had gone to the icon, and heard no more of
+ * the names the workspace was given.
+ */
+static void after_a_menu_a_screen_reader_is_told_where_the_keyboard_is(void)
+{
+    HWINEVENTHOOK hHook;
+
+    Fixture_Reset();
+    GoToMinimized(L"Games");
+    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, OnToldFocus,
+        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+    CHECK(hHook != NULL);
+
+    s_cToldFocus = 0;
+    SetTimer(NULL, 0, 200, CloseMenu);
+    SendMessageW(g_hwndMDI, WM_CONTEXTMENU, (WPARAM)g_hwndMDI, -1);
+    Pump();
+    CHECK_INT(s_cToldFocus, 1);
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Games, minimized group");
+
+    /* In an open group the list tells it by itself. */
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of Games");
+    s_cToldFocus = 0;
+    SendMessageW(g_hwndFrame, WM_EXITMENULOOP, FALSE, 0);
+    Pump();
+    CHECK_INT(s_cToldFocus, 0);
+
+    UnhookWinEvent(hHook);
+}
+
 /* ---- Reading the Start Menu again ---- */
 
 static void f5_picks_up_what_changed_on_disk_and_keeps_the_user_where_they_were(void)
@@ -538,6 +584,7 @@ void Tests_Groups(void)
     RUN(a_name_another_group_has_is_refused);
     RUN(a_group_that_windows_names_itself_is_not_renamed);
     RUN(the_applications_key_on_a_minimized_group_opens_its_menu);
+    RUN(after_a_menu_a_screen_reader_is_told_where_the_keyboard_is);
     RUN(f5_picks_up_what_changed_on_disk_and_keeps_the_user_where_they_were);
     RUN(f5_leaves_every_group_as_it_stood);
 }

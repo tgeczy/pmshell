@@ -22,6 +22,9 @@ void A11y_SetName(HWND hwnd, const WCHAR *pszName);
  */
 void A11y_NameChanged(HWND hwnd);
 
+/* Says that the keyboard is on this control, for when a screen reader has lost it. */
+void A11y_TellFocus(HWND hwnd);
+
 /*
  * Has a screen reader read out the text of a status control, without
  * moving the keyboard there. For news the user did not ask for but

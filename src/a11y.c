@@ -51,6 +51,11 @@ void A11y_NameChanged(HWND hwnd)
     NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwnd, OBJID_CLIENT, CHILDID_SELF);
 }
 
+void A11y_TellFocus(HWND hwnd)
+{
+    NotifyWinEvent(EVENT_OBJECT_FOCUS, hwnd, OBJID_CLIENT, CHILDID_SELF);
+}
+
 void A11y_AnnounceStatus(HWND hwndStatus)
 {
     NotifyWinEvent(EVENT_OBJECT_LIVEREGIONCHANGED, hwndStatus, OBJID_CLIENT, CHILDID_SELF);

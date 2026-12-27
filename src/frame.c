@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "frame.h"
+#include "a11y.h"
 #include "dialogs.h"
 #include "exitwin.h"
 #include "hotkeys.h"
@@ -27,6 +28,9 @@
 #define FRAME_CX_DEFAULT    800
 #define FRAME_CY_DEFAULT    600
 #define IDC_MDICLIENT       1
+
+/* Sent by the frame to itself when a menu has closed. */
+#define FM_MENUCLOSED       (WM_APP + 1)
 
 static const WCHAR c_szFrameClass[] = L"PMShellFrame";
 
@@ -266,6 +270,21 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         }
         break;
+
+    case WM_EXITMENULOOP:
+        /* Later: a screen reader is still leaving the menu. */
+        PostMessageW(hwnd, FM_MENUCLOSED, 0, 0);
+        break;
+
+    case FM_MENUCLOSED:
+        /*
+         * On a minimized group the keyboard is on the MDI client, but a
+         * screen reader that looks for it finds the icon inside, and then
+         * hears nothing of the names the client is given.
+         */
+        if (GetFocus() == g_hwndMDI)
+            A11y_TellFocus(g_hwndMDI);
+        return 0;
 
     case WM_INITMENU:
         UpdateExitItem(hwnd);
