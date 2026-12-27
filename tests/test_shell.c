@@ -82,14 +82,25 @@ static void the_startup_programs_are_marked_before_they_start(void)
 
     Shell_Arrived();
     CHECK_INT(g_outside.cClaims, 1);
-    CHECK_INT(g_outside.cLogonSounds, 1);
     CHECK_INT(g_outside.cStartedAtClaim, 0);
     CHECK_INT(g_outside.cStarted, 1);
 
     g_outside.fNotFirstTime = TRUE;
     Shell_Arrived();
     CHECK_INT(g_outside.cClaims, 1);
-    CHECK_INT(g_outside.cLogonSounds, 1);
+}
+
+/* Windows decides whether it is heard; asked twice, it might come twice. */
+static void windows_is_asked_once_for_the_sound_of_its_start(void)
+{
+    Fixture_Reset();
+    Shell_Arrived();
+    CHECK_INT(g_outside.cStartSounds, 1);
+    CHECK_INT(g_outside.cStartSoundsAtReady, 1);
+
+    g_outside.fNotFirstTime = TRUE;
+    Shell_Arrived();
+    CHECK_INT(g_outside.cStartSounds, 1);
 }
 
 /* On Windows XP Explorer would take it, with the first window it is asked for. */
@@ -453,6 +464,7 @@ void Tests_Shell(void)
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
     RUN(the_startup_programs_are_marked_before_they_start);
+    RUN(windows_is_asked_once_for_the_sound_of_its_start);
     RUN(the_shells_place_is_taken_before_anything_starts);
     RUN(the_host_of_apps_ends_when_the_last_app_is_closed);
     RUN(the_host_of_apps_stays_while_an_app_is_on_its_way);

@@ -50,8 +50,14 @@ void Shell_GiveUp(void)
 
 void Shell_Arrived(void)
 {
+    BOOL fFirstTime = g_sysint.IsFirstTimeInSession();
+
     /* Before anything can start Explorer. */
     g_sysint.TakeShellPlace(TRUE);
+
+    /* Explorer asks for it before it says that it is there. */
+    if (fFirstTime)
+        g_sysint.PlayStartSound();
 
     /* Windows 8 and later show the desktop when the shell says it is there. */
     g_sysint.ShellIsReady();
@@ -67,9 +73,8 @@ void Shell_Arrived(void)
      * A shell that is started again in the same session must not start them
      * twice. The mark comes first, for whoever else would start them.
      */
-    if (g_sysint.IsFirstTimeInSession())
+    if (fFirstTime)
     {
-        g_sysint.PlayLogonSound();
         g_sysint.ClaimStartup();
         Startup_RunAll();
     }

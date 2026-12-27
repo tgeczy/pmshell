@@ -83,9 +83,6 @@ typedef struct SYSINT {
     /* Tells Windows that the shell is up. */
     void (*ShellIsReady)(void);
 
-    /* The sound of signing in, where it is the shell that plays it. */
-    void (*PlayLogonSound)(void);
-
     /* TRUE the first time it is asked after a sign-in, whichever PMShell asks. */
     BOOL (*IsFirstTimeInSession)(void);
 
@@ -137,6 +134,12 @@ typedef struct SYSINT {
 
     /* Keeps Explorer from becoming the shell beside PMShell; see shellplace.h. */
     void (*TakeShellPlace)(BOOL fTake);
+
+    /* The name of a place that another program shares; see foldertalk.h. */
+    BOOL (*NameSharedFolder)(const WCHAR *pszShared, WCHAR *pszOut, UINT cchOut);
+
+    /* The sound of Windows starting, if it is the shell's turn; see startsound.h. */
+    void (*PlayStartSound)(void);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

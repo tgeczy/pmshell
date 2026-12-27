@@ -258,6 +258,7 @@ int main(void)
     Tests_Switcher();
     Tests_Tray();
     Tests_OpenReg();
+    Tests_FolderTalk();
 
     cFailed = Test_Summary();
     Fixture_End(options.fKeep);

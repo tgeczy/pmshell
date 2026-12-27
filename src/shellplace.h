@@ -11,6 +11,8 @@
  *   is set to open them itself ("Launch folder windows in a separate
  *   process"). That is on as long as PMShell holds the place.
  *
+ *   Windows also asks the shell to open folders; see foldertalk.h.
+ *
  *   Later versions of Windows do not need it, and what runs the apps in
  *   Windows 11 wants the place for itself; see apphost.h.
  *

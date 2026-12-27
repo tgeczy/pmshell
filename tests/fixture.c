@@ -294,11 +294,7 @@ static BOOL StandInStartCommand(const WCHAR *pszCommand)
 
 static void StandInShellIsReady(void)
 {
-}
-
-static void StandInPlayLogonSound(void)
-{
-    g_outside.cLogonSounds++;
+    g_outside.cStartSoundsAtReady = g_outside.cStartSounds;
 }
 
 static BOOL StandInIsFirstTimeInSession(void)
@@ -411,6 +407,19 @@ static BOOL StandInSetRunName(const WCHAR *pszProgram)
 {
     Str_Copy(g_outside.szRunName, ARRAYSIZE(g_outside.szRunName), pszProgram ? pszProgram : L"");
     return TRUE;
+}
+
+static BOOL StandInNameSharedFolder(const WCHAR *pszShared, WCHAR *pszOut, UINT cchOut)
+{
+    if (lstrcmpW(pszShared, L":508:2952, 1)]") != 0 || g_outside.szSharedName[0] == L'\0')
+        return FALSE;
+    Str_Copy(pszOut, cchOut, g_outside.szSharedName);
+    return TRUE;
+}
+
+static void StandInPlayStartSound(void)
+{
+    g_outside.cStartSounds++;
 }
 
 static void StandInTakeShellPlace(BOOL fTake)
@@ -821,7 +830,6 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsStartupItemOn,
         StandInStartCommand,
         StandInShellIsReady,
-        StandInPlayLogonSound,
         StandInIsFirstTimeInSession,
         StandInClaimStartup,
         StandInTakeHotKey,
@@ -842,6 +850,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInSetFolderOpener,
         StandInSetRunName,
         StandInTakeShellPlace,
+        StandInNameSharedFolder,
+        StandInPlayStartSound,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

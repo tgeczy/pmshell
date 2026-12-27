@@ -60,3 +60,4 @@ void Tests_Shell(void);
 void Tests_Switcher(void);
 void Tests_Tray(void);
 void Tests_OpenReg(void);
+void Tests_FolderTalk(void);

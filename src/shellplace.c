@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "shellplace.h"
+#include "foldertalk.h"
 #include "openreg.h"
 #include "settings.h"
 #include "util.h"
@@ -38,6 +39,7 @@ static LRESULT CALLBACK PlaceWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_DESTROY:
+        FolderTalk_Listen(FALSE);
         PutSettingBack();
         s_hwndPlace = NULL;
         return 0;
@@ -80,5 +82,9 @@ void ShellPlace_Take(BOOL fTake)
     if (!OpenReg_SetSeparateFolders(TRUE))
         Settings_SetSeparateIsOurs(TRUE);
     if (!pfnSetShellWindow(s_hwndPlace))
+    {
         DestroyWindow(s_hwndPlace);
+        return;
+    }
+    FolderTalk_Listen(TRUE);
 }
