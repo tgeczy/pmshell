@@ -344,9 +344,18 @@ static HWND RealGetFront(void)
 static void RealSwitchTo(HWND hwnd)
 {
     HWND hwndPopup = GetLastActivePopup(hwnd);
+    INPUT input;
 
     if (hwndPopup != NULL && IsWindowVisible(hwndPopup) && IsWindowEnabled(hwndPopup))
         hwnd = hwndPopup;
+
+    /*
+     * Windows allows this only to the program that had the last key or
+     * mouse event. This one is a mouse that does not move.
+     */
+    ZeroMemory(&input, sizeof(input));
+    input.type = INPUT_MOUSE;
+    SendInput(1, &input, sizeof(input));
 
     /* Restores a minimized window as well, also one of a program with more rights than ours. */
     SwitchToThisWindow(hwnd, TRUE);
