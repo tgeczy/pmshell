@@ -316,6 +316,28 @@ static void the_arrows_and_the_icons_follow_the_order_too(void)
     CHECK(IsBefore(L"Games", L"Shared"));
 }
 
+/* Windows lays out the icons itself when it cascades or tiles, in an order of its own. */
+static void cascade_and_tile_leave_the_icons_in_order(void)
+{
+    static const UINT c_avkKeys[] = { VK_F5, VK_F4 };
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_avkKeys); i++)
+    {
+        Fixture_Reset();
+        Key(VK_F4, WITH_CTRL);
+        Key(VK_END, 0);
+        Key(VK_UP, 0);
+        Key(c_avkKeys[i], WITH_SHIFT);
+        CHECK(IsBefore(L"Main", L"Accessories"));
+        CHECK(IsBefore(L"Accessories", L"Empty"));
+        CHECK(IsBefore(L"Empty", L"Games"));
+        CHECK(IsBefore(L"Games", L"Shared"));
+        CHECK(IsBefore(L"Shared", L"Tools, Deep"));
+        CHECK_STR(ActiveGroup(), L"Shared");
+    }
+}
+
 /* One that is not among the first is there while the user is on it. */
 static void a_group_put_away_is_shown_until_the_user_goes_on(void)
 {
@@ -371,6 +393,28 @@ static void the_icons_follow_the_settings_and_the_sort_button_at_once(void)
     CHECK(IsShown(L"Accessories"));
 }
 
+static void PickTheCurrentOne(HWND hwndDlg)
+{
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_GROUPS), L"Games, current");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* It counts as a visit, though no window changes, and so the order may be another one. */
+static void picking_the_group_one_is_in_brings_the_icons_up_to_date(void)
+{
+    Fixture_Reset();
+    Workspace_VisitGroup(Group(L"Accessories"));
+    Key(VK_F4, WITH_CTRL);
+    Workspace_VisitGroup(Group(L"Games"));
+    g_settings.nMenuGroups = 2;
+    g_settings.nGroupOrder = GROUPS_BYVISITS;
+    Workspace_Reload(NULL, FALSE);
+    CHECK(IsShown(L"Accessories"));
+
+    PressF6(PickTheCurrentOne);
+    CHECK(!IsShown(L"Accessories"));
+}
+
 /* The one beside it is the one the arrows would go to. */
 static void after_a_deleted_group_comes_the_next_in_the_order(void)
 {
@@ -402,7 +446,9 @@ void Tests_GroupOrder(void)
     RUN(moving_an_item_has_no_sort_button);
     RUN(the_workspace_shows_only_the_first_groups);
     RUN(the_arrows_and_the_icons_follow_the_order_too);
+    RUN(cascade_and_tile_leave_the_icons_in_order);
     RUN(a_group_put_away_is_shown_until_the_user_goes_on);
     RUN(the_icons_follow_the_settings_and_the_sort_button_at_once);
+    RUN(picking_the_group_one_is_in_brings_the_icons_up_to_date);
     RUN(after_a_deleted_group_comes_the_next_in_the_order);
 }

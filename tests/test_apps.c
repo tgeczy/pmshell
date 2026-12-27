@@ -120,7 +120,7 @@ static void enter_opens_the_app(void)
 static void what_needs_a_file_says_that_there_is_none(void)
 {
     static const struct { UINT vkKey, fModifiers; } c_aKeys[] = {
-        { VK_F7, 0 }, { VK_F8, 0 }, { VK_DELETE, 0 }, { VK_RETURN, WITH_ALT }, { 'N', WITH_CTRL }
+        { VK_F7, 0 }, { VK_F8, 0 }, { VK_DELETE, 0 }, { VK_DELETE, WITH_SHIFT }, { VK_F2, 0 }, { VK_F2, WITH_CTRL }, { VK_RETURN, WITH_ALT }, { 'N', WITH_CTRL }
     };
     UINT i;
 

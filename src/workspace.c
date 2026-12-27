@@ -267,6 +267,9 @@ void Workspace_VisitGroup(PMGROUP *pg)
 {
     GroupOrder_CountVisit(pg);
     Workspace_OpenGroup(pg, -1);
+
+    /* The visit may have changed the order, even if the group was open already. */
+    Icons_Update();
 }
 
 void Workspace_FocusActive(void)
