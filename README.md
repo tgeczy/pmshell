@@ -348,8 +348,12 @@ thing:
 
 ## Not done yet
 
-- In place of Explorer: the buttons and pictures of toasts, virtual desktops, and
-  some of Explorer's Windows key combinations. On Windows XP also what a CD or a USB drive brings up by itself.
+- In place of Explorer: the buttons and pictures of toasts, more than one desktop,
+  and some of Explorer's Windows key combinations. To join a new Wi-Fi network,
+  Windows+B and Enter on the network opens Settings on Windows 11 version 24H2 and later;
+  older versions open the list of connections, which cannot do that without Explorer.
+- Installers from the time of Windows 3.1 that ask Program Manager itself for a
+  group (DDE) get no answer.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.

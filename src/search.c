@@ -192,6 +192,8 @@ static void GoToResults(void)
 
 BOOL Search_Create(HWND hwndFrame, HFONT hFont)
 {
+    WCHAR szCue[64] = L"";
+
     /* The label comes first, so that the box right after it takes its name. */
     s_hwndLabel = CreateWindowExW(0, L"STATIC", Str_Load(IDS_FINDLABEL),
         WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE | SS_NOPREFIX,
@@ -212,7 +214,12 @@ BOOL Search_Create(HWND hwndFrame, HFONT hFont)
     SendMessageW(s_hwndBox, WM_SETFONT, (WPARAM)hFont, FALSE);
     SendMessageW(s_hwndStatus, WM_SETFONT, (WPARAM)hFont, FALSE);
     SendMessageW(s_hwndBox, EM_LIMITTEXT, TEXT_CCH - 1, 0);
-    SendMessageW(s_hwndBox, EM_SETCUEBANNER, FALSE, (LPARAM)Str_Load(IDS_FINDCUE));
+
+    /* Windows XP cuts off a part of the first letter. */
+    if (!Windows_IsAtLeast(6, 0))
+        Str_Copy(szCue, ARRAYSIZE(szCue), L" ");
+    Str_Cat(szCue, ARRAYSIZE(szCue), Str_Load(IDS_FINDCUE));
+    SendMessageW(s_hwndBox, EM_SETCUEBANNER, FALSE, (LPARAM)szCue);
     A11y_SetName(s_hwndBox, Str_Load(IDS_FINDNAME));
 
     s_results.pszName = Str_Dup(Str_Load(IDS_RESULTSTITLE));

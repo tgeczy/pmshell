@@ -93,6 +93,7 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS *pep)
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     WCHAR szValue[32];
+    UINT uExitCode = pep->ExceptionRecord->ExceptionCode;
 
     /* Another thread as well, or this one once more. */
     if (InterlockedIncrement(&s_cCrashes) > 1)
@@ -108,10 +109,15 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS *pep)
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     if (CreateProcessW(s_szProgram, s_szLine, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+    {
         AllowSetForegroundWindow(pi.dwProcessId);
 
+        /* With any other one Windows XP would start Explorer too. */
+        uExitCode = 1;
+    }
+
     Report(pep->ExceptionRecord);
-    TerminateProcess(GetCurrentProcess(), pep->ExceptionRecord->ExceptionCode);
+    TerminateProcess(GetCurrentProcess(), uExitCode);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
