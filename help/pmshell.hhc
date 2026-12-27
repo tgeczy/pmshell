@@ -1,0 +1,43 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<HTML>
+<HEAD></HEAD>
+<BODY>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Welcome to PMShell"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Differences from the original Program Manager"><param name="Local" value="differences.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Starting Programs"></OBJECT>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Start a program from a group"><param name="Local" value="start_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Start a program by using the Run command"><param name="Local" value="start_run.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Start and quit the Command Prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Find a program in any group"><param name="Local" value="find.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="File Manager"><param name="Local" value="filemanager.htm"></OBJECT>
+</UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Working with Groups and Program Items"></OBJECT>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Create a group"><param name="Local" value="create_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Rename a group"><param name="Local" value="rename_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Delete a group"><param name="Local" value="delete_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Create a program item"><param name="Local" value="create_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Delete a program item"><param name="Local" value="delete_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Change the properties of a program item"><param name="Local" value="change_properties.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Copy a program item to another group"><param name="Local" value="copy_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Move a program item to another group"><param name="Local" value="move_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Change the icon of a program item"><param name="Local" value="change_icon.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Arrange group windows"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Arrange icons"><param name="Local" value="arrange_icons.htm"></OBJECT>
+</UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell in Place of Explorer"></OBJECT>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell in place of Explorer"><param name="Local" value="shell.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Switch between open windows"><param name="Local" value="switch.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="The notification area"><param name="Local" value="notifications.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Shut down, restart or sign out"><param name="Local" value="leave.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Go back to Explorer"><param name="Local" value="way_back.htm"></OBJECT>
+</UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Settings"><param name="Local" value="settings.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell with a screen reader"><param name="Local" value="screenreader.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Keyboard commands"><param name="Local" value="keys.htm"></OBJECT>
+</UL>
+</BODY>
+</HTML>

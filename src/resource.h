@@ -53,6 +53,7 @@
 #define IDM_HELP_KEYS           171
 #define IDM_HELP_ABOUT          172
 #define IDM_HELP_RESTART        173
+#define IDM_HELP_TOPICS         174
 
 /* Position of the Window menu on the menu bar */
 #define MENUPOS_WINDOW          2
@@ -144,3 +145,4 @@
 #define IDS_DELETEGROUP         65
 #define IDS_DELETESHARED        66
 #define IDS_GROUPNAMED          67
+#define IDS_HELPTITLE           68

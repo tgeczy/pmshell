@@ -1,0 +1,133 @@
+/*
+ * TEST_HELP.C
+ *   F1 and the help file, and the list of keys on Shift+F1.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "util.h"
+
+#include <shlwapi.h>
+
+/* The class of the window of Windows' help viewer. */
+#define VIEWER_CLASS    L"HH Parent"
+
+static void f1_opens_the_help_file(void)
+{
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"pmshell.chm"));
+
+    Key(VK_F1, 0);
+
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK(StrStrIW(g_outside.szStarted, L"\\hh.exe\" \"") != NULL);
+    CHECK(StrStrIW(g_outside.szStarted, L"\\pmshell.chm\"") != NULL);
+    CHECK_INT(g_outside.cMessages, 0);
+}
+
+static void shift_f1_shows_the_list_of_keys(void)
+{
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"pmshell.chm"));
+
+    Key(VK_F1, WITH_SHIFT);
+
+    CHECK_INT(g_outside.cStarted, 0);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"F6") != NULL);
+    CHECK(StrStrW(Str_Load(IDS_KEYS), L"\nShift+F1: this list\n") != NULL);
+}
+
+/* The box is the whole list: a text longer than its buffer would lose its end. */
+static void the_list_of_keys_is_whole(void)
+{
+    CHECK(StrStrW(Str_Load(IDS_KEYS), L"Windows+E: File Manager") != NULL);
+}
+
+static void f1_without_a_help_file_shows_the_list_of_keys(void)
+{
+    Fixture_Reset();
+    DeleteFileW(Fixture_Path(L"pmshell.chm"));
+
+    Key(VK_F1, 0);
+
+    CHECK_INT(g_outside.cStarted, 0);
+    CHECK_INT(g_outside.cMessages, 1);
+}
+
+static void f1_without_a_help_viewer_shows_the_list_of_keys(void)
+{
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"pmshell.chm"));
+    g_outside.fStartFails = TRUE;
+
+    Key(VK_F1, 0);
+
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK_INT(g_outside.cMessages, 1);
+}
+
+static void f1_with_the_help_open_goes_to_it(void)
+{
+    WNDCLASSW wc;
+    HWND hwndOther;
+    HWND hwndHelp;
+
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"pmshell.chm"));
+
+    ZeroMemory(&wc, sizeof(wc));
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = VIEWER_CLASS;
+    RegisterClassW(&wc);
+
+    /* The help of another program is not ours. */
+    hwndOther = CreateWindowW(VIEWER_CLASS, L"Other Help", WS_POPUP, 0, 0, 9, 9, NULL, NULL, g_hInst, NULL);
+    Key(VK_F1, 0);
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK_INT(g_outside.cSwitches, 0);
+
+    hwndHelp = CreateWindowW(VIEWER_CLASS, L"PMShell Help", WS_POPUP, 0, 0, 9, 9, NULL, NULL, g_hInst, NULL);
+    Key(VK_F1, 0);
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(hwndHelp != NULL && g_outside.hwndSwitchedTo == hwndHelp);
+
+    DestroyWindow(hwndHelp);
+    DestroyWindow(hwndOther);
+    UnregisterClassW(VIEWER_CLASS, g_hInst);
+}
+
+/* With the mark of a download on it, the viewer shows the contents and empty pages. */
+static void the_mark_of_a_download_is_taken_off_the_help_file(void)
+{
+    WCHAR szMark[MAX_PATH];
+    HANDLE hFile;
+
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"pmshell.chm"));
+    wnsprintfW(szMark, ARRAYSIZE(szMark), L"%s:Zone.Identifier", Fixture_Path(L"pmshell.chm"));
+    hFile = CreateFileW(szMark, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    CHECK(hFile != INVALID_HANDLE_VALUE);
+    CloseHandle(hFile);
+
+    Key(VK_F1, 0);
+
+    CHECK(GetFileAttributesW(szMark) == INVALID_FILE_ATTRIBUTES);
+    CHECK(Fixture_Exists(L"pmshell.chm"));
+}
+
+void Tests_Help(void)
+{
+    RUN(f1_opens_the_help_file);
+    RUN(shift_f1_shows_the_list_of_keys);
+    RUN(the_list_of_keys_is_whole);
+    RUN(f1_without_a_help_file_shows_the_list_of_keys);
+    RUN(f1_without_a_help_viewer_shows_the_list_of_keys);
+    RUN(f1_with_the_help_open_goes_to_it);
+    RUN(the_mark_of_a_download_is_taken_off_the_help_file);
+}

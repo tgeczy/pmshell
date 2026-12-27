@@ -48,6 +48,7 @@ void Tests_Lists(void);
 void Tests_Groups(void);
 void Tests_Search(void);
 void Tests_Toolbar(void);
+void Tests_Help(void);
 void Tests_ExitWin(void);
 void Tests_SettingsDlg(void);
 void Tests_Shell(void);

@@ -1,0 +1,65 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<HTML>
+<HEAD></HEAD>
+<BODY>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="accessibility"><param name="Local" value="screenreader.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="administrator, starting a program as"><param name="Local" value="start_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Alt+Tab"><param name="Local" value="switch.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="balloons"><param name="Local" value="notifications.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="cascade"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="command line"><param name="Local" value="start_run.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Command Prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Exit Windows"><param name="Local" value="leave.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Explorer, going back to"><param name="Local" value="way_back.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Explorer, replacing"><param name="Local" value="shell.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="File Manager"><param name="Local" value="filemanager.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="files"><param name="Local" value="filemanager.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="finding programs"><param name="Local" value="find.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="folders"><param name="Local" value="filemanager.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="groups, arranging"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="groups, creating"><param name="Local" value="create_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="groups, deleting"><param name="Local" value="delete_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="groups, renaming"><param name="Local" value="rename_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="help, using"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="icons, arranging"><param name="Local" value="arrange_icons.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="icons, changing"><param name="Local" value="change_icon.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="integrated"><param name="Local" value="shell.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="keyboard commands"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="keys"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="MS-DOS prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="network drives"><param name="Local" value="filemanager.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="new group"><param name="Local" value="create_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="new item"><param name="Local" value="create_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="notification area"><param name="Local" value="notifications.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="NVDA"><param name="Local" value="screenreader.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, copying"><param name="Local" value="copy_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, creating"><param name="Local" value="create_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, deleting"><param name="Local" value="delete_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, moving"><param name="Local" value="move_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, properties"><param name="Local" value="change_properties.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Program Manager, original"><param name="Local" value="differences.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="programs, starting"><param name="Local" value="start_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="properties"><param name="Local" value="change_properties.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="restarting"><param name="Local" value="leave.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Run command"><param name="Local" value="start_run.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="screen reader"><param name="Local" value="screenreader.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="search"><param name="Local" value="find.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="settings"><param name="Local" value="settings.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shell"><param name="Local" value="shell.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shortcut keys"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shortcuts"><param name="Local" value="create_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shutting down"><param name="Local" value="leave.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="signing in, what starts"><param name="Local" value="settings.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="signing out"><param name="Local" value="leave.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="starting programs"><param name="Local" value="start_group.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="system tray"><param name="Local" value="notifications.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Task Manager"><param name="Local" value="way_back.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="tile"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="trouble"><param name="Local" value="way_back.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Windows 3.11"><param name="Local" value="differences.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="windows, switching between"><param name="Local" value="switch.htm"></OBJECT>
+</UL>
+</BODY>
+</HTML>

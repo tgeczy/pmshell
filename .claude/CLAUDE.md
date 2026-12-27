@@ -62,7 +62,10 @@ errors in both builds, so a change is done when both compile and pass.
 
 ## When something changes
 
-- A new or changed key: update the key tables in `README.md` as well.
+- A new or changed key: update the key tables in `README.md` as well, the list of
+  keys in `en-US.rc`, and `help/keys.htm`.
+- What a topic in `help` describes: change the topic, then `make help` and commit
+  the new `pmshell.chm` with it.
 - A new source file: add it to the table in `README.md`. Both builds pick up
   `src/*.c` and `tests/*.c` by themselves.
 - No code is taken from Windows NT's Program Manager or from the projects listed

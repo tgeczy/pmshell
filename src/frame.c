@@ -15,6 +15,7 @@
 #include "hotkeys.h"
 #include "group.h"
 #include "groupops.h"
+#include "help.h"
 #include "itemops.h"
 #include "search.h"
 #include "settings.h"
@@ -150,7 +151,11 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_WINDOW_ARRANGEICONS: SendMessageW(g_hwndMDI, WM_MDIICONARRANGE, 0, 0);            break;
 
     case IDM_HELP_KEYS:
-        g_sysint.ShowMessage(hwnd, Str_Load(IDS_KEYS), Str_Load(IDS_KEYSTITLE), MB_OK);
+        Help_ShowKeys(hwnd);
+        break;
+
+    case IDM_HELP_TOPICS:
+        Help_ShowTopics(hwnd);
         break;
 
     case IDM_HELP_RESTART:

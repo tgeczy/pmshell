@@ -36,6 +36,10 @@ if errorlevel 1 goto failed
 popd
 echo Built %OUT%\pmshell.exe
 
+rem The help file is kept built; the Makefile says how it is made.
+copy /y "%ROOT%help\pmshell.chm" "%OUT%" >nul
+if errorlevel 1 goto stopped
+
 call :winfile
 if errorlevel 1 goto stopped
 exit /b 0

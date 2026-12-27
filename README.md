@@ -6,8 +6,8 @@ Windows XP to 11. It works with a screen reader.
 PMShell shows the Start Menu the way Program Manager showed program groups:
 every folder of the Start Menu is a group window, every shortcut in it is a
 program item. It is one small program file, written in plain C against the
-Windows API. Beside it goes `winfile.exe`, the File Manager of old Windows,
-made to speak. Neither needs anything installed.
+Windows API. Beside it go `winfile.exe`, the File Manager of old Windows,
+made to speak, and `pmshell.chm`, the help. None of them needs anything installed.
 
 This is an early version. It runs beside Explorer as an ordinary program, or
 in place of Explorer if you choose that; read "In place of Explorer" below
@@ -149,7 +149,8 @@ Everywhere:
 | Ctrl+E | File Manager |
 | F3 | Settings, and what starts when you sign in |
 | F5 | Read the Start Menu again |
-| F1 | The list of keys |
+| F1 | Help topics |
+| Shift+F1 | The list of keys |
 | Alt+F4 | Exit; in place of Explorer, Exit Windows |
 
 In every program, when PMShell is in place of Explorer:
@@ -178,15 +179,17 @@ With GCC for Windows (MinGW-w64, for example w64devkit), 64-bit or 32-bit:
 
     make
 
-Both put `pmshell.exe` and `winfile.exe` in the `build` folder. Keep the two
-together: PMShell looks for File Manager beside itself.
+Both put `pmshell.exe`, `winfile.exe` and `pmshell.chm` in the `build` folder.
+Keep the three together: PMShell looks for File Manager and the help beside
+itself. The help is kept built in `help`, beside its topics; `make help` builds it
+again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
 
 ## Tests
 
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 144 tests of PMShell's logic
+Either builds one plain C program and runs it: 150 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -210,6 +213,7 @@ thing:
 | `itemops.c` | The commands that act on an item |
 | `groupops.c` | The commands that act on a group: new, another name, delete |
 | `dialogs.c` | The small dialogs |
+| `help.c` | The help file on F1, and the list of keys |
 | `exitwin.c` | The Exit Windows dialog |
 | `settingsdlg.c` | The Settings dialog |
 | `logon.c` | What starts when the user signs in |

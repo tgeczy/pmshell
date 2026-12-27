@@ -1,0 +1,42 @@
+[OPTIONS]
+Compatibility=1.1 or later
+Compiled file=pmshell.chm
+Contents file=pmshell.hhc
+Index file=pmshell.hhk
+Default topic=welcome.htm
+Default Window=main
+Full-text search=Yes
+Language=0x409 English (United States)
+Title=PMShell Help
+
+[WINDOWS]
+main="PMShell Help","pmshell.hhc","pmshell.hhk","welcome.htm","welcome.htm",,,,,0x20520,,0x3006,,,,,,,,0
+
+[FILES]
+help.css
+welcome.htm
+differences.htm
+start_group.htm
+start_run.htm
+start_cmd.htm
+find.htm
+filemanager.htm
+create_group.htm
+rename_group.htm
+delete_group.htm
+create_item.htm
+delete_item.htm
+change_properties.htm
+copy_item.htm
+move_item.htm
+change_icon.htm
+arrange_groups.htm
+arrange_icons.htm
+shell.htm
+switch.htm
+notifications.htm
+leave.htm
+way_back.htm
+settings.htm
+screenreader.htm
+keys.htm

@@ -192,7 +192,8 @@ typedef struct OUTSIDE {
     const WCHAR *apszRun[4];        /* the Run keys; an empty one is switched off */
     WCHAR szSwitchedOff[MAX_PATH];  /* an item of a Startup folder that is */
     int   cStarted;                 /* command lines started */
-    WCHAR szStarted[MAX_PATH];      /* the last one */
+    WCHAR szStarted[2 * MAX_PATH];  /* the last one */
+    BOOL  fStartFails;              /* it could not be started */
     BOOL  fNotFirstTime;            /* the startup programs have been started before */
 
     UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */

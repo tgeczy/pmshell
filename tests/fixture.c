@@ -8,6 +8,7 @@
  */
 
 #include "fixture.h"
+#include "help.h"
 #include "app.h"
 #include "group.h"
 #include "search.h"
@@ -279,7 +280,7 @@ static BOOL StandInStartCommand(const WCHAR *pszCommand)
 {
     g_outside.cStarted++;
     Str_Copy(g_outside.szStarted, ARRAYSIZE(g_outside.szStarted), pszCommand);
-    return TRUE;
+    return !g_outside.fStartFails;
 }
 
 static void StandInShellIsReady(void)
@@ -740,6 +741,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
 
     StartMenu_SetRoots(Fixture_Path(L"user"), Fixture_Path(L"common"));
     Settings_SetFile(Fixture_Path(L"pmshell.ini"));
+    Help_SetFile(Fixture_Path(L"pmshell.chm"));
     Fixture_BuildStartMenu();
 
     return TRUE;

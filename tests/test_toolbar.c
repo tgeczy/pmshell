@@ -133,17 +133,6 @@ static void a_command_that_needs_an_item_says_so_when_there_is_none(void)
     CHECK_INT(g_outside.cStrayDialogs, 0);
 }
 
-static void f1_shows_the_list_of_keys(void)
-{
-    Fixture_Reset();
-
-    Key(VK_F1, 0);
-
-    CHECK_INT(g_outside.cMessages, 1);
-    CHECK(StrStrW(g_outside.szMessage, L"F6") != NULL);
-    CHECK(StrStrW(g_outside.szMessage, L"Ctrl+F") != NULL);
-}
-
 static void ctrl_r_shows_the_run_dialog(void)
 {
     Fixture_Reset();
@@ -182,7 +171,6 @@ void Tests_Toolbar(void)
     RUN(space_on_the_button_shows_the_groups);
     RUN(item_commands_do_nothing_while_the_keyboard_is_on_the_button);
     RUN(a_command_that_needs_an_item_says_so_when_there_is_none);
-    RUN(f1_shows_the_list_of_keys);
     RUN(ctrl_r_shows_the_run_dialog);
     RUN(minimize_on_use_puts_pmshell_away_when_it_starts_a_program);
 }

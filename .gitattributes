@@ -65,5 +65,8 @@
 # Batch files must keep Windows line ends, or cmd.exe loses its labels.
 *.cmd text eol=crlf
 
+# The help file is not text.
+*.chm binary
+
 # The shell that runs the recipes wants plain line ends.
 Makefile text eol=lf
