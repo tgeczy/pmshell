@@ -43,3 +43,18 @@ BOOL StartMenu_GetStartupFolder(BOOL fCommon, WCHAR *pszOut, UINT cchOut);
 
 /* Makes the folder of a new group in the user's own Start Menu. */
 BOOL StartMenu_CreateGroupFolder(const WCHAR *pszRel);
+
+/*
+ * The full path of a group's folder in the user's own Start Menu, or with
+ * fCommon in the one all users share. FALSE if there is none there.
+ */
+BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT cchOut);
+
+/* TRUE for the groups Windows needs where they are: Main and Startup. */
+BOOL StartMenu_IsFixed(const WCHAR *pszRel);
+
+/*
+ * TRUE for a group whose name Windows gives itself, in the language of the
+ * user, whatever the folder is called. Accessories is one.
+ */
+BOOL StartMenu_IsNamedByWindows(const WCHAR *pszRel);

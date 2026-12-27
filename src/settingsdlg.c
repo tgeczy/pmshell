@@ -93,7 +93,7 @@ static BOOL Apply(HWND hwndDlg)
             return FALSE;
 
         /* The Startup group has gained or lost an item. */
-        Workspace_Reload(NULL);
+        Workspace_Reload(NULL, FALSE);
     }
 
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)

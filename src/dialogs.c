@@ -11,12 +11,13 @@
 #include "group.h"
 #include "util.h"
 
-/* ---- New group ---- */
+/* ---- The name of a group ---- */
 
-typedef struct NEWGROUPDATA {
+typedef struct NAMEGROUPDATA {
+    UINT   idsTitle;
     WCHAR *pszName;
     UINT   cchName;
-} NEWGROUPDATA;
+} NAMEGROUPDATA;
 
 /* Reads the name box; on a bad name says so and puts the keyboard back. */
 static BOOL ReadName(HWND hwndDlg, WCHAR *pszName, UINT cchName)
@@ -31,16 +32,18 @@ static BOOL ReadName(HWND hwndDlg, WCHAR *pszName, UINT cchName)
     return FALSE;
 }
 
-static INT_PTR CALLBACK NewGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+static INT_PTR CALLBACK NameGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    NEWGROUPDATA *pData = (NEWGROUPDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
+    NAMEGROUPDATA *pData = (NAMEGROUPDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
 
     switch (uMsg)
     {
     case WM_INITDIALOG:
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
-        pData = (NEWGROUPDATA *)lParam;
+        pData = (NAMEGROUPDATA *)lParam;
+        SetWindowTextW(hwndDlg, Str_Load(pData->idsTitle));
         SendDlgItemMessageW(hwndDlg, IDC_NAME, EM_LIMITTEXT, pData->cchName - 1, 0);
+        SetDlgItemTextW(hwndDlg, IDC_NAME, pData->pszName);
         return TRUE;
 
     case WM_COMMAND:
@@ -61,15 +64,16 @@ static INT_PTR CALLBACK NewGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
     return FALSE;
 }
 
-BOOL Dlg_NewGroup(HWND hwndOwner, WCHAR *pszName, UINT cchName)
+BOOL Dlg_NameGroup(HWND hwndOwner, UINT idsTitle, WCHAR *pszName, UINT cchName)
 {
-    NEWGROUPDATA data;
+    NAMEGROUPDATA data;
 
+    data.idsTitle = idsTitle;
     data.pszName = pszName;
     data.cchName = cchName;
 
-    return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_NEWGROUP), hwndOwner,
-        NewGroupDlgProc, (LPARAM)&data) == TRUE;
+    return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_NAMEGROUP), hwndOwner,
+        NameGroupDlgProc, (LPARAM)&data) == TRUE;
 }
 
 /* ---- New item ---- */

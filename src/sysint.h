@@ -15,7 +15,7 @@
 #pragma once
 
 /* The file operations PMShell asks of the shell. */
-enum { FILEOP_MOVE, FILEOP_COPY, FILEOP_DELETE };
+enum { FILEOP_MOVE, FILEOP_COPY, FILEOP_DELETE, FILEOP_RENAME };
 
 /*
  * The ways to leave Windows. A dialog ends with one of these, so none of
@@ -39,10 +39,11 @@ typedef struct SYSINT {
     BOOL (*Launch)(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
 
     /*
-     * Moves or copies one file into a folder, or deletes it to the
-     * Recycle Bin. pszToFolder is not used for a delete.
+     * Moves or copies one file into a folder, deletes a file or folder to
+     * the Recycle Bin, or gives one another name. pszTo is the folder, or
+     * the whole new path for another name; a delete does not use it.
      */
-    BOOL (*FileOperation)(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszToFolder);
+    BOOL (*FileOperation)(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszTo);
 
     /* The shell's property sheet of a file. */
     void (*ShowProperties)(HWND hwndOwner, const WCHAR *pszPath);

@@ -12,8 +12,11 @@
 
 #define COMMAND_CCH     1024
 
-/* Asks for the name of a new group. FALSE if the user gave up. */
-BOOL Dlg_NewGroup(HWND hwndOwner, WCHAR *pszName, UINT cchName);
+/*
+ * Asks for the name of a group; idsTitle names the dialog. pszName holds
+ * the name to begin with, or "". FALSE if the user gave up.
+ */
+BOOL Dlg_NameGroup(HWND hwndOwner, UINT idsTitle, WCHAR *pszName, UINT cchName);
 
 /* Asks for the name and the command line of a new item. */
 BOOL Dlg_NewItem(HWND hwndOwner, WCHAR *pszName, UINT cchName, WCHAR *pszCommand, UINT cchCommand);

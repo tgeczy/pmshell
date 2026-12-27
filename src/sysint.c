@@ -50,7 +50,7 @@ static void MakePathList(WCHAR *pszList, UINT cchList, const WCHAR *pszPath)
     pszList[lstrlenW(pszList) + 1] = L'\0';
 }
 
-static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszToFolder)
+static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszTo)
 {
     WCHAR szFrom[MAX_PATH + 2];
     WCHAR szTo[MAX_PATH + 2];
@@ -65,14 +65,14 @@ static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFi
 
     if (nOperation == FILEOP_DELETE)
     {
-        /* PMShell has asked the user already. */
+        /* PMShell has asked already, but not about a thing too big for the Recycle Bin. */
         fo.wFunc = FO_DELETE;
-        fo.fFlags |= FOF_NOCONFIRMATION;
+        fo.fFlags |= FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING;
     }
     else
     {
-        MakePathList(szTo, ARRAYSIZE(szTo), pszToFolder);
-        fo.wFunc = (nOperation == FILEOP_MOVE) ? FO_MOVE : FO_COPY;
+        MakePathList(szTo, ARRAYSIZE(szTo), pszTo);
+        fo.wFunc = (nOperation == FILEOP_MOVE) ? FO_MOVE : (nOperation == FILEOP_COPY) ? FO_COPY : FO_RENAME;
         fo.pTo = szTo;
     }
 

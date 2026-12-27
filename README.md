@@ -1,6 +1,7 @@
 # PMShell
 
-A Program Manager for today's Windows, made to work with a screen reader.
+A Program Manager for today's Windows, inspired by Windows 3.11 and made for
+Windows XP to 11. It works with a screen reader.
 
 PMShell shows the Start Menu the way Program Manager showed program groups:
 every folder of the Start Menu is a group window, every shortcut in it is a
@@ -98,7 +99,8 @@ No, and Explorer comes back.
 
 **What has been tried.** PMShell has been the shell of a real Windows 7 and a
 real Windows 11. On Windows 8 and 10 it uses the same setting, but nobody has
-signed in with it there yet. Try it first on a computer you can do without for
+signed in with it there yet. On Windows XP PMShell has not been run at all yet,
+though it is written for it. Try it first on a computer you can do without for
 an hour.
 
 ## Keys
@@ -116,6 +118,8 @@ In a group:
 | Delete | Delete the item, to the Recycle Bin, after asking |
 | Applications key, Shift+F10 | Menu of the item |
 
+In a group with no items, Alt+Enter and Delete are for the group itself.
+
 Groups:
 
 | Key | What it does |
@@ -126,6 +130,9 @@ Groups:
 | Ctrl+Shift+F6, Ctrl+Shift+Tab | Previous group |
 | Arrow keys, Home, End or a letter, on a minimized group | Go to another group |
 | Enter on a minimized group | Open it |
+| Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
+| Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
+| Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4 | Minimize the group |
 | Alt+W | The Window menu, which lists every group |
 | Shift+F5 | Cascade |
@@ -179,7 +186,7 @@ together: PMShell looks for File Manager beside itself.
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 133 tests of PMShell's logic
+Either builds one plain C program and runs it: 143 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -200,7 +207,8 @@ thing:
 | `group.c` | One group window and its list |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `search.c` | The search box and its results |
-| `itemops.c` | The commands that act on an item or a group |
+| `itemops.c` | The commands that act on an item |
+| `groupops.c` | The commands that act on a group: new, another name, delete |
 | `dialogs.c` | The small dialogs |
 | `exitwin.c` | The Exit Windows dialog |
 | `settingsdlg.c` | The Settings dialog |

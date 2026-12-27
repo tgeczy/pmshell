@@ -143,13 +143,11 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
     Workspace_DescribeActive();
 }
 
-static void OnContextMenu(PMGROUP *pg, LPARAM lParam)
+void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
 {
+    BOOL fIcon = IsIconic(pg->hwnd);
     POINT pt;
     HMENU hMenu;
-
-    if (IsIconic(pg->hwnd))
-        return;
 
     pt.x = GET_X_LPARAM(lParam);
     pt.y = GET_Y_LPARAM(lParam);
@@ -161,15 +159,15 @@ static void OnContextMenu(PMGROUP *pg, LPARAM lParam)
         int iItem = GroupWnd_GetSelection(pg);
 
         pt.x = pt.y = 0;
-        if (iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
+        if (!fIcon && iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
         {
             pt.x = (rc.left + rc.right) / 2;
             pt.y = (rc.top + rc.bottom) / 2;
         }
-        ClientToScreen(pg->hwndList, &pt);
+        ClientToScreen(fIcon ? pg->hwnd : pg->hwndList, &pt);
     }
 
-    hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(IDM_ITEMMENU));
+    hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(fIcon ? IDM_GROUPMENU : IDM_ITEMMENU));
     if (hMenu == NULL)
         return;
 
@@ -230,7 +228,7 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_CONTEXTMENU:
         if (pg != NULL)
-            OnContextMenu(pg, lParam);
+            GroupWnd_ShowMenu(pg, lParam);
         return 0;
 
     case WM_CLOSE:

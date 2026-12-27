@@ -1,6 +1,7 @@
 # PMShell
 
-A Program Manager for today's Windows that works with a screen reader. Plain
+A Program Manager for today's Windows, inspired by Windows 3.11 and made for
+Windows XP to 11, that works with a screen reader. Plain
 C against the Windows API, one program file, no dependencies.
 
 Read these instead of guessing; they are kept current:

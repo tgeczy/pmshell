@@ -169,7 +169,8 @@ typedef struct OUTSIDE {
     WCHAR szLaunched[MAX_PATH];     /* the last one */
     BOOL  fAsAdministrator;
 
-    int   cFileOperations;          /* moves, copies and deletes */
+    int   cFileOperations;          /* moves, copies, deletes and new names */
+    BOOL  fFileOperationFails;      /* Windows does not allow it */
     int   nOperation;               /* the last one: FILEOP_* */
     WCHAR szFile[MAX_PATH];
     WCHAR szToFolder[MAX_PATH];

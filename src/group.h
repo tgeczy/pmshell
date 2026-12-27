@@ -30,3 +30,6 @@ void GroupWnd_Refresh(PMGROUP *pg);
 
 /* Puts the keyboard on the list, or for a minimized group on the MDI client. */
 void GroupWnd_TakeFocus(PMGROUP *pg);
+
+/* The menu of the selected item, or of the group while it is minimized; lParam is WM_CONTEXTMENU's. */
+void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam);

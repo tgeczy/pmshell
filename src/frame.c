@@ -12,6 +12,8 @@
 #include "dialogs.h"
 #include "exitwin.h"
 #include "hotkeys.h"
+#include "group.h"
+#include "groupops.h"
 #include "itemops.h"
 #include "search.h"
 #include "settings.h"
@@ -111,12 +113,24 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_FILE_OPENADMIN:    Items_Open(hwnd, TRUE);             break;
     case IDM_FILE_MOVE:         Items_MoveOrCopy(hwnd, TRUE);       break;
     case IDM_FILE_COPY:         Items_MoveOrCopy(hwnd, FALSE);      break;
-    case IDM_FILE_DELETE:       Items_Delete(hwnd);                 break;
-    case IDM_FILE_PROPS:        Items_Properties(hwnd);             break;
+    case IDM_FILE_DELETE:
+        if (Groups_IsMeant())
+            Groups_Delete(hwnd);
+        else
+            Items_Delete(hwnd);
+        break;
+
+    case IDM_FILE_PROPS:
+        if (Groups_IsMeant())
+            Groups_Rename(hwnd);
+        else
+            Items_Properties(hwnd);
+        break;
+
     case IDM_FILE_FIND:         Search_Focus();                     break;
     case IDM_FILE_FINDCLOSE:    Search_Cancel();                    break;
     case IDM_FILE_RUN:          g_sysint.ShowRunDialog(hwnd);       break;
-    case IDM_FILE_REFRESH:      Workspace_Reload(NULL);             break;
+    case IDM_FILE_REFRESH:      Workspace_Reload(NULL, FALSE);            break;
     case IDM_FILE_FILEMANAGER:  Items_OpenFileManager(hwnd);        break;
     case IDM_FILE_EXITWINDOWS:  ExitWin_Ask(hwnd);                  break;
     case IDM_FILE_EXIT:         SendMessageW(hwnd, WM_CLOSE, 0, 0); break;
@@ -243,6 +257,15 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         break;
     }
+
+    case WM_CONTEXTMENU:
+        /* From a minimized group: the keyboard is on the MDI client then. */
+        if ((HWND)wParam == g_hwndMDI && lParam == -1 && Workspace_GetActive() != NULL)
+        {
+            GroupWnd_ShowMenu(Workspace_GetActive(), lParam);
+            return 0;
+        }
+        break;
 
     case WM_INITMENU:
         UpdateExitItem(hwnd);

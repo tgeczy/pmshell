@@ -81,9 +81,22 @@ IDM_ITEMMENU MENU
     }
 }
 
+/* The menu of a minimized group. */
+IDM_GROUPMENU MENU
+{
+    POPUP ""
+    {
+        MENUITEM "&Open\tEnter",                            IDM_FILE_OPEN
+        MENUITEM SEPARATOR
+        MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
+        MENUITEM SEPARATOR
+        MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
+    }
+}
+
 /* ---- Dialogs ---- */
 
-DLG_NEWGROUP DIALOGEX 0, 0, 220, 60
+DLG_NAMEGROUP DIALOGEX 0, 0, 220, 60
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "New Program Group"
 FONT 8, "MS Shell Dlg"
@@ -190,6 +203,14 @@ STRINGTABLE
     IDS_ITEMEXISTS      "There is already an item named %s in the group %s."
     IDS_CREATEFAIL      "%s could not be created."
     IDS_CONFIRMDELETE   "Delete the item %s from the group %s?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
+    IDS_NEWGROUPTITLE   "New Program Group"
+    IDS_GROUPPROPSTITLE "Program Group Properties"
+    IDS_GROUPFIXED      "The group %s belongs to Windows. It cannot be renamed or deleted."
+    IDS_GROUPNAMED      "Windows itself names the group %s. It cannot be renamed."
+    IDS_GROUPHOLDS      "The group %s holds another group, %s. Delete that one first."
+    IDS_GROUPFAIL       "The group %s could not be renamed."
+    IDS_DELETEGROUP     "Delete the group %s and every item in it?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
+    IDS_DELETESHARED    "The group %s is shared by everyone who uses this computer. Delete it and every item in it, for all of them?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
     IDS_FINDEMPTY       "Type part of a program's name first."
     IDS_FINDNONE        "No program has ""%s"" in its name."
 
@@ -214,5 +235,5 @@ STRINGTABLE
     IDS_SHELLFALLBACK   "Windows did not allow PMShell to take the place of Explorer. PMShell will open after you sign in instead, beside Explorer."
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
-    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the icons of the notification area; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications\nWindows+R: run a command\nWindows+E: File Manager"
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\nWith no items in the group, Alt+Enter and Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose\nTab: from the group to the Show all groups button, to the Find box, and back\nCtrl+F6 or Ctrl+Tab: next group\nCtrl+Shift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nAlt+Enter on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, which lists every group\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the icons of the notification area; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications\nWindows+R: run a command\nWindows+E: File Manager"
 }

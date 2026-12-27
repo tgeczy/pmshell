@@ -186,8 +186,19 @@ static BOOL StandInFileOperation(HWND hwndOwner, int nOperation, const WCHAR *ps
     Str_Copy(g_outside.szFile, ARRAYSIZE(g_outside.szFile), pszFile);
     Str_Copy(g_outside.szToFolder, ARRAYSIZE(g_outside.szToFolder), pszToFolder ? pszToFolder : L"");
 
+    if (g_outside.fFileOperationFails)
+        return FALSE;
+
     if (nOperation == FILEOP_DELETE)
-        return DeleteFileW(pszFile);
+    {
+        if (!PathIsDirectoryW(pszFile))
+            return DeleteFileW(pszFile);
+        RemoveTree(pszFile);
+        return !PathIsDirectoryW(pszFile);
+    }
+
+    if (nOperation == FILEOP_RENAME)
+        return MoveFileW(pszFile, pszToFolder);
 
     Path_Join(szTarget, ARRAYSIZE(szTarget), pszToFolder, PathFindFileNameW(pszFile));
 
@@ -771,7 +782,7 @@ void Fixture_Reset(void)
     Fixture_BuildStartMenu();
 
     g_settings.fMinOnRun = FALSE;
-    Workspace_Reload(NULL);
+    Workspace_Reload(NULL, FALSE);
 
     for (i = 0; i < g_model.cGroups; i++)
     {

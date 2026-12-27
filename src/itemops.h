@@ -29,6 +29,3 @@ void Items_Properties(HWND hwndOwner);
 
 /* Makes a new item in the current group. */
 void Items_New(HWND hwndOwner);
-
-/* Makes a new, empty group. */
-void Groups_New(HWND hwndOwner);

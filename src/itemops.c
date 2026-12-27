@@ -215,28 +215,3 @@ void Items_New(HWND hwndOwner)
     GroupChanged(pg);
     Workspace_OpenGroup(pg, Model_FindItemByPath(pg, szLinkFile));
 }
-
-/* ---- New group ---- */
-
-void Groups_New(HWND hwndOwner)
-{
-    WCHAR szName[MAX_PATH];
-
-    if (!Dlg_NewGroup(hwndOwner, szName, ARRAYSIZE(szName) / 2))
-        return;
-
-    if (Model_FindGroup(&g_model, szName) != NULL)
-    {
-        Msg_Show(hwndOwner, IDS_GROUPEXISTS, szName, NULL, MB_OK | MB_ICONWARNING);
-        return;
-    }
-
-    if (!StartMenu_CreateGroupFolder(szName))
-    {
-        Msg_Show(hwndOwner, IDS_CREATEFAIL, szName, NULL, MB_OK | MB_ICONERROR);
-        return;
-    }
-
-    /* The Start Menu is read again, and the new group comes up open. */
-    Workspace_Reload(szName);
-}

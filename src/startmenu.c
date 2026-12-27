@@ -260,3 +260,52 @@ BOOL StartMenu_CreateGroupFolder(const WCHAR *pszRel)
     Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[ROOT_USER], pszRel);
     return EnsureFolder(szDir);
 }
+
+BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT cchOut)
+{
+    const WCHAR *pszRoot = s_szRoots[fCommon ? ROOT_COMMON : ROOT_USER];
+
+    if (pszRoot[0] == L'\0' || pszRel[0] == L'\0')
+        return FALSE;
+
+    Path_Join(pszOut, cchOut, pszRoot, pszRel);
+    return PathIsDirectoryW(pszOut) != FALSE;
+}
+
+BOOL StartMenu_IsFixed(const WCHAR *pszRel)
+{
+    WCHAR szDir[MAX_PATH];
+    int iRoot;
+
+    if (pszRel[0] == L'\0')
+        return TRUE;
+
+    for (iRoot = 0; iRoot < ROOT_COUNT; iRoot++)
+    {
+        Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pszRel);
+        if (lstrcmpiW(szDir, s_szStartup[iRoot]) == 0)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+BOOL StartMenu_IsNamedByWindows(const WCHAR *pszRel)
+{
+    WCHAR szFile[MAX_PATH];
+    WCHAR szName[MAX_PATH];
+    int fCommon;
+
+    for (fCommon = 0; fCommon < 2; fCommon++)
+    {
+        if (!StartMenu_FindFolder(pszRel, fCommon, szFile, ARRAYSIZE(szFile)))
+            continue;
+
+        Path_Join(szFile, ARRAYSIZE(szFile), szFile, L"desktop.ini");
+        if (GetPrivateProfileStringW(L".ShellClassInfo", L"LocalizedResourceName", L"",
+            szName, ARRAYSIZE(szName), szFile) != 0)
+            return TRUE;
+    }
+
+    return FALSE;
+}

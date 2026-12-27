@@ -15,6 +15,7 @@
 /* Menus and accelerators */
 #define IDM_MAIN                100
 #define IDM_ITEMMENU            101
+#define IDM_GROUPMENU           102
 #define IDA_ACCELS              102
 
 /* File menu */
@@ -57,7 +58,7 @@
 #define MENUPOS_WINDOW          2
 
 /* Dialogs */
-#define DLG_NEWGROUP            200
+#define DLG_NAMEGROUP           200
 #define DLG_NEWITEM             201
 #define DLG_PICKGROUP           202
 #define DLG_EXITWIN             203
@@ -135,3 +136,11 @@
 #define IDS_NOTESTITLE          57
 #define IDS_NOICONS             58
 #define IDS_NONOTES             59
+#define IDS_NEWGROUPTITLE       60
+#define IDS_GROUPPROPSTITLE     61
+#define IDS_GROUPFIXED          62
+#define IDS_GROUPHOLDS          63
+#define IDS_GROUPFAIL           64
+#define IDS_DELETEGROUP         65
+#define IDS_DELETESHARED        66
+#define IDS_GROUPNAMED          67

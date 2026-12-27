@@ -16,9 +16,10 @@ void Workspace_Load(void);
 
 /*
  * Reads the Start Menu again and makes the windows anew, each as it was
- * left. pszOpenRel, if given, names a group to open and make current.
+ * left. pszActiveRel, if given, names the group to make current, and
+ * with fOpen to open as well.
  */
-void Workspace_Reload(const WCHAR *pszOpenRel);
+void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen);
 
 /* Writes how each group window stands to the settings. */
 void Workspace_SaveStates(void);

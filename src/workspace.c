@@ -81,7 +81,7 @@ void Workspace_Load(void)
     CreateWindows(NULL, FALSE);
 }
 
-void Workspace_Reload(const WCHAR *pszOpenRel)
+void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 {
     PMMODEL old;
     PMGROUP *pgActive;
@@ -97,8 +97,8 @@ void Workspace_Reload(const WCHAR *pszOpenRel)
 
     /* The group that is current now stays current, unless one is named. */
     szActiveRel[0] = L'\0';
-    if (pszOpenRel != NULL)
-        Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pszOpenRel);
+    if (pszActiveRel != NULL)
+        Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pszActiveRel);
     else if (pgActive != NULL)
         Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pgActive->pszRel);
 
@@ -134,7 +134,7 @@ void Workspace_Reload(const WCHAR *pszOpenRel)
     }
 
     Model_Free(&old);
-    CreateWindows((pszOpenRel != NULL || pgActive != NULL) ? szActiveRel : NULL, pszOpenRel != NULL);
+    CreateWindows((pszActiveRel != NULL || pgActive != NULL) ? szActiveRel : NULL, fOpen);
 
     if (fHadFocus)
         Workspace_FocusActive();
