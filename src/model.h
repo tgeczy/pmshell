@@ -35,6 +35,7 @@ typedef struct PMGROUP {
     HWND    hwnd;           /* the group window, once it exists */
     HWND    hwndList;       /* its list of items */
     BOOL    fPopulated;     /* the list holds the items */
+    BOOL    fPassing;       /* open only while the user passes through, see Workspace_Step */
     BOOL    fResults;       /* this is the list of search results, not a folder */
 } PMGROUP;
 

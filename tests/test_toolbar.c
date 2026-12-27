@@ -231,7 +231,7 @@ static void shift_tab_goes_the_other_way_round(void)
 static void tab_works_from_a_minimized_group_too(void)
 {
     Fixture_Reset();
-    Key(VK_F6, WITH_CTRL);
+    Key(VK_F4, WITH_CTRL);
     CHECK_STR(Focus(), L"workspace");
 
     Key(VK_TAB, 0);

@@ -138,6 +138,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
         pg->nState = pgOld ? pgOld->nState : Settings_GetGroupState(pg->pszRel);
         pg->cVisits = pgOld ? pgOld->cVisits : Settings_GetVisits(pg->pszRel);
+        pg->fPassing = pgOld != NULL && pgOld->fPassing;
     }
 
     Model_Free(&old);
@@ -157,7 +158,7 @@ void Workspace_SaveStates(void)
     {
         const PMGROUP *pg = g_model.ppGroups[i];
 
-        Settings_SetGroupState(pg->pszRel, GroupWnd_GetState(pg));
+        Settings_SetGroupState(pg->pszRel, pg->fPassing ? GS_MINIMIZED : GroupWnd_GetState(pg));
     }
 }
 
@@ -170,18 +171,71 @@ PMGROUP *Workspace_GetActive(void)
 
 void Workspace_OpenGroup(PMGROUP *pg, int iItem)
 {
+    PMGROUP *pgFrom = Workspace_GetActive();
+
     if (pg->hwnd == NULL)
         return;
 
-    SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)pg->hwnd, 0);
-
+    /* Opened before it is current, or a screen reader hears of a minimized group on the way. */
     if (IsIconic(pg->hwnd))
-        SendMessageW(g_hwndMDI, WM_MDIRESTORE, (WPARAM)pg->hwnd, 0);
+        ShowWindow(pg->hwnd, SW_SHOWNOACTIVATE);
+    SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)pg->hwnd, 0);
+    pg->fPassing = FALSE;
 
     if (iItem >= 0)
         GroupWnd_Select(pg, iItem);
 
     GroupWnd_TakeFocus(pg);
+
+    if (pgFrom != NULL && pgFrom != pg && pgFrom->fPassing)
+        ShowWindow(pgFrom->hwnd, SW_SHOWMINNOACTIVE);
+}
+
+/* The search results are a window beside the groups, but not in the model. */
+static PMGROUP *FindResults(void)
+{
+    HWND hwnd;
+
+    for (hwnd = GetWindow(g_hwndMDI, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+    {
+        PMGROUP *pg = GroupWnd_FromWindow(hwnd);
+
+        if (pg != NULL && pg->fResults)
+            return pg;
+    }
+
+    return NULL;
+}
+
+void Workspace_Step(BOOL fBack)
+{
+    PMGROUP **ppGroups = GroupOrder_Make();
+    PMGROUP *pgFrom = Workspace_GetActive();
+    PMGROUP *pgResults = FindResults();
+    PMGROUP *pgTo;
+    UINT cGroups = g_model.cGroups;
+    UINT i;
+    BOOL fWasIcon;
+
+    if (ppGroups == NULL)
+        return;
+
+    /* GroupOrder_Make leaves room for one more. */
+    if (pgResults != NULL)
+        ppGroups[cGroups++] = pgResults;
+
+    for (i = 0; i < cGroups && ppGroups[i] != pgFrom; i++)
+        ;
+
+    if (cGroups > 0)
+    {
+        pgTo = ppGroups[(i + (fBack ? cGroups - 1 : 1)) % cGroups];
+        fWasIcon = pgTo->hwnd != NULL && IsIconic(pgTo->hwnd);
+        Workspace_OpenGroup(pgTo, -1);
+        pgTo->fPassing = fWasIcon;
+    }
+
+    Mem_Free(ppGroups);
 }
 
 void Workspace_VisitGroup(PMGROUP *pg)

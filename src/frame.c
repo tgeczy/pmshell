@@ -164,6 +164,8 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_OPTIONS_SETTINGS:   ShowSettings(hwnd);                          break;
 
     case IDM_WINDOW_GROUPS:       ShowGroupList(hwnd);                                         break;
+    case IDM_WINDOW_NEXT:         Workspace_Step(FALSE);                                       break;
+    case IDM_WINDOW_PREVIOUS:     Workspace_Step(TRUE);                                        break;
     case IDM_ACTION_TRAYICONS:    TrayDlg_ShowIcons(hwnd);                                     break;
     case IDM_ACTION_NOTES:        TrayDlg_ShowNotes(hwnd);                                     break;
     case IDM_ACTION_HOME:         GoHome();                                                    break;

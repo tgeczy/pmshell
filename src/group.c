@@ -128,6 +128,7 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
         /* The list is hidden with its window; do not leave the keyboard on it. */
         if (pg->hwndList != NULL && GetFocus() == pg->hwndList)
             SetFocus(g_hwndMDI);
+        pg->fPassing = FALSE;
         Workspace_DescribeActive();
         return;
     }
@@ -215,6 +216,13 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         /* A double click on the icon, or Restore on its own menu. */
         if (pg != NULL && IsIconic(hwnd) && ((wParam & 0xFFF0) == SC_RESTORE || (wParam & 0xFFF0) == SC_MAXIMIZE))
             GroupOrder_CountVisit(pg);
+
+        /* Ctrl+F6 and Ctrl+Tab. The MDI client would go by the order the windows lie in. */
+        if ((wParam & 0xFFF0) == SC_NEXTWINDOW || (wParam & 0xFFF0) == SC_PREVWINDOW)
+        {
+            Workspace_Step((wParam & 0xFFF0) == SC_PREVWINDOW);
+            return 0;
+        }
         break;
 
     case WM_SETFOCUS:
@@ -300,6 +308,14 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
     mcs.lParam = (LPARAM)pg;
 
     return (HWND)SendMessageW(g_hwndMDI, WM_MDICREATE, 0, (LPARAM)&mcs);
+}
+
+PMGROUP *GroupWnd_FromWindow(HWND hwnd)
+{
+    if ((WNDPROC)GetClassLongPtrW(hwnd, GCLP_WNDPROC) != GroupWndProc)
+        return NULL;
+
+    return (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
 }
 
 int GroupWnd_GetState(const PMGROUP *pg)

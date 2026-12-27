@@ -14,15 +14,14 @@
 #include "test.h"
 #include "fixture.h"
 #include "group.h"
+#include "settings.h"
 #include "workspace.h"
 
 /* ---- Minimized groups ---- */
 
 /*
  * Puts the keyboard on a minimized group whose place is known: Main is
- * minimized and stays current, and one step on is Accessories. Ctrl+F6
- * will not do for this, because it follows the order the windows lie in,
- * which depends on what went before.
+ * minimized and stays current, and one step on is Accessories.
  */
 static void GoToMinimizedMain(void)
 {
@@ -40,19 +39,109 @@ static void GoToMinimizedAccessories(void)
  * That pane has no name of its own, so PMShell lends it the group's, or
  * a screen reader would say "Workspace" for every group alike.
  */
-static void ctrl_f6_goes_to_another_group_and_the_workspace_says_its_name(void)
+static void on_a_minimized_group_the_workspace_says_its_name(void)
 {
-    WCHAR szExpected[MAX_PATH];
+    Fixture_Reset();
+    GoToMinimizedAccessories();
+    CHECK_STR(Focus(), L"workspace");
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Accessories, minimized group");
+}
 
+/*
+ * Reported by a user: Ctrl+F6 sometimes went to a list of programs and
+ * sometimes to a row of names of groups.
+ */
+static void ctrl_f6_and_shift_f6_go_from_one_list_of_programs_to_the_next(void)
+{
     Fixture_Reset();
 
     Key(VK_F6, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Accessories");
+    CHECK_STR(Focus(), L"list of Accessories");
+    CHECK_STR(SelectedItem(), L"Character Map");
 
-    CHECK(lstrcmpW(ActiveGroup(), L"Main") != 0);
-    CHECK_STR(Focus(), L"workspace");
+    Key(VK_TAB, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Empty");
+    Key(VK_F6, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Games");
 
-    wnsprintfW(szExpected, ARRAYSIZE(szExpected), L"%s, minimized group", ActiveGroup());
-    CHECK_STR(AccessibleName(g_hwndMDI), szExpected);
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Empty");
+    Key(VK_F6, WITH_CTRL | WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Accessories");
+    Key(VK_TAB, WITH_CTRL | WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Main");
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Tools, Deep");
+}
+
+static void a_group_only_passed_through_is_put_away_again(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Empty"), -1);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+
+    Key(VK_F6, WITH_CTRL);
+    CHECK_INT(GroupWnd_GetState(Group(L"Accessories")), GS_NORMAL);
+    Key(VK_F6, WITH_CTRL);
+    CHECK_INT(GroupWnd_GetState(Group(L"Accessories")), GS_MINIMIZED);
+    CHECK_STR(Focus(), L"list of Empty");
+
+    /* One that was open stays so. */
+    Key(VK_F6, WITH_CTRL);
+    CHECK_INT(GroupWnd_GetState(Group(L"Empty")), GS_NORMAL);
+    CHECK_INT(GroupWnd_GetState(Group(L"Main")), GS_NORMAL);
+    CHECK_STR(Focus(), L"list of Games");
+
+    /* Nor does reading the Start Menu again make it stay. */
+    Key(VK_F5, 0);
+    CHECK_STR(Focus(), L"list of Games");
+    Workspace_SaveStates();
+    CHECK_INT(Settings_GetGroupState(L"Games"), GS_MINIMIZED);
+    CHECK_INT(Settings_GetGroupState(L"Empty"), GS_NORMAL);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    CHECK_INT(GroupWnd_GetState(Group(L"Games")), GS_MINIMIZED);
+}
+
+static void a_group_the_user_then_asks_for_stays_open(void)
+{
+    Fixture_Reset();
+    Key(VK_F6, WITH_CTRL);
+    Workspace_VisitGroup(Group(L"Accessories"));
+    Key(VK_F6, WITH_CTRL);
+    CHECK_INT(GroupWnd_GetState(Group(L"Accessories")), GS_NORMAL);
+}
+
+static void with_a_maximized_group_the_next_is_maximized_too(void)
+{
+    Fixture_Reset();
+    SendMessageW(g_hwndMDI, WM_MDIMAXIMIZE, (WPARAM)Group(L"Main")->hwnd, 0);
+    Key(VK_F6, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Accessories");
+    CHECK_INT(GroupWnd_GetState(Group(L"Accessories")), GS_MAXIMIZED);
+    Key(VK_F6, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Empty");
+    CHECK_INT(GroupWnd_GetState(Group(L"Accessories")), GS_MINIMIZED);
+    Key(VK_F6, WITH_SHIFT);
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Main");
+    SendMessageW(g_hwndMDI, WM_MDIRESTORE, (WPARAM)Group(L"Main")->hwnd, 0);
+}
+
+/* The search results lie after the last group. */
+static void the_search_results_are_on_the_round_too(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    Type(L"a");
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of results");
+    Key(VK_F6, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Main");
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of results");
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Tools, Deep");
 }
 
 static void ctrl_f6_comes_round_to_the_first_group_again(void)
@@ -473,9 +562,9 @@ static void the_applications_key_on_a_minimized_group_opens_its_menu(void)
     CHECK_INT(s_idFirstInMenu, IDM_FILE_DELETE);
 }
 
-static int s_cToldFocus;
+static int s_cTold;
 
-static void CALLBACK OnToldFocus(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject,
+static void CALLBACK OnTold(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject,
     LONG idChild, DWORD idThread, DWORD dwTime)
 {
     (void)hHook;
@@ -483,7 +572,25 @@ static void CALLBACK OnToldFocus(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, 
     (void)idThread;
     (void)dwTime;
     if (hwnd == g_hwndMDI && idObject == OBJID_CLIENT && idChild == CHILDID_SELF)
-        s_cToldFocus++;
+        s_cTold++;
+}
+
+/* The name of a minimized group on the way would be read before the list. */
+static void on_the_way_to_the_next_group_no_minimized_one_is_named(void)
+{
+    HWINEVENTHOOK hHook;
+
+    Fixture_Reset();
+    hHook = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, NULL, OnTold,
+        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+    Pump();
+    s_cTold = 0;
+    Key(VK_F6, WITH_CTRL);
+    Key(VK_F6, WITH_CTRL);
+    Key(VK_F6, WITH_SHIFT);
+    Pump();
+    CHECK_INT(s_cTold, 0);
+    UnhookWinEvent(hHook);
 }
 
 /*
@@ -497,24 +604,24 @@ static void after_a_menu_a_screen_reader_is_told_where_the_keyboard_is(void)
 
     Fixture_Reset();
     GoToMinimized(L"Games");
-    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, OnToldFocus,
+    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, OnTold,
         GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
     CHECK(hHook != NULL);
 
-    s_cToldFocus = 0;
+    s_cTold = 0;
     SetTimer(NULL, 0, 200, CloseMenu);
     SendMessageW(g_hwndMDI, WM_CONTEXTMENU, (WPARAM)g_hwndMDI, -1);
     Pump();
-    CHECK_INT(s_cToldFocus, 1);
+    CHECK_INT(s_cTold, 1);
     CHECK_STR(AccessibleName(g_hwndMDI), L"Games, minimized group");
 
     /* In an open group the list tells it by itself. */
     Key(VK_RETURN, 0);
     CHECK_STR(Focus(), L"list of Games");
-    s_cToldFocus = 0;
+    s_cTold = 0;
     SendMessageW(g_hwndFrame, WM_EXITMENULOOP, FALSE, 0);
     Pump();
-    CHECK_INT(s_cToldFocus, 0);
+    CHECK_INT(s_cTold, 0);
 
     UnhookWinEvent(hHook);
 }
@@ -561,7 +668,13 @@ void Tests_Groups(void)
 {
     Test_Suite("Between the groups");
 
-    RUN(ctrl_f6_goes_to_another_group_and_the_workspace_says_its_name);
+    RUN(on_a_minimized_group_the_workspace_says_its_name);
+    RUN(ctrl_f6_and_shift_f6_go_from_one_list_of_programs_to_the_next);
+    RUN(a_group_only_passed_through_is_put_away_again);
+    RUN(a_group_the_user_then_asks_for_stays_open);
+    RUN(with_a_maximized_group_the_next_is_maximized_too);
+    RUN(the_search_results_are_on_the_round_too);
+    RUN(on_the_way_to_the_next_group_no_minimized_one_is_named);
     RUN(ctrl_f6_comes_round_to_the_first_group_again);
     RUN(enter_on_a_minimized_group_opens_it_and_starts_nothing);
     RUN(on_a_minimized_group_the_arrows_go_to_the_groups_beside_it);

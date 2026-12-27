@@ -1,10 +1,10 @@
 /*
  * GROUPORDER.H
  *   Which group comes first where the user picks one: in the list on F6
- *   and on the Window menu. By name, or those that are opened most often
+ *   and on the Window menu, and for the keys to the next group. By name, or those that are opened most often
  *   before the others. Main is always the first.
  *
- *   Only these two follow the choice. The arrow keys go from one
+ *   Only these follow the choice. The arrow keys go from one
  *   minimized group to the next by name, whatever is chosen: an order
  *   that changes under the keyboard is worse than none.
  *
@@ -19,7 +19,7 @@
 /* The two orders, as the settings keep them. */
 enum { GROUPS_BYNAME, GROUPS_BYVISITS };
 
-/* All the groups of g_model in the chosen order. Free it with Mem_Free; NULL if there is no memory. */
+/* All the groups of g_model in the chosen order, with room for one more. Free it with Mem_Free; NULL if there is no memory. */
 PMGROUP **GroupOrder_Make(void);
 
 /* The user has opened this group. */

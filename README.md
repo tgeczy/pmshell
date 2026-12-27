@@ -131,8 +131,8 @@ Groups:
 |---|---|
 | F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Sort button puts the groups in order of name, or those you open most often first |
 | Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, or the little house that goes back to the Main group. Beside Explorer there is only the house |
-| Ctrl+F6, Ctrl+Tab | Next group |
-| Ctrl+Shift+F6, Ctrl+Shift+Tab | Previous group |
+| Ctrl+F6, Ctrl+Tab | To the list of the next group, in the order of F6. A minimized group is open only while you are on it |
+| Shift+F6, Ctrl+Shift+F6, Ctrl+Shift+Tab | To the list of the previous group |
 | Arrow keys, Home, End or a letter, on a minimized group | Go to another group |
 | Enter on a minimized group | Open it |
 | Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
@@ -196,7 +196,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 184 tests of PMShell's logic
+Either builds one plain C program and runs it: 190 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

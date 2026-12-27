@@ -30,7 +30,15 @@ PMGROUP *Workspace_GetActive(void);
 /* Opens a group, makes it current and, if iItem is not -1, selects an item. */
 void Workspace_OpenGroup(PMGROUP *pg, int iItem);
 
-/* The same for a group the user asked for by itself; it counts as a visit. */
+/*
+ * Goes to the list of the next group, or the one before, round and
+ * round in the order of the list on F6. A minimized group is opened
+ * for as long as the user is on it and put away when they go on; it is
+ * no visit.
+ */
+void Workspace_Step(BOOL fBack);
+
+/* As Workspace_OpenGroup, for a group the user asked for by itself; it counts as a visit. */
 void Workspace_VisitGroup(PMGROUP *pg);
 
 /*

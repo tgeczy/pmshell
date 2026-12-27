@@ -16,6 +16,9 @@ BOOL GroupWnd_Register(void);
 /* Makes the window of a group, minimized or open. */
 HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized);
 
+/* The group a window shows; NULL if it is no group window. */
+PMGROUP *GroupWnd_FromWindow(HWND hwnd);
+
 /* GS_* as the window stands now. */
 int  GroupWnd_GetState(const PMGROUP *pg);
 
