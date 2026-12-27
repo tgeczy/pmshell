@@ -3,7 +3,8 @@
  *   The Desktop as a group: the user's own and the one shared by all
  *   users, read as one. It is a window beside those of the groups, with
  *   everything on it that Explorer would show there, so not only shortcuts
- *   but documents, programs and folders as well. It has a button of its
+ *   but documents, programs and folders as well, and the Recycle Bin and
+ *   the user's own folder, see places.h. It has a button of its
  *   own on the toolbar and is on Windows+D.
  *
  * Copyright (c) 2026 Tamas Geczy

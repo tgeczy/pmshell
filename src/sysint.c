@@ -16,6 +16,7 @@
 #include "foldertalk.h"
 #include "logonreg.h"
 #include "openreg.h"
+#include "places.h"
 #include "shellplace.h"
 #include "startsound.h"
 #include "toast.h"
@@ -411,4 +412,5 @@ SYSINT g_sysint = {
     ShellPlace_Take,
     FolderTalk_NameShared,
     StartSound_PlayIfNecessary,
+    Places_Get,
 };

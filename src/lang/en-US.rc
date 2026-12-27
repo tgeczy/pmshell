@@ -312,6 +312,7 @@ STRINGTABLE
     IDS_WORKSPACE       "Workspace"
     IDS_PLACE           "Place %u of %u, after %s"
     IDS_PLACEFIRST      "Place 1 of %u"
+    IDS_PLACEFIXED      "%s is a part of Windows. It can be opened here, but not moved, copied, renamed or deleted."
     IDS_KEY_SWITCH      "Alt+Tab"
     IDS_KEY_SWITCHBACK  "Alt+Shift+Tab"
     IDS_KEY_SWITCHSTAY  "Ctrl+Alt+Tab"

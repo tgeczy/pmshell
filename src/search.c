@@ -70,7 +70,10 @@ static void AddMatches(const WCHAR *pszText, BOOL fAtStart)
             /* A comma, not brackets: a screen reader reads brackets out. */
             wnsprintfW(szName, ARRAYSIZE(szName), L"%s, %s", pi->pszName, pg->pszName);
             if (Model_AddItem(&s_results, szName, pi->pszPath))
+            {
                 s_results.pItems[s_results.cItems - 1].pgHome = pg;
+                s_results.pItems[s_results.cItems - 1].fPlace = pi->fPlace;
+            }
         }
     }
 }

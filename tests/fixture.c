@@ -417,6 +417,16 @@ static BOOL StandInNameSharedFolder(const WCHAR *pszShared, WCHAR *pszOut, UINT 
     return TRUE;
 }
 
+/* The user's folder is one of the tests, so a wrong delete would hit nothing else. */
+static BOOL StandInGetPlace(UINT iPlace, WCHAR *pszName, UINT cchName, WCHAR *pszPath, UINT cchPath)
+{
+    if (!g_outside.fPlaces || iPlace > 1)
+        return FALSE;
+    Str_Copy(pszName, cchName, iPlace == 0 ? L"Zoe" : L"Recycle Bin");
+    Str_Copy(pszPath, cchPath, iPlace == 0 ? Fixture_Path(L"desktop\\Old Stuff") : L"::{645FF040-5081-101B-9F08-00AA002F954E}");
+    return TRUE;
+}
+
 static void StandInPlayStartSound(void)
 {
     g_outside.cStartSounds++;
@@ -852,6 +862,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInTakeShellPlace,
         StandInNameSharedFolder,
         StandInPlayStartSound,
+        StandInGetPlace,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

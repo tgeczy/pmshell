@@ -23,6 +23,10 @@ static const WCHAR c_szRunName[] = L"Software\\Microsoft\\Windows\\CurrentVersio
 static const WCHAR c_szAdvanced[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
 static const WCHAR c_szSeparate[] = L"SeparateProcess";
 
+/* "Desktop icon settings": 1 for what the user has hidden, 0 for what is shown. */
+static const WCHAR c_szHidden[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel";
+
 static const WCHAR c_szOpen[] = L"open";
 
 /* How our command ends; what another program calls winfile.exe has no /folder. */
@@ -120,6 +124,16 @@ BOOL OpenReg_SetRunName(const WCHAR *pszProgram)
 
     lResult = SHDeleteKeyW(HKEY_CURRENT_USER, c_szRunName);
     return lResult == ERROR_SUCCESS || lResult == ERROR_FILE_NOT_FOUND;
+}
+
+BOOL OpenReg_IsPlaceShown(const WCHAR *pszId, BOOL fIfUnsaid)
+{
+    DWORD dwHidden = 0;
+    DWORD cb = sizeof(dwHidden);
+
+    if (SHGetValueW(HKEY_CURRENT_USER, c_szHidden, pszId, NULL, &dwHidden, &cb) != ERROR_SUCCESS)
+        return fIfUnsaid;
+    return dwHidden == 0;
 }
 
 BOOL OpenReg_SetSeparateFolders(BOOL fSeparate)

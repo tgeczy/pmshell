@@ -24,5 +24,8 @@ BOOL OpenReg_SetFolderOpener(const WCHAR *pszProgram);
 /* Makes "pmshell" start this program file; NULL forgets the name. */
 BOOL OpenReg_SetRunName(const WCHAR *pszProgram);
 
+/* Whether the user has a place such as This PC shown on the desktop, {...}; fIfUnsaid if they never chose. */
+BOOL OpenReg_IsPlaceShown(const WCHAR *pszId, BOOL fIfUnsaid);
+
 /* Whether Explorer opens its windows in a program of their own; see shellplace.h. Returns what it was. */
 BOOL OpenReg_SetSeparateFolders(BOOL fSeparate);

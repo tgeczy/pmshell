@@ -229,6 +229,7 @@ typedef struct OUTSIDE {
     HWND  hwndSwitchedTo;           /* the last one */
     WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */
     WCHAR szSharedName[MAX_PATH];   /* what the shared place of another program is called */
+    BOOL  fPlaces;                  /* the desktop has the places of Windows */
     int   cStartSounds;
     int   cStartSoundsAtReady;      /* when PMShell said that it is there */
     BOOL  fHasPlace;                /* PMShell holds the shell's place */

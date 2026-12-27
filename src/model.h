@@ -20,6 +20,7 @@ struct PMGROUP;
 typedef struct PMITEM {
     WCHAR  *pszName;        /* the name the user reads */
     WCHAR  *pszPath;        /* full path of the shortcut file */
+    BOOL    fPlace;         /* no file, or not one of the desktop: only to be opened; see places.h */
     struct PMGROUP *pgHome; /* in a list of search results: the group the item lives in */
 } PMITEM;
 

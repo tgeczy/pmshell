@@ -107,6 +107,63 @@ static void it_has_everything_that_is_not_hidden(void)
     End();
 }
 
+/* The Recycle Bin and the user's own folder are no files on the desktop, but belong there. */
+static void the_places_of_windows_come_first_and_open(void)
+{
+    Begin();
+    g_outside.fPlaces = TRUE;
+    Key(VK_F5, 0);
+    CHECK_STR(Names(), L"Zoe|Recycle Bin|Browser|Old Stuff|Reader|Report.doc|Report.pdf|setup.exe");
+
+    Choose(L"Recycle Bin");
+    Key(VK_RETURN, 0);
+    CHECK_STR(g_outside.szLaunched, L"::{645FF040-5081-101B-9F08-00AA002F954E}");
+    Choose(L"Zoe");
+    Key(VK_RETURN, 0);
+    CHECK_STR(g_outside.szLaunched, Fixture_Path(L"desktop\\Old Stuff"));
+    CHECK_INT(g_outside.cLaunches, 2);
+    End();
+}
+
+/* The user's folder is everything they have. */
+static void the_places_of_windows_cannot_be_deleted_moved_or_renamed(void)
+{
+    static const WCHAR *const apszPlaces[] = { L"Zoe", L"Recycle Bin" };
+    static const struct { UINT vk; int nWith; } aKeys[] = {
+        { VK_DELETE, 0 }, { VK_DELETE, WITH_SHIFT }, { VK_F2, 0 }, { VK_F7, 0 }, { VK_F8, 0 }
+    };
+    UINT i, j;
+
+    Begin();
+    g_outside.fPlaces = TRUE;
+    Key(VK_F5, 0);
+    g_outside.nAnswer = IDOK;
+
+    for (i = 0; i < ARRAYSIZE(apszPlaces); i++)
+    {
+        for (j = 0; j < ARRAYSIZE(aKeys); j++)
+        {
+            g_outside.szMessage[0] = L'\0';
+            Choose(apszPlaces[i]);
+            Key(aKeys[j].vk, aKeys[j].nWith);
+            CHECK(StrStrW(g_outside.szMessage, L"part of Windows") != NULL);
+        }
+    }
+
+    /* Found with the Find box they are just as safe. */
+    g_outside.szMessage[0] = L'\0';
+    Key('F', WITH_CTRL);
+    Type(L"zoe");
+    Key(VK_RETURN, 0);
+    Key(VK_DELETE, 0);
+    CHECK(StrStrW(g_outside.szMessage, L"part of Windows") != NULL);
+
+    CHECK_INT(g_outside.cFileOperations, 0);
+    CHECK_INT(g_outside.cStrayDialogs, 0);
+    CHECK(Fixture_Exists(L"desktop\\Old Stuff\\inside.txt"));
+    End();
+}
+
 static void enter_opens_documents_programs_and_folders(void)
 {
     Begin();
@@ -405,6 +462,8 @@ void Tests_Desktop(void)
     Test_Suite("The Desktop, and open windows");
 
     RUN(it_has_everything_that_is_not_hidden);
+    RUN(the_places_of_windows_come_first_and_open);
+    RUN(the_places_of_windows_cannot_be_deleted_moved_or_renamed);
     RUN(enter_opens_documents_programs_and_folders);
     RUN(it_is_not_renamed_or_deleted_itself);
     RUN(what_lands_there_is_found_and_disturbs_nobody);

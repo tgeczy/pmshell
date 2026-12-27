@@ -140,6 +140,9 @@ typedef struct SYSINT {
 
     /* The sound of Windows starting, if it is the shell's turn; see startsound.h. */
     void (*PlayStartSound)(void);
+
+    /* What is on the desktop without being a file there; see places.h. */
+    BOOL (*GetPlace)(UINT iPlace, WCHAR *pszName, UINT cchName, WCHAR *pszPath, UINT cchPath);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

@@ -63,16 +63,27 @@ BOOL Desktop_IsThere(void)
 
 void Desktop_Rescan(PMGROUP *pg)
 {
+    WCHAR szName[MAX_PATH];
+    WCHAR szPath[MAX_PATH];
+    UINT cPlaces;
     int i;
 
     /* The times first: what changes while we read is then read again. */
     GetTimes(s_aftRead);
     Model_ClearItems(pg);
 
+    /* First, as in Explorer. */
+    for (i = 0; g_sysint.GetPlace((UINT)i, szName, ARRAYSIZE(szName), szPath, ARRAYSIZE(szPath)); i++)
+    {
+        if (Model_AddItem(pg, szName, szPath))
+            pg->pItems[pg->cItems - 1].fPlace = TRUE;
+    }
+    cPlaces = pg->cItems;
+
     for (i = 0; i < FOLDER_COUNT; i++)
         StartMenu_ReadFolder(pg, s_szFolders[i], TRUE);
 
-    Model_SortItems(pg, 0);
+    Model_SortItems(pg, cPlaces);
 }
 
 void Desktop_AddGroup(PMMODEL *pm)

@@ -227,3 +227,4 @@
 #define IDS_WORKSPACE           109
 #define IDS_PLACE               110
 #define IDS_PLACEFIRST          111
+#define IDS_PLACEFIXED          112

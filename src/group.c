@@ -39,7 +39,8 @@ static int GetIconIndex(const WCHAR *pszPath)
 {
     SHFILEINFOW sfi;
 
-    if (Apps_IsApp(pszPath))
+    /* What has a name of Windows' own in place of a path. */
+    if (Apps_IsApp(pszPath) || pszPath[0] == L':')
         return Apps_GetIconIndex(pszPath);
 
     if (!SHGetFileInfoW(pszPath, 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX | SHGFI_LARGEICON))

@@ -57,11 +57,21 @@ static BOOL GetSelection(HWND hwndOwner, SELECTION *psel)
     return TRUE;
 }
 
-/* For what is done to a file: an app is none, and the user is told. */
+/*
+ * For what is done to a file: an app is none, and the user is told. Nor is
+ * a place such as the Recycle Bin or the user's whole folder, which must
+ * never be moved or deleted from here.
+ */
 static BOOL GetFileSelection(HWND hwndOwner, SELECTION *psel)
 {
     if (!GetSelection(hwndOwner, psel))
         return FALSE;
+
+    if (psel->pi->fPlace)
+    {
+        Msg_Show(hwndOwner, IDS_PLACEFIXED, psel->pi->pszName, NULL, MB_OK | MB_ICONINFORMATION);
+        return FALSE;
+    }
 
     if (!psel->pgHome->fApps)
         return TRUE;
@@ -308,7 +318,11 @@ void Items_Properties(HWND hwndOwner)
 {
     SELECTION sel;
 
-    if (GetFileSelection(hwndOwner, &sel))
+    if (!GetSelection(hwndOwner, &sel))
+        return;
+
+    /* A place has them as well. */
+    if (sel.pi->fPlace || GetFileSelection(hwndOwner, &sel))
         g_sysint.ShowProperties(hwndOwner, sel.pi->pszPath);
 }
 

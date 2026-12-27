@@ -163,6 +163,7 @@ BOOL Model_AddItem(PMGROUP *pg, const WCHAR *pszName, const WCHAR *pszPath)
     pi->pszName = Str_Dup(pszName);
     pi->pszPath = Str_Dup(pszPath);
     pi->pgHome = NULL;
+    pi->fPlace = FALSE;
 
     if (pi->pszName == NULL || pi->pszPath == NULL)
     {

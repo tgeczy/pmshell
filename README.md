@@ -33,6 +33,10 @@ before you do.
   group, and takes it out again.
 - The Applications key on a file in File Manager has Open With, and the whole
   menu Windows has for the file, with 7-Zip and whatever else has added to it.
+- Your own folder, with your documents, pictures, music and downloads, and the
+  Recycle Bin are on the Desktop too. They can be opened, but not moved, renamed
+  or deleted. This PC, Network and Control Panel come as well if you have them
+  shown in the desktop icon settings of Windows; what you hide there is left out.
 - The Desktop is a window beside the groups, with everything that is on it:
   shortcuts, documents, downloads and folders. It has a button on the toolbar,
   and in place of Explorer it is on Windows+D as well.
@@ -237,7 +241,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 291 tests of PMShell's logic
+Either builds one plain C program and runs it: 293 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -276,6 +280,7 @@ thing:
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
 | `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
+| `places.c` | What is on the desktop without being a file there: your own folder, the Recycle Bin, This PC |
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `appwatch.c` | Ends that program when no app is open any more |
