@@ -92,6 +92,8 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     PMMODEL old;
     PMGROUP *pgActive;
     WCHAR szActiveRel[MAX_PATH];
+    WCHAR szChosen[MAX_PATH] = L"";
+    int iItem;
     BOOL fHadFocus = (GetFocus() != NULL);
     UINT i;
 
@@ -107,6 +109,11 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
         Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pszActiveRel);
     else if (pgActive != NULL)
         Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pgActive->pszRel);
+
+    /* And so does its item, wherever in the list it comes now. */
+    iItem = pgActive != NULL ? GroupWnd_GetSelection(pgActive) : -1;
+    if (iItem >= 0 && (UINT)iItem < pgActive->cItems)
+        Str_Copy(szChosen, ARRAYSIZE(szChosen), pgActive->pItems[iItem].pszPath);
 
     /* Keep the keyboard out of the windows that are about to go. */
     if (fHadFocus)
@@ -143,6 +150,11 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
     Model_Free(&old);
     CreateWindows((pszActiveRel != NULL || pgActive != NULL) ? szActiveRel : NULL, fOpen);
+
+    pgActive = Workspace_GetActive();
+    iItem = pgActive != NULL ? Model_FindItemByPath(pgActive, szChosen) : -1;
+    if (iItem >= 0)
+        GroupWnd_Select(pgActive, iItem);
 
     if (fHadFocus)
         Workspace_FocusActive();

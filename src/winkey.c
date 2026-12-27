@@ -129,6 +129,13 @@ static DWORD WINAPI WatchThread(void *pv)
 
 BOOL WinKey_Watch(BOOL fWatch)
 {
+    /* It ended by itself: Windows would not let it. Now it is tried again. */
+    if (s_hThread != NULL && WaitForSingleObject(s_hThread, 0) == WAIT_OBJECT_0)
+    {
+        CloseHandle(s_hThread);
+        s_hThread = NULL;
+    }
+
     if (fWatch == (s_hThread != NULL))
         return TRUE;
 

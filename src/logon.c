@@ -106,13 +106,35 @@ LOGONCHOICE Logon_GetChoice(void)
     return LOGON_EXPLORER;
 }
 
+/* Makes the shortcut in the Startup group, or takes it away. */
+static BOOL SetStartupShortcut(const WCHAR *pszLinkFile, BOOL fWanted)
+{
+    WCHAR szProgram[MAX_PATH];
+
+    if (fWanted)
+        return Logon_GetCommand(FALSE, szProgram, ARRAYSIZE(szProgram)) && Shortcut_Create(pszLinkFile, szProgram);
+
+    return DeleteFileW(pszLinkFile) || GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+
 BOOL Logon_SetChoice(LOGONCHOICE choice)
 {
     WCHAR szLinkFile[MAX_PATH];
-    WCHAR szProgram[MAX_PATH];
+    BOOL fHad;
+
+    if (!GetStartupShortcut(szLinkFile, ARRAYSIZE(szLinkFile)))
+        return FALSE;
+
+    /* The shortcut first: it can be put back as it was if Windows refuses the rest. */
+    fHad = PathFileExistsW(szLinkFile);
+    if (!SetStartupShortcut(szLinkFile, choice == LOGON_PMSHELL))
+        return FALSE;
 
     if (choice == LOGON_SHELL ? !Logon_SetShell() : !g_sysint.SetShell(NULL))
+    {
+        SetStartupShortcut(szLinkFile, fHad);
         return FALSE;
+    }
 
     /* As the shell, PMShell takes them once it is up. */
     g_sysint.SetFolderOpener(NULL);
@@ -122,11 +144,5 @@ BOOL Logon_SetChoice(LOGONCHOICE choice)
     else
         TakeRunName();
 
-    if (!GetStartupShortcut(szLinkFile, ARRAYSIZE(szLinkFile)))
-        return FALSE;
-
-    if (choice != LOGON_PMSHELL)
-        return DeleteFileW(szLinkFile) || GetLastError() == ERROR_FILE_NOT_FOUND;
-
-    return Logon_GetCommand(FALSE, szProgram, ARRAYSIZE(szProgram)) && Shortcut_Create(szLinkFile, szProgram);
+    return TRUE;
 }

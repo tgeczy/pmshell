@@ -664,6 +664,82 @@ static void f5_leaves_every_group_as_it_stood(void)
     CHECK_INT(GroupWnd_GetState(Group(L"Empty")), GS_MINIMIZED);
 }
 
+/* An installer may have been there since the Start Menu was read. */
+static void a_group_that_has_got_a_group_in_it_since_is_not_deleted(void)
+{
+    Fixture_Reset();
+    GoToMinimized(L"Games");
+    CHECK(CreateDirectoryW(Fixture_Path(L"user\\Games\\New"), NULL));
+    Key(VK_DELETE, 0);
+    CHECK(StrStrW(g_outside.szMessage, L"Games, New") != NULL);
+    CHECK_INT(g_outside.cFileOperations, 0);
+}
+
+static void NameTheGroupTools(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"Tools");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* The folder is there, but as it only holds folders it is no group. */
+static void the_name_of_a_folder_that_is_no_group_is_taken_too(void)
+{
+    Fixture_Reset();
+    OnNextDialog(NameTheGroupTools);
+    Key('N', WITH_CTRL | WITH_SHIFT);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"Tools") != NULL);
+}
+
+static void PressOK(HWND hwndDlg)
+{
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void a_long_name_that_is_left_alone_stays(void)
+{
+    WCHAR szFolder[8 + 130];
+    int i;
+
+    Fixture_Reset();
+    lstrcpyW(szFolder, L"user\\");
+    for (i = 5; i < 5 + 130; i++)
+        szFolder[i] = L'x';
+    szFolder[i] = L'\0';
+    CHECK(CreateDirectoryW(Fixture_Path(szFolder), NULL));
+    Workspace_Reload(szFolder + 5, FALSE);
+
+    OnNextDialog(PressOK);
+    Key(VK_RETURN, WITH_ALT);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cFileOperations, 0);
+}
+
+static void f5_keeps_the_item_that_was_chosen(void)
+{
+    Fixture_Reset();
+    GroupWnd_Select(Group(L"Main"), 3);
+    CHECK_STR(SelectedItem(), L"Paint");
+    CHECK(Fixture_MakeFile(L"user\\Abacus.lnk"));
+    Key(VK_F5, 0);
+    CHECK_INT(ListCount(Group(L"Main")), 5);
+    CHECK_STR(SelectedItem(), L"Paint");
+}
+
+static void f5_after_a_search_stays_in_the_group_gone_to_since(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    Type(L"note");
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of results");
+    Workspace_VisitGroup(Group(L"Games"));
+    Key(VK_F5, 0);
+    CHECK_STR(ActiveGroup(), L"Games");
+    CHECK_STR(Focus(), L"list of Games");
+}
+
 void Tests_Groups(void)
 {
     Test_Suite("Between the groups");
@@ -700,4 +776,9 @@ void Tests_Groups(void)
     RUN(after_a_menu_a_screen_reader_is_told_where_the_keyboard_is);
     RUN(f5_picks_up_what_changed_on_disk_and_keeps_the_user_where_they_were);
     RUN(f5_leaves_every_group_as_it_stood);
+    RUN(a_group_that_has_got_a_group_in_it_since_is_not_deleted);
+    RUN(the_name_of_a_folder_that_is_no_group_is_taken_too);
+    RUN(a_long_name_that_is_left_alone_stays);
+    RUN(f5_keeps_the_item_that_was_chosen);
+    RUN(f5_after_a_search_stays_in_the_group_gone_to_since);
 }

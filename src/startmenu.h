@@ -50,6 +50,9 @@ BOOL StartMenu_CreateGroupFolder(const WCHAR *pszRel);
  */
 BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT cchOut);
 
+/* A folder inside the group's own, as it is on disk now, by the name its group has or would have. */
+BOOL StartMenu_FindInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut);
+
 /* TRUE for the groups Windows needs where they are: Main and Startup. */
 BOOL StartMenu_IsFixed(const WCHAR *pszRel);
 

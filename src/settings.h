@@ -40,6 +40,11 @@ void Settings_Load(void);
 BOOL Settings_SaveOptions(void);
 BOOL Settings_SaveFramePlacement(HWND hwndFrame);
 
+/* Before a new trial as the shell. FALSE if the file still says that the user wants to keep it. */
+BOOL Settings_ForgetShellKept(void);
+
+const WCHAR *Settings_GetFile(void);
+
 /* Tells the user so, with the name of the file. What was chosen holds until PMShell closes. */
 void Settings_TellNotSaved(HWND hwndOwner);
 

@@ -57,7 +57,7 @@
 #define IDM_WINDOW_NEXT         155
 #define IDM_WINDOW_PREVIOUS     156
 #define IDM_WINDOW_CHILDSTART   5000
-#define IDM_WINDOW_CHILDEND     5999
+#define IDM_WINDOW_CHILDEND     14999
 
 /* The "Main actions" toolbar */
 #define IDM_ACTION_TRAYICONS    181
@@ -175,3 +175,15 @@
 #define IDS_ACTION_TRAYICONS    73
 #define IDS_ACTION_NOTES        74
 #define IDS_ACTION_HOME         75
+#define IDS_EXPLORERFAIL        76
+#define IDS_TRIALFAIL           77
+#define IDS_KEYSHELD            78
+#define IDS_KEY_RUN             79
+#define IDS_KEY_FILEMANAGER     80
+#define IDS_KEY_TRAYICONS       81
+#define IDS_KEY_TRAYNOTES       82
+#define IDS_KEY_PMSHELL         83
+#define IDS_KEY_SETTINGS        84
+#define IDS_KEY_SWITCH          85
+#define IDS_KEY_SWITCHBACK      86
+#define IDS_KEY_SWITCHSTAY      87

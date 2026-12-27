@@ -251,6 +251,34 @@ static void a_list_that_windows_has_itself_is_left_alone(void)
     HotKeys_Take(FALSE);
 }
 
+/* Its owner is not in the list, so nothing else would lead there. */
+static void a_dialog_of_a_window_that_is_not_listed_is(void)
+{
+    HWND hwndNoName, hwndDialog;
+
+    OpenPrograms();
+    hwndNoName = OpenWindow(L"", 0);
+    hwndDialog = CreateWindowExW(0, L"STATIC", L"Dialog", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, hwndNoName, NULL, NULL, NULL);
+    Press(HOTKEY_SWITCH);
+    CHECK_INT(ListView_GetItemCount(List()), 4);
+    LetAltGo();
+    DestroyWindow(hwndDialog);
+    DestroyWindow(hwndNoName);
+    ClosePrograms();
+}
+
+static void a_window_that_closed_meanwhile_leaves_you_where_you_were(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCHSTAY);
+    CHECK_STR(Selected(), L"Beta");
+    DestroyWindow(s_hwndBeta);
+    Key(VK_RETURN, 0);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+    ClosePrograms();
+}
+
 void Tests_Switcher(void)
 {
     Test_Suite("Keys in every program");
@@ -266,4 +294,6 @@ void Tests_Switcher(void)
     RUN(windows_e_opens_file_manager);
     RUN(the_keys_are_taken_and_given_back);
     RUN(a_list_that_windows_has_itself_is_left_alone);
+    RUN(a_dialog_of_a_window_that_is_not_listed_is);
+    RUN(a_window_that_closed_meanwhile_leaves_you_where_you_were);
 }

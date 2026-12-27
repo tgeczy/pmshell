@@ -10,30 +10,45 @@
 #include "hotkeys.h"
 #include "apphost.h"
 #include "itemops.h"
+#include "notify.h"
 #include "settings.h"
 #include "switcher.h"
 #include "sysint.h"
 #include "traydlg.h"
+#include "util.h"
 #include "winkey.h"
 
 static const struct {
     int  id;
     UINT fModifiers;
     UINT vkKey;
+    UINT idsName;
 } c_aKeys[] = {
-    { HOTKEY_RUN,         MOD_WIN,               'R' },
-    { HOTKEY_FILEMANAGER, MOD_WIN,               'E' },
-    { HOTKEY_TRAYICONS,   MOD_WIN,               'B' },
-    { HOTKEY_TRAYNOTES,   MOD_WIN,               'N' },
-    { HOTKEY_PMSHELL,     MOD_WIN,               'M' },
-    { HOTKEY_SETTINGS,    MOD_WIN,               'I' },
-    { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB },
-    { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB },
-    { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB },
+    { HOTKEY_RUN,         MOD_WIN,               'R',    IDS_KEY_RUN },
+    { HOTKEY_FILEMANAGER, MOD_WIN,               'E',    IDS_KEY_FILEMANAGER },
+    { HOTKEY_TRAYICONS,   MOD_WIN,               'B',    IDS_KEY_TRAYICONS },
+    { HOTKEY_TRAYNOTES,   MOD_WIN,               'N',    IDS_KEY_TRAYNOTES },
+    { HOTKEY_PMSHELL,     MOD_WIN,               'M',    IDS_KEY_PMSHELL },
+    { HOTKEY_SETTINGS,    MOD_WIN,               'I',    IDS_KEY_SETTINGS },
+    { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB, IDS_KEY_SWITCH },
+    { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB, IDS_KEY_SWITCHBACK },
+    { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB, IDS_KEY_SWITCHSTAY },
 };
+
+/* As a notification: a box would stand in the way at every sign-in. */
+static void TellHeld(const WCHAR *pszKeys)
+{
+    NOTE note;
+
+    ZeroMemory(&note, sizeof(note));
+    Str_Copy(note.szTitle, ARRAYSIZE(note.szTitle), Str_Load(IDS_APPTITLE));
+    wnsprintfW(note.szText, ARRAYSIZE(note.szText), Str_Load(IDS_KEYSHELD), pszKeys);
+    Notify_ShowToast(&note);
+}
 
 void HotKeys_Take(BOOL fTake)
 {
+    WCHAR szHeld[256] = L"";
     BOOL fHasSwitcher = g_sysint.HasSwitcher();
     UINT i;
 
@@ -42,8 +57,20 @@ void HotKeys_Take(BOOL fTake)
         if (fTake && c_aKeys[i].vkKey == VK_TAB && fHasSwitcher)
             continue;
 
-        g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake);
+        if (g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake) || !fTake)
+            continue;
+
+        /* What runs apps opens Settings itself; it is there when PMShell has been restarted. */
+        if (c_aKeys[i].id == HOTKEY_SETTINGS && g_sysint.HasAppHost())
+            continue;
+
+        if (szHeld[0] != L'\0')
+            Str_Cat(szHeld, ARRAYSIZE(szHeld), L", ");
+        Str_Cat(szHeld, ARRAYSIZE(szHeld), Str_Load(c_aKeys[i].idsName));
     }
+
+    if (szHeld[0] != L'\0')
+        TellHeld(szHeld);
 
     g_sysint.WatchWinKey(fTake && (g_settings.fWinKey || g_sysint.HasAppHost()));
 }

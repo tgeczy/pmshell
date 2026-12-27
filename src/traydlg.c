@@ -18,6 +18,7 @@
 /* The dialog that is open; there is never more than one. */
 static HWND s_hwndDlg;
 static BOOL s_fNotes;       /* it lists the notifications, not the icons */
+static BOOL s_fOther;       /* the other list is asked for */
 
 /* id: the icon's or the notification's; 0 for neither. */
 static void AddEntry(HWND hwndList, const WCHAR *pszText, DWORD id)
@@ -109,7 +110,12 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     case WM_CONTEXTMENU:
         if ((HWND)wParam != GetDlgItem(hwndDlg, IDC_TRAYLIST))
             break;
-        Choose(hwndDlg, TRAY_MENU);
+
+        /* A notification has no menu, and is not opened by mistake. */
+        if (s_fNotes)
+            MessageBeep(MB_OK);
+        else
+            Choose(hwndDlg, TRAY_MENU);
         return TRUE;
 
     case WM_COMMAND:
@@ -146,14 +152,27 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
 
 static void Show(HWND hwndOwner, BOOL fNotes)
 {
-    if (s_hwndDlg != NULL)
+    if (s_hwndDlg != NULL && fNotes == s_fNotes)
     {
         SetForegroundWindow(s_hwndDlg);
         return;
     }
 
-    s_fNotes = fNotes;
-    DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_TRAY), hwndOwner, TrayDlgProc, 0);
+    /* The other list: this one closes first, so that a screen reader hears of a new one. */
+    if (s_hwndDlg != NULL)
+    {
+        s_fOther = TRUE;
+        EndDialog(s_hwndDlg, IDCANCEL);
+        return;
+    }
+
+    do
+    {
+        s_fOther = FALSE;
+        s_fNotes = fNotes;
+        DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_TRAY), hwndOwner, TrayDlgProc, 0);
+        fNotes = !fNotes;
+    } while (s_fOther);
 }
 
 void TrayDlg_ShowIcons(HWND hwndOwner)

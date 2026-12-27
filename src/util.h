@@ -26,8 +26,8 @@ WCHAR *Str_Dup(const WCHAR *psz);
 /* A string resource. The text stays valid for the next few calls. */
 const WCHAR *Str_Load(UINT ids);
 
-/* pszDir + '\' + pszName. Either part may be empty. */
-void   Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName);
+/* pszDir + '\' + pszName. Either part may be empty. FALSE if it did not fit and is cut short. */
+BOOL   Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName);
 
 /* TRUE if the name can be a file or folder name. Trims it in place. */
 BOOL   Path_IsValidName(WCHAR *pszName);

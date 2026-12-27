@@ -263,6 +263,24 @@ static void delete_in_the_box_deletes_a_letter(void)
     CHECK_INT(g_outside.cMessages, 0);
 }
 
+/* The time to tell it came while the keyboard was elsewhere. */
+static void back_in_the_box_the_status_is_that_of_the_text(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    Type(L"note");
+    LetTheTypingRest();
+    CHECK_STR(FindBoxStatus(), L"Notepad, Main, 1 of 3");
+    Type(L"p");
+    Key(VK_TAB, WITH_SHIFT);
+    CHECK_STR(Focus(), L"actions");
+    LetTheTypingRest();
+    Key('F', WITH_CTRL);
+    Sleep(450);
+    Pump();
+    CHECK_STR(FindBoxStatus(), L"Notepad, Main, 1 of 1");
+}
+
 void Tests_Search(void)
 {
     Test_Suite("Search");
@@ -282,4 +300,5 @@ void Tests_Search(void)
     RUN(deleting_a_result_removes_it_from_the_results_and_from_its_group);
     RUN(item_commands_do_nothing_while_the_keyboard_is_in_the_box);
     RUN(delete_in_the_box_deletes_a_letter);
+    RUN(back_in_the_box_the_status_is_that_of_the_text);
 }

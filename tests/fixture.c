@@ -297,6 +297,8 @@ static BOOL StandInIsFirstTimeInSession(void)
 static BOOL StandInTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
 {
     (void)vkKey;
+    if (fTake && idHotKey == g_outside.idKeyHeld)
+        return FALSE;
     g_outside.fModifiersTaken[idHotKey] = fTake ? fModifiers : 0;
     return TRUE;
 }

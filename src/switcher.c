@@ -67,6 +67,10 @@ static void CloseAndGo(HWND hwndTarget)
     s_hwnd = NULL;
     g_sysint.TakeHotKey(HOTKEY_SWITCHCANCEL, MOD_ALT, VK_ESCAPE, FALSE);
 
+    /* It has closed since the list was made: back to the window that was in front. */
+    if (hwndTarget != NULL && !IsWindow(hwndTarget))
+        hwndTarget = s_ahwnd[0];
+
     if (hwndTarget != NULL && IsWindow(hwndTarget))
         g_sysint.SwitchTo(hwndTarget);
 
@@ -320,7 +324,13 @@ static void FillList(void)
         GetWindowTextW(s_ahwnd[i], szTitle, ARRAYSIZE(szTitle));
         lvi.iItem = (int)i;
         lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i]));
-        SendMessageW(s_hwndList, LVM_INSERTITEMW, 0, (LPARAM)&lvi);
+
+        /* The place in the list is the window's number: one left out would shift the rest. */
+        if (SendMessageW(s_hwndList, LVM_INSERTITEMW, 0, (LPARAM)&lvi) < 0)
+        {
+            s_cTasks = max(i, 1);
+            break;
+        }
     }
 }
 
@@ -375,7 +385,10 @@ static BOOL Open(UINT iTask)
     s_fShown = FALSE;
     s_dwOpened = GetTickCount();
     g_sysint.TakeHotKey(HOTKEY_SWITCHCANCEL, MOD_ALT, VK_ESCAPE, TRUE);
-    SetTimer(hwnd, IDT_ALTKEY, ALTKEY_MS, NULL);
+
+    /* Without the clock it would stay hidden, and hold on to the keys. */
+    if (!SetTimer(hwnd, IDT_ALTKEY, ALTKEY_MS, NULL))
+        Show();
     return TRUE;
 }
 

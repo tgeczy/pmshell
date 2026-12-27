@@ -70,6 +70,14 @@ static void ShowNext(void)
         {
             s_idShown = pn->idNote;
             s_idTimer = SetTimer(NULL, 0, USER_TIMER_MINIMUM, TipTimerProc);
+
+            /* It waits for the next one to come. Else it would hold up them all. */
+            if (s_idTimer == 0)
+            {
+                s_idShown = 0;
+                s_idHad--;
+                return;
+            }
         }
     }
 }
@@ -107,7 +115,7 @@ static LRESULT CALLBACK TipProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
         Hide();
         Notify_Click(idNote);
-        ShowNext();
+        ShowNext();     /* also when so many came that this one is forgotten */
         return 0;
     }
 
@@ -264,10 +272,15 @@ void Notify_ShowToast(const NOTE *pn)
 void Notify_Click(DWORD idNote)
 {
     WCHAR szPath[ARRAYSIZE(s_aNotes[0].szApp) + 32];
-    const NOTE *pn = Find(idNote);
+    NOTE *pn = Find(idNote);
 
     if (pn == NULL)
         return;
+
+    /* It has done its work, whether it is up or still waits. */
+    pn->fTakenBack = TRUE;
+    if (idNote == s_idShown)
+        Hide();
 
     if (pn->idIcon != 0)
     {
@@ -279,6 +292,8 @@ void Notify_Click(DWORD idNote)
         Str_Cat(szPath, ARRAYSIZE(szPath), pn->szApp);
         g_sysint.Launch(NULL, szPath, FALSE);
     }
+
+    ShowNext();
 }
 
 void Notify_Stop(void)

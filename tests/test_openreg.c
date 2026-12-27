@@ -108,6 +108,32 @@ static void what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manage
     End();
 }
 
+/* Its name ends like ours, or the user has made another verb the default since. */
+static void what_only_looks_like_ours_is_not_taken_away(void)
+{
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    Put(FOLDERS, L"open");
+    Put(FOLDERS L"\\open\\command", L"\"C:\\Tools\\MyWinFile.exe\" \"%1\"");
+    CHECK(!OpenReg_SetFolderOpener(L"C:\\PMShell\\winfile.exe"));
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), L"\"C:\\Tools\\MyWinFile.exe\" \"%1\"");
+    CHECK_STR(Get(DRIVES L"\\open\\command"), OURS);
+
+    Put(DRIVES, L"other");
+    Put(DRIVES L"\\open", L"Look inside");
+    OpenReg_SetFolderOpener(NULL);
+    CHECK_STR(Get(FOLDERS), L"open");
+    CHECK_STR(Get(FOLDERS L"\\open\\command"), L"\"C:\\Tools\\MyWinFile.exe\" \"%1\"");
+    CHECK_STR(Get(DRIVES), L"other");
+    CHECK_STR(Get(DRIVES L"\\open"), L"Look inside");
+    CHECK_STR(Get(DRIVES L"\\open\\command"), L"");
+    End();
+}
+
 void Tests_OpenReg(void)
 {
     Test_Suite("Which program opens folders");
@@ -115,4 +141,5 @@ void Tests_OpenReg(void)
     RUN(folders_open_in_file_manager_and_are_given_back);
     RUN(a_file_manager_the_user_has_set_is_left_alone);
     RUN(what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager);
+    RUN(what_only_looks_like_ours_is_not_taken_away);
 }

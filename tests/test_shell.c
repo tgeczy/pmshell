@@ -10,6 +10,7 @@
 #include "test.h"
 #include "fixture.h"
 #include "apphost.h"
+#include "hotkeys.h"
 #include "itemops.h"
 #include "logon.h"
 #include "settings.h"
@@ -248,6 +249,54 @@ static void when_it_is_refused_pmshell_opens_after_logon(void)
     CHECK_INT(Logon_GetChoice(), LOGON_PMSHELL);
 }
 
+static void if_explorer_does_not_start_pmshell_goes_on(void)
+{
+    Fixture_Reset();
+    g_settings.fShellKept = FALSE;
+    g_outside.nAnswer = IDNO;
+    g_outside.fStartFails = TRUE;
+    CHECK(Logon_SetShell());
+    Shell_Arriving();
+    Shell_Arrived();
+    CHECK_INT(g_outside.cMessages, 2);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
+    CHECK(g_outside.fToastsWatched);
+    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
+}
+
+/* A trial that does not ask would keep a shell that may be silent. */
+static void there_is_no_trial_while_an_old_yes_cannot_be_forgotten(void)
+{
+    Fixture_Reset();
+    g_settings.fShellKept = TRUE;
+    CHECK(Settings_SaveOptions());
+    CHECK(SetFileAttributesW(Fixture_Path(L"pmshell.ini"), FILE_ATTRIBUTE_READONLY));
+    F3AndChooseShell();
+    CHECK(SetFileAttributesW(Fixture_Path(L"pmshell.ini"), FILE_ATTRIBUTE_NORMAL));
+    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
+    CHECK(StrStrW(g_outside.szMessage, L"pmshell.ini") != NULL);
+}
+
+static void a_choice_that_cannot_be_made_changes_nothing(void)
+{
+    WCHAR szShell[MAX_PATH + 16];
+
+    Fixture_Reset();
+    CHECK(Logon_SetChoice(LOGON_SHELL));
+    lstrcpyW(g_outside.szFolderOpener, L"winfile.exe");
+    lstrcpyW(szShell, g_outside.szShell);
+
+    /* A folder in the shortcut's place: neither to be written over nor deleted as a file. */
+    CreateDirectoryW(Fixture_Path(L"user\\Startup"), NULL);
+    CHECK(CreateDirectoryW(Fixture_Path(L"user\\Startup\\PMShell.lnk"), NULL));
+    CHECK(!Logon_SetChoice(LOGON_PMSHELL));
+    CHECK_STR(g_outside.szShell, szShell);
+    CHECK_STR(g_outside.szFolderOpener, L"winfile.exe");
+    CHECK(!Logon_SetChoice(LOGON_EXPLORER));
+    CHECK_STR(g_outside.szShell, szShell);
+    CHECK_STR(g_outside.szFolderOpener, L"winfile.exe");
+}
+
 void Tests_Shell(void)
 {
     Test_Suite("In place of Explorer");
@@ -264,6 +313,9 @@ void Tests_Shell(void)
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
     RUN(choosing_it_explains_first_and_starts_a_trial);
     RUN(when_it_is_refused_pmshell_opens_after_logon);
+    RUN(if_explorer_does_not_start_pmshell_goes_on);
+    RUN(there_is_no_trial_while_an_old_yes_cannot_be_forgotten);
+    RUN(a_choice_that_cannot_be_made_changes_nothing);
 
     g_settings.fShellKept = FALSE;
 }

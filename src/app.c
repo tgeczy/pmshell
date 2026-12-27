@@ -24,6 +24,26 @@ HWND      g_hwndFrame;
 HWND      g_hwndMDI;
 
 static HACCEL s_hAccel;
+static HHOOK  s_hHook;
+
+/*
+ * A dialog that belongs to no window, such as the tray icons or Run, leaves
+ * PMShell free to be used behind it. But the messages then go through the
+ * loop of the dialog, where none of PMShell's own keys would work.
+ */
+static LRESULT CALLBACK OnDialogMessage(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    MSG *pmsg = (MSG *)lParam;
+
+    if (nCode == MSGF_DIALOGBOX && pmsg->message >= WM_KEYFIRST && pmsg->message <= WM_KEYLAST &&
+        (pmsg->hwnd == g_hwndFrame || IsChild(g_hwndFrame, pmsg->hwnd)))
+    {
+        App_ProcessMessage(pmsg);
+        return TRUE;
+    }
+
+    return CallNextHookEx(s_hHook, nCode, wParam, lParam);
+}
 
 BOOL App_Init(void)
 {
@@ -44,6 +64,8 @@ BOOL App_Init(void)
     s_hAccel = LoadAcceleratorsW(g_hInst, MAKEINTRESOURCEW(IDA_ACCELS));
     if (s_hAccel == NULL || !GroupWnd_Register() || !Frame_Create())
         return FALSE;
+
+    s_hHook = SetWindowsHookExW(WH_MSGFILTER, OnDialogMessage, NULL, GetCurrentThreadId());
 
     Workspace_Load();
     Frame_Show();
@@ -80,6 +102,9 @@ void App_ProcessMessage(MSG *pmsg)
 void App_Shutdown(void)
 {
     Tray_Stop();
+
+    if (s_hHook != NULL)
+        UnhookWindowsHookEx(s_hHook);
 
     if (g_hwndFrame != NULL && IsWindow(g_hwndFrame))
         DestroyWindow(g_hwndFrame);

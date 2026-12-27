@@ -97,7 +97,9 @@ static void Populate(PMGROUP *pg)
         lvi.iImage = GetIconIndex(pg->pItems[i].pszPath);
         lvi.lParam = (LPARAM)i;
 
-        ListView_InsertItem(pg->hwndList, &lvi);
+        /* The place in the list is the item's number: one left out would shift the rest. */
+        if (ListView_InsertItem(pg->hwndList, &lvi) < 0)
+            break;
     }
 
     SendMessageW(pg->hwndList, WM_SETREDRAW, TRUE, 0);

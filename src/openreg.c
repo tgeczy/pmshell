@@ -20,7 +20,10 @@ static const WCHAR *const c_apszClasses[] = { L"Directory", L"Drive" };
 static const WCHAR c_szRunName[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pmshell.exe";
 
 static const WCHAR c_szOpen[] = L"open";
-static const WCHAR c_szOurs[] = L"winfile.exe";
+
+/* How our command ends; what another program calls winfile.exe has no /folder. */
+static const WCHAR c_szEnd[] = L"\" /folder \"%1\"";
+static const WCHAR c_szOurs[] = L"\\winfile.exe\" /folder \"%1\"";
 
 static void ClassKey(WCHAR *pszOut, UINT cchOut, const WCHAR *pszClass, const WCHAR *pszRest)
 {
@@ -43,6 +46,14 @@ static BOOL SetText(const WCHAR *pszKey, const WCHAR *pszText)
         (DWORD)(lstrlenW(pszText) + 1) * sizeof(WCHAR)) == ERROR_SUCCESS;
 }
 
+static BOOL IsOurs(const WCHAR *pszCommand)
+{
+    int cch = lstrlenW(pszCommand);
+    int cchOurs = ARRAYSIZE(c_szOurs) - 1;
+
+    return cch > cchOurs && lstrcmpiW(pszCommand + cch - cchOurs, c_szOurs) == 0;
+}
+
 /* Takes away what SetClass wrote, and nothing else. */
 static void ClearClass(const WCHAR *pszClass)
 {
@@ -50,16 +61,20 @@ static void ClearClass(const WCHAR *pszClass)
     WCHAR szCommand[MAX_PATH + 16];
 
     ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open\\command");
-    if (!GetText(szKey, szCommand, ARRAYSIZE(szCommand)) || StrStrIW(szCommand, c_szOurs) == NULL)
+    if (!GetText(szKey, szCommand, ARRAYSIZE(szCommand)) || !IsOurs(szCommand))
         return;
 
-    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open");
     SHDeleteKeyW(HKEY_CURRENT_USER, szKey);
 
+    /* The user may have made another one the default since. */
     ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
-    SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
+    if (GetText(szKey, szCommand, ARRAYSIZE(szCommand)) && lstrcmpiW(szCommand, c_szOpen) == 0)
+        SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
 
-    /* These two go only if they are empty now. */
+    /* These three go only if they are empty now. */
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open");
+    SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
     SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
     ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"");
     SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
@@ -81,7 +96,7 @@ static BOOL SetClass(const WCHAR *pszClass, const WCHAR *pszProgram)
 
     Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
     Str_Cat(szCommand, ARRAYSIZE(szCommand), pszProgram);
-    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" /folder \"%1\"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), c_szEnd);
 
     /* The command first: a default that leads nowhere would open nothing at all. */
     return SetText(szCommandKey, szCommand) && SetText(szShellKey, c_szOpen);

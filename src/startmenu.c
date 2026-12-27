@@ -86,7 +86,9 @@ static void AddItemFile(PMGROUP *pg, const WCHAR *pszDir, const WCHAR *pszFile)
     WCHAR szPath[MAX_PATH];
     WCHAR szName[NAME_CCH];
 
-    Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFile);
+    if (!Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFile))
+        return;
+
     GetDisplayName(szPath, pszFile, szName, ARRAYSIZE(szName));
     Model_AddItem(pg, szName, szPath);
 }
@@ -136,8 +138,10 @@ static void ScanFolder(PMMODEL *pm, int iRoot, const WCHAR *pszRel, const WCHAR 
     PMGROUP *pg = NULL;
     BOOL fHasFolders = FALSE;
 
-    Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pszRel);
-    Path_Join(szPattern, ARRAYSIZE(szPattern), szDir, L"*");
+    /* Cut short, the path would be the folder's own, and lead into it for ever. */
+    if (!Path_Join(szDir, ARRAYSIZE(szDir), s_szRoots[iRoot], pszRel) ||
+        !Path_Join(szPattern, ARRAYSIZE(szPattern), szDir, L"*"))
+        return;
 
     hFind = FindFirstFileW(szPattern, &fd);
     if (hFind == INVALID_HANDLE_VALUE)
@@ -270,6 +274,43 @@ BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT
 
     Path_Join(pszOut, cchOut, pszRoot, pszRel);
     return PathIsDirectoryW(pszOut) != FALSE;
+}
+
+BOOL StartMenu_FindInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szPath[MAX_PATH];
+    WCHAR szPattern[MAX_PATH];
+    WCHAR szShown[NAME_CCH];
+    WIN32_FIND_DATAW fd;
+    HANDLE hFind;
+    BOOL fFound = FALSE;
+    int fCommon;
+
+    for (fCommon = 0; fCommon < 2 && !fFound; fCommon++)
+    {
+        if (!StartMenu_FindFolder(pg->pszRel, fCommon, szPath, ARRAYSIZE(szPath)) ||
+            !Path_Join(szPattern, ARRAYSIZE(szPattern), szPath, L"*"))
+            continue;
+
+        hFind = FindFirstFileW(szPattern, &fd);
+        if (hFind == INVALID_HANDLE_VALUE)
+            continue;
+
+        do
+            fFound = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !IsDots(fd.cFileName);
+        while (!fFound && FindNextFileW(hFind, &fd));
+
+        FindClose(hFind);
+    }
+
+    if (fFound)
+    {
+        Path_Join(szPath, ARRAYSIZE(szPath), szPath, fd.cFileName);
+        GetDisplayName(szPath, fd.cFileName, szShown, ARRAYSIZE(szShown));
+        wnsprintfW(pszOut, (int)cchOut, L"%s, %s", pg->pszName, szShown);
+    }
+
+    return fFound;
 }
 
 BOOL StartMenu_IsFixed(const WCHAR *pszRel)

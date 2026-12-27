@@ -58,8 +58,19 @@ static BOOL GetSelection(HWND hwndOwner, SELECTION *psel)
 /* Reads a changed group from disk again and shows it. */
 static void GroupChanged(PMGROUP *pg)
 {
+    WCHAR szChosen[MAX_PATH] = L"";
+    int iItem = GroupWnd_GetSelection(pg);
+
+    if (iItem >= 0 && (UINT)iItem < pg->cItems)
+        Str_Copy(szChosen, ARRAYSIZE(szChosen), pg->pItems[iItem].pszPath);
+
     StartMenu_RescanGroup(pg);
     GroupWnd_Refresh(pg);
+
+    /* The refresh keeps the place in the list; an item that is still there may have another one now. */
+    iItem = Model_FindItemByPath(pg, szChosen);
+    if (iItem >= 0)
+        GroupWnd_Select(pg, iItem);
 }
 
 /* ---- Open ---- */

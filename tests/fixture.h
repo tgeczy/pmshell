@@ -200,6 +200,7 @@ typedef struct OUTSIDE {
     BOOL  fNotFirstTime;            /* the startup programs have been started before */
 
     UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
+    int   idKeyHeld;                /* another program has this one, by HOTKEY_* */
     BOOL  fAltDown;
     BOOL  fWinKeyWatched;           /* the Windows key by itself is watched for */
     const WCHAR *pszWinKeyHolder;   /* the program that has it, or NULL */

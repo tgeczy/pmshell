@@ -54,8 +54,8 @@ static BOOL IsTask(HWND hwnd)
         if (lExStyle & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE))
             return FALSE;
 
-        /* A dialog is reached through the window it belongs to. */
-        if (hwndOwner != NULL && IsWindowVisible(hwndOwner))
+        /* A dialog is reached through the window it belongs to, if that is in the list. */
+        if (hwndOwner != NULL && IsTask(hwndOwner))
             return FALSE;
     }
 

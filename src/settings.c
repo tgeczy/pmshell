@@ -54,7 +54,7 @@ static void RewriteAsUnicode(HANDLE hFile, DWORD cbFile)
 {
     char *pchOld = Mem_Alloc(cbFile);
     WCHAR *pszNew = Mem_Alloc((SIZE_T)cbFile * sizeof(WCHAR));
-    DWORD cbDone;
+    DWORD cbDone, cbNew;
     int cch;
 
     if (pchOld != NULL && pszNew != NULL &&
@@ -63,10 +63,15 @@ static void RewriteAsUnicode(HANDLE hFile, DWORD cbFile)
     {
         cch = MultiByteToWideChar(CP_ACP, 0, pchOld, (int)cbFile, pszNew, (int)cbFile);
 
-        SetFilePointer(hFile, 0, NULL, FILE_BEGIN);
-        WriteFile(hFile, c_abUnicodeMark, sizeof(c_abUnicodeMark), &cbDone, NULL);
-        WriteFile(hFile, pszNew, (DWORD)cch * sizeof(WCHAR), &cbDone, NULL);
-        SetEndOfFile(hFile);
+        cbNew = sizeof(c_abUnicodeMark) + (DWORD)cch * sizeof(WCHAR);
+
+        /* The room for it first: on a full disk the old text stays as it was. */
+        if (cch > 0 && SetFilePointer(hFile, (LONG)cbNew, NULL, FILE_BEGIN) == cbNew && SetEndOfFile(hFile))
+        {
+            SetFilePointer(hFile, 0, NULL, FILE_BEGIN);
+            WriteFile(hFile, c_abUnicodeMark, sizeof(c_abUnicodeMark), &cbDone, NULL);
+            WriteFile(hFile, pszNew, (DWORD)cch * sizeof(WCHAR), &cbDone, NULL);
+        }
     }
 
     Mem_Free(pchOld);
@@ -152,6 +157,19 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
         WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups) &&
         WriteInt(c_szSettings, L"ShellKept", g_settings.fShellKept);
+}
+
+BOOL Settings_ForgetShellKept(void)
+{
+    static const WCHAR c_szKept[] = L"ShellKept";
+
+    g_settings.fShellKept = FALSE;
+    return !ReadInt(c_szSettings, c_szKept, FALSE) || WriteInt(c_szSettings, c_szKept, FALSE);
+}
+
+const WCHAR *Settings_GetFile(void)
+{
+    return s_szIniFile;
 }
 
 void Settings_TellNotSaved(HWND hwndOwner)

@@ -66,11 +66,22 @@ void Shell_Arrived(void)
 
     if (!g_settings.fShellKept && !AskToKeep())
     {
+        /* Explorer wants the keys and the icons for itself. */
         HotKeys_Take(FALSE);
         Tray_Stop();
         Actions_ShowTray(FALSE);
         g_sysint.SetRunName(NULL);
-        g_sysint.StartCommand(c_szExplorer);
+
+        /* Done already, unless it was refused then. */
+        if (!g_sysint.SetShell(NULL))
+            Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+
+        if (!g_sysint.StartCommand(c_szExplorer))
+        {
+            Msg_Show(g_hwndFrame, IDS_EXPLORERFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+            HotKeys_Take(TRUE);
+            Actions_ShowTray(Tray_Start());
+        }
         return;
     }
 

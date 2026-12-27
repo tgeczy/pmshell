@@ -47,7 +47,7 @@ BOOL LogonReg_GetShell(WCHAR *pszOut, UINT cchOut)
 BOOL LogonReg_SetShell(const WCHAR *pszCommand)
 {
     HKEY hKey;
-    LONG lResult = RegOpenKeyExW(HKEY_CURRENT_USER, c_szWinlogon, 0, KEY_SET_VALUE, &hKey);
+    LONG lResult = RegOpenKeyExW(HKEY_CURRENT_USER, c_szWinlogon, 0, KEY_SET_VALUE | KEY_QUERY_VALUE, &hKey);
 
     if (lResult != ERROR_SUCCESS)
         return pszCommand == NULL && lResult == ERROR_FILE_NOT_FOUND;
@@ -58,7 +58,7 @@ BOOL LogonReg_SetShell(const WCHAR *pszCommand)
     else
         lResult = RegDeleteValueW(hKey, c_szShell);
 
-    /* On disk now: this has to hold even if the computer is switched off next. */
+    /* On disk now: this has to hold even if the computer is switched off next. It needs the right to read. */
     RegFlushKey(hKey);
     RegCloseKey(hKey);
     return lResult == ERROR_SUCCESS || (pszCommand == NULL && lResult == ERROR_FILE_NOT_FOUND);

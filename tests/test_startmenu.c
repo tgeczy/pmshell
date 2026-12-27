@@ -177,6 +177,28 @@ static void a_new_group_is_a_new_folder_in_the_users_start_menu(void)
     CHECK(!Fixture_Exists(L"common\\Work"));
 }
 
+/* As long as a path may be: there is no room to name what is in it. */
+static void a_folder_whose_path_is_too_long_is_left_out(void)
+{
+    WCHAR szDeep[MAX_PATH + 8];
+    int cch;
+
+    Scan();
+    lstrcpyW(szDeep, L"\\\\?\\");
+    lstrcatW(szDeep, Fixture_Path(L"user"));
+    cch = lstrlenW(szDeep);
+    szDeep[cch++] = L'\\';
+    while (cch < 4 + MAX_PATH - 1)
+        szDeep[cch++] = L'x';
+    szDeep[cch] = L'\0';
+    CHECK(CreateDirectoryW(szDeep, NULL));
+
+    Model_Free(&s_model);
+    StartMenu_Scan(&s_model);
+    CHECK_INT(s_model.cGroups, 6);
+    CHECK(RemoveDirectoryW(szDeep));
+}
+
 void Tests_StartMenu(void)
 {
     Test_Suite("Reading the Start Menu");
@@ -190,6 +212,7 @@ void Tests_StartMenu(void)
     RUN(reading_one_group_again_picks_up_a_new_shortcut);
     RUN(the_users_folder_of_a_group_is_made_when_it_is_first_needed);
     RUN(a_new_group_is_a_new_folder_in_the_users_start_menu);
+    RUN(a_folder_whose_path_is_too_long_is_left_out);
 
     Model_Free(&s_model);
 }

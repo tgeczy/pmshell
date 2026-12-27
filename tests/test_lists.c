@@ -221,6 +221,19 @@ static void f7_moves_the_item_to_the_group_that_is_picked(void)
     CHECK_INT(Group(L"Games")->cItems, 3);
 }
 
+static void a_group_that_gets_an_item_keeps_the_one_that_was_chosen(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 1);
+    CHECK_STR(SelectedItem(), L"Solitaire");
+    Workspace_OpenGroup(Group(L"Main"), 0);
+    OnNextDialog(PickGames);
+    Key(VK_F7, 0);
+    CHECK(DialogCameUp());
+    Workspace_OpenGroup(Group(L"Games"), -1);
+    CHECK_STR(SelectedItem(), L"Solitaire");
+}
+
 static void LookAtTargetsAndCancel(HWND hwndDlg)
 {
     CHECK(!Dialog_HasEntry(hwndDlg, IDC_GROUPS, L"Main"));
@@ -309,6 +322,7 @@ void Tests_Lists(void)
     RUN(delete_with_ok_removes_the_item_and_the_list_follows);
     RUN(f8_copies_the_item_to_the_group_that_is_picked);
     RUN(f7_moves_the_item_to_the_group_that_is_picked);
+    RUN(a_group_that_gets_an_item_keeps_the_one_that_was_chosen);
     RUN(the_move_dialog_leaves_out_the_group_the_item_is_in_and_cancel_moves_nothing);
     RUN(ctrl_n_makes_a_new_item_in_the_current_group_and_selects_it);
     RUN(a_new_item_with_no_command_line_is_refused);

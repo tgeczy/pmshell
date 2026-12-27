@@ -21,7 +21,7 @@ typedef struct NOTE {
     DWORD idNote;           /* ours; never used twice, never 0 */
     DWORD idIcon;           /* whose it is, see tray.h; 0 for a toast */
     DWORD dwCame;           /* when, by GetTickCount */
-    BOOL  fTakenBack;       /* by its program, before it was shown */
+    BOOL  fTakenBack;       /* by its program, or opened from the list: not to be shown any more */
     DWORD dwFlags;          /* NIIF_*; the low bits say which picture */
     WCHAR szTitle[64];
     WCHAR szText[512];

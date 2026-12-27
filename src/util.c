@@ -73,17 +73,26 @@ const WCHAR *Str_Load(UINT ids)
     return psz;
 }
 
-void Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName)
+BOOL Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName)
 {
+    UINT cchDir = (UINT)lstrlenW(pszDir);
+    UINT cchName = (UINT)lstrlenW(pszName);
+    BOOL fFits;
+
     Str_Copy(pszOut, cchOut, pszDir);
 
-    if (pszName[0] == L'\0')
-        return;
+    if (cchName == 0)
+        return cchDir < cchOut;
 
     if (pszOut[0] != L'\0' && pszOut[lstrlenW(pszOut) - 1] != L'\\')
+    {
         Str_Cat(pszOut, cchOut, L"\\");
+        cchDir++;
+    }
 
+    fFits = cchDir + cchName < cchOut;
     Str_Cat(pszOut, cchOut, pszName);
+    return fFits;
 }
 
 BOOL Path_IsValidName(WCHAR *pszName)

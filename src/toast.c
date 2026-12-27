@@ -173,7 +173,7 @@ static HANDLE s_hThread;
 static HANDLE s_hStop;
 
 /* Waits for the answer to something asked for; FALSE if there is none, or no more time. */
-static BOOL WaitForAnswer(void *pvOperation)
+static BOOL WaitForAnswer(void *pvOperation, DWORD dwMost)
 {
     DWORD dwBegan = GetTickCount();
     void *pvInfo = NULL;
@@ -184,7 +184,7 @@ static BOOL WaitForAnswer(void *pvOperation)
         return FALSE;
 
     while ((nStatus = GetNumber(pvInfo, ASYNCINFO_STATUS)) == ASYNC_STARTED &&
-        GetTickCount() - dwBegan < ANSWER_WITHIN &&
+        GetTickCount() - dwBegan < dwMost &&
         WaitForSingleObject(s_hStop, 10) == WAIT_TIMEOUT)
         ;
 
@@ -211,7 +211,8 @@ static void *Connect(void)
     if (pvListener != NULL && GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_UNSPECIFIED)
     {
         pvOperation = GetThing(pvListener, LISTENER_REQUESTACCESS);
-        WaitForAnswer(pvOperation);
+        /* Windows may ask the user, who takes the time they need. */
+        WaitForAnswer(pvOperation, INFINITE);
         Release(pvOperation);
     }
 
@@ -304,8 +305,8 @@ static BOOL WasSeen(const SEEN *ps, UINT uId)
     return FALSE;
 }
 
-/* Sends what was not there the last time. The first time that is nothing. */
-static void Read(void *pvListener, SEEN *ps)
+/* Sends what was not there the last time. The first time that is nothing. FALSE if Windows did not answer. */
+static BOOL Read(void *pvListener, SEEN *ps)
 {
     void *pvOperation = NULL;
     void *pvVector = NULL;
@@ -315,12 +316,12 @@ static void Read(void *pvListener, SEEN *ps)
     UINT i;
 
     if (FAILED(((PFNGETBYNUMBER)((RTOBJECT *)pvListener)->ppfn[LISTENER_GETNOTIFICATIONS])(pvListener, KIND_TOAST, &pvOperation)))
-        return;
-    if (WaitForAnswer(pvOperation))
+        return FALSE;
+    if (WaitForAnswer(pvOperation, ANSWER_WITHIN))
         pvVector = GetThing(pvOperation, OPERATION_GETRESULTS);
     Release(pvOperation);
     if (pvVector == NULL)
-        return;
+        return FALSE;
 
     cToasts = min(GetNumber(pvVector, VECTOR_SIZE), TOASTS_MAX);
     puIds = Mem_Alloc((cToasts + 1) * sizeof(*puIds));
@@ -343,6 +344,7 @@ static void Read(void *pvListener, SEEN *ps)
     }
 
     Release(pvVector);
+    return puIds != NULL;
 }
 
 /* The counter of the database; FALSE if it cannot be read. */
@@ -371,6 +373,7 @@ static void ReadUntilStopped(void *pvListener)
     DWORD dwCounter = 0;
     DWORD dwLast = 0;
     DWORD dwRead = 0;
+    BOOL fRead = FALSE;
     SEEN seen;
 
     ZeroMemory(&seen, sizeof(seen));
@@ -379,9 +382,9 @@ static void ReadUntilStopped(void *pvListener)
         /* Before the reading: what comes meanwhile moves it again. */
         BOOL fCounter = GetCounter(&dwCounter);
 
-        if (!seen.fPrimed || (fCounter ? dwCounter != dwLast : GetTickCount() - dwRead >= READ_EVERY))
+        if (!seen.fPrimed || (fCounter && fRead ? dwCounter != dwLast : GetTickCount() - dwRead >= READ_EVERY))
         {
-            Read(pvListener, &seen);
+            fRead = Read(pvListener, &seen);
             dwRead = GetTickCount();
             dwLast = dwCounter;
         }
@@ -412,6 +415,13 @@ static DWORD WINAPI WatchThread(void *pv)
 BOOL Toast_Watch(BOOL fWatch)
 {
     DWORD idThread;
+
+    /* It ended by itself: Windows would not let it. Now it is tried again. */
+    if (s_hThread != NULL && WaitForSingleObject(s_hThread, 0) == WAIT_OBJECT_0)
+    {
+        CloseHandle(s_hThread);
+        s_hThread = NULL;
+    }
 
     if (fWatch == (s_hThread != NULL))
         return TRUE;

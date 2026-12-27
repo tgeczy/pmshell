@@ -466,6 +466,101 @@ static void toasts_are_asked_for_only_as_the_shell(void)
     CHECK(!g_outside.fToastsWatched);
 }
 
+/* ---- Leaving a list, and using it twice ---- */
+
+static void AskForMenuAndClose(HWND hwndDlg)
+{
+    AskForMenu(hwndDlg);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* A notification has no menu, and the key must not do what Enter does. */
+static void the_applications_key_on_a_notification_opens_nothing(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    Toast(L"Mail_123!App", L"Mail", L"Anna");
+    Open(HOTKEY_TRAYNOTES, AskForMenuAndClose);
+    CHECK_INT(g_outside.cLaunches, 0);
+
+    CHECK(Balloon(1, L"", L"From Bela"));
+    s_cTold = 0;
+    Open(HOTKEY_TRAYNOTES, AskForMenuAndClose);
+    CHECK(!Told(WM_USER + 5));
+    End();
+}
+
+static void PressWindowsN(HWND hwndDlg)
+{
+    (void)hwndDlg;
+    s_szTitle[0] = L'\0';
+    OnNextDialog(LookAtTitle);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYNOTES, 0);
+}
+
+static void windows_n_while_the_icons_are_open_shows_the_notifications(void)
+{
+    Begin();
+    OnNextDialog(PressWindowsN);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_TRAYICONS, 0);
+    Pump();
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szTitle, L"Notifications");
+    End();
+}
+
+/* The dialog has a loop of its own, which knows nothing of PMShell's keys. */
+static void GoToPMShellAndPressTab(HWND hwndDlg)
+{
+    SetActiveWindow(g_hwndFrame);
+    CHECK_STR(Focus(), L"list of Main");
+    PostMessageW(GetFocus(), WM_KEYDOWN, VK_TAB, 0x000F0001);
+    PostMessageW(hwndDlg, WM_COMMAND, IDCANCEL, 0);
+}
+
+static void while_a_list_is_open_the_keys_of_pmshell_work(void)
+{
+    Begin();
+    Open(HOTKEY_TRAYICONS, GoToPMShellAndPressTab);
+    CHECK_STR(Focus(), L"groups button");
+    End();
+}
+
+static void one_that_was_opened_from_the_list_is_done_with(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    CHECK(Balloon(1, L"", L"From Anna"));
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK(Told(WM_USER + 5));
+    CHECK(!Told(WM_USER + 4));
+    CHECK(Tip() == NULL);
+
+    /* One that still waited does not come up afterwards. */
+    Toast(L"", L"", L"First");
+    WaitForTip();
+    Toast(L"Mail_123!App", L"", L"Second");
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK_STR(s_szEntry, L"Second");
+    CHECK(StrStrW(AccessibleName(Tip()), L"First") != NULL);
+    Click(Tip());
+    CHECK(Tip() == NULL);
+    End();
+}
+
+static void keys_that_another_program_has_are_told(void)
+{
+    Begin();
+    g_outside.idKeyHeld = HOTKEY_RUN;
+    HotKeys_Take(TRUE);
+    CHECK(Notify_Get(0) != NULL && StrStrW(Notify_Get(0)->szText, L"Windows+R") != NULL);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN);
+    HotKeys_Take(FALSE);
+    End();
+}
+
 void Tests_Tray(void)
 {
     Test_Suite("The notification area");
@@ -484,4 +579,9 @@ void Tests_Tray(void)
     RUN(notifications_are_cleared_after_the_minutes_chosen);
     RUN(the_two_lists_have_names_of_their_own);
     RUN(toasts_are_asked_for_only_as_the_shell);
+    RUN(the_applications_key_on_a_notification_opens_nothing);
+    RUN(windows_n_while_the_icons_are_open_shows_the_notifications);
+    RUN(while_a_list_is_open_the_keys_of_pmshell_work);
+    RUN(one_that_was_opened_from_the_list_is_done_with);
+    RUN(keys_that_another_program_has_are_told);
 }

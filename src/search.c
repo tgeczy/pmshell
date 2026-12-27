@@ -240,6 +240,7 @@ BOOL Search_HasFocus(void)
 void Search_Cancel(void)
 {
     BOOL fHadFocus = (GetFocus() != NULL);
+    BOOL fInResults = (Workspace_GetActive() == &s_results);
 
     s_fBusy = TRUE;
     SetWindowTextW(s_hwndBox, L"");
@@ -250,7 +251,8 @@ void Search_Cancel(void)
 
     RemoveResults();
 
-    if (s_hwndBefore != NULL && IsWindow(s_hwndBefore))
+    /* The user may have gone on to another group since. */
+    if (fInResults && s_hwndBefore != NULL && IsWindow(s_hwndBefore))
         SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)s_hwndBefore, 0);
     s_hwndBefore = NULL;
 
@@ -291,6 +293,11 @@ BOOL Search_OnCommand(UINT id, UINT uCode)
         Search_Update();
 
         /* Each letter starts the wait afresh, so fast typing is told once. */
+        SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
+    }
+    else if (uCode == EN_SETFOCUS && GetWindowTextLengthW(s_hwndBox) > 0)
+    {
+        /* The user may have left before the last text was told. */
         SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
     }
 

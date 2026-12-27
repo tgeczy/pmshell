@@ -45,6 +45,16 @@ static PMGROUP *GetChangeable(HWND hwndOwner)
     return pg;
 }
 
+/* TRUE if another folder has the name already. A change of capitals only is no other folder. */
+static BOOL IsTaken(const WCHAR *pszRel, const WCHAR *pszNewRel)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    return lstrcmpiW(pszRel, pszNewRel) != 0 &&
+        (StartMenu_FindFolder(pszNewRel, FALSE, szFolder, ARRAYSIZE(szFolder)) ||
+         StartMenu_FindFolder(pszNewRel, TRUE, szFolder, ARRAYSIZE(szFolder)));
+}
+
 void Groups_New(HWND hwndOwner)
 {
     WCHAR szName[NAME_CCH] = L"";
@@ -52,7 +62,8 @@ void Groups_New(HWND hwndOwner)
     if (!Dlg_NameGroup(hwndOwner, IDS_NEWGROUPTITLE, szName, NAME_CCH))
         return;
 
-    if (Model_FindGroup(&g_model, szName) != NULL)
+    /* The folder may be there and be no group, because it only holds others. */
+    if (Model_FindGroup(&g_model, szName) != NULL || IsTaken(L"", szName))
     {
         Msg_Show(hwndOwner, IDS_GROUPEXISTS, szName, NULL, MB_OK | MB_ICONWARNING);
         return;
@@ -93,16 +104,6 @@ static BOOL RenameFolders(HWND hwndOwner, const WCHAR *pszRel, const WCHAR *pszN
     return TRUE;
 }
 
-/* TRUE if another folder has the name already. A change of capitals only is no other folder. */
-static BOOL IsTaken(const WCHAR *pszRel, const WCHAR *pszNewRel)
-{
-    WCHAR szFolder[MAX_PATH];
-
-    return lstrcmpiW(pszRel, pszNewRel) != 0 &&
-        (StartMenu_FindFolder(pszNewRel, FALSE, szFolder, ARRAYSIZE(szFolder)) ||
-         StartMenu_FindFolder(pszNewRel, TRUE, szFolder, ARRAYSIZE(szFolder)));
-}
-
 /* The group and those inside it, all still under their old names in the model. */
 static void KeepVisits(const WCHAR *pszRel, const WCHAR *pszNewRel)
 {
@@ -126,6 +127,7 @@ static void KeepVisits(const WCHAR *pszRel, const WCHAR *pszNewRel)
 void Groups_Rename(HWND hwndOwner)
 {
     WCHAR szName[NAME_CCH];
+    WCHAR szOldName[NAME_CCH];
     WCHAR szRel[MAX_PATH];
     WCHAR szNewRel[MAX_PATH];
     PMGROUP *pg = GetChangeable(hwndOwner);
@@ -142,12 +144,14 @@ void Groups_Rename(HWND hwndOwner)
 
     fOpen = !IsIconic(pg->hwnd);
     Str_Copy(szRel, ARRAYSIZE(szRel), pg->pszRel);
-    Str_Copy(szName, ARRAYSIZE(szName), PathFindFileNameW(szRel));
+    Str_Copy(szOldName, ARRAYSIZE(szOldName), PathFindFileNameW(szRel));
+    Str_Copy(szName, ARRAYSIZE(szName), szOldName);
 
     if (!Dlg_NameGroup(hwndOwner, IDS_GROUPPROPSTITLE, szName, ARRAYSIZE(szName)))
         return;
 
-    if (lstrcmpW(szName, PathFindFileNameW(szRel)) == 0)
+    /* As it was shown: a very long one is cut short in the dialog. */
+    if (lstrcmpW(szName, szOldName) == 0)
         return;
 
     Str_Copy(szNewRel, ARRAYSIZE(szNewRel), szRel);
@@ -174,39 +178,22 @@ void Groups_Rename(HWND hwndOwner)
 
 /* ---- Deleting ---- */
 
-/* A group whose folder lies inside the group's own, or NULL. */
-static const PMGROUP *FindGroupInside(const PMGROUP *pg)
-{
-    int cch = lstrlenW(pg->pszRel);
-    UINT i;
-
-    for (i = 0; i < g_model.cGroups; i++)
-    {
-        const WCHAR *pszRel = g_model.ppGroups[i]->pszRel;
-
-        if (StrCmpNIW(pszRel, pg->pszRel, cch) == 0 && pszRel[cch] == L'\\')
-            return g_model.ppGroups[i];
-    }
-
-    return NULL;
-}
-
 void Groups_Delete(HWND hwndOwner)
 {
     WCHAR szFolder[2][MAX_PATH];
     WCHAR szNextRel[MAX_PATH];
     PMGROUP *pg = GetChangeable(hwndOwner);
-    const PMGROUP *pgInside;
+    WCHAR szInside[2 * MAX_PATH];
     BOOL fShared, fDone = TRUE;
     int iGroup, fCommon;
 
     if (pg == NULL)
         return;
 
-    pgInside = FindGroupInside(pg);
-    if (pgInside != NULL)
+    /* The disk is asked, not the model: an installer may have been there since. */
+    if (StartMenu_FindInside(pg, szInside, ARRAYSIZE(szInside)))
     {
-        Msg_Show(hwndOwner, IDS_GROUPHOLDS, pg->pszName, pgInside->pszName, MB_OK | MB_ICONINFORMATION);
+        Msg_Show(hwndOwner, IDS_GROUPHOLDS, pg->pszName, szInside, MB_OK | MB_ICONINFORMATION);
         return;
     }
 

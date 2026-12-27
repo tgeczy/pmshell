@@ -115,6 +115,7 @@ static BOOL Open(const WCHAR *pszWhat)
 
 static DWORD WINAPI OpenAppThread(void *pv)
 {
+    BOOL fOpen = FALSE;
     UINT iTry;
 
     (void)pv;
@@ -122,10 +123,15 @@ static DWORD WINAPI OpenAppThread(void *pv)
 
     if (IsUp() || StartHost())
     {
-        for (iTry = 0; iTry < OPEN_TRIES && !Open(s_szApp); iTry++)
-            Sleep(HOST_SETTLE_MS);
+        for (iTry = 0; iTry < OPEN_TRIES && !fOpen; iTry++)
+        {
+            if (iTry > 0)
+                Sleep(HOST_SETTLE_MS);
+            fOpen = Open(s_szApp);
+        }
     }
-    else if (lstrcmpW(s_szApp, APP_SETTINGS) == 0)
+
+    if (!fOpen && lstrcmpW(s_szApp, APP_SETTINGS) == 0)
         Open(L"control.exe");
 
     CoUninitialize();
