@@ -252,6 +252,16 @@ typedef struct OUTSIDE {
 
     UINT  afShortcutKeys[16];       /* the keys of shortcuts, by their number: MAKELONG(key, modifiers) */
     const WCHAR *pszProgram;        /* what opens any kind of file; NULL is nothing */
+
+    int   nNetwork;                 /* NETWORK_* */
+    const WCHAR *pszNetwork;
+    SYSTEM_POWER_STATUS power;
+    HWND  hwndClosed;               /* the last window asked to close */
+    BOOL  fClosesNot;               /* it has a question first */
+    int   cHidden;                  /* times minimized windows were told to be hidden */
+    const WCHAR *apszOnce[4];       /* what the RunOnce keys hold, up to a NULL */
+    BOOL  fOnceDone;
+    BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */
 

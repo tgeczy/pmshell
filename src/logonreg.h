@@ -33,3 +33,10 @@ void LogonReg_ClaimStartup(void);
 
 /* TRUE unless the user has switched off this item of a Startup folder in Task Manager. */
 BOOL LogonReg_IsStartupItemOn(BOOL fCommon, const WCHAR *pszFileName);
+
+/*
+ * Starts what the RunOnce keys hold and takes it out of them: how an
+ * installation ends after a restart.
+ */
+BOOL LogonReg_HasRunOnce(void);
+void LogonReg_RunOnce(BOOL (*pfnStart)(const WCHAR *pszCommand));

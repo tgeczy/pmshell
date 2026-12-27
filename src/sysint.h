@@ -78,6 +78,10 @@ typedef struct SYSINT {
     BOOL (*GetRunCommand)(UINT iCommand, WCHAR *pszOut, UINT cchOut);
     BOOL (*IsStartupItemOn)(BOOL fCommon, const WCHAR *pszFileName);
 
+    /* What is to run once: TRUE if there is anything; and runs it, each after the one before, which takes its time. */
+    BOOL (*HasRunOnce)(void);
+    void (*RunOnce)(void);
+
     /* Starts a command line as it stands, without a word if it fails. */
     BOOL (*StartCommand)(const WCHAR *pszCommand);
 
@@ -138,6 +142,12 @@ typedef struct SYSINT {
     /* The window in front, whosever it is. */
     HWND (*GetFront)(void);
 
+    /* Asks a window to close, as a click on its close button does. */
+    void (*CloseWindow)(HWND hwnd);
+
+    /* Minimized windows are not to stand at the bottom of the screen as small bars; the shell has them listed. */
+    void (*HideMinimized)(void);
+
     /* How Windows finds our programs; openreg.h says what each does. */
     BOOL (*SetFolderOpener)(const WCHAR *pszProgram);
     BOOL (*SetRunName)(const WCHAR *pszProgram);
@@ -166,6 +176,10 @@ typedef struct SYSINT {
 
     /* The program for a kind of file or address; see launchkeys.h. */
     BOOL (*FindProgram)(const WCHAR *pszKind, WCHAR *pszOut, UINT cchOut);
+
+    /* What the icons of Windows itself say; NETWORK_* of network.h. */
+    int  (*GetNetwork)(WCHAR *pszName, UINT cchName);
+    BOOL (*GetPower)(SYSTEM_POWER_STATUS *psps);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

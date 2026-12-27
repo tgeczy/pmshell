@@ -13,6 +13,7 @@
 #include "apps.h"
 #include "desktop.h"
 #include "appwatch.h"
+#include "clock.h"
 #include "a11y.h"
 #include "dialogs.h"
 #include "exitwin.h"
@@ -31,6 +32,7 @@
 #include "settingsdlg.h"
 #include "shell.h"
 #include "shortcutkeys.h"
+#include "startup.h"
 #include "sysint.h"
 #include "toast.h"
 #include "toolbar.h"
@@ -396,8 +398,13 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_TIMER:
-        if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam))
+        if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam) || Clock_OnTimer((UINT_PTR)wParam))
             return 0;
+        break;
+
+    case WM_TIMECHANGE:
+    case WM_SETTINGCHANGE:
+        Clock_Update();
         break;
 
     case WM_NOTIFY:
@@ -431,6 +438,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_APPFAILED:
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)wParam);
         Msg_Show(hwnd, IDS_APPFAIL, szNumber, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+
+    case WM_STARTUPGOON:
+        Startup_GoOn();
         return 0;
 
     case WM_SHORTCUTKEYS:

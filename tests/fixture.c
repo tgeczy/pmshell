@@ -12,6 +12,7 @@
 #include "help.h"
 #include "app.h"
 #include "actions.h"
+#include "clock.h"
 #include "group.h"
 #include "grouporder.h"
 #include "search.h"
@@ -339,7 +340,7 @@ static BOOL StandInTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fT
 
 static BOOL StandInIsKeyDown(UINT vkKey)
 {
-    return vkKey == VK_MENU && g_outside.fAltDown;
+    return vkKey == VK_SHIFT ? g_outside.fShiftDown : vkKey == VK_MENU && g_outside.fAltDown;
 }
 
 static BOOL StandInWatchWinKey(BOOL fWatch)
@@ -417,6 +418,13 @@ static BOOL StandInPressVolumeKey(int nKey, VOLUME *pv)
     if (g_outside.fNoSound)
         return FALSE;
 
+    if (nKey == VOLUME_ASK)
+    {
+        pv->uPercent = g_outside.uVolume;
+        pv->fMuted = g_outside.fMuted;
+        return TRUE;
+    }
+
     g_outside.cVolumeKeys++;
     if (nKey == VOLUME_UP)
         g_outside.uVolume += 2;
@@ -446,6 +454,47 @@ static BOOL StandInSetScreens(int nChoice)
 
     g_outside.nScreens = nChoice;
     return TRUE;
+}
+
+static int StandInGetNetwork(WCHAR *pszName, UINT cchName)
+{
+    Str_Copy(pszName, cchName, g_outside.pszNetwork != NULL ? g_outside.pszNetwork : L"");
+    return g_outside.nNetwork;
+}
+
+static BOOL StandInGetPower(SYSTEM_POWER_STATUS *psps)
+{
+    *psps = g_outside.power;
+    return TRUE;
+}
+
+static void StandInCloseWindow(HWND hwnd)
+{
+    g_outside.hwndClosed = hwnd;
+    if (!g_outside.fClosesNot)
+        DestroyWindow(hwnd);
+}
+
+static void StandInHideMinimized(void)
+{
+    g_outside.cHidden++;
+}
+
+static BOOL StandInHasRunOnce(void)
+{
+    return g_outside.apszOnce[0] != NULL;
+}
+
+static void StandInRunOnce(void)
+{
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(g_outside.apszOnce) && g_outside.apszOnce[i] != NULL; i++)
+    {
+        StandInStartCommand(g_outside.apszOnce[i]);
+        g_outside.apszOnce[i] = NULL;
+    }
+    g_outside.fOnceDone = TRUE;
 }
 
 static BOOL StandInFindProgram(const WCHAR *pszKind, WCHAR *pszOut, UINT cchOut)
@@ -926,6 +975,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInSetShell,
         StandInGetRunCommand,
         StandInIsStartupItemOn,
+        StandInHasRunOnce,
+        StandInRunOnce,
         StandInStartCommand,
         StandInShellIsReady,
         StandInIsFirstTimeInSession,
@@ -948,6 +999,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInSwitchTo,
         StandInIsInFront,
         StandInGetFront,
+        StandInCloseWindow,
+        StandInHideMinimized,
         StandInSetFolderOpener,
         StandInSetRunName,
         StandInTakeShellPlace,
@@ -961,6 +1014,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInGetScreens,
         StandInSetScreens,
         StandInFindProgram,
+        StandInGetNetwork,
+        StandInGetPower,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1063,6 +1118,7 @@ void Fixture_Reset(void)
     DialogCameUp();
     Fixture_BuildStartMenu();
 
+    Clock_Show(FALSE);
     Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
     g_settings.fApps = FALSE;
@@ -1093,5 +1149,6 @@ void Fixture_Reset(void)
     Pump();
 
     ZeroMemory(&g_outside, sizeof(g_outside));
+    g_outside.power.BatteryFlag = 0x80;     /* a computer without one */
     g_outside.nAnswer = IDOK;
 }

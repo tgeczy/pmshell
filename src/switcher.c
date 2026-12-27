@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "switcher.h"
 #include "a11y.h"
+#include "attention.h"
 #include "hotkeys.h"
 #include "sysint.h"
 #include "tasks.h"
@@ -103,6 +104,39 @@ static void Move(int nStep)
     ChooseItem(Next((UINT)max(Chosen(), 0), nStep));
 }
 
+/* The window may ask first whether to save. It comes to the front with that, and the list goes. */
+static void AskToClose(void)
+{
+    int iTask = Chosen();
+
+    if (iTask >= 0 && (UINT)iTask < s_cTasks)
+        g_sysint.CloseWindow(s_ahwnd[iTask]);
+}
+
+/* Those that are gone leave the list; the one after takes the place of the chosen one. */
+static void RemoveClosed(void)
+{
+    int iChosen = Chosen();
+    UINT i = s_cTasks;
+
+    while (i-- > 0)
+    {
+        if (IsWindow(s_ahwnd[i]) && IsWindowVisible(s_ahwnd[i]))
+            continue;
+
+        s_cTasks--;
+        MoveMemory(&s_ahwnd[i], &s_ahwnd[i + 1], (s_cTasks - i) * sizeof(s_ahwnd[0]));
+        ListView_DeleteItem(s_hwndList, (int)i);
+        if ((int)i < iChosen)
+            iChosen--;
+    }
+
+    if (s_cTasks == 0)
+        Switcher_Cancel();
+    else if (Chosen() != min(iChosen, (int)s_cTasks - 1))
+        ChooseItem((UINT)min(iChosen, (int)s_cTasks - 1));
+}
+
 /* TRUE if the key means something in the list. Alt is down as a rule. */
 static BOOL OnKey(UINT vkKey)
 {
@@ -137,6 +171,10 @@ static BOOL OnKey(UINT vkKey)
 
     case VK_ESCAPE:
         Switcher_Cancel();
+        return TRUE;
+
+    case VK_DELETE:
+        AskToClose();
         return TRUE;
     }
 
@@ -205,6 +243,8 @@ static void OnTimer(void)
         Choose();
     else if (!s_fShown && GetTickCount() - s_dwOpened >= SHOW_MS)
         Show();
+    else
+        RemoveClosed();
 }
 
 static LRESULT CALLBACK SwitcherWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -291,6 +331,7 @@ static void FillList(void)
     HIMAGELIST himl = ImageList_Create(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
         ILC_COLOR32 | ILC_MASK, (int)s_cTasks, 1);
     WCHAR szTitle[256];
+    WCHAR szMore[256];
     LVCOLUMNW lvc;
     LVITEMW lvi;
     HWND hwndHeader;
@@ -322,6 +363,11 @@ static void FillList(void)
     {
         szTitle[0] = L'\0';
         GetWindowTextW(s_ahwnd[i], szTitle, ARRAYSIZE(szTitle));
+        if (Attention_IsWantedBy(s_ahwnd[i]))
+        {
+            wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_ATTENTION), szTitle);
+            Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
+        }
         lvi.iItem = (int)i;
         lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i]));
 

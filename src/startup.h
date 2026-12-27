@@ -9,5 +9,15 @@
 
 #pragma once
 
-/* Starts them all: the Run keys, then the two Startup folders. */
+/* For the frame, when what is to run once has. */
+#define WM_STARTUPGOON  (WM_APP + 7)
+
+/*
+ * Starts them all. First, on a thread and one after the other, what an
+ * installation has left in the RunOnce keys to be done after a restart;
+ * then, unless Shift is held down, the Run keys and the two Startup folders.
+ */
 void Startup_RunAll(void);
+
+/* WM_STARTUPGOON has come: the rest. */
+void Startup_GoOn(void);

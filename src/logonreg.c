@@ -15,17 +15,22 @@
 static const WCHAR c_szWinlogon[] = L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon";
 static const WCHAR c_szShell[] = L"Shell";
 static const WCHAR c_szRun[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+static const WCHAR c_szRunPolicy[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer\\Run";
+static const WCHAR c_szRunOnce[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce";
 static const WCHAR c_szApproved[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\";
 
-/* The Run keys, and where Task Manager notes which of their programs are off. */
+/* The Run keys, and where Task Manager notes which of their programs are off; those an administrator has set never are. */
 static const struct {
+    const WCHAR *pszKey;
     BOOL         fMachine;
     REGSAM       samView;
     const WCHAR *pszApproved;
 } c_aRunKeys[] = {
-    { TRUE,  KEY_WOW64_64KEY, L"Run" },
-    { TRUE,  KEY_WOW64_32KEY, L"Run32" },
-    { FALSE, 0,               L"Run" },
+    { c_szRun,       TRUE,  KEY_WOW64_64KEY, L"Run" },
+    { c_szRun,       TRUE,  KEY_WOW64_32KEY, L"Run32" },
+    { c_szRunPolicy, TRUE,  KEY_WOW64_64KEY, NULL },
+    { c_szRunPolicy, FALSE, 0,               NULL },
+    { c_szRun,       FALSE, 0,               L"Run" },
 };
 
 /* Explorer's marks for the Run keys and for the Startup folders, under the number of the session. */
@@ -122,7 +127,7 @@ BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut)
         if (c_aRunKeys[i].samView == KEY_WOW64_32KEY && !Is64BitWindows())
             continue;
 
-        if (RegOpenKeyExW(Hive(c_aRunKeys[i].fMachine), c_szRun, 0,
+        if (RegOpenKeyExW(Hive(c_aRunKeys[i].fMachine), c_aRunKeys[i].pszKey, 0,
             KEY_QUERY_VALUE | c_aRunKeys[i].samView, &hKey) != ERROR_SUCCESS)
             continue;
 
@@ -140,7 +145,8 @@ BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut)
 
             if (RegEnumValueW(hKey, iCommand, szName, &cchName, NULL, &dwType, (BYTE *)szCommand, &cb) == ERROR_SUCCESS &&
                 (dwType == REG_SZ || dwType == REG_EXPAND_SZ) &&
-                IsOn(c_aRunKeys[i].fMachine, c_aRunKeys[i].pszApproved, szName) &&
+                (c_aRunKeys[i].pszApproved == NULL ||
+                    IsOn(c_aRunKeys[i].fMachine, c_aRunKeys[i].pszApproved, szName)) &&
                 ExpandEnvironmentStringsW(szCommand, pszOut, cchOut) > cchOut)
                 pszOut[0] = L'\0';
 
@@ -153,6 +159,79 @@ BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut)
     }
 
     return FALSE;
+}
+
+/* ---- What is to run once ---- */
+
+/* FALSE when there is nothing more, or nothing that can be taken out: what stays would run at every sign-in. */
+static BOOL TakeOne(HKEY hKey, BOOL (*pfnStart)(const WCHAR *pszCommand))
+{
+    static WCHAR s_szCommand[COMMAND_MAX];
+    static WCHAR s_szExpanded[COMMAND_MAX];
+    WCHAR szName[MAX_PATH];
+    DWORD cchName = ARRAYSIZE(szName);
+    DWORD cb = sizeof(s_szCommand) - sizeof(WCHAR);
+    DWORD dwType = 0;
+
+    ZeroMemory(s_szCommand, sizeof(s_szCommand));
+    if (RegEnumValueW(hKey, 0, szName, &cchName, NULL, &dwType, (BYTE *)s_szCommand, &cb) != ERROR_SUCCESS ||
+        RegDeleteValueW(hKey, szName) != ERROR_SUCCESS)
+        return FALSE;
+
+    if ((dwType != REG_SZ && dwType != REG_EXPAND_SZ) || s_szCommand[0] == L'\0' ||
+        ExpandEnvironmentStringsW(s_szCommand, s_szExpanded, ARRAYSIZE(s_szExpanded)) > ARRAYSIZE(s_szExpanded))
+        return TRUE;
+
+    /* The exclamation mark: to be kept until it has started. */
+    if (!pfnStart(s_szExpanded) && szName[0] == L'!')
+        RegSetValueExW(hKey, szName, 0, dwType, (const BYTE *)s_szCommand, (DWORD)(lstrlenW(s_szCommand) + 1) * sizeof(WCHAR));
+    else
+        return TRUE;
+
+    return FALSE;
+}
+
+/* The machine's first, as Explorer does. Without the rights of an administrator they cannot be taken out, and wait for one. */
+static const struct {
+    BOOL   fMachine;
+    REGSAM samView;
+} c_aOnce[] = { { TRUE, KEY_WOW64_64KEY }, { TRUE, KEY_WOW64_32KEY }, { FALSE, 0 } };
+
+static BOOL OpenOnce(UINT i, HKEY *phKey)
+{
+    return RegOpenKeyExW(Hive(c_aOnce[i].fMachine), c_szRunOnce, 0,
+        KEY_QUERY_VALUE | KEY_SET_VALUE | c_aOnce[i].samView, phKey) == ERROR_SUCCESS;
+}
+
+BOOL LogonReg_HasRunOnce(void)
+{
+    DWORD cValues = 0;
+    HKEY hKey;
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aOnce) && cValues == 0; i++)
+    {
+        if (!OpenOnce(i, &hKey))
+            continue;
+        RegQueryInfoKeyW(hKey, NULL, NULL, NULL, NULL, NULL, NULL, &cValues, NULL, NULL, NULL, NULL);
+        RegCloseKey(hKey);
+    }
+    return cValues != 0;
+}
+
+void LogonReg_RunOnce(BOOL (*pfnStart)(const WCHAR *pszCommand))
+{
+    HKEY hKey;
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aOnce); i++)
+    {
+        if (!OpenOnce(i, &hKey))
+            continue;
+        while (TakeOne(hKey, pfnStart))
+            ;
+        RegCloseKey(hKey);
+    }
 }
 
 /* The keys are volatile: Windows keeps them in memory only, until the user signs out. */

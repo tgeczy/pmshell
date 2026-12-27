@@ -179,7 +179,6 @@
 #define IDS_EXIT_HIBERNATE      55
 #define IDS_SWITCHERNAME        56
 #define IDS_NOTESTITLE          57
-#define IDS_NOICONS             58
 #define IDS_NONOTES             59
 #define IDS_NEWGROUPTITLE       60
 #define IDS_RENAMEGROUPTITLE    61
@@ -244,3 +243,14 @@
 #define IDS_SCREENS_WIDER       122
 #define IDS_SCREENS_SECOND      123
 #define IDS_SCREENSFAIL         124
+#define IDS_STATUS_VOLUME       125
+#define IDS_STATUS_MUTED        126
+#define IDS_STATUS_NETWORK      127
+#define IDS_STATUS_LOCAL        128
+#define IDS_STATUS_NONETWORK    129
+#define IDS_STATUS_CONNECTED    130
+#define IDS_STATUS_BATTERY      131
+#define IDS_STATUS_CHARGING     132
+#define IDS_STATUS_PLUGGEDIN    133
+#define IDS_STATUS_LEFT         134
+#define IDS_ATTENTION           135

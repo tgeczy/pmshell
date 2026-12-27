@@ -119,6 +119,9 @@ every other group minimized.
 | `test_settingsdlg.c` | The Settings dialog, and what starts at sign-in |
 | `test_shell.c` | PMShell in place of Explorer |
 | `test_switcher.c` | The list of open windows, Alt+Tab |
+| `test_screens.c` | Windows+P |
+| `test_shortcutkeys.c` | The keys of shortcuts, and more of Explorer's keys |
+| `test_status.c` | Volume, network, battery and clock |
 | `test_tray.c` | The notification area and balloons |
 | `test_openreg.c` | Which program opens folders |
 | `test_foldertalk.c` | Opening folders for other programs, as Windows XP asks for it |

@@ -16,7 +16,7 @@ setlocal
 set ROOT=%~dp0
 set SRC=%ROOT%src
 set OUT=%ROOT%build
-set LIBS=kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib comctl32.lib comdlg32.lib ole32.lib oleacc.lib uuid.lib
+set LIBS=kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib comctl32.lib comdlg32.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib
 
 if /i "%~1"=="test" goto tests
 if not "%~1"=="" set OUT=%~f1

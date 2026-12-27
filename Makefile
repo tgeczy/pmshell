@@ -19,7 +19,7 @@ HEADERS = $(wildcard $(SRC)/*.h)
 CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -ffreestanding
 LDFLAGS = -nostdlib -mwindows -s -Wl,--entry,$(ENTRY)
 LIBS    = -lkernel32 -luser32 -lgdi32 -ladvapi32 -lshell32 -lshlwapi -lcomctl32 \
-          -lcomdlg32 -lole32 -loleacc -luuid -lgcc
+          -lcomdlg32 -lole32 -loleaut32 -loleacc -luuid -lgcc
 
 # A 32-bit build names the entry point the way the stdcall convention does.
 ifneq (,$(findstring i686,$(shell $(CC) -dumpmachine)))

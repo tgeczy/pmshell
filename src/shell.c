@@ -10,6 +10,7 @@
 #include "shell.h"
 #include "actions.h"
 #include "appwatch.h"
+#include "clock.h"
 #include "hotkeys.h"
 #include "logon.h"
 #include "shortcutkeys.h"
@@ -63,6 +64,9 @@ void Shell_Arrived(void)
 {
     BOOL fFirstTime = g_sysint.IsFirstTimeInSession();
 
+    /* Windows takes no notice of a shell that has not asked for this: some of what it would tell never comes. */
+    g_sysint.HideMinimized();
+
     /* Before anything can start Explorer. */
     g_sysint.TakeShellPlace(TRUE);
 
@@ -77,6 +81,7 @@ void Shell_Arrived(void)
     ShortcutKeys_Take(TRUE);
 
     /* Before the startup programs, which bring their icons. */
+    Clock_Show(TRUE);
     Actions_ShowTray(Tray_Start());
 
     /* Started again from another program, it would stay behind that one. */

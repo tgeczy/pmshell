@@ -10,10 +10,14 @@
 #include "pmshell.h"
 #include "traydlg.h"
 #include "notify.h"
+#include "status.h"
 #include "tray.h"
 #include "util.h"
 
 #define ENTRY_CCH   700
+
+/* The lines of status.h have these numbers, which no icon ever reaches. */
+#define ID_STATUS   0xFFFFFF00u
 
 /* The dialog that is open; there is never more than one. */
 static HWND s_hwndDlg;
@@ -41,6 +45,13 @@ static void FillWithIcons(HWND hwndList)
     {
         Tray_GetName(pti, szName, ARRAYSIZE(szName));
         AddEntry(hwndList, szName, pti->idIcon);
+    }
+
+    /* The clock is the last one: End goes there. */
+    for (i = 0; i < STATUS_COUNT; i++)
+    {
+        if (Status_GetText((int)i, szName, ARRAYSIZE(szName)))
+            AddEntry(hwndList, szName, ID_STATUS + i);
     }
 }
 
@@ -75,9 +86,9 @@ static void OnInit(HWND hwndDlg)
         FillWithIcons(hwndList);
     }
 
-    /* An empty list reads as nothing at all. */
+    /* An empty list reads as nothing at all. That of the icons has the clock. */
     if (ListBox_GetCount(hwndList) == 0)
-        AddEntry(hwndList, Str_Load(s_fNotes ? IDS_NONOTES : IDS_NOICONS), 0);
+        AddEntry(hwndList, Str_Load(IDS_NONOTES), 0);
 
     ListBox_SetCurSel(hwndList, 0);
     s_hwndDlg = hwndDlg;
@@ -93,6 +104,8 @@ static void Choose(HWND hwndDlg, int nAction)
     /* Told before the dialog closes: only a program in front may let another come there. */
     if (id != 0 && s_fNotes)
         Notify_Click(id);
+    else if (id >= ID_STATUS)
+        Status_Open((int)(id - ID_STATUS), nAction == TRAY_MENU);
     else if (id != 0)
         Tray_Tell(id, nAction);
 

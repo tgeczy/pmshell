@@ -46,8 +46,8 @@ machine without a sound device.
 - **Every message** goes through `App_ProcessMessage`, in the program and in
   the tests alike.
 - **Settings** go in `pmshell.ini`, never in the registry. The exceptions are what
-  Windows has to know, for this user only: the `Shell` value and the marks that the
-  startup programs have run (`src/logonreg.c`), and what opens folders, the name
+  Windows has to know, for this user only: the `Shell` value, the marks that the
+  startup programs have run, and what is taken out of the RunOnce keys as it runs (`src/logonreg.c`), and what opens folders, the name
   `pmshell` and, on Windows XP, whether Explorer opens its windows in a program
   of their own (`src/openreg.c`). No other file touches the registry. All of it is undone
   when Explorer is chosen again, but for the marks, which Windows drops at sign-out.

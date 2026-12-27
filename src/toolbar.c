@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "toolbar.h"
 #include "actions.h"
+#include "clock.h"
 #include "search.h"
 #include "util.h"
 #include "workspace.h"
@@ -85,16 +86,19 @@ BOOL Toolbar_Create(HWND hwndFrame)
         IMAGE_ICON, Actions_GetPictureSize(), Actions_GetPictureSize(), LR_SHARED));
     AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 
-    return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont);
+    return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont) && Clock_Create(hwndFrame, s_hFont);
 }
 
 int Toolbar_Layout(int cxFrame)
 {
     int xActions = s_cyRow + 2 * BAR_MARGIN;
     int xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow) + 2 * BAR_MARGIN;
+    int yText = BAR_MARGIN + (s_cyRow - s_cyText) / 2;
+    int xEnd = cxFrame - BAR_MARGIN;
 
+    xEnd -= Clock_Layout(xEnd, yText, s_cyText);
     MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, s_cyRow, s_cyRow, TRUE);
-    Search_Layout(xSearch, BAR_MARGIN + (s_cyRow - s_cyText) / 2, max(0, cxFrame - xSearch - BAR_MARGIN), s_cyText);
+    Search_Layout(xSearch, yText, max(0, xEnd - xSearch), s_cyText);
 
     return s_cyRow + 2 * BAR_MARGIN;
 }

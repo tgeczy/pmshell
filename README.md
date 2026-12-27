@@ -215,18 +215,22 @@ In every program, when PMShell is in place of Explorer:
 | Key | What it does |
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
-| Ctrl+Alt+Tab | The same list, which stays until Enter or Escape |
-| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu |
+| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name |
+| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. Explorer if you chose it on F3 |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
 | Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
 | Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
+| Windows+S, Windows+F, Windows+Q | To the Find box, from any program |
+| Windows+Pause | About this computer: the version of Windows, the processor, the memory |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
 | Volume Up, Volume Down, Mute | The volume of the computer. A small box shows the new level for two seconds, and a screen reader says it: "Volume, 52%", then only the number while the box is there |
 | Play, Next, Previous, Stop | For the program that plays something. From Windows 10 1809 on PMShell passes these on; before that the players listen for them by themselves |
+| Browser, Mail, Music, My Computer, Calculator, Search | On keyboards that have such keys: the program you use for it, File Manager, or the Find box |
+| The key of a shortcut | The one its properties show, such as Ctrl+Alt+N for NVDA: for every shortcut in the Start Menu and on the Desktop |
 | The Windows key by itself | The same as Windows+M. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
 
 ## Building
@@ -283,12 +287,14 @@ thing:
 | `exitwin.c` | The Exit Windows dialog |
 | `settingsdlg.c` | The Settings dialog |
 | `logon.c` | What starts when the user signs in |
-| `shortcut.c` | Writing shortcut files |
+| `shortcut.c` | Reading and writing shortcut files |
 | `shell.c` | PMShell in place of Explorer |
 | `hotkeys.c` | The keys that work in every program |
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
 | `winkey.c` | The Windows key by itself |
+| `shortcutkeys.c` | The keys that shortcuts have of their own |
+| `launchkeys.c` | The keys of some keyboards that start a program |
 | `screens.c` | Which screens Windows uses, for Windows+P |
 | `screensdlg.c` | The list on Windows+P |
 | `mediakeys.c` | The keys for volume, play and skip |
@@ -298,6 +304,7 @@ thing:
 | `winx.c` | The menu on Windows+X |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
+| `attention.c` | Which of them want attention |
 | `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
 | `places.c` | What is on the desktop without being a file there: your own folder, the Recycle Bin, This PC |
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
@@ -310,6 +317,9 @@ thing:
 | `toast.c` | Reads toasts, the newer kind of notification |
 | `winrt.c` | Calling the Windows Runtime, the newer part of Windows, from plain C |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
+| `status.c` | The volume, the network, the battery and the clock, in words |
+| `network.c` | Whether there is a network, and its name |
+| `clock.c` | The clock at the end of the bar |
 | `startup.c` | Starting the programs that start with Windows |
 | `logonreg.c` | What the registry holds about signing in |
 | `shellplace.c` | Windows XP: keeps Explorer from becoming the shell beside PMShell |
@@ -328,10 +338,8 @@ thing:
 
 ## Not done yet
 
-- In place of Explorer: the icons that are Explorer's own (volume, network,
-  battery, clock), the buttons and pictures of toasts, the programs of the RunOnce keys (they wait until
-  Explorer runs again), shortcut keys of shortcuts, and Explorer's other
-  Windows key combinations. On Windows XP also what a CD or a USB drive brings up by itself.
+- In place of Explorer: the buttons and pictures of toasts, virtual desktops, and
+  some of Explorer's Windows key combinations. On Windows XP also what a CD or a USB drive brings up by itself.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.

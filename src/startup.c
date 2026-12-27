@@ -55,9 +55,40 @@ static void RunFolder(BOOL fCommon)
     FindClose(hFind);
 }
 
-void Startup_RunAll(void)
+static BOOL s_fOnlyOnce;        /* Shift was held down */
+
+void Startup_GoOn(void)
 {
+    if (s_fOnlyOnce)
+        return;
+
     RunKeys();
     RunFolder(TRUE);
     RunFolder(FALSE);
+}
+
+static DWORD WINAPI OnceThread(void *pv)
+{
+    g_sysint.RunOnce();
+
+    /* Only a thread of the same desktop may write to a window. */
+    SetThreadDesktop((HDESK)pv);
+    PostMessageW(g_hwndFrame, WM_STARTUPGOON, 0, 0);
+    return 0;
+}
+
+void Startup_RunAll(void)
+{
+    HANDLE hThread = NULL;
+
+    /* Shift held down while Windows starts: the user wants none of them this time. */
+    s_fOnlyOnce = g_sysint.IsKeyDown(VK_SHIFT);
+
+    if (g_sysint.HasRunOnce())
+        hThread = CreateThread(NULL, 0, OnceThread, GetThreadDesktop(GetCurrentThreadId()), 0, NULL);
+
+    if (hThread != NULL)
+        CloseHandle(hThread);
+    else
+        Startup_GoOn();
 }

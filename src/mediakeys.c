@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "mediakeys.h"
+#include "attention.h"
 #include "launchkeys.h"
 #include "media.h"
 #include "sysint.h"
@@ -67,6 +68,9 @@ BOOL MediaKeys_OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
     if (wParam == HSHELL_APPCOMMAND && LaunchKeys_On((UINT)COMMAND_OF(lParam)))
         return TRUE;
+
+    if (wParam != HSHELL_APPCOMMAND)
+        Attention_OnShellHook(wParam, (HWND)lParam);
 
     for (i = 0; wParam == HSHELL_APPCOMMAND && i < ARRAYSIZE(c_aCommands); i++)
     {

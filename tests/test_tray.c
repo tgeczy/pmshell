@@ -212,7 +212,7 @@ static void windows_b_lists_the_icons_and_enter_clicks(void)
 {
     Begin();
     Open(HOTKEY_TRAYICONS, LookAndClose);
-    CHECK_STR(s_szEntry, L"No icons");
+    CHECK_STR(s_szEntry, L"Volume: 0%");
     CHECK(s_fListFocused);
 
     CHECK(Ask(NIM_ADD, 1, L"Mail"));

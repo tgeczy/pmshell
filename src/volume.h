@@ -13,8 +13,8 @@ typedef struct VOLUME {
     BOOL fMuted;
 } VOLUME;
 
-/* What the volume keys of Windows do. */
-enum { VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE };
+/* What the volume keys of Windows do; VOLUME_ASK is no key and changes nothing. */
+enum { VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE, VOLUME_ASK };
 
 /* Does it. *pv is the volume after that; FALSE if there is no sound device, or it has no volume. */
 BOOL Volume_Press(int nKey, VOLUME *pv);

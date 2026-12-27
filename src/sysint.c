@@ -20,6 +20,7 @@
 #include "logonreg.h"
 #include "media.h"
 #include "mediakeys.h"
+#include "network.h"
 #include "openreg.h"
 #include "places.h"
 #include "rundlg.h"
@@ -233,38 +234,78 @@ static BOOL RealLeaveWindows(int nHow)
 
 /* ---- Being the shell ---- */
 
-static BOOL RealStartCommand(const WCHAR *pszCommand)
+#define COMMAND_MAX     1024
+
+/* Waits for the program to end, but no longer than msWait. Any thread may call this. */
+static BOOL StartAndWait(const WCHAR *pszCommand, DWORD msWait)
 {
-    static WCHAR s_szCommand[1024];
-    static WCHAR s_szProgram[1024];
+    WCHAR *pszLine = (WCHAR *)Mem_Alloc(2 * COMMAND_MAX * sizeof(WCHAR));
+    WCHAR *pszProgram = pszLine + COMMAND_MAX;
     WCHAR szFolder[MAX_PATH];
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     SHELLEXECUTEINFOW sei;
+    HANDLE hProcess = NULL;
+    BOOL fStarted;
+
+    if (pszLine == NULL)
+        return FALSE;
 
     if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder)))
         szFolder[0] = L'\0';
 
-    Str_Copy(s_szCommand, ARRAYSIZE(s_szCommand), pszCommand);
+    Str_Copy(pszLine, COMMAND_MAX, pszCommand);
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
 
-    if (CreateProcessW(NULL, s_szCommand, NULL, NULL, FALSE, 0, NULL, szFolder[0] ? szFolder : NULL, &si, &pi))
+    fStarted = CreateProcessW(NULL, pszLine, NULL, NULL, FALSE, 0, NULL, szFolder[0] ? szFolder : NULL, &si, &pi);
+    if (fStarted)
     {
         CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-        return TRUE;
+        hProcess = pi.hProcess;
+    }
+    else
+    {
+        /* The shell knows more: documents, registered names, programs that ask for elevation. */
+        ZeroMemory(&sei, sizeof(sei));
+        sei.cbSize = sizeof(sei);
+        sei.fMask = SEE_MASK_FLAG_NO_UI | (msWait != 0 ? SEE_MASK_NOCLOSEPROCESS : 0u);
+        sei.lpParameters = Path_SplitCommand(pszCommand, pszProgram, COMMAND_MAX);
+        sei.lpFile = pszProgram;
+        sei.lpDirectory = szFolder;
+        sei.nShow = SW_SHOWNORMAL;
+        fStarted = ShellExecuteExW(&sei);
+        if (fStarted && msWait != 0)
+            hProcess = sei.hProcess;
     }
 
-    /* The shell knows more: documents, registered names, programs that ask for elevation. */
-    ZeroMemory(&sei, sizeof(sei));
-    sei.cbSize = sizeof(sei);
-    sei.fMask = SEE_MASK_FLAG_NO_UI;
-    sei.lpParameters = Path_SplitCommand(pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
-    sei.lpFile = s_szProgram;
-    sei.lpDirectory = szFolder;
-    sei.nShow = SW_SHOWNORMAL;
-    return ShellExecuteExW(&sei);
+    if (hProcess != NULL)
+    {
+        if (msWait != 0)
+            WaitForSingleObject(hProcess, msWait);
+        CloseHandle(hProcess);
+    }
+
+    Mem_Free(pszLine);
+    return fStarted;
+}
+
+static BOOL RealStartCommand(const WCHAR *pszCommand)
+{
+    return StartAndWait(pszCommand, 0);
+}
+
+/* One after the other, as with Explorer; but one that never ends must not keep the rest from starting. */
+#define ONCE_MS         30000
+
+static BOOL StartOnce(const WCHAR *pszCommand)
+{
+    return StartAndWait(pszCommand, ONCE_MS);
+}
+
+static void RealRunOnce(void)
+{
+    LogonReg_RunOnce(StartOnce);
 }
 
 /* What Explorer says when it is up: the second one in Windows 8 and later. The welcome screen of XP waits for the last. */
@@ -346,6 +387,34 @@ static HWND RealGetFront(void)
     return GetForegroundWindow();
 }
 
+static void RealCloseWindow(HWND hwnd)
+{
+    DWORD idProcess = 0;
+
+    /* It may have a question first, and that has to come to the front. */
+    GetWindowThreadProcessId(hwnd, &idProcess);
+    AllowSetForegroundWindow(idProcess);
+    PostMessageW(hwnd, WM_SYSCOMMAND, SC_CLOSE, 0);
+}
+
+/* For this session only; Explorer does the same for itself. */
+static void RealHideMinimized(void)
+{
+    MINIMIZEDMETRICS mm;
+
+    mm.cbSize = sizeof(mm);
+    if (!SystemParametersInfoW(SPI_GETMINIMIZEDMETRICS, sizeof(mm), &mm, 0) || (mm.iArrange & ARW_HIDE))
+        return;
+
+    mm.iArrange |= ARW_HIDE;
+    SystemParametersInfoW(SPI_SETMINIMIZEDMETRICS, sizeof(mm), &mm, 0);
+}
+
+static BOOL RealGetPower(SYSTEM_POWER_STATUS *psps)
+{
+    return GetSystemPowerStatus(psps);
+}
+
 static void RealSwitchTo(HWND hwnd)
 {
     HWND hwndPopup = GetLastActivePopup(hwnd);
@@ -381,6 +450,8 @@ SYSINT g_sysint = {
     LogonReg_SetShell,
     LogonReg_GetRunCommand,
     LogonReg_IsStartupItemOn,
+    LogonReg_HasRunOnce,
+    RealRunOnce,
     RealStartCommand,
     RealShellIsReady,
     RealIsFirstTimeInSession,
@@ -403,6 +474,8 @@ SYSINT g_sysint = {
     RealSwitchTo,
     RealIsInFront,
     RealGetFront,
+    RealCloseWindow,
+    RealHideMinimized,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
     ShellPlace_Take,
@@ -416,4 +489,6 @@ SYSINT g_sysint = {
     Screens_Get,
     Screens_Set,
     LaunchKeys_FindProgram,
+    Network_Get,
+    RealGetPower,
 };

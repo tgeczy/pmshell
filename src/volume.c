@@ -108,7 +108,8 @@ static BOOL PressNew(int nKey, VOLUME *pv)
         pEndpoint->lpVtbl->VolumeStepUp(pEndpoint, NULL);
     else if (nKey == VOLUME_DOWN)
         pEndpoint->lpVtbl->VolumeStepDown(pEndpoint, NULL);
-    pEndpoint->lpVtbl->SetMute(pEndpoint, nKey == VOLUME_MUTE && !fMuted, NULL);
+    if (nKey != VOLUME_ASK)
+        pEndpoint->lpVtbl->SetMute(pEndpoint, nKey == VOLUME_MUTE && !fMuted, NULL);
 
     /* What it is now, whatever was asked for. */
     fDone = fDone && SUCCEEDED(pEndpoint->lpVtbl->GetMasterVolumeLevelScalar(pEndpoint, &fLevel)) &&
@@ -260,8 +261,8 @@ void Volume_StepOld(VOLUME *pv, int nKey)
 
 static BOOL PressOld(int nKey, VOLUME *pv)
 {
-    if (!GetOld(pv))
-        return FALSE;
+    if (!GetOld(pv) || nKey == VOLUME_ASK)
+        return GetOld(pv);
 
     Volume_StepOld(pv, nKey);
     return SetOld(pv);

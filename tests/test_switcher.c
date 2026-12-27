@@ -331,6 +331,58 @@ static void a_dialog_of_a_dialog_is_not_listed(void)
     ClosePrograms();
 }
 
+static void delete_closes_a_window_and_stays_in_the_list(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_SWITCHSTAY);
+    Hold();
+    CHECK_STR(Selected(), L"Beta");
+
+    /* It asks first: nothing has changed yet. */
+    g_outside.fClosesNot = TRUE;
+    Key(VK_DELETE, 0);
+    Hold();
+    CHECK(g_outside.hwndClosed == s_hwndBeta);
+    CHECK_STR(Selected(), L"Beta");
+    CHECK_INT(ListView_GetItemCount(List()), 3);
+
+    g_outside.fClosesNot = FALSE;
+    Key(VK_DELETE, 0);
+    Hold();
+    CHECK_STR(Selected(), L"Alpha");
+    CHECK_INT(ListView_GetItemCount(List()), 2);
+
+    /* The last of the list gives its place to the one before. */
+    Key(VK_DELETE, 0);
+    Hold();
+    CHECK_INT(ListView_GetItemCount(List()), 1);
+    CHECK_STR(Selected(), L"PMShell");
+    Key(VK_ESCAPE, 0);
+    ClosePrograms();
+}
+
+static void ShellHook(UINT uCode, HWND hwnd)
+{
+    SendMessageW(g_hwndFrame, RegisterWindowMessageW(L"SHELLHOOK"), uCode, (LPARAM)hwnd);
+}
+
+static void a_window_that_wants_attention_is_told(void)
+{
+    OpenPrograms();
+    ShellHook(0x8006, s_hwndBeta);
+    Press(HOTKEY_SWITCHSTAY);
+    Hold();
+    CHECK_STR(Selected(), L"Beta, wants attention");
+    Key(VK_ESCAPE, 0);
+
+    ShellHook(4, s_hwndBeta);
+    Press(HOTKEY_SWITCHSTAY);
+    Hold();
+    CHECK_STR(Selected(), L"Beta");
+    Key(VK_ESCAPE, 0);
+    ClosePrograms();
+}
+
 void Tests_Switcher(void)
 {
     Test_Suite("Keys in every program");
@@ -350,4 +402,6 @@ void Tests_Switcher(void)
     RUN(a_dialog_of_a_window_that_is_not_listed_is);
     RUN(a_window_that_closed_meanwhile_leaves_you_where_you_were);
     RUN(a_dialog_of_a_dialog_is_not_listed);
+    RUN(delete_closes_a_window_and_stays_in_the_list);
+    RUN(a_window_that_wants_attention_is_told);
 }

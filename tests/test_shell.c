@@ -75,6 +75,39 @@ static void what_starts_with_windows_is_started_once(void)
     CHECK_INT(g_outside.cLaunches, 2);
 }
 
+/* That is done on a thread. */
+static void WaitForOnce(void)
+{
+    int i;
+
+    for (i = 0; i < 400 && !g_outside.fOnceDone; i++)
+        Sleep(5);
+    CHECK(g_outside.fOnceDone);
+    Sleep(50);
+    Pump();
+}
+
+static void what_is_to_run_once_does_and_shift_stops_the_rest(void)
+{
+    Fixture_Reset();
+    g_outside.apszOnce[0] = L"finish.exe";
+    g_outside.apszRun[0] = L"one.exe";
+    Shell_Arrived();
+    WaitForOnce();
+    CHECK_INT(g_outside.cStarted, 2);
+    CHECK_STR(g_outside.szStarted, L"one.exe");
+    CHECK_INT(g_outside.cHidden, 1);
+
+    Fixture_Reset();
+    g_outside.fShiftDown = TRUE;
+    g_outside.apszOnce[0] = L"finish.exe";
+    g_outside.apszRun[0] = L"one.exe";
+    Shell_Arrived();
+    WaitForOnce();
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK_STR(g_outside.szStarted, L"finish.exe");
+}
+
 /* Explorer, and Microsoft's host of the apps, start them again when they find no mark. */
 static void the_startup_programs_are_marked_before_they_start(void)
 {
@@ -511,6 +544,7 @@ void Tests_Shell(void)
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
     RUN(the_startup_programs_are_marked_before_they_start);
+    RUN(what_is_to_run_once_does_and_shift_stops_the_rest);
     RUN(windows_is_asked_once_for_the_sound_of_its_start);
     RUN(the_shells_place_is_taken_before_anything_starts);
     RUN(the_host_of_apps_ends_when_the_last_app_is_closed);
