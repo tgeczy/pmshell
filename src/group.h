@@ -25,6 +25,9 @@ int  GroupWnd_GetState(const PMGROUP *pg);
 /* Index of the selected item, or -1 if the group is an icon or empty. */
 int  GroupWnd_GetSelection(const PMGROUP *pg);
 
+/* The item the user was on last, or will be on, also while the group is minimized. */
+int  GroupWnd_GetChosen(const PMGROUP *pg);
+
 /* Selects an item, if the group is open. */
 void GroupWnd_Select(PMGROUP *pg, int iItem);
 

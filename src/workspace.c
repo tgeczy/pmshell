@@ -138,6 +138,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
         PMGROUP *pg = old.ppGroups[i];
 
         pg->nState = GroupWnd_GetState(pg);
+        pg->iChosen = GroupWnd_GetChosen(pg);
         if (pg->hwnd != NULL)
             SendMessageW(g_hwndMDI, WM_MDIDESTROY, (WPARAM)pg->hwnd, 0);
     }
@@ -150,11 +151,19 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     g_model.cGroupsAlloc = 0;
     ReadGroups();
 
-    /* A group that was here before comes back as it stood. */
+    /* A group that was here before comes back as it stood, and on the item it was on. */
     for (i = 0; i < g_model.cGroups; i++)
     {
         PMGROUP *pg = g_model.ppGroups[i];
         const PMGROUP *pgOld = Model_FindGroup(&old, pg->pszRel);
+        int iWas = pgOld ? pgOld->iChosen : 0;
+
+        if (iWas > 0 && (UINT)iWas < pgOld->cItems)
+        {
+            pg->iChosen = Model_FindItemByPath(pg, pgOld->pItems[iWas].pszPath);
+            if (pg->iChosen < 0)
+                pg->iChosen = iWas;
+        }
 
         pg->nState = pgOld ? pgOld->nState : Settings_GetGroupState(pg->pszRel);
         pg->cVisits = pgOld ? pgOld->cVisits : Settings_GetVisits(pg->pszRel);

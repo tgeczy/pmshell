@@ -20,7 +20,10 @@
 #include "a11y.h"
 #include "grouporder.h"
 #include "icons.h"
+#include "util.h"
 #include "workspace.h"
+
+#define EMPTY_TOP   16      /* pixels above the text of an empty group */
 
 static const WCHAR c_szGroupClass[] = L"PMShellGroup";
 
@@ -109,7 +112,15 @@ static void Populate(PMGROUP *pg)
     }
 
     SendMessageW(pg->hwndList, WM_SETREDRAW, TRUE, 0);
-    A11y_EnsureListSelection(pg->hwndList);
+    InvalidateRect(pg->hwndList, NULL, TRUE);
+    A11y_SelectListItem(pg->hwndList, pg->iChosen);
+
+    /* Else a screen reader says the name and falls silent. */
+    if (pg->fSaysEmpty != (pg->cItems == 0))
+    {
+        pg->fSaysEmpty = (pg->cItems == 0);
+        A11y_SetDescription(pg->hwndList, pg->fSaysEmpty ? Str_Load(IDS_EMPTYGROUP) : L"");
+    }
 }
 
 /* ---- Messages ---- */
@@ -188,10 +199,32 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
     DestroyMenu(hMenu);
 }
 
-static void OnNotify(const NMHDR *pnmh)
+/* On the empty list; whoever cannot see it is told by its description. */
+static LRESULT DrawEmpty(const NMCUSTOMDRAW *pnmcd)
+{
+    RECT rc;
+
+    if (ListView_GetItemCount(pnmcd->hdr.hwndFrom) > 0)
+        return CDRF_DODEFAULT;
+    if (pnmcd->dwDrawStage == CDDS_PREPAINT)
+        return CDRF_NOTIFYPOSTPAINT;
+
+    if (pnmcd->dwDrawStage == CDDS_POSTPAINT)
+    {
+        GetClientRect(pnmcd->hdr.hwndFrom, &rc);
+        rc.top += EMPTY_TOP;
+        SelectObject(pnmcd->hdc, (HFONT)SendMessageW(pnmcd->hdr.hwndFrom, WM_GETFONT, 0, 0));
+        SetTextColor(pnmcd->hdc, GetSysColor(COLOR_WINDOWTEXT));
+        SetBkMode(pnmcd->hdc, TRANSPARENT);
+        DrawTextW(pnmcd->hdc, Str_Load(IDS_EMPTYGROUP), -1, &rc, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK);
+    }
+    return CDRF_DODEFAULT;
+}
+
+static LRESULT OnNotify(const NMHDR *pnmh)
 {
     if (pnmh->idFrom != IDC_GROUPLIST)
-        return;
+        return 0;
 
     switch (pnmh->code)
     {
@@ -203,7 +236,11 @@ static void OnNotify(const NMHDR *pnmh)
     case LVN_KEYDOWN:
         A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
         break;
+
+    case NM_CUSTOMDRAW:
+        return DrawEmpty((const NMCUSTOMDRAW *)pnmh);
     }
+    return 0;
 }
 
 static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -251,8 +288,7 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_NOTIFY:
-        OnNotify((const NMHDR *)lParam);
-        break;
+        return OnNotify((const NMHDR *)lParam);
 
     case WM_CONTEXTMENU:
         if (pg != NULL)
@@ -350,6 +386,14 @@ int GroupWnd_GetSelection(const PMGROUP *pg)
     return ListView_GetNextItem(pg->hwndList, -1, LVNI_SELECTED);
 }
 
+int GroupWnd_GetChosen(const PMGROUP *pg)
+{
+    if (pg->hwndList == NULL || !pg->fPopulated)
+        return pg->iChosen;
+
+    return max(0, ListView_GetNextItem(pg->hwndList, -1, LVNI_SELECTED));
+}
+
 void GroupWnd_Select(PMGROUP *pg, int iItem)
 {
     if (pg->hwnd == NULL || IsIconic(pg->hwnd))
@@ -362,23 +406,17 @@ void GroupWnd_Select(PMGROUP *pg, int iItem)
 
 void GroupWnd_Refresh(PMGROUP *pg)
 {
-    int iItem;
-
     if (pg->hwnd == NULL)
         return;
 
-    iItem = GroupWnd_GetSelection(pg);
+    pg->iChosen = GroupWnd_GetChosen(pg);
 
     if (pg->hwndList != NULL)
         ListView_DeleteAllItems(pg->hwndList);
     pg->fPopulated = FALSE;
 
     if (!IsIconic(pg->hwnd))
-    {
         Populate(pg);
-        if (pg->hwndList != NULL)
-            A11y_SelectListItem(pg->hwndList, iItem);
-    }
 }
 
 void GroupWnd_TakeFocus(PMGROUP *pg)

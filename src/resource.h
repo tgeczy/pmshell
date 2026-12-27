@@ -255,3 +255,4 @@
 #define IDS_STATUS_LEFT         134
 #define IDS_ATTENTION           135
 #define IDS_STATUS_NOSOUND      136
+#define IDS_EMPTYGROUP          137

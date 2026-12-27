@@ -484,6 +484,36 @@ static void delete_in_an_empty_group_is_about_the_group(void)
     CHECK(Group(L"Empty") == NULL);
 }
 
+static WCHAR s_szItem[64];
+
+static void an_empty_group_says_so_until_it_has_something(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Empty"), -1);
+    CHECK_STR(AccessibleDescription(GetFocus()), L"This group is empty.");
+    Fixture_MakeFile(L"user\\Empty\\One.lnk");
+    Key(VK_F5, 0);
+    CHECK_STR(SelectedItem(), L"One");
+    CHECK_STR(AccessibleDescription(GetFocus()), L"");
+}
+
+/* Put away with a choice in it, and opened again after F5. */
+static void f5_keeps_the_item_chosen_in_a_group_that_is_minimized(void)
+{
+    PMGROUP *pg;
+
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Accessories"), 1);
+    pg = Group(L"Accessories");
+    CHECK(pg->cItems > 1);
+    lstrcpynW(s_szItem, SelectedItem(), ARRAYSIZE(s_szItem));
+    ShowWindow(pg->hwnd, SW_SHOWMINNOACTIVE);
+    Workspace_OpenGroup(Group(L"Main"), 0);
+    Key(VK_F5, 0);
+    Workspace_OpenGroup(Group(L"Accessories"), -1);
+    CHECK_STR(SelectedItem(), s_szItem);
+}
+
 static void NameItPlay(HWND hwndDlg)
 {
     WCHAR szText[64];
@@ -969,6 +999,8 @@ void Tests_Groups(void)
     RUN(a_shared_group_that_cannot_be_deleted_stays_whole);
     RUN(main_and_startup_stay_and_so_does_a_group_with_groups_in_it);
     RUN(delete_in_an_empty_group_is_about_the_group);
+    RUN(an_empty_group_says_so_until_it_has_something);
+    RUN(f5_keeps_the_item_chosen_in_a_group_that_is_minimized);
     RUN(alt_enter_on_a_minimized_group_gives_it_another_name);
     RUN(a_group_inside_another_keeps_its_place_and_capitals_may_change);
     RUN(a_name_another_group_has_is_refused);

@@ -116,15 +116,20 @@ void Settings_SetFile(const WCHAR *pszFile)
 void Settings_Load(void)
 {
     WCHAR szDir[MAX_PATH];
+    WCHAR szFile[MAX_PATH];
     RECT *prc = &g_settings.wpFrame.rcNormalPosition;
 
     /* The user's own file, unless Settings_SetFile named another. */
     if (s_szIniFile[0] == L'\0' &&
         SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_APPDATA, NULL, SHGFP_TYPE_CURRENT, szDir)))
     {
-        Path_Join(s_szIniFile, ARRAYSIZE(s_szIniFile), szDir, L"PMShell");
-        CreateDirectoryW(s_szIniFile, NULL);
-        Str_Cat(s_szIniFile, ARRAYSIZE(s_szIniFile), L"\\pmshell.ini");
+        /* Cut short, it would be another file. Without one the user is told that nothing can be saved. */
+        if (Path_Join(szFile, ARRAYSIZE(szFile), szDir, L"PMShell\\pmshell.ini"))
+        {
+            Path_Join(s_szIniFile, ARRAYSIZE(s_szIniFile), szDir, L"PMShell");
+            CreateDirectoryW(s_szIniFile, NULL);
+            Str_Copy(s_szIniFile, ARRAYSIZE(s_szIniFile), szFile);
+        }
     }
 
     if (s_szIniFile[0] != L'\0')

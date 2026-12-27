@@ -343,6 +343,7 @@ STRINGTABLE
     IDS_STATUS_VOLUME   "Volume: %u%%"
     IDS_STATUS_MUTED    "Volume: muted, %u%%"
     IDS_STATUS_NOSOUND  "Volume: no sound device"
+    IDS_EMPTYGROUP          "This group is empty."
     IDS_STATUS_NETWORK  "Network: %s"
     IDS_STATUS_LOCAL    "Network: %s, without internet"
     IDS_STATUS_NONETWORK "Network: not connected"

@@ -132,13 +132,26 @@ static UINT GetDuration(void)
     return (UINT)cSeconds * 1000;
 }
 
+static BOOL IsOneWaiting(void)
+{
+    UINT i;
+
+    for (i = 0; i < NOTES_MAX; i++)
+    {
+        if (s_aNotes[i].idNote > s_idHad && !s_aNotes[i].fTakenBack)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
 /* How long the balloon stays from now on: not long if another one waits. */
 static void SetTurn(void)
 {
     DWORD dwUp = GetTickCount() - s_dwUp;
     UINT uTime = GetDuration();
 
-    if (s_idHad < s_idNewest)
+    if (IsOneWaiting())
         uTime = min(uTime, NOTE_TURN);
 
     KillTimer(NULL, s_idTimer);
@@ -239,6 +252,8 @@ static void TakeBack(DWORD idIcon)
 
     if (pn != NULL && pn->idIcon == idIcon)
         End();
+    else if (s_hwndTip != NULL)
+        SetTurn();
 }
 
 void Notify_Show(DWORD idIcon, const WCHAR *pszTitle, const WCHAR *pszText, DWORD dwFlags)
@@ -293,7 +308,11 @@ void Notify_Click(DWORD idNote)
         g_sysint.Launch(NULL, szPath, FALSE);
     }
 
-    ShowNext();
+    /* The one that is up may have been kept short for this one. */
+    if (s_hwndTip != NULL)
+        SetTurn();
+    else
+        ShowNext();
 }
 
 void Notify_Stop(void)

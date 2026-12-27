@@ -55,9 +55,9 @@ static const WCHAR c_szListener[] = L"Windows.UI.Notifications.Management.UserNo
 /* ---- Reading ---- */
 
 static HANDLE s_hThread;
-static HANDLE s_hStop;
+static HANDLE s_hStop;     /* the thread has a handle of its own to it, and may end long after it was told */
 
-static void *Connect(void)
+static void *Connect(HANDLE hStop)
 {
     void *pvStatics = WinRT_GetFactory(c_szListener, &c_iidStatics);
     void *pvListener = WinRT_Get(pvStatics, STATICS_CURRENT);
@@ -69,7 +69,7 @@ static void *Connect(void)
     {
         pvOperation = WinRT_Get(pvListener, LISTENER_REQUESTACCESS);
         /* Windows may ask the user, who takes the time they need. */
-        WinRT_Wait(pvOperation, INFINITE, s_hStop);
+        WinRT_Wait(pvOperation, INFINITE, hStop);
         WinRT_Release(pvOperation);
     }
 
@@ -122,18 +122,25 @@ static void GetNote(void *pvUserNote, NOTE *pn)
     WinRT_Release(pvAppInfo);
 }
 
-static void Send(void *pvUserNote)
+/* FALSE if it could not be sent. */
+static BOOL Send(void *pvUserNote)
 {
     NOTE *pn = Mem_Alloc(sizeof(*pn));
 
+    BOOL fNothing;
+
     if (pn == NULL)
-        return;
+        return FALSE;
 
     ZeroMemory(pn, sizeof(*pn));
     GetNote(pvUserNote, pn);
 
-    if (pn->szText[0] == L'\0' || !PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn))
-        Mem_Free(pn);
+    fNothing = pn->szText[0] == L'\0';
+    if (!fNothing && PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn))
+        return TRUE;
+
+    Mem_Free(pn);
+    return fNothing;
 }
 
 /* The toasts there were the last time, by Windows' number for them. */
@@ -156,18 +163,21 @@ static BOOL WasSeen(const SEEN *ps, UINT uId)
     return FALSE;
 }
 
-/* Sends what was not there the last time. The first time that is nothing. FALSE if Windows did not answer. */
-static BOOL Read(void *pvListener, SEEN *ps)
+/* Sends what was not there the last time. The first time that is nothing. FALSE if it has to be done again. */
+static BOOL Read(void *pvListener, SEEN *ps, HANDLE hStop)
 {
     void *pvOperation;
     void *pvVector;
     void *pvUserNote;
     UINT *puIds;
     UINT cToasts;
+    UINT cKept = 0;
     UINT i;
+    BOOL fAll = TRUE;
+    UINT uId;
 
     pvOperation = WinRT_GetByNumber(pvListener, LISTENER_GETNOTIFICATIONS, KIND_TOAST);
-    pvVector = WinRT_GetAnswer(pvOperation, ANSWER_WITHIN, s_hStop);
+    pvVector = WinRT_GetAnswer(pvOperation, ANSWER_WITHIN, hStop);
     WinRT_Release(pvOperation);
     if (pvVector == NULL)
         return FALSE;
@@ -179,21 +189,25 @@ static BOOL Read(void *pvListener, SEEN *ps)
         for (i = 0; i < cToasts; i++)
         {
             pvUserNote = WinRT_GetByNumber(pvVector, VECTOR_GETAT, i);
-            puIds[i] = WinRT_GetNumber(pvUserNote, USERNOTE_ID);
-            if (ps->fPrimed && pvUserNote != NULL && !WasSeen(ps, puIds[i]))
-                Send(pvUserNote);
+            uId = WinRT_GetNumber(pvUserNote, USERNOTE_ID);
+
+            /* One that could not be sent is new the next time too. */
+            if (ps->fPrimed && pvUserNote != NULL && !WasSeen(ps, uId) && !Send(pvUserNote))
+                fAll = FALSE;
+            else
+                puIds[cKept++] = uId;
             WinRT_Release(pvUserNote);
         }
 
         if (ps->puIds != NULL)
             Mem_Free(ps->puIds);
         ps->puIds = puIds;
-        ps->cIds = cToasts;
+        ps->cIds = cKept;
         ps->fPrimed = TRUE;
     }
 
     WinRT_Release(pvVector);
-    return puIds != NULL;
+    return puIds != NULL && fAll;
 }
 
 /* The counter of the database; FALSE if it cannot be read. */
@@ -217,7 +231,7 @@ static BOOL GetCounter(DWORD *pdwCounter)
     return fRead;
 }
 
-static void ReadUntilStopped(void *pvListener)
+static void ReadUntilStopped(void *pvListener, HANDLE hStop)
 {
     DWORD dwCounter = 0;
     DWORD dwLast = 0;
@@ -233,67 +247,83 @@ static void ReadUntilStopped(void *pvListener)
 
         if (!seen.fPrimed || (fCounter && fRead ? dwCounter != dwLast : GetTickCount() - dwRead >= READ_EVERY))
         {
-            fRead = Read(pvListener, &seen);
+            fRead = Read(pvListener, &seen, hStop);
             dwRead = GetTickCount();
             dwLast = dwCounter;
         }
-    } while (WaitForSingleObject(s_hStop, LOOK_EVERY) == WAIT_TIMEOUT);
+    } while (WaitForSingleObject(hStop, LOOK_EVERY) == WAIT_TIMEOUT);
 
     if (seen.puIds != NULL)
         Mem_Free(seen.puIds);
 }
 
-static DWORD WINAPI WatchThread(void *pv)
+static void Watch(HANDLE hStop)
 {
     void *pvListener;
 
-    (void)pv;
-
     if (!WinRT_Begin())
-        return 0;
+        return;
 
-    pvListener = Connect();
+    pvListener = Connect(hStop);
     if (pvListener != NULL && WinRT_GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_ALLOWED)
-        ReadUntilStopped(pvListener);
+        ReadUntilStopped(pvListener, hStop);
 
     WinRT_Release(pvListener);
     WinRT_End();
+}
+
+static DWORD WINAPI WatchThread(void *pv)
+{
+    Watch((HANDLE)pv);
+    CloseHandle((HANDLE)pv);
     return 0;
+}
+
+static BOOL Start(void)
+{
+    HANDLE hThreadsOwn;
+    DWORD idThread;
+
+    s_hStop = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (s_hStop == NULL)
+        return FALSE;
+
+    if (DuplicateHandle(GetCurrentProcess(), s_hStop, GetCurrentProcess(), &hThreadsOwn, 0, FALSE, DUPLICATE_SAME_ACCESS))
+    {
+        s_hThread = CreateThread(NULL, 0, WatchThread, hThreadsOwn, 0, &idThread);
+        if (s_hThread == NULL)
+            CloseHandle(hThreadsOwn);
+    }
+
+    if (s_hThread == NULL)
+        CloseHandle(s_hStop);
+    return s_hThread != NULL;
+}
+
+static void Forget(void)
+{
+    CloseHandle(s_hThread);
+    CloseHandle(s_hStop);
+    s_hThread = NULL;
 }
 
 BOOL Toast_Watch(BOOL fWatch)
 {
-    DWORD idThread;
+    BOOL fEnded;
 
     /* It ended by itself: Windows would not let it. Now it is tried again. */
     if (s_hThread != NULL && WaitForSingleObject(s_hThread, 0) == WAIT_OBJECT_0)
-    {
-        CloseHandle(s_hThread);
-        s_hThread = NULL;
-    }
+        Forget();
 
     if (fWatch == (s_hThread != NULL))
         return TRUE;
 
     if (fWatch)
-    {
-        if (s_hStop == NULL)
-            s_hStop = CreateEventW(NULL, TRUE, FALSE, NULL);
-        if (s_hStop == NULL)
-            return FALSE;
+        return Start();
 
-        ResetEvent(s_hStop);
-        s_hThread = CreateThread(NULL, 0, WatchThread, NULL, 0, &idThread);
-        return s_hThread != NULL;
-    }
-
+    /* If Windows keeps it waiting, it ends when that is over, and another can begin meanwhile. */
     SetEvent(s_hStop);
-
-    /* If Windows keeps it waiting, it is not waited for, and does not begin again. */
-    if (WaitForSingleObject(s_hThread, STOP_WITHIN) == WAIT_TIMEOUT)
-        return FALSE;
-
-    CloseHandle(s_hThread);
-    s_hThread = NULL;
-    return TRUE;
+    fEnded = WaitForSingleObject(s_hThread, STOP_WITHIN) == WAIT_OBJECT_0;
+    Forget();
+    return fEnded;
 }

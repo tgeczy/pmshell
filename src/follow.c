@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "follow.h"
+#include "a11y.h"
 #include "desktop.h"
 #include "diskwatch.h"
 #include "group.h"
@@ -71,7 +72,7 @@ static BOOL HasSameGroups(const PMMODEL *pmNow)
 static void Replace(PMGROUP *pg, PMGROUP *pgNow)
 {
     WCHAR szChosen[MAX_PATH] = L"";
-    int iItem = GroupWnd_GetSelection(pg);
+    int iItem = GroupWnd_GetChosen(pg);
 
     if (iItem >= 0 && (UINT)iItem < pg->cItems)
         Str_Copy(szChosen, ARRAYSIZE(szChosen), pg->pItems[iItem].pszPath);
@@ -81,7 +82,11 @@ static void Replace(PMGROUP *pg, PMGROUP *pgNow)
 
     iItem = Model_FindItemByPath(pg, szChosen);
     if (iItem >= 0)
-        GroupWnd_Select(pg, iItem);
+    {
+        pg->iChosen = iItem;
+        if (pg->fPopulated)
+            A11y_SelectListItem(pg->hwndList, iItem);
+    }
 }
 
 static void Update(void)

@@ -407,6 +407,23 @@ static void one_that_waits_does_not_wait_long(void)
     End();
 }
 
+/* It was cut short for one that has been seen to in the list since. */
+static void the_last_that_waits_opened_from_the_list_leaves_the_other_its_time(void)
+{
+    Begin();
+    Toast(L"", L"Chat", L"First");
+    WaitForTip();
+    Toast(L"", L"Chat", L"Second");
+    Notify_Click(Notify_Get(0)->idNote);
+    CHECK(StrStrW(AccessibleName(Tip()), L"First") != NULL);
+
+    Sleep(NOTE_TURN + 200);
+    Pump();
+    CHECK(Tip() != NULL);
+    Notify_Stop();
+    End();
+}
+
 static void a_balloon_taken_back_while_it_waits_is_not_shown(void)
 {
     Begin();
@@ -627,6 +644,7 @@ void Tests_Tray(void)
     RUN(a_toast_goes_away_like_a_balloon);
     RUN(notifications_that_come_together_each_have_their_turn);
     RUN(one_that_waits_does_not_wait_long);
+    RUN(the_last_that_waits_opened_from_the_list_leaves_the_other_its_time);
     RUN(a_balloon_taken_back_while_it_waits_is_not_shown);
     RUN(notifications_are_cleared_after_the_minutes_chosen);
     RUN(the_two_lists_have_names_of_their_own);
