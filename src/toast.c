@@ -261,7 +261,7 @@ static void Watch(HANDLE hStop)
 {
     void *pvListener;
 
-    if (!WinRT_Begin())
+    if (!WinRT_Begin(WINRT_ANYTHREAD))
         return;
 
     pvListener = Connect(hStop);

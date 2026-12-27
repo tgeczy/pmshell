@@ -38,6 +38,10 @@ enum {
     HOTKEY_FINDANY,
     HOTKEY_SYSTEM,
     HOTKEY_LANGUAGE,
+    HOTKEY_EMOJI,
+    HOTKEY_EMOJITOO,        /* Windows has two keys for it */
+    HOTKEY_CLIPBOARD,
+    HOTKEY_DICTATION,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

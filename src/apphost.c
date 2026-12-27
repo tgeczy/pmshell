@@ -8,6 +8,8 @@
 
 #include "pmshell.h"
 #include "apphost.h"
+#include "inputpanel.h"
+#include "sysint.h"
 #include "tasks.h"
 #include "util.h"
 
@@ -61,6 +63,7 @@ BOOL AppHost_IsThere(void)
 #define HOST_START_MS   10000       /* the most the host may take to be there */
 #define HOST_POLL_MS    100
 #define HOST_SETTLE_MS  300         /* from there until apps can be opened */
+#define FRONT_MS        2000        /* the most until the program that was in front is there again */
 #define OPEN_TRIES      3
 #define LATE_MS         2500        /* one may still come after Windows gave it up */
 #define OPENING_MS      10000       /* the most an app may take to show its window */
@@ -68,6 +71,7 @@ BOOL AppHost_IsThere(void)
 static LONG  s_cOpening;            /* threads on their way */
 static LONG  s_fBusy;               /* one of them is starting the host, or it is being ended */
 static DWORD s_dwLast;              /* when the last one was done */
+static DWORD s_dwKeep;              /* how long the host stays after that */
 static WCHAR s_szLast[MAX_PATH];    /* the app asked for last; the threads keep off it */
 
 /* The host's, or Explorer's when PMShell runs beside it. PMShell itself takes no shell window. */
@@ -146,6 +150,46 @@ static BOOL HaveHost(void)
     fUp = IsUp() || StartHost();
     InterlockedExchange(&s_fBusy, FALSE);
     return fUp;
+}
+
+BOOL AppHost_IsInFront(void)
+{
+    HWND hwndFront = GetForegroundWindow();
+
+    return hwndFront != NULL && hwndFront == GetShellWindow() && AppHost_Owns(hwndFront);
+}
+
+/* As HaveHost, for what the user has not opened here: the host's desktop does not keep the keyboard from the program in front. */
+static BOOL HaveHostBehind(void)
+{
+    HWND hwndFront = GetForegroundWindow();
+    UINT cWaited;
+
+    if (IsUp())
+        return TRUE;
+    if (!HaveHost())
+        return FALSE;
+
+    if (hwndFront != NULL && IsWindow(hwndFront) && AppHost_IsInFront())
+    {
+        g_sysint.SwitchTo(hwndFront);
+        for (cWaited = 0; cWaited < FRONT_MS && GetForegroundWindow() != hwndFront; cWaited += HOST_POLL_MS)
+            Sleep(HOST_POLL_MS);
+    }
+    return TRUE;
+}
+
+BOOL AppHost_Hold(void)
+{
+    InterlockedIncrement(&s_cOpening);
+    return HaveHostBehind();
+}
+
+void AppHost_LetGo(DWORD dwKeep)
+{
+    s_dwLast = GetTickCount();
+    s_dwKeep = dwKeep;
+    InterlockedDecrement(&s_cOpening);
 }
 
 /* Returns 0, or what Windows says went wrong. */
@@ -250,7 +294,7 @@ static DWORD WINAPI OpenAppThread(void *pv)
 
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-    if (HaveHost())
+    if (po->fHelped ? HaveHostBehind() : HaveHost())
         dwError = OpenWithPatience(po->szApp, &fCome);
 
     if (pszClassic != NULL && AppHost_MustTell(po->fHelped, dwError, fCome))
@@ -261,6 +305,7 @@ static DWORD WINAPI OpenAppThread(void *pv)
     CoUninitialize();
     Mem_Free(po);
     s_dwLast = GetTickCount();
+    s_dwKeep = 0;
     InterlockedDecrement(&s_cOpening);
 
     if (fTell)
@@ -409,6 +454,10 @@ static DWORD WINAPI EndThread(void *pv)
     HWND hwndShell;
     DWORD idHost = 0;
 
+    /* The user may be typing on the touch keyboard. */
+    if (pv == NULL && InputPanel_IsKeyboardUp())
+        return 0;
+
     TakeTurn();
 
     /* Asked again here: from now on an app that is asked for waits its turn. */
@@ -432,7 +481,7 @@ BOOL AppHost_IsIdle(void)
     HWND hwndShell = GetShellWindow();
 
     return hwndShell != NULL && InterlockedExchangeAdd(&s_cOpening, 0) == 0 &&
-        GetTickCount() - s_dwLast >= OPENING_MS && AppHost_Owns(hwndShell);
+        GetTickCount() - s_dwLast >= max(s_dwKeep, OPENING_MS) && AppHost_Owns(hwndShell);
 }
 
 void AppHost_End(BOOL fNow)

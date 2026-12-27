@@ -254,6 +254,7 @@ int main(void)
     Tests_Screens();
     Tests_ShortcutKeys();
     Tests_Status();
+    Tests_InputPanel();
     Tests_Follow();
     Tests_WinX();
     Tests_Desktop();

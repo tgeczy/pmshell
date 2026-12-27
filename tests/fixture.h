@@ -265,6 +265,13 @@ typedef struct OUTSIDE {
     int   cWatchedFolders;
     DWORD dwRemovable;              /* the drives that can be unplugged */
     const WCHAR *pszLanguage;       /* the next one of the keyboard */
+    int   cPanels;                  /* times a panel to put text in with was asked for */
+    int   nPanel;                   /* the last one, by INPUTPANEL_* */
+    BOOL  fHasTouch;                /* the screen can be touched */
+    BOOL  fHasDictation;            /* a Windows that can take dictation without Explorer */
+    int   cDictations;
+    BOOL  fKeepsClipboard;          /* more than the last thing copied */
+    BOOL  fHostInFront;             /* the empty desktop of the apps' host has the keyboard */
     BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */

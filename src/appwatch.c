@@ -76,6 +76,17 @@ static void BringToFront(void)
         g_sysint.SwitchTo(hwndApp);
 }
 
+/* An app that is slow, or never shows a window, leaves the user on the host's empty desktop. */
+static void LeaveHost(void)
+{
+    static HWND s_hwndLast;         /* what was in front before that */
+
+    if (!g_sysint.IsAppHostInFront())
+        s_hwndLast = g_sysint.GetFront();
+    else if (g_sysint.IsAppHostIdle())
+        g_sysint.SwitchTo(s_hwndLast != NULL && IsWindow(s_hwndLast) ? s_hwndLast : g_hwndFrame);
+}
+
 static void EndHost(void)
 {
     s_cIdle = 0;
@@ -96,6 +107,7 @@ BOOL AppWatch_OnTimer(UINT_PTR idTimer)
     fApp = Tasks_HasApp();
     s_fShown |= fApp;
     BringToFront();
+    LeaveHost();
 
     if (fApp || !g_sysint.IsAppHostIdle())
         s_cIdle = 0;

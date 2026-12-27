@@ -59,7 +59,7 @@ static DWORD WINAPI TellThread(void *pv)
     void *pvManager;
     void *pvSession;
 
-    if (!WinRT_Begin())
+    if (!WinRT_Begin(WINRT_ANYTHREAD))
         return 0;
 
     pvStatics = WinRT_GetFactory(c_szManager, &c_iidStatics);

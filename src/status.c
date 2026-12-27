@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "status.h"
 #include "drives.h"
+#include "inputpanel.h"
 #include "network.h"
 #include "sysint.h"
 #include "util.h"
@@ -22,6 +23,12 @@
 #define TIME_UNKNOWN        ((DWORD)-1)
 
 /* ---- In words ---- */
+
+static BOOL GetTouchText(WCHAR *pszOut, UINT cchOut)
+{
+    Str_Copy(pszOut, cchOut, Str_Load(IDS_STATUS_TOUCH));
+    return g_sysint.HasTouch();
+}
 
 static BOOL GetDrivesText(WCHAR *pszOut, UINT cchOut)
 {
@@ -113,6 +120,7 @@ BOOL Status_GetText(int nWhat, WCHAR *pszOut, UINT cchOut)
 {
     switch (nWhat)
     {
+    case STATUS_TOUCH:   return GetTouchText(pszOut, cchOut);
     case STATUS_DRIVES:  return GetDrivesText(pszOut, cchOut);
     case STATUS_VOLUME:  return GetVolumeText(pszOut, cchOut);
     case STATUS_NETWORK: return GetNetworkText(pszOut, cchOut);
@@ -131,6 +139,7 @@ static const struct {
     const WCHAR *pszPage;
     const WCHAR *pszMore;
 } c_aOpens[STATUS_COUNT] = {
+    { NULL,                         NULL,                   L"osk.exe" },
     { SAFELY_REMOVE,                NULL,                   SAFELY_REMOVE },
     { L"sndvol.exe",                NULL,                   L"control.exe mmsys.cpl" },
     { L"control.exe ncpa.cpl",      L"ms-settings:network-status", L"control.exe ncpa.cpl" },
@@ -149,7 +158,9 @@ void Status_Open(int nWhat, BOOL fMore)
     if (nWhat == STATUS_VOLUME && !g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
         fMore = TRUE;
 
-    if (fMore)
+    if (nWhat == STATUS_TOUCH && !fMore)
+        g_sysint.OpenInputPanel(INPUTPANEL_KEYBOARD);
+    else if (fMore)
         g_sysint.StartCommand(c_aOpens[nWhat].pszMore);
     else if (c_aOpens[nWhat].pszPage != NULL && g_sysint.HasAppHost())
         g_sysint.OpenApp(c_aOpens[nWhat].pszPage);

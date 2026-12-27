@@ -17,6 +17,7 @@ typedef struct RTOBJECT {
 } RTOBJECT;
 
 typedef ULONG   (WINAPI *PFNRELEASE)(void *pThis);
+typedef HRESULT (WINAPI *PFNCALL)(void *pThis);
 typedef HRESULT (WINAPI *PFNQUERY)(void *pThis, const GUID *piid, void *pOut);
 typedef HRESULT (WINAPI *PFNGET)(void *pThis, void *pOut);
 typedef HRESULT (WINAPI *PFNGETBYNUMBER)(void *pThis, UINT u, void *pOut);
@@ -50,7 +51,7 @@ static PFNCREATESTRING s_pfnCreateString;
 static PFNDELETESTRING s_pfnDeleteString;
 static PFNGETBUFFER    s_pfnGetBuffer;
 
-BOOL WinRT_Begin(void)
+BOOL WinRT_Begin(int nType)
 {
     HMODULE hmod = LoadLibraryW(L"combase.dll");
 
@@ -66,7 +67,7 @@ BOOL WinRT_Begin(void)
 
     return s_pfnInitialize != NULL && s_pfnUninitialize != NULL && s_pfnGetFactory != NULL &&
         s_pfnCreateString != NULL && s_pfnDeleteString != NULL && s_pfnGetBuffer != NULL &&
-        SUCCEEDED(s_pfnInitialize(1));
+        SUCCEEDED(s_pfnInitialize(nType));
 }
 
 void WinRT_End(void)
@@ -91,6 +92,11 @@ void WinRT_Release(void *pv)
 {
     if (pv != NULL)
         ((PFNRELEASE)((RTOBJECT *)pv)->ppfn[ALL_RELEASE])(pv);
+}
+
+BOOL WinRT_Call(void *pv, int iFunction)
+{
+    return pv != NULL && SUCCEEDED(((PFNCALL)((RTOBJECT *)pv)->ppfn[iFunction])(pv));
 }
 
 void *WinRT_Get(void *pv, int iFunction)

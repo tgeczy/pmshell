@@ -20,9 +20,11 @@
 #include "logonreg.h"
 #include "media.h"
 #include "mediakeys.h"
+#include "dictation.h"
 #include "diskwatch.h"
 #include "drives.h"
 #include "environ.h"
+#include "inputpanel.h"
 #include "language.h"
 #include "network.h"
 #include "openreg.h"
@@ -506,4 +508,9 @@ SYSINT g_sysint = {
     RealGetPower,
     Drives_GetRemovable,
     Language_Next,
+    InputPanel_Open,
+    InputPanel_HasTouch,
+    Dictation_Toggle,
+    InputPanel_KeepsClipboard,
+    AppHost_IsInFront,
 };

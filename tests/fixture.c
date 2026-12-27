@@ -483,6 +483,34 @@ static BOOL StandInNextLanguage(WCHAR *pszName, UINT cchName)
     return g_outside.pszLanguage != NULL;
 }
 
+static void StandInOpenInputPanel(int nPanel)
+{
+    g_outside.cPanels++;
+    g_outside.nPanel = nPanel;
+}
+
+static BOOL StandInHasTouch(void)
+{
+    return g_outside.fHasTouch;
+}
+
+static BOOL StandInDictate(void)
+{
+    if (g_outside.fHasDictation)
+        g_outside.cDictations++;
+    return g_outside.fHasDictation;
+}
+
+static BOOL StandInKeepsClipboard(void)
+{
+    return g_outside.fKeepsClipboard;
+}
+
+static BOOL StandInIsAppHostInFront(void)
+{
+    return g_outside.fHostInFront;
+}
+
 static void StandInCloseWindow(HWND hwnd)
 {
     g_outside.hwndClosed = hwnd;
@@ -1050,6 +1078,11 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInGetPower,
         StandInGetRemovableDrives,
         StandInNextLanguage,
+        StandInOpenInputPanel,
+        StandInHasTouch,
+        StandInDictate,
+        StandInKeepsClipboard,
+        StandInIsAppHostInFront,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

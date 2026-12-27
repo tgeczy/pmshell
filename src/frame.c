@@ -16,6 +16,7 @@
 #include "clock.h"
 #include "a11y.h"
 #include "dialogs.h"
+#include "dictation.h"
 #include "diskwatch.h"
 #include "drives.h"
 #include "exitwin.h"
@@ -466,6 +467,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_APPFAILED:
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)wParam);
         Msg_Show(hwnd, IDS_APPFAIL, szNumber, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+
+    case WM_DICTATION:
+        Dictation_On((int)wParam);
         return 0;
 
     case WM_STARTUPGOON:

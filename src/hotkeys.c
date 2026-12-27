@@ -17,6 +17,8 @@
 #include "settings.h"
 #include "shortcutkeys.h"
 #include "switcher.h"
+#include "dictation.h"
+#include "inputpanel.h"
 #include "sysint.h"
 #include "traydlg.h"
 #include "util.h"
@@ -50,10 +52,20 @@ static const struct {
     { HOTKEY_FINDANY,     ONCE_MODIFIERS,        'Q',       0 },
     { HOTKEY_SYSTEM,      ONCE_MODIFIERS,        VK_PAUSE,  0 },
     { HOTKEY_LANGUAGE,    ONCE_MODIFIERS,        VK_SPACE,  0 },
+    { HOTKEY_EMOJI,       ONCE_MODIFIERS,        VK_OEM_PERIOD, 0 },
+    { HOTKEY_EMOJITOO,    ONCE_MODIFIERS,        VK_OEM_1,  0 },
+    { HOTKEY_CLIPBOARD,   ONCE_MODIFIERS,        'V',       0 },
+    { HOTKEY_DICTATION,   ONCE_MODIFIERS,        'H',       0 },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB,    IDS_KEY_SWITCH },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB,    IDS_KEY_SWITCHBACK },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB,    IDS_KEY_SWITCHSTAY },
 };
+
+/* The panels of apps, where there are any. */
+static BOOL IsForPanel(int id)
+{
+    return id == HOTKEY_EMOJI || id == HOTKEY_EMOJITOO || id == HOTKEY_CLIPBOARD;
+}
 
 static UINT s_fOwed;         /* a bit for each of c_aKeys that what runs apps has */
 
@@ -87,6 +99,13 @@ void HotKeys_Take(BOOL fTake)
 
         /* Before Windows 7 there is nothing to choose. */
         if (fTake && c_aKeys[i].id == HOTKEY_SCREENS && !g_sysint.CanChooseScreens())
+            continue;
+
+        if (fTake && IsForPanel(c_aKeys[i].id) && !g_sysint.HasAppHost())
+            continue;
+
+        /* Windows XP has no speech recognition of its own. */
+        if (fTake && c_aKeys[i].id == HOTKEY_DICTATION && !Windows_IsAtLeast(6, 0))
             continue;
 
         if (g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake) || !fTake)
@@ -168,6 +187,10 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_FINDANY:      Search_Show();                       break;
     case HOTKEY_SYSTEM:       ShowSystem();                        break;
     case HOTKEY_LANGUAGE:     ShowNextLanguage();                  break;
+    case HOTKEY_EMOJI:
+    case HOTKEY_EMOJITOO:     InputPanel_OnKey(INPUTPANEL_EMOJI);     break;
+    case HOTKEY_CLIPBOARD:    InputPanel_OnKey(INPUTPANEL_CLIPBOARD); break;
+    case HOTKEY_DICTATION:    Dictation_OnKey();                   break;
     case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
     case HOTKEY_PMSHELL:      WinKey_On();                         break;

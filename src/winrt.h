@@ -20,14 +20,20 @@ enum {
     VECTOR_SIZE                 = 7
 };
 
+/* What the thread is: one with windows and a queue of its own, or one that anybody may call. */
+enum { WINRT_ONETHREAD = 0, WINRT_ANYTHREAD = 1 };
+
 /* For the thread that calls it. FALSE before Windows 8; then there is nothing to end. */
-BOOL WinRT_Begin(void);
+BOOL WinRT_Begin(int nType);
 void WinRT_End(void);
 
 /* What makes the objects of a class, or tells of them. */
 void *WinRT_GetFactory(const WCHAR *pszClass, const GUID *piid);
 
 void WinRT_Release(void *pv);
+
+/* A function that takes and gives nothing. */
+BOOL WinRT_Call(void *pv, int iFunction);
 
 /* What a function gives: another object. */
 void *WinRT_Get(void *pv, int iFunction);

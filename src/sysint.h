@@ -192,6 +192,15 @@ typedef struct SYSINT {
 
     /* The next keyboard language; see language.h. */
     BOOL (*NextLanguage)(WCHAR *pszName, UINT cchName);
+
+    /* The panels to put text in with, and dictation; see inputpanel.h and dictation.h. */
+    void (*OpenInputPanel)(int nPanel);
+    BOOL (*HasTouch)(void);
+    BOOL (*Dictate)(void);
+    BOOL (*KeepsClipboard)(void);
+
+    /* TRUE if the empty desktop of the apps' host has the keyboard; see apphost.h. */
+    BOOL (*IsAppHostInFront)(void);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

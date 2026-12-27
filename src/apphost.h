@@ -76,3 +76,15 @@ BOOL AppHost_IsIdle(void);
  * With fNow it ends them in any case, and returns when that is done.
  */
 void AppHost_End(BOOL fNow);
+
+/*
+ * For what needs the host without being an app: starts it if it is not
+ * there, which takes its time, and keeps it. The program in front stays
+ * there. FALSE if it did not come. Let
+ * go of it in either case; it then stays for dwKeep milliseconds more.
+ */
+BOOL AppHost_Hold(void);
+void AppHost_LetGo(DWORD dwKeep);
+
+/* TRUE if the user has been left on the desktop of the host, where there is nothing. */
+BOOL AppHost_IsInFront(void);

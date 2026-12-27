@@ -218,7 +218,7 @@ In every program, when PMShell is in place of Explorer:
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
 | Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name |
-| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
+| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. Explorer if you chose it on F3 |
@@ -227,6 +227,9 @@ In every program, when PMShell is in place of Explorer:
 | Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
 | Windows+S, Windows+F, Windows+Q | To the Find box, from any program |
 | Windows+Pause | About this computer: the version of Windows, the processor, the memory |
+| Windows+Period, Windows+Semicolon | Emoji, symbols and pictures, for the program you are in. The arrows go through them and Enter puts one in. Where Store apps can run; the first time takes some seconds |
+| Windows+V | The last things you copied, to choose one of them, on the same versions of Windows. Windows keeps them only after you turn that on in Settings; if it is off, PMShell says so and opens the page |
+| Windows+H | Dictation: you speak, and Windows writes it where you are typing. Once more stops it. On Windows 11 without Explorer it is Windows' own dictation, which has to be allowed in Settings once; PMShell tells you and opens the page. Where that is missing, Voice Access or Windows Speech Recognition starts, from Windows Vista on |
 | Windows+Space | The next keyboard language, in the program you are in |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
@@ -301,6 +304,8 @@ thing:
 | `screens.c` | Which screens Windows uses, for Windows+P |
 | `screensdlg.c` | The list on Windows+P |
 | `language.c` | Windows+Space: the next keyboard language |
+| `inputpanel.c` | Windows+Period, Windows+V and the touch keyboard |
+| `dictation.c` | Windows+H: dictation |
 | `mediakeys.c` | The keys for volume, play and skip |
 | `volume.c` | How loud the computer is, and the steps of the volume keys |
 | `volumebox.c` | The small box that shows it |
@@ -396,7 +401,8 @@ code was lifted from any of them:
   [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
   with no Explorer at all.
 - [rustyfiles](https://github.com/gelenmedya/rustyfiles): a file manager that can
-  be the shell; much about Store apps without Explorer, and about the volume keys.
+  be the shell; much about Store apps without Explorer, about the volume keys, and
+  how to ask for the emoji and the clipboard panel.
 - [RetroBar](https://github.com/dremin/Retrobar): the old taskbar, on ManagedShell;
   which Windows keys Explorer answers.
 - [nickel](https://github.com/shortontech/nickel): a desktop for Windows

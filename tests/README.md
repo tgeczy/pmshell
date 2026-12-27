@@ -122,6 +122,7 @@ every other group minimized.
 | `test_screens.c` | Windows+P |
 | `test_shortcutkeys.c` | The keys of shortcuts, and more of Explorer's keys |
 | `test_follow.c` | Groups follow the disk |
+| `test_inputpanel.c` | Emoji, clipboard, dictation and the touch keyboard |
 | `test_status.c` | Volume, network, battery and clock |
 | `test_tray.c` | The notification area and balloons |
 | `test_openreg.c` | Which program opens folders |
