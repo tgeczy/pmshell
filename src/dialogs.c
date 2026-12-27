@@ -316,6 +316,7 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
     LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
     PMGROUP *pg = GetSelectedGroup(hwndList);
+    PMGROUP **ppBefore = g_model.ppGroups;
     WCHAR szRel[MAX_PATH];
 
     if (pg == NULL)
@@ -333,14 +334,18 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
         pg = NULL;
     }
 
-    if (pg == NULL)
-        pg = Model_FindGroup(&g_model, szRel);
+    /* If the user gave up, the list is as it was, and is not read out once more. */
+    if (g_model.ppGroups != ppBefore)
+    {
+        if (pg == NULL)
+            pg = Model_FindGroup(&g_model, szRel);
 
-    pData->pgCurrent = Workspace_GetActive();
-    FillGroupList(hwndList, pData, pg);
-    if (pg == NULL)
-        SendMessageW(hwndList, LB_SETCURSEL,
-            (WPARAM)min(iEntry, SendMessageW(hwndList, LB_GETCOUNT, 0, 0) - 1), 0);
+        pData->pgCurrent = Workspace_GetActive();
+        FillGroupList(hwndList, pData, pg);
+        if (pg == NULL)
+            SendMessageW(hwndList, LB_SETCURSEL,
+                (WPARAM)min(iEntry, SendMessageW(hwndList, LB_GETCOUNT, 0, 0) - 1), 0);
+    }
 
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 }

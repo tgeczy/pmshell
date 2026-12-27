@@ -59,6 +59,17 @@ static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFi
     WCHAR szTo[MAX_PATH + 2];
     SHFILEOPSTRUCTW fo;
 
+    /*
+     * The shell may show its progress window even for a rename, and a screen
+     * reader reads it out. It is asked only if this fails: it can ask for
+     * administrator rights, and says what is wrong.
+     */
+    if (nOperation == FILEOP_RENAME && MoveFileW(pszFile, pszTo))
+    {
+        SHChangeNotify(PathIsDirectoryW(pszTo) ? SHCNE_RENAMEFOLDER : SHCNE_RENAMEITEM, SHCNF_PATHW, pszFile, pszTo);
+        return TRUE;
+    }
+
     MakePathList(szFrom, ARRAYSIZE(szFrom), pszFile);
 
     ZeroMemory(&fo, sizeof(fo));
