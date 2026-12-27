@@ -22,6 +22,7 @@ static WCHAR s_szIniFile[MAX_PATH];
 static const WCHAR c_szSettings[] = L"Settings";
 static const WCHAR c_szGroups[]   = L"Groups";
 static const WCHAR c_szVisits[]   = L"Visits";
+static const WCHAR c_szSeparateIsOurs[] = L"SeparateProcessIsOurs";
 static const WCHAR c_szPlaces[]   = L"Places";
 
 /* The group of Programs itself has no folder name; this stands for it. */
@@ -258,6 +259,16 @@ void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups)
 
     WritePrivateProfileSectionW(c_szPlaces, pszAll, s_szIniFile);
     Mem_Free(pszAll);
+}
+
+BOOL Settings_GetSeparateIsOurs(void)
+{
+    return ReadInt(c_szSettings, c_szSeparateIsOurs, FALSE);
+}
+
+void Settings_SetSeparateIsOurs(BOOL fOurs)
+{
+    WriteInt(c_szSettings, c_szSeparateIsOurs, fOurs);
 }
 
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)

@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "shellplace.h"
 #include "openreg.h"
+#include "settings.h"
 #include "util.h"
 
 typedef BOOL (WINAPI *SETSHELLWINDOWPROC)(HWND hwnd);
@@ -16,12 +17,14 @@ typedef BOOL (WINAPI *SETSHELLWINDOWPROC)(HWND hwnd);
 static const WCHAR c_szPlaceClass[] = L"PMShellPlace";
 
 static HWND s_hwndPlace;
-static BOOL s_fWasSeparate;
 
 static void PutSettingBack(void)
 {
-    if (!s_fWasSeparate)
-        OpenReg_SetSeparateFolders(FALSE);
+    if (!Settings_GetSeparateIsOurs())
+        return;
+
+    OpenReg_SetSeparateFolders(FALSE);
+    Settings_SetSeparateIsOurs(FALSE);
 }
 
 static LRESULT CALLBACK PlaceWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -73,7 +76,9 @@ void ShellPlace_Take(BOOL fTake)
     if (s_hwndPlace == NULL)
         return;
 
-    s_fWasSeparate = OpenReg_SetSeparateFolders(TRUE);
+    /* If the user has it on, it stays on. */
+    if (!OpenReg_SetSeparateFolders(TRUE))
+        Settings_SetSeparateIsOurs(TRUE);
     if (!pfnSetShellWindow(s_hwndPlace))
         DestroyWindow(s_hwndPlace);
 }

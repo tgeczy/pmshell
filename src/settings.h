@@ -44,6 +44,14 @@ void Settings_Load(void);
 BOOL Settings_SaveOptions(void);
 BOOL Settings_SaveFramePlacement(HWND hwndFrame);
 
+/*
+ * PMShell has turned a setting of Explorer's on, and has not put it back
+ * yet; see shellplace.h. In the file, for the case that it is ended by
+ * force: the next PMShell would take it for the user's own.
+ */
+BOOL Settings_GetSeparateIsOurs(void);
+void Settings_SetSeparateIsOurs(BOOL fOurs);
+
 const WCHAR *Settings_GetFile(void);
 
 /* Tells the user so, with the name of the file. What was chosen holds until PMShell closes. */
