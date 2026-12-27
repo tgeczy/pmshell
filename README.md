@@ -192,6 +192,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+R | Run a command |
 | Windows+E | File Manager |
 | Windows+I | Settings, from Windows 11 24H2 on; the Control Panel before that. The first time takes a moment longer |
+| Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer, Search and Desktop go to File Manager, the Find box and PMShell |
 | Windows+M | To PMShell, from any program |
 | The Windows key by itself | The same. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
 
@@ -220,7 +221,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 248 tests of PMShell's logic
+Either builds one plain C program and runs it: 260 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -255,6 +256,7 @@ thing:
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
 | `winkey.c` | The Windows key by itself |
+| `winx.c` | The menu on Windows+X |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |

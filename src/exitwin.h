@@ -15,3 +15,6 @@
 
 /* Shows the dialog and does what the user chose; Cancel does nothing. */
 void ExitWin_Ask(HWND hwndOwner);
+
+/* Leaves Windows in that way, one of EXITWIN_*, and tells the user if it cannot be done. */
+void ExitWin_Leave(HWND hwndOwner, int nHow);

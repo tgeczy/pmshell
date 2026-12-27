@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "appwatch.h"
+#include "hotkeys.h"
 #include "resource.h"
 #include "sysint.h"
 #include "tasks.h"
@@ -27,6 +28,8 @@ BOOL AppWatch_OnTimer(UINT_PTR idTimer)
 {
     if (idTimer != IDT_APPWATCH)
         return FALSE;
+
+    HotKeys_Retry();
 
     if (!g_sysint.IsAppHostIdle() || Tasks_HasApp())
         s_cIdle = 0;

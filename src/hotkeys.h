@@ -21,11 +21,15 @@ enum {
     HOTKEY_TRAYNOTES,
     HOTKEY_PMSHELL,
     HOTKEY_SETTINGS,
+    HOTKEY_WINX,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 
 /* Takes the keys, or gives them back. */
 void HotKeys_Take(BOOL fTake);
+
+/* Tries again for the key that what runs apps had when PMShell was restarted; it goes with that program. */
+void HotKeys_Retry(void);
 
 /* The setting for the Windows key may have changed. */
 void HotKeys_UpdateWinKey(void);

@@ -26,14 +26,14 @@ BOOL AppHost_IsThere(void);
 /* Sent to the frame when an app could not be opened. */
 #define WM_APPFAILED    (WM_APP + 4)
 
-/* What Settings is opened by. */
+/* What Settings is opened by. The name of a page may follow. */
 #define APP_SETTINGS    L"ms-settings:"
 
 /*
  * Opens an app on a thread of its own, starting the host first if there
  * is nothing yet to give the app a window. The host then stays until it is
  * ended, see appwatch.h. Where Windows has no host the Control Panel opens
- * for Settings. If all fails the frame gets WM_APPFAILED.
+ * for Settings, at the page that is most like the one asked for. If all fails the frame gets WM_APPFAILED.
  * Asked for an app that is on its way already, it does nothing.
  *
  * The host also brings Microsoft's Start menu, which opens on the Windows

@@ -17,6 +17,7 @@
 #include "traydlg.h"
 #include "util.h"
 #include "winkey.h"
+#include "winx.h"
 
 static const struct {
     int  id;
@@ -30,10 +31,13 @@ static const struct {
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N',    IDS_KEY_TRAYNOTES },
     { HOTKEY_PMSHELL,     MOD_WIN,               'M',    IDS_KEY_PMSHELL },
     { HOTKEY_SETTINGS,    MOD_WIN,               'I',    IDS_KEY_SETTINGS },
+    { HOTKEY_WINX,        MOD_WIN,               'X',    IDS_KEY_WINX },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB, IDS_KEY_SWITCH },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB, IDS_KEY_SWITCHBACK },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB, IDS_KEY_SWITCHSTAY },
 };
+
+static BOOL s_fWinXOwed;     /* what runs apps has Windows+X */
 
 /* As a notification: a box would stand in the way at every sign-in. */
 static void TellHeld(const WCHAR *pszKeys)
@@ -52,9 +56,15 @@ void HotKeys_Take(BOOL fTake)
     BOOL fHasSwitcher = g_sysint.HasSwitcher();
     UINT i;
 
+    s_fWinXOwed = FALSE;
+
     for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
     {
         if (fTake && c_aKeys[i].vkKey == VK_TAB && fHasSwitcher)
+            continue;
+
+        /* Windows 7 and older have no menu there. */
+        if (fTake && c_aKeys[i].id == HOTKEY_WINX && !WinX_IsThere())
             continue;
 
         if (g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake) || !fTake)
@@ -63,6 +73,13 @@ void HotKeys_Take(BOOL fTake)
         /* What runs apps opens Settings itself; it is there when PMShell has been restarted. */
         if (c_aKeys[i].id == HOTKEY_SETTINGS && g_sysint.HasAppHost())
             continue;
+
+        /* It takes this one as well, but shows nothing. */
+        if (c_aKeys[i].id == HOTKEY_WINX && g_sysint.HasAppHost())
+        {
+            s_fWinXOwed = TRUE;
+            continue;
+        }
 
         if (szHeld[0] != L'\0')
             Str_Cat(szHeld, ARRAYSIZE(szHeld), L", ");
@@ -73,6 +90,12 @@ void HotKeys_Take(BOOL fTake)
         TellHeld(szHeld);
 
     g_sysint.WatchWinKey(fTake && (g_settings.fWinKey || g_sysint.HasAppHost()));
+}
+
+void HotKeys_Retry(void)
+{
+    if (s_fWinXOwed && g_sysint.TakeHotKey(HOTKEY_WINX, MOD_WIN, 'X', TRUE))
+        s_fWinXOwed = FALSE;
 }
 
 void HotKeys_UpdateWinKey(void)
@@ -98,6 +121,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
     case HOTKEY_PMSHELL:      WinKey_On();                         break;
     case HOTKEY_SETTINGS:     g_sysint.OpenApp(APP_SETTINGS);      break;
+    case HOTKEY_WINX:         WinX_Show();                         break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
     }
 }

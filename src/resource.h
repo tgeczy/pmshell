@@ -201,3 +201,12 @@
 #define IDS_DESTROYITEM         93
 #define IDS_DESTROYGROUP        94
 #define IDS_DESTROYSHARED       95
+#define IDS_KEY_WINX            96
+#define IDS_WINX_NAME           97
+#define IDS_WINX_APPS           98
+#define IDS_WINX_SETTINGS       99
+#define IDS_WINX_FILEMANAGER    100
+#define IDS_WINX_TERMINAL       101
+#define IDS_WINX_TERMINALADMIN  102
+#define IDS_WINX_ADMIN          103
+#define IDS_WINX_LEAVE          104

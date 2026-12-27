@@ -18,6 +18,7 @@
 #include "startmenu.h"
 #include "sysint.h"
 #include "util.h"
+#include "winx.h"
 #include "workspace.h"
 
 #include <oleacc.h>
@@ -847,6 +848,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
     StartMenu_SetRoots(Fixture_Path(L"user"), Fixture_Path(L"common"));
     Settings_SetFile(Fixture_Path(L"pmshell.ini"));
     Help_SetFile(Fixture_Path(L"pmshell.chm"));
+    WinX_SetFolder(Fixture_Path(L"winx"), Fixture_Path(L"winx\\wt.exe"));
     Fixture_BuildStartMenu();
 
     return TRUE;

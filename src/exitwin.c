@@ -83,14 +83,17 @@ static INT_PTR CALLBACK ExitWinDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, L
     return FALSE;
 }
 
+void ExitWin_Leave(HWND hwndOwner, int nHow)
+{
+    if (!g_sysint.LeaveWindows(nHow))
+        Msg_Show(hwndOwner, IDS_EXITFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+}
+
 void ExitWin_Ask(HWND hwndOwner)
 {
     INT_PTR nHow = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_EXITWIN), hwndOwner, ExitWinDlgProc, 0);
 
     /* 0 and -1 are how a dialog says that it could not be shown at all. */
-    if (nHow <= EXITWIN_NOTHING)
-        return;
-
-    if (!g_sysint.LeaveWindows((int)nHow))
-        Msg_Show(hwndOwner, IDS_EXITFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+    if (nHow > EXITWIN_NOTHING)
+        ExitWin_Leave(hwndOwner, (int)nHow);
 }

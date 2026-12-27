@@ -145,10 +145,35 @@ static BOOL Open(const WCHAR *pszWhat)
     return ShellExecuteExW(&sei);
 }
 
+/* What the Control Panel has for a page of Settings; NULL for an app. */
+static const WCHAR *GetClassic(const WCHAR *pszApp)
+{
+    static const struct {
+        const WCHAR *pszPage;
+        const WCHAR *pszClassic;
+    } c_aPages[] = {
+        { APP_SETTINGS,                  L"control.exe" },
+        { L"ms-settings:appsfeatures",   L"appwiz.cpl" },
+        { L"ms-settings:powersleep",     L"powercfg.cpl" },
+        { L"ms-settings:about",          L"sysdm.cpl" },
+        { L"ms-settings:network-status", L"ncpa.cpl" },
+    };
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aPages); i++)
+    {
+        if (lstrcmpW(pszApp, c_aPages[i].pszPage) == 0)
+            return c_aPages[i].pszClassic;
+    }
+
+    return NULL;
+}
+
 /* pv is the app's path, and the thread's to free. */
 static DWORD WINAPI OpenAppThread(void *pv)
 {
     WCHAR *pszApp = (WCHAR *)pv;
+    const WCHAR *pszClassic = GetClassic(pszApp);
     BOOL fOpen = FALSE;
     UINT iTry;
 
@@ -164,8 +189,8 @@ static DWORD WINAPI OpenAppThread(void *pv)
         }
     }
 
-    if (!fOpen && lstrcmpW(pszApp, APP_SETTINGS) == 0)
-        fOpen = Open(L"control.exe");
+    if (!fOpen && pszClassic != NULL)
+        fOpen = Open(pszClassic);
 
     CoUninitialize();
     Mem_Free(pszApp);
