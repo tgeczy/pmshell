@@ -94,6 +94,15 @@ void WinRT_Release(void *pv)
         ((PFNRELEASE)((RTOBJECT *)pv)->ppfn[ALL_RELEASE])(pv);
 }
 
+void *WinRT_Query(void *pv, const GUID *piid)
+{
+    void *pvOut = NULL;
+
+    if (pv == NULL || FAILED(((PFNQUERY)((RTOBJECT *)pv)->ppfn[ALL_QUERYINTERFACE])(pv, piid, &pvOut)))
+        return NULL;
+    return pvOut;
+}
+
 BOOL WinRT_Call(void *pv, int iFunction)
 {
     return pv != NULL && SUCCEEDED(((PFNCALL)((RTOBJECT *)pv)->ppfn[iFunction])(pv));

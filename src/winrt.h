@@ -32,6 +32,9 @@ void *WinRT_GetFactory(const WCHAR *pszClass, const GUID *piid);
 
 void WinRT_Release(void *pv);
 
+/* The object by another of its interfaces; NULL if it does not have that one. */
+void *WinRT_Query(void *pv, const GUID *piid);
+
 /* A function that takes and gives nothing. */
 BOOL WinRT_Call(void *pv, int iFunction);
 

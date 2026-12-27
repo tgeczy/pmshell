@@ -64,9 +64,17 @@ static void windows_v_says_when_windows_keeps_nothing(void)
     CHECK_STR(g_outside.szApp, L"ms-settings:clipboard");
     CHECK_INT(g_outside.cPanels, 0);
 
-    g_outside.fKeepsClipboard = TRUE;
+    /* Where the service of Windows is turned off, Settings cannot help. */
+    g_outside.nClipboard = CLIPBOARD_NOSERVICE;
+    g_outside.szApp[0] = L'\0';
     Press(HOTKEY_CLIPBOARD);
-    CHECK_INT(g_outside.cMessages, 2);
+    CHECK_INT(g_outside.cMessages, 3);
+    CHECK_STR(g_outside.szApp, L"");
+    CHECK_INT(g_outside.cPanels, 0);
+
+    g_outside.nClipboard = CLIPBOARD_KEPT;
+    Press(HOTKEY_CLIPBOARD);
+    CHECK_INT(g_outside.cMessages, 3);
     CHECK_INT(g_outside.nPanel, INPUTPANEL_CLIPBOARD);
 }
 
@@ -115,6 +123,14 @@ static void dictation_tells_how_it_goes(void)
     CHECK_STR(g_outside.szApp, L"");
 }
 
+static void a_panel_that_does_not_come_is_told(void)
+{
+    Fixture_Reset();
+    SendMessageW(g_hwndFrame, WM_PANELFAILED, INPUTPANEL_EMOJI, 0);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"Emoji") != NULL);
+}
+
 static void a_screen_to_touch_has_a_line_for_its_keyboard(void)
 {
     WCHAR szText[128];
@@ -142,11 +158,14 @@ static void nobody_is_left_on_the_empty_desktop_of_the_apps(void)
 
     /* While an app is on its way it may yet come. */
     g_outside.fHostInFront = TRUE;
+    g_outside.fHostBusy = TRUE;
     g_outside.hwndFront = NULL;
     SendMessageW(g_hwndFrame, WM_TIMER, IDT_APPWATCH, 0);
     CHECK_INT(g_outside.cSwitches, 0);
 
-    g_outside.fAppHostIdle = TRUE;
+    /* The host may be kept for a panel, so it is not idle; the user is stranded all the same. */
+    g_outside.fHostBusy = FALSE;
+    CHECK(!g_outside.fAppHostIdle);
     SendMessageW(g_hwndFrame, WM_TIMER, IDT_APPWATCH, 0);
     CHECK_INT(g_outside.cSwitches, 1);
     CHECK(g_outside.hwndSwitchedTo == g_hwndMDI);
@@ -162,6 +181,7 @@ void Tests_InputPanel(void)
     RUN(windows_v_says_when_windows_keeps_nothing);
     RUN(windows_h_dictates_or_starts_what_an_older_windows_has);
     RUN(dictation_tells_how_it_goes);
+    RUN(a_panel_that_does_not_come_is_told);
     RUN(a_screen_to_touch_has_a_line_for_its_keyboard);
     RUN(nobody_is_left_on_the_empty_desktop_of_the_apps);
 }

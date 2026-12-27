@@ -363,6 +363,8 @@ STRINGTABLE
     IDS_PANEL_EMOJI     "Emoji"
     IDS_PANEL_CLIPBOARD "Clipboard"
     IDS_ONEMOMENT       "One moment"
+    IDS_CLIPBOARD_NOSERVICE "The Windows service that keeps what you copy is turned off on this computer, so there is only the last thing to paste. Its name is cbdhsvc."
+    IDS_PANEL_FAILED    "%s did not open. Windows may still be getting ready: try again in a moment."
     IDS_CLIPBOARD_OFF   "Windows keeps only the last thing you copied. It can keep more of them for this key, once that is turned on in Settings.\n\nOK opens the page."
     IDS_EMPTYGROUP          "This group is empty."
     IDS_STATUS_NETWORK  "Network: %s"

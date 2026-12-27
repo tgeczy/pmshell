@@ -501,14 +501,19 @@ static BOOL StandInDictate(void)
     return g_outside.fHasDictation;
 }
 
-static BOOL StandInKeepsClipboard(void)
+static int StandInGetClipboard(void)
 {
-    return g_outside.fKeepsClipboard;
+    return g_outside.nClipboard;
 }
 
 static BOOL StandInIsAppHostInFront(void)
 {
     return g_outside.fHostInFront;
+}
+
+static BOOL StandInIsAppComing(void)
+{
+    return g_outside.fHostBusy;
 }
 
 static void StandInCloseWindow(HWND hwnd)
@@ -1081,8 +1086,9 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInOpenInputPanel,
         StandInHasTouch,
         StandInDictate,
-        StandInKeepsClipboard,
+        StandInGetClipboard,
         StandInIsAppHostInFront,
+        StandInIsAppComing,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

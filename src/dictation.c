@@ -17,12 +17,16 @@
 #define POLL_MS         100
 #define START_MS        8000        /* the most until it listens */
 #define KEEP_MS         300000      /* the host stays this long after it */
+#define PAUSE_MS        3000        /* the user may only have taken a breath */
 #define STOP_MS         2000        /* what was said last is still written */
 
 static const WCHAR c_szClass[] = L"WindowsUdk.UI.Input.Dictation.DictationManager";
 
 static const GUID c_iidFactory =
     { 0x65690D10, 0x5CD7, 0x5726, { 0xBC, 0xA3, 0x3D, 0x67, 0xD8, 0x9D, 0x77, 0xC3 } };
+
+static const GUID c_iidManager =
+    { 0x6747A32B, 0x216E, 0x5B14, { 0x8E, 0x29, 0x2D, 0x80, 0x51, 0xDE, 0xFE, 0xE0 } };
 
 /* By their places in the interfaces. */
 enum {
@@ -131,7 +135,7 @@ static void Tell(int nWhat)
 /* Until the user stops it, or Windows does. Returns what to tell at the end. */
 static int Listen(void *pvManager)
 {
-    DWORD dwBegan = GetTickCount();
+    DWORD dwLast = GetTickCount();      /* when it listened last, or was told to */
     BOOL fHeard = FALSE;
     UINT uState;
     int nTrouble;
@@ -151,14 +155,11 @@ static int Listen(void *pvManager)
             if (!fHeard)
                 Tell(DICTATION_LISTENING);
             fHeard = TRUE;
+            dwLast = GetTickCount();
         }
-        else if (fHeard)
+        else if (GetTickCount() - dwLast >= (DWORD)(fHeard ? PAUSE_MS : START_MS))
         {
-            return DICTATION_STOPPED;
-        }
-        else if (GetTickCount() - dwBegan >= START_MS)
-        {
-            return DICTATION_FAILED;
+            return fHeard ? DICTATION_STOPPED : DICTATION_FAILED;
         }
     }
 
@@ -170,6 +171,7 @@ static DWORD WINAPI DictationThread(void *pv)
     WCHAR szLanguage[LOCALE_NAME_MAX_LENGTH];
     void *pvQueue = NULL;
     void *pvFactory;
+    void *pvMade;
     void *pvManager;
     int nWhat = DICTATION_FAILED;
     DWORD dwBegan;
@@ -184,7 +186,11 @@ static DWORD WINAPI DictationThread(void *pv)
     {
         pvQueue = MakeQueue();
         pvFactory = pvQueue != NULL ? WinRT_GetFactory(c_szClass, &c_iidFactory) : NULL;
-        pvManager = WinRT_GetByName(pvFactory, FACTORY_CREATE, szLanguage);
+        pvMade = WinRT_GetByName(pvFactory, FACTORY_CREATE, szLanguage);
+
+        /* The places below are those of this interface; another Windows may have another one. */
+        pvManager = WinRT_Query(pvMade, &c_iidManager);
+        WinRT_Release(pvMade);
         if (pvManager != NULL)
         {
             WinRT_Call(pvManager, MANAGER_CHECKSETTINGS);

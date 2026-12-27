@@ -71,7 +71,9 @@ BOOL AppHost_IsThere(void)
 static LONG  s_cOpening;            /* threads on their way */
 static LONG  s_fBusy;               /* one of them is starting the host, or it is being ended */
 static DWORD s_dwLast;              /* when the last one was done */
-static DWORD s_dwKeep;              /* how long the host stays after that */
+static LONG  s_cHeld;               /* those that need the host without being an app */
+static DWORD s_dwLetGo;             /* when the last of them was done, and how long the host stays after that */
+static DWORD s_dwKeep;
 static WCHAR s_szLast[MAX_PATH];    /* the app asked for last; the threads keep off it */
 
 /* The host's, or Explorer's when PMShell runs beside it. PMShell itself takes no shell window. */
@@ -88,7 +90,7 @@ APPHOSTSTATE AppHost_GetState(void)
 {
     if (IsUp())
         return APPHOST_UP;
-    return InterlockedExchangeAdd(&s_cOpening, 0) > 0 ? APPHOST_COMING : APPHOST_GONE;
+    return InterlockedExchangeAdd(&s_cOpening, 0) > 0 || InterlockedExchangeAdd(&s_cHeld, 0) > 0 ? APPHOST_COMING : APPHOST_GONE;
 }
 
 /* Only one thread at a time comes here, see HaveHost. */
@@ -165,8 +167,7 @@ static BOOL HaveHostBehind(void)
     HWND hwndFront = GetForegroundWindow();
     UINT cWaited;
 
-    if (IsUp())
-        return TRUE;
+    /* Asked in turn even if it is there: it may just be on its way out. */
     if (!HaveHost())
         return FALSE;
 
@@ -181,15 +182,15 @@ static BOOL HaveHostBehind(void)
 
 BOOL AppHost_Hold(void)
 {
-    InterlockedIncrement(&s_cOpening);
+    InterlockedIncrement(&s_cHeld);
     return HaveHostBehind();
 }
 
 void AppHost_LetGo(DWORD dwKeep)
 {
-    s_dwLast = GetTickCount();
+    s_dwLetGo = GetTickCount();
     s_dwKeep = dwKeep;
-    InterlockedDecrement(&s_cOpening);
+    InterlockedDecrement(&s_cHeld);
 }
 
 /* Returns 0, or what Windows says went wrong. */
@@ -305,7 +306,6 @@ static DWORD WINAPI OpenAppThread(void *pv)
     CoUninitialize();
     Mem_Free(po);
     s_dwLast = GetTickCount();
-    s_dwKeep = 0;
     InterlockedDecrement(&s_cOpening);
 
     if (fTell)
@@ -476,12 +476,24 @@ static DWORD WINAPI EndThread(void *pv)
     return 0;
 }
 
+static BOOL IsOpening(void)
+{
+    return InterlockedExchangeAdd(&s_cOpening, 0) > 0 || GetTickCount() - s_dwLast < OPENING_MS;
+}
+
+/* EndThread asks this in its own turn, so whether it is somebody's turn does not count. */
 BOOL AppHost_IsIdle(void)
 {
     HWND hwndShell = GetShellWindow();
 
-    return hwndShell != NULL && InterlockedExchangeAdd(&s_cOpening, 0) == 0 &&
-        GetTickCount() - s_dwLast >= max(s_dwKeep, OPENING_MS) && AppHost_Owns(hwndShell);
+    return hwndShell != NULL && !IsOpening() && InterlockedExchangeAdd(&s_cHeld, 0) == 0 &&
+        (s_dwKeep == 0 || GetTickCount() - s_dwLetGo >= s_dwKeep) && AppHost_Owns(hwndShell);
+}
+
+BOOL AppHost_IsAppComing(void)
+{
+    /* Also while the host is being started, for whatever that is. */
+    return IsOpening() || InterlockedExchangeAdd(&s_fBusy, 0) != 0;
 }
 
 void AppHost_End(BOOL fNow)

@@ -270,8 +270,9 @@ typedef struct OUTSIDE {
     BOOL  fHasTouch;                /* the screen can be touched */
     BOOL  fHasDictation;            /* a Windows that can take dictation without Explorer */
     int   cDictations;
-    BOOL  fKeepsClipboard;          /* more than the last thing copied */
+    int   nClipboard;               /* what Windows keeps of what is copied: CLIPBOARD_* */
     BOOL  fHostInFront;             /* the empty desktop of the apps' host has the keyboard */
+    BOOL  fHostBusy;                /* and an app may still come there */
     BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */

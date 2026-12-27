@@ -511,6 +511,7 @@ SYSINT g_sysint = {
     InputPanel_Open,
     InputPanel_HasTouch,
     Dictation_Toggle,
-    InputPanel_KeepsClipboard,
+    InputPanel_GetClipboard,
     AppHost_IsInFront,
+    AppHost_IsAppComing,
 };

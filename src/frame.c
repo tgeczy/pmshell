@@ -26,6 +26,7 @@
 #include "grouporder.h"
 #include "groupops.h"
 #include "help.h"
+#include "inputpanel.h"
 #include "icons.h"
 #include "itemops.h"
 #include "mediakeys.h"
@@ -467,6 +468,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_APPFAILED:
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)wParam);
         Msg_Show(hwnd, IDS_APPFAIL, szNumber, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return 0;
+
+    case WM_PANELFAILED:
+        InputPanel_OnFailed((int)wParam);
         return 0;
 
     case WM_DICTATION:

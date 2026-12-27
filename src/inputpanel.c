@@ -58,6 +58,7 @@ typedef struct COMOBJECT {
 typedef HRESULT (WINAPI *PFNONKEY)(void *pThis, int nPanel);
 typedef HRESULT (WINAPI *PFNTOGGLE)(void *pThis, HWND hwnd);
 typedef HRESULT (WINAPI *PFNLOCATION)(void *pThis, RECT *prc);
+typedef HRESULT (WINAPI *PFNISENABLED)(void *pThis, BYTE *pfEnabled);
 
 static LONG s_fBusy;                /* one is on its way */
 
@@ -226,7 +227,9 @@ static DWORD WINAPI PanelThread(void *pv)
     AppHost_LetGo(KEEP_MS);
 
     if (!fDone && nPanel == INPUTPANEL_KEYBOARD)
-        g_sysint.StartCommand(L"osk.exe");
+        fDone = g_sysint.StartCommand(L"osk.exe");
+    if (!fDone)
+        PostMessageW(g_hwndFrame, WM_PANELFAILED, (WPARAM)nPanel, 0);
 
     CoUninitialize();
     InterlockedExchange(&s_fBusy, FALSE);
@@ -268,28 +271,40 @@ void InputPanel_Open(int nPanel)
 
 /* ---- The keys ---- */
 
-BOOL InputPanel_KeepsClipboard(void)
+int InputPanel_GetClipboard(void)
 {
     static const GUID c_iidClipboard2 =
         { 0xD2AC1B6A, 0xD29F, 0x554B, { 0xB3, 0x03, 0xF0, 0x45, 0x23, 0x45, 0xFE, 0x02 } };
     enum { CLIPBOARD_ISHISTORYENABLED = 10 };
-    void *pvClipboard;
-    BOOL fKeeps;
+    COMOBJECT *pClipboard;
+    BYTE fEnabled = FALSE;
+    HRESULT hr = E_FAIL;
 
     if (!WinRT_Begin(WINRT_ONETHREAD))
-        return FALSE;
+        return CLIPBOARD_KEPT;
 
-    pvClipboard = WinRT_GetFactory(L"Windows.ApplicationModel.DataTransfer.Clipboard", &c_iidClipboard2);
-    fKeeps = WinRT_GetNumber(pvClipboard, CLIPBOARD_ISHISTORYENABLED) != 0;
-    WinRT_Release(pvClipboard);
+    pClipboard = WinRT_GetFactory(L"Windows.ApplicationModel.DataTransfer.Clipboard", &c_iidClipboard2);
+    if (pClipboard != NULL)
+        hr = ((PFNISENABLED)pClipboard->ppfn[CLIPBOARD_ISHISTORYENABLED])(pClipboard, &fEnabled);
+    WinRT_Release(pClipboard);
     WinRT_End();
-    return fKeeps;
+
+    if (hr == HRESULT_FROM_WIN32(ERROR_SERVICE_DOES_NOT_EXIST) || hr == HRESULT_FROM_WIN32(ERROR_SERVICE_DISABLED))
+        return CLIPBOARD_NOSERVICE;
+    return SUCCEEDED(hr) && !fEnabled ? CLIPBOARD_OFF : CLIPBOARD_KEPT;
 }
 
 void InputPanel_OnKey(int nPanel)
 {
+    int nClipboard = nPanel == INPUTPANEL_CLIPBOARD ? g_sysint.GetClipboard() : CLIPBOARD_KEPT;
+
     /* Nothing at all would open then. */
-    if (nPanel == INPUTPANEL_CLIPBOARD && !g_sysint.KeepsClipboard())
+    if (nClipboard == CLIPBOARD_NOSERVICE)
+    {
+        Msg_Show(NULL, IDS_CLIPBOARD_NOSERVICE, NULL, NULL, MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+        return;
+    }
+    if (nClipboard == CLIPBOARD_OFF)
     {
         if (Msg_Show(NULL, IDS_CLIPBOARD_OFF, NULL, NULL, MB_OKCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND) == IDOK)
             g_sysint.OpenApp(L"ms-settings:clipboard");
@@ -297,4 +312,9 @@ void InputPanel_OnKey(int nPanel)
     }
 
     g_sysint.OpenInputPanel(nPanel);
+}
+
+void InputPanel_OnFailed(int nPanel)
+{
+    Msg_Show(NULL, IDS_PANEL_FAILED, Str_Load(GetName(nPanel)), NULL, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND);
 }

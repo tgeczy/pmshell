@@ -23,8 +23,19 @@ void InputPanel_Open(int nPanel);
 /* What the key of one does: the above, or why it cannot. */
 void InputPanel_OnKey(int nPanel);
 
-/* TRUE if Windows keeps more than the last thing copied, which the user can choose in Settings. */
-BOOL InputPanel_KeepsClipboard(void);
+/* Sent to the frame when one did not open; wParam is which. */
+#define WM_PANELFAILED  (WM_APP + 10)
+
+void InputPanel_OnFailed(int nPanel);
+
+/* Whether Windows keeps more than the last thing copied. */
+enum {
+    CLIPBOARD_OFF,          /* the user can turn it on in Settings */
+    CLIPBOARD_NOSERVICE,    /* what does it is turned off on this computer, and Settings cannot help */
+    CLIPBOARD_KEPT          /* also if Windows does not say */
+};
+
+int InputPanel_GetClipboard(void);
 
 /* TRUE while the touch keyboard is on the screen. For a thread of its own. */
 BOOL InputPanel_IsKeyboardUp(void);

@@ -227,8 +227,8 @@ In every program, when PMShell is in place of Explorer:
 | Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
 | Windows+S, Windows+F, Windows+Q | To the Find box, from any program |
 | Windows+Pause | About this computer: the version of Windows, the processor, the memory |
-| Windows+Period, Windows+Semicolon | Emoji, symbols and pictures, for the program you are in. The arrows go through them and Enter puts one in. Where Store apps can run; the first time takes some seconds |
-| Windows+V | The last things you copied, to choose one of them, on the same versions of Windows. Windows keeps them only after you turn that on in Settings; if it is off, PMShell says so and opens the page |
+| Windows+Period, Windows+Semicolon | Emoji, symbols and pictures, for the program you are in. The arrows go through them and Enter puts one in. Tried on Windows 11 version 24H2 and later; the first time takes some seconds |
+| Windows+V | The last things you copied, to choose one of them. Windows keeps them only after you turn that on in Settings; if it is off, PMShell says so and opens the page |
 | Windows+H | Dictation: you speak, and Windows writes it where you are typing. Once more stops it. On Windows 11 without Explorer it is Windows' own dictation, which has to be allowed in Settings once; PMShell tells you and opens the page. Where that is missing, Voice Access or Windows Speech Recognition starts, from Windows Vista on |
 | Windows+Space | The next keyboard language, in the program you are in |
 | Windows+M | To PMShell, from any program |

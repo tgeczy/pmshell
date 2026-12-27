@@ -197,10 +197,11 @@ typedef struct SYSINT {
     void (*OpenInputPanel)(int nPanel);
     BOOL (*HasTouch)(void);
     BOOL (*Dictate)(void);
-    BOOL (*KeepsClipboard)(void);
+    int  (*GetClipboard)(void);
 
     /* TRUE if the empty desktop of the apps' host has the keyboard; see apphost.h. */
     BOOL (*IsAppHostInFront)(void);
+    BOOL (*IsAppComing)(void);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

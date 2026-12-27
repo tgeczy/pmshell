@@ -88,3 +88,6 @@ void AppHost_LetGo(DWORD dwKeep);
 
 /* TRUE if the user has been left on the desktop of the host, where there is nothing. */
 BOOL AppHost_IsInFront(void);
+
+/* TRUE while an app has been asked for and may still show its window. */
+BOOL AppHost_IsAppComing(void);

@@ -277,3 +277,5 @@
 #define IDS_PANEL_CLIPBOARD     156
 #define IDS_ONEMOMENT           157
 #define IDS_CLIPBOARD_OFF       158
+#define IDS_CLIPBOARD_NOSERVICE 159
+#define IDS_PANEL_FAILED        160

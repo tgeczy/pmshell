@@ -83,7 +83,7 @@ static void LeaveHost(void)
 
     if (!g_sysint.IsAppHostInFront())
         s_hwndLast = g_sysint.GetFront();
-    else if (g_sysint.IsAppHostIdle())
+    else if (!g_sysint.IsAppComing())
         g_sysint.SwitchTo(s_hwndLast != NULL && IsWindow(s_hwndLast) ? s_hwndLast : g_hwndFrame);
 }
 
