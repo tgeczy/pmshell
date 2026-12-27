@@ -222,6 +222,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. Explorer if you chose it on F3 |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
 | Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
+| Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
 | Volume Up, Volume Down, Mute | The volume of the computer. A small box shows the new level for two seconds, and a screen reader says it: "Volume, 52%", then only the number while the box is there |
@@ -288,6 +289,8 @@ thing:
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
 | `winkey.c` | The Windows key by itself |
+| `screens.c` | Which screens Windows uses, for Windows+P |
+| `screensdlg.c` | The list on Windows+P |
 | `mediakeys.c` | The keys for volume, play and skip |
 | `volume.c` | How loud the computer is, and the steps of the volume keys |
 | `volumebox.c` | The small box that shows it |

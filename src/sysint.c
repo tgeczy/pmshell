@@ -22,6 +22,7 @@
 #include "openreg.h"
 #include "places.h"
 #include "rundlg.h"
+#include "screens.h"
 #include "shellplace.h"
 #include "startsound.h"
 #include "toast.h"
@@ -410,4 +411,7 @@ SYSINT g_sysint = {
     MediaKeys_Hear,
     Volume_Press,
     Media_Tell,
+    Screens_CanChoose,
+    Screens_Get,
+    Screens_Set,
 };

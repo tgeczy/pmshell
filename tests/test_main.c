@@ -251,6 +251,7 @@ int main(void)
     Tests_Help();
     Tests_WinKey();
     Tests_MediaKeys();
+    Tests_Screens();
     Tests_WinX();
     Tests_Desktop();
     Tests_ExitWin();

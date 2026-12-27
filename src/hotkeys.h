@@ -28,6 +28,7 @@ enum {
     HOTKEY_SETTINGS,
     HOTKEY_WINX,
     HOTKEY_DESKTOP,
+    HOTKEY_SCREENS,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

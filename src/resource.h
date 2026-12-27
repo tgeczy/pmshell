@@ -88,6 +88,7 @@
 #define DLG_EXITWIN             203
 #define DLG_SETTINGS            204
 #define DLG_TRAY                205
+#define DLG_SCREENS             206
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -124,6 +125,7 @@
 #define IDC_ORDER_VISITS        1031
 #define IDC_ORDER_OWN           1032
 #define IDC_PLACE               1033
+#define IDC_SCREENS             1036
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -236,3 +238,9 @@
 #define IDS_VOLUME_PERCENT      116
 #define IDS_VOLUME_MUTED        117
 #define IDS_VOLUME_NODEVICE     118
+#define IDS_KEY_SCREENS         119
+#define IDS_SCREENS_FIRST       120     /* these four follow each other, as in screens.h */
+#define IDS_SCREENS_SAME        121
+#define IDS_SCREENS_WIDER       122
+#define IDS_SCREENS_SECOND      123
+#define IDS_SCREENSFAIL         124

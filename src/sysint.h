@@ -158,6 +158,11 @@ typedef struct SYSINT {
     BOOL (*HearMediaKeys)(BOOL fHear);
     BOOL (*PressVolumeKey)(int nKey, struct VOLUME *pv);
     void (*TellMedia)(int nWhat);
+
+    /* Which screens Windows uses; screens.h says what each does. */
+    BOOL (*CanChooseScreens)(void);
+    int  (*GetScreens)(void);
+    BOOL (*SetScreens)(int nChoice);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

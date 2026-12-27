@@ -421,6 +421,26 @@ static BOOL StandInPressVolumeKey(int nKey, VOLUME *pv)
     return TRUE;
 }
 
+static BOOL StandInCanChooseScreens(void)
+{
+    return !g_outside.fNoScreens;
+}
+
+static int StandInGetScreens(void)
+{
+    return g_outside.nScreens;
+}
+
+static BOOL StandInSetScreens(int nChoice)
+{
+    g_outside.cScreensSet++;
+    if (g_outside.fScreensFail)
+        return FALSE;
+
+    g_outside.nScreens = nChoice;
+    return TRUE;
+}
+
 static void StandInTellMedia(int nWhat)
 {
     g_outside.nMediaTold = nWhat;
@@ -920,6 +940,9 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInHearMediaKeys,
         StandInPressVolumeKey,
         StandInTellMedia,
+        StandInCanChooseScreens,
+        StandInGetScreens,
+        StandInSetScreens,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

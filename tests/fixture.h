@@ -210,7 +210,7 @@ typedef struct OUTSIDE {
     int   cStartedAtClaim;          /* command lines started before the last mark */
     BOOL  fNotFirstTime;            /* the startup programs have been started before */
 
-    UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
+    UINT  fModifiersTaken[64];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
     int   idKeyHeld;                /* another program has this one, by HOTKEY_* */
     BOOL  fAltDown;
     BOOL  fWinKeyWatched;           /* the Windows key by itself is watched for */
@@ -244,6 +244,11 @@ typedef struct OUTSIDE {
     UINT  uVolume;
     BOOL  fMuted;
     int   cVolumeKeys;
+
+    BOOL  fNoScreens;               /* a Windows that cannot be asked which screens to use */
+    int   nScreens;                 /* SCREENS_*, or -1 for one that does not say */
+    BOOL  fScreensFail;             /* there is no second screen */
+    int   cScreensSet;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */
 

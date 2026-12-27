@@ -25,6 +25,11 @@ GCC (w64devkit, 64-bit or 32-bit, with its `bin` folder on the PATH):
 `make OUT=build/gcc` keeps the GCC output apart from Microsoft's. Warnings are
 errors in both builds, so a change is done when both compile and pass.
 
+**On Tomi's own computer only compile, never run a test**: nobody sees the hidden
+desktop, but every message box on it is heard. `make`, `build.cmd`, and with
+`NORUN=1` also `build.cmd test`, are silent. The test programs run in a virtual
+machine without a sound device.
+
 ## Rules of the code
 
 - **No C runtime.** PMShell is linked without it. Use the Windows API and

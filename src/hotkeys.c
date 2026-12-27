@@ -12,6 +12,7 @@
 #include "apphost.h"
 #include "itemops.h"
 #include "notify.h"
+#include "screensdlg.h"
 #include "settings.h"
 #include "switcher.h"
 #include "sysint.h"
@@ -37,6 +38,7 @@ static const struct {
     { HOTKEY_SETTINGS,    MOD_WIN,               'I',    IDS_KEY_SETTINGS },
     { HOTKEY_WINX,        ONCE_MODIFIERS,        'X',    IDS_KEY_WINX },
     { HOTKEY_DESKTOP,     ONCE_MODIFIERS,        'D',    IDS_KEY_DESKTOP },
+    { HOTKEY_SCREENS,     MOD_WIN,               'P',    IDS_KEY_SCREENS },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB, IDS_KEY_SWITCH },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB, IDS_KEY_SWITCHBACK },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB, IDS_KEY_SWITCHSTAY },
@@ -72,6 +74,10 @@ void HotKeys_Take(BOOL fTake)
         if (fTake && c_aKeys[i].id == HOTKEY_WINX && !WinX_IsThere())
             continue;
 
+        /* Before Windows 7 there is nothing to choose. */
+        if (fTake && c_aKeys[i].id == HOTKEY_SCREENS && !g_sysint.CanChooseScreens())
+            continue;
+
         if (g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake) || !fTake)
             continue;
 
@@ -80,7 +86,8 @@ void HotKeys_Take(BOOL fTake)
             continue;
 
         /* It takes these as well, but shows nothing. */
-        if ((c_aKeys[i].id == HOTKEY_WINX || c_aKeys[i].id == HOTKEY_DESKTOP) && g_sysint.HasAppHost())
+        if (g_sysint.HasAppHost() && (c_aKeys[i].id == HOTKEY_WINX || c_aKeys[i].id == HOTKEY_DESKTOP ||
+            c_aKeys[i].id == HOTKEY_SCREENS))
         {
             s_fOwed |= 1u << i;
             continue;
@@ -133,6 +140,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_SETTINGS:     g_sysint.OpenApp(APP_SETTINGS);      break;
     case HOTKEY_WINX:         WinX_Show();                         break;
     case HOTKEY_DESKTOP:      Desktop_Show();                      break;
+    case HOTKEY_SCREENS:      ScreensDlg_Show();                   break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
     }
 }
