@@ -66,7 +66,8 @@ did:
   is for Windows 11 24H2 and later. Older versions of Windows have a list of
   their own that works without Explorer, and there it stays.
 - **Folders open in File Manager**: `c:\` typed in the Run dialog, or a folder
-  another program asks Windows to open. If you have set a file manager of your
+  another program asks Windows to open. F3 can leave them to Explorer's own
+  windows instead. If you have set a file manager of your
   own for folders, that is left alone.
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
@@ -221,7 +222,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 262 tests of PMShell's logic
+Either builds one plain C program and runs it: 264 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

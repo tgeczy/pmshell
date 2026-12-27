@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "logon.h"
 #include "itemops.h"
+#include "settings.h"
 #include "shortcut.h"
 #include "startmenu.h"
 #include "sysint.h"
@@ -83,14 +84,19 @@ BOOL Logon_SetShell(void)
     return Logon_GetCommand(TRUE, szCommand, ARRAYSIZE(szCommand)) && g_sysint.SetShell(szCommand);
 }
 
-void Logon_TakeNames(void)
+void Logon_TakeFolders(void)
 {
     WCHAR szFileManager[MAX_PATH];
+    BOOL fOurs = !g_settings.fFoldersInExplorer &&
+        Items_GetFileManager(szFileManager, ARRAYSIZE(szFileManager)) && PathFileExistsW(szFileManager);
 
+    g_sysint.SetFolderOpener(fOurs ? szFileManager : NULL);
+}
+
+void Logon_TakeNames(void)
+{
     TakeRunName();
-
-    if (Items_GetFileManager(szFileManager, ARRAYSIZE(szFileManager)) && PathFileExistsW(szFileManager))
-        g_sysint.SetFolderOpener(szFileManager);
+    Logon_TakeFolders();
 }
 
 LOGONCHOICE Logon_GetChoice(void)

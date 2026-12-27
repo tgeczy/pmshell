@@ -269,6 +269,62 @@ static void alt_f4_on_the_shell_asks_to_exit_windows(void)
     CHECK_INT(g_outside.cExits, 0);
 }
 
+static int s_iOpener, s_idLogon;
+
+static void ChooseOpener(HWND hwndDlg)
+{
+    SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL, (WPARAM)s_iOpener, 0);
+    if (s_idLogon != 0)
+        CheckRadioButton(hwndDlg, IDC_LOGON_EXPLORER, IDC_LOGON_SHELL, s_idLogon);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void F3AndChooseOpener(int iOpener, int idLogon)
+{
+    s_iOpener = iOpener;
+    s_idLogon = idLogon;
+    OnNextDialog(ChooseOpener);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+}
+
+static void folders_open_in_what_is_chosen_on_f3_at_once(void)
+{
+    WCHAR szFileManager[MAX_PATH];
+    BOOL fMade;
+
+    MakeFileManager(szFileManager, &fMade);
+
+    /* Beside Explorer they are Explorer's, whatever is chosen. */
+    Fixture_Reset();
+    F3AndChooseOpener(1, 0);
+    F3AndChooseOpener(0, 0);
+    CHECK_STR(g_outside.szFolderOpener, L"");
+
+    SignIn();
+    g_outside.fIsShell = TRUE;
+    F3AndChooseOpener(1, 0);
+    CHECK_STR(g_outside.szFolderOpener, L"");
+
+    /* And so it stays when PMShell is started again. */
+    Shell_Arriving();
+    CHECK(Logon_SetShell());
+    Logon_TakeNames();
+    CHECK_STR(g_outside.szFolderOpener, L"");
+
+    F3AndChooseOpener(0, 0);
+    CHECK_STR(g_outside.szFolderOpener, szFileManager);
+
+    /* Explorer at the next sign-in, and then PMShell after all. */
+    F3AndChooseOpener(0, IDC_LOGON_EXPLORER);
+    CHECK_STR(g_outside.szFolderOpener, L"");
+    F3AndChooseOpener(0, IDC_LOGON_SHELL);
+    CHECK_STR(g_outside.szFolderOpener, szFileManager);
+
+    if (fMade)
+        DeleteFileW(szFileManager);
+}
+
 /* ---- The choice on F3 ---- */
 
 static void ChooseShell(HWND hwndDlg)
@@ -380,6 +436,7 @@ void Tests_Shell(void)
     RUN(typing_pmshell_starts_the_shell_again);
     RUN(restart_starts_the_same_pmshell_once);
     RUN(folders_open_in_file_manager_only_while_pmshell_is_the_shell);
+    RUN(folders_open_in_what_is_chosen_on_f3_at_once);
     RUN(the_host_of_modern_apps_is_known_by_its_program);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
     RUN(choosing_it_explains_first);

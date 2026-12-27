@@ -38,6 +38,10 @@ static const struct {
     { IDC_MENUGROUPS,  &g_settings.nMenuGroups,  3 },   /* MENUGROUPS_MAX */
 };
 
+/* What opens folders, in the order of the list and of the strings from IDS_FOLDERS_FILEMANAGER on. */
+#define FOLDERS_FILEMANAGER 0
+#define FOLDERS_EXPLORER    1
+
 /* The radio buttons, in the order of LOGONCHOICE. */
 #define IDC_LOGON_FIRST     IDC_LOGON_EXPLORER
 #define IDC_LOGON_LAST      IDC_LOGON_SHELL
@@ -64,6 +68,11 @@ static void Fill(HWND hwndDlg)
         SendDlgItemMessageW(hwndDlg, c_aNumbers[i].idControl, EM_LIMITTEXT, (WPARAM)c_aNumbers[i].cDigits, 0);
         SetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, (UINT)*c_aNumbers[i].pnSetting, FALSE);
     }
+
+    for (i = FOLDERS_FILEMANAGER; i <= FOLDERS_EXPLORER; i++)
+        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_ADDSTRING, 0, (LPARAM)Str_Load(IDS_FOLDERS_FILEMANAGER + i));
+    SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL,
+        g_settings.fFoldersInExplorer ? FOLDERS_EXPLORER : FOLDERS_FILEMANAGER, 0);
 
     CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
@@ -128,6 +137,7 @@ static BOOL Apply(HWND hwndDlg)
 {
     LOGONCHOICE choice = ReadLogonChoice(hwndDlg);
     BOOL fHadApps = g_settings.fApps;
+    BOOL fHadExplorer = g_settings.fFoldersInExplorer;
     BOOL fReload = FALSE;
     UINT i;
 
@@ -149,10 +159,16 @@ static BOOL Apply(HWND hwndDlg)
     for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
         *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
 
+    g_settings.fFoldersInExplorer =
+        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_GETCURSEL, 0, 0) == FOLDERS_EXPLORER;
     g_settings.nGroupOrder = IsDlgButtonChecked(hwndDlg, IDC_ORDER_VISITS) == BST_CHECKED ? GROUPS_BYVISITS : GROUPS_BYNAME;
 
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
+
+    /* A new choice for the sign-in has given the folders back. */
+    if ((fReload || g_settings.fFoldersInExplorer != fHadExplorer) && g_sysint.IsShell() && choice == LOGON_SHELL)
+        Logon_TakeFolders();
 
     HotKeys_UpdateWinKey();
     if (!Settings_SaveOptions())

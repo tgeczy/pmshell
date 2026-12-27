@@ -196,6 +196,43 @@ static void the_minutes_for_notifications_are_typed_and_kept(void)
     CHECK_INT(g_settings.nNoteMinutes, 0);
 }
 
+static WCHAR s_aszFolders[2][32];
+static int   s_iFolders;
+
+static void ChooseExplorerForFolders(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_FOLDERS);
+
+    s_iFolders = (int)SendMessageW(hwndList, CB_GETCURSEL, 0, 0);
+    SendMessageW(hwndList, CB_GETLBTEXT, 0, (LPARAM)s_aszFolders[0]);
+    SendMessageW(hwndList, CB_GETLBTEXT, 1, (LPARAM)s_aszFolders[1]);
+    SetFocus(hwndList);
+    SendMessageW(hwndList, WM_KEYDOWN, VK_DOWN, 0);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void LookAtFolders(HWND hwndDlg)
+{
+    s_iFolders = (int)SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_GETCURSEL, 0, 0);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void what_opens_folders_is_chosen_and_kept(void)
+{
+    Fixture_Reset();
+    PressF3(ChooseExplorerForFolders);
+    CHECK_INT(s_iFolders, 0);
+    CHECK_STR(s_aszFolders[0], L"File Manager");
+    CHECK_STR(s_aszFolders[1], L"Explorer");
+    CHECK(g_settings.fFoldersInExplorer);
+
+    g_settings.fFoldersInExplorer = FALSE;
+    Settings_Load();
+    CHECK(g_settings.fFoldersInExplorer);
+    PressF3(LookAtFolders);
+    CHECK_INT(s_iFolders, 1);
+}
+
 void Tests_SettingsDlg(void)
 {
     RUN(the_minutes_for_notifications_are_typed_and_kept);
@@ -207,4 +244,5 @@ void Tests_SettingsDlg(void)
     RUN(back_to_explorer_takes_the_item_away_and_no_other);
     RUN(cancel_in_the_settings_changes_nothing);
     RUN(a_setting_and_its_menu_item_agree);
+    RUN(what_opens_folders_is_chosen_and_kept);
 }

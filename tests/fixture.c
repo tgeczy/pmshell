@@ -899,6 +899,7 @@ void Fixture_Reset(void)
     Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
     g_settings.fApps = FALSE;
+    g_settings.fFoldersInExplorer = FALSE;
     g_settings.nNoteMinutes = 0;
     g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.nMenuGroups = MENUGROUPS_DEFAULT;

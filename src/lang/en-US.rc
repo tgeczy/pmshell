@@ -165,7 +165,7 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 240, 252
+DLG_SETTINGS DIALOGEX 0, 0, 240, 271
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
@@ -176,17 +176,19 @@ FONT 8, "MS Shell Dlg"
     AUTOCHECKBOX    "Show a Windows Apps group, for the apps of the Microsoft S&tore", IDC_APPS, 7, 49, 226, 10
     LTEXT           "Clear &notifications after this many minutes (0 keeps them):", -1, 7, 67, 194, 8
     EDITTEXT        IDC_NOTEMINUTES, 203, 64, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    LTEXT           "Number of &groups in the workspace and on the Window menu:", -1, 7, 86, 194, 8
+    LTEXT           "&Groups in the workspace and on the Window menu:", -1, 7, 86, 194, 8
     EDITTEXT        IDC_MENUGROUPS, 203, 83, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    GROUPBOX        "Order of the groups", -1, 7, 105, 226, 45
-    AUTORADIOBUTTON "By n&ame", IDC_ORDER_NAME, 15, 118, 210, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "By most &visited", IDC_ORDER_VISITS, 15, 132, 210, 10
-    GROUPBOX        "When I sign in to Windows, start", -1, 7, 155, 226, 60, WS_GROUP
-    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 15, 168, 210, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 15, 182, 210, 10
-    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 15, 196, 210, 10
-    DEFPUSHBUTTON   "OK", IDOK, 129, 231, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 183, 231, 50, 14
+    LTEXT           "Open &folders with (in place of Explorer only):", -1, 7, 105, 160, 8
+    COMBOBOX        IDC_FOLDERS, 169, 102, 64, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    GROUPBOX        "Order of the groups", -1, 7, 124, 226, 45
+    AUTORADIOBUTTON "By n&ame", IDC_ORDER_NAME, 15, 137, 210, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "By most &visited", IDC_ORDER_VISITS, 15, 151, 210, 10
+    GROUPBOX        "When I sign in to Windows, start", -1, 7, 174, 226, 60, WS_GROUP
+    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 15, 187, 210, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 15, 201, 210, 10
+    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 15, 215, 210, 10
+    DEFPUSHBUTTON   "OK", IDOK, 129, 250, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 183, 250, 50, 14
 }
 
 DLG_TRAY DIALOGEX 0, 0, 260, 156
@@ -297,6 +299,8 @@ STRINGTABLE
     IDS_WINX_TERMINALADMIN "Terminal (&Admin)"
     IDS_WINX_ADMIN      "%s (Admin)"
     IDS_WINX_LEAVE      "Sh&ut Down or Sign Out"
+    IDS_FOLDERS_FILEMANAGER "File Manager"
+    IDS_FOLDERS_EXPLORER "Explorer"
     IDS_KEY_SWITCH      "Alt+Tab"
     IDS_KEY_SWITCHBACK  "Alt+Shift+Tab"
     IDS_KEY_SWITCHSTAY  "Ctrl+Alt+Tab"

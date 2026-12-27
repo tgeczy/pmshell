@@ -112,6 +112,7 @@
 #define IDC_RENAME              1023
 #define IDC_DELETE              1024
 #define IDC_NAMELABEL           1025
+#define IDC_FOLDERS             1026
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -210,3 +211,5 @@
 #define IDS_WINX_TERMINALADMIN  102
 #define IDS_WINX_ADMIN          103
 #define IDS_WINX_LEAVE          104
+#define IDS_FOLDERS_FILEMANAGER 105     /* these follow each other */
+#define IDS_FOLDERS_EXPLORER    106
