@@ -13,6 +13,7 @@
 #include "apphost.h"
 #include "logonreg.h"
 #include "openreg.h"
+#include "toast.h"
 #include "util.h"
 #include "winkey.h"
 
@@ -335,6 +336,7 @@ SYSINT g_sysint = {
     RealIsKeyDown,
     WinKey_Watch,
     WinKey_GetHolder,
+    Toast_Watch,
     RealHasSwitcher,
     RealSwitchTo,
     OpenReg_SetFolderOpener,

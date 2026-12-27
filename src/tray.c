@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "tray.h"
 #include "notify.h"
+#include "sysint.h"
 #include "util.h"
 
 #include <stddef.h>
@@ -261,12 +262,14 @@ BOOL Tray_Start(void)
         return FALSE;
 
     LetEveryoneIn(s_hwndTray);
+    g_sysint.WatchToasts(TRUE);
     SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
     return TRUE;
 }
 
 void Tray_Stop(void)
 {
+    g_sysint.WatchToasts(FALSE);
     Notify_Stop();
 
     if (s_hwndTray != NULL)

@@ -91,6 +91,9 @@ typedef struct SYSINT {
     BOOL (*WatchWinKey)(BOOL fWatch);
     BOOL (*GetWinKeyHolder)(WCHAR *pszOut, UINT cchOut);
 
+    /* Has the newer notifications sent to the frame; see toast.h. */
+    BOOL (*WatchToasts)(BOOL fWatch);
+
     /* TRUE if this Windows shows a list of its own on Alt+Tab, also without Explorer. */
     BOOL (*HasSwitcher)(void);
 

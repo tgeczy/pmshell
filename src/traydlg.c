@@ -13,18 +13,19 @@
 #include "tray.h"
 #include "util.h"
 
-#define ENTRY_CCH   400
+#define ENTRY_CCH   700
 
 /* The dialog that is open; there is never more than one. */
 static HWND s_hwndDlg;
 static BOOL s_fNotes;       /* it lists the notifications, not the icons */
 
-static void AddEntry(HWND hwndList, const WCHAR *pszText, DWORD idIcon)
+/* id: the icon's or the notification's; 0 for neither. */
+static void AddEntry(HWND hwndList, const WCHAR *pszText, DWORD id)
 {
     int iEntry = ListBox_AddString(hwndList, pszText);
 
     if (iEntry >= 0)
-        ListBox_SetItemData(hwndList, iEntry, idIcon);
+        ListBox_SetItemData(hwndList, iEntry, id);
 }
 
 static void FillWithIcons(HWND hwndList)
@@ -52,7 +53,7 @@ static void FillWithNotes(HWND hwndList)
         if (szEntry[0] != L'\0')
             Str_Cat(szEntry, ARRAYSIZE(szEntry), L": ");
         Str_Cat(szEntry, ARRAYSIZE(szEntry), pn->szText);
-        AddEntry(hwndList, szEntry, pn->idIcon);
+        AddEntry(hwndList, szEntry, pn->idNote);
     }
 }
 
@@ -84,10 +85,13 @@ static void Choose(HWND hwndDlg, int nAction)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
     int iEntry = ListBox_GetCurSel(hwndList);
+    DWORD id = iEntry >= 0 ? (DWORD)ListBox_GetItemData(hwndList, iEntry) : 0;
 
     /* Told before the dialog closes: only a program in front may let another come there. */
-    if (iEntry >= 0)
-        Tray_Tell((DWORD)ListBox_GetItemData(hwndList, iEntry), s_fNotes ? TRAY_BALLOONCLICK : nAction);
+    if (id != 0 && s_fNotes)
+        Notify_Click(id);
+    else if (id != 0)
+        Tray_Tell(id, nAction);
 
     EndDialog(hwndDlg, IDOK);
 }

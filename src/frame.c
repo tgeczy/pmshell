@@ -17,11 +17,13 @@
 #include "groupops.h"
 #include "help.h"
 #include "itemops.h"
+#include "notify.h"
 #include "search.h"
 #include "settings.h"
 #include "settingsdlg.h"
 #include "shell.h"
 #include "sysint.h"
+#include "toast.h"
 #include "toolbar.h"
 #include "util.h"
 #include "winkey.h"
@@ -315,6 +317,11 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_WINKEY:
         WinKey_On();
+        return 0;
+
+    case WM_TOAST:
+        Notify_ShowToast((const NOTE *)lParam);
+        Mem_Free((void *)lParam);
         return 0;
 
     case WM_HOTKEY:

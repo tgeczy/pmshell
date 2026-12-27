@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "notify.h"
+#include "sysint.h"
 #include "tray.h"
 #include "util.h"
 
@@ -22,26 +23,31 @@ static NOTE     s_aNotes[NOTES_MAX];    /* a ring */
 static UINT     s_cNotes;
 static UINT     s_iNewest;
 static HWND     s_hwndTip;
-static DWORD    s_idShown;              /* the icon whose balloon is up, or 0 */
+static BOOL     s_fShown;               /* the newest is up, or about to be */
+static DWORD    s_idLast;
 static UINT_PTR s_idTimer;
 static WNDPROC  s_pfnTip;
 
 /* ---- The balloon ---- */
 
-static void Hide(int nWhy)
+/* A toast has no icon to tell. */
+static void Tell(const NOTE *pn, int nWhat)
 {
-    DWORD idIcon = s_idShown;
+    if (pn->idIcon != 0)
+        Tray_Tell(pn->idIcon, nWhat);
+}
 
-    if (idIcon == 0)
+static void Hide(void)
+{
+    if (!s_fShown)
         return;
 
-    s_idShown = 0;
+    s_fShown = FALSE;
     KillTimer(NULL, s_idTimer);
 
     /* A new one is made each time, or the text of the last would be read again. */
     DestroyWindow(s_hwndTip);
     s_hwndTip = NULL;
-    Tray_Tell(idIcon, nWhy);
 }
 
 static LRESULT CALLBACK TipProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -50,7 +56,8 @@ static LRESULT CALLBACK TipProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     if (uMsg == WM_LBUTTONUP)
     {
-        Hide(TRAY_BALLOONCLICK);
+        Hide();
+        Notify_Click(s_aNotes[s_iNewest].idNote);
         return 0;
     }
 
@@ -109,7 +116,7 @@ static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD 
 
     if (s_hwndTip != NULL)
     {
-        Hide(TRAY_BALLOONGONE);
+        Notify_Stop();
         return;
     }
 
@@ -117,45 +124,88 @@ static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD 
     if (MakeTip(&s_aNotes[s_iNewest]))
     {
         s_idTimer = SetTimer(NULL, 0, GetDuration(), TipTimerProc);
-        Tray_Tell(s_idShown, TRAY_BALLOONSHOWN);
+        Tell(&s_aNotes[s_iNewest], TRAY_BALLOONSHOWN);
     }
     else
     {
-        s_idShown = 0;
+        s_fShown = FALSE;
     }
 }
 
 /* ---- For the rest of the program ---- */
 
-void Notify_Show(DWORD idIcon, const WCHAR *pszTitle, const WCHAR *pszText, DWORD dwFlags)
+static void Show(const NOTE *pnNew)
 {
     NOTE *pn;
 
-    if (pszText[0] == L'\0')
-    {
-        if (idIcon == s_idShown)
-            Hide(TRAY_BALLOONGONE);
-        return;
-    }
-
-    Hide(TRAY_BALLOONGONE);
+    Notify_Stop();
 
     s_iNewest = (s_iNewest + 1) % NOTES_MAX;
     s_cNotes = min(s_cNotes + 1, NOTES_MAX);
 
     pn = &s_aNotes[s_iNewest];
-    pn->idIcon = idIcon;
-    pn->dwFlags = dwFlags;
-    Str_Copy(pn->szTitle, ARRAYSIZE(pn->szTitle), pszTitle);
-    Str_Copy(pn->szText, ARRAYSIZE(pn->szText), pszText);
+    *pn = *pnNew;
+    pn->idNote = ++s_idLast;
 
-    s_idShown = idIcon;
+    s_fShown = TRUE;
     s_idTimer = SetTimer(NULL, 0, USER_TIMER_MINIMUM, TipTimerProc);
+}
+
+void Notify_Show(DWORD idIcon, const WCHAR *pszTitle, const WCHAR *pszText, DWORD dwFlags)
+{
+    NOTE note;
+
+    if (pszText[0] == L'\0')
+    {
+        if (idIcon == s_aNotes[s_iNewest].idIcon)
+            Notify_Stop();
+        return;
+    }
+
+    ZeroMemory(&note, sizeof(note));
+    note.idIcon = idIcon;
+    note.dwFlags = dwFlags;
+    Str_Copy(note.szTitle, ARRAYSIZE(note.szTitle), pszTitle);
+    Str_Copy(note.szText, ARRAYSIZE(note.szText), pszText);
+    Show(&note);
+}
+
+void Notify_ShowToast(const NOTE *pn)
+{
+    Show(pn);
+}
+
+void Notify_Click(DWORD idNote)
+{
+    WCHAR szPath[ARRAYSIZE(s_aNotes[0].szApp) + 32];
+    const NOTE *pn;
+    UINT i;
+
+    for (i = 0; (pn = Notify_Get(i)) != NULL && pn->idNote != idNote; i++)
+        ;
+
+    if (pn == NULL)
+        return;
+
+    if (pn->idIcon != 0)
+    {
+        Tell(pn, TRAY_BALLOONCLICK);
+    }
+    else if (pn->szApp[0] != L'\0')
+    {
+        Str_Copy(szPath, ARRAYSIZE(szPath), L"shell:AppsFolder\\");
+        Str_Cat(szPath, ARRAYSIZE(szPath), pn->szApp);
+        g_sysint.Launch(NULL, szPath, FALSE);
+    }
 }
 
 void Notify_Stop(void)
 {
-    Hide(TRAY_BALLOONGONE);
+    if (!s_fShown)
+        return;
+
+    Hide();
+    Tell(&s_aNotes[s_iNewest], TRAY_BALLOONGONE);
 }
 
 const NOTE *Notify_Get(UINT iNote)

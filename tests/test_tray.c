@@ -13,6 +13,8 @@
 #include "fixture.h"
 #include "hotkeys.h"
 #include "notify.h"
+#include "toast.h"
+#include "util.h"
 #include "tray.h"
 
 #define WM_ICON     (WM_APP + 7)
@@ -295,6 +297,69 @@ static void a_balloon_is_shown_and_can_be_read_again(void)
     End();
 }
 
+/* ---- Toasts ---- */
+
+static void Toast(const WCHAR *pszApp, const WCHAR *pszTitle, const WCHAR *pszText)
+{
+    NOTE *pn = Mem_Alloc(sizeof(*pn));
+
+    ZeroMemory(pn, sizeof(*pn));
+    lstrcpynW(pn->szApp, pszApp, ARRAYSIZE(pn->szApp));
+    lstrcpynW(pn->szTitle, pszTitle, ARRAYSIZE(pn->szTitle));
+    lstrcpynW(pn->szText, pszText, ARRAYSIZE(pn->szText));
+    PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn);
+    Pump();
+}
+
+static void a_toast_is_shown_and_enter_opens_its_app(void)
+{
+    Begin();
+    Toast(L"Mail_123!App", L"Mail", L"Anna\nLunch?");
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    CHECK(StrStrW(AccessibleName(Tip()), L"Lunch?") != NULL);
+    CHECK(StrStrW(AccessibleName(Tip()), L"Mail") != NULL);
+
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK(StrStrW(s_szEntry, L"Mail: Anna") == s_szEntry);
+    CHECK_INT(g_outside.cLaunches, 1);
+    CHECK_STR(g_outside.szLaunched, L"shell:AppsFolder\\Mail_123!App");
+    End();
+}
+
+static void a_toast_goes_away_like_a_balloon(void)
+{
+    Begin();
+    Toast(L"Mail_123!App", L"Mail", L"Anna");
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    SendMessageW(Tip(), WM_LBUTTONUP, 0, 0);
+    CHECK(Tip() == NULL);
+    CHECK_INT(g_outside.cLaunches, 1);
+
+    /* One of an unknown app still closes, and starts nothing. */
+    Toast(L"", L"", L"Hello");
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK_STR(s_szEntry, L"Hello");
+    CHECK_INT(g_outside.cLaunches, 1);
+
+    Notify_Stop();
+    CHECK(Tip() == NULL);
+    End();
+}
+
+static void toasts_are_asked_for_only_as_the_shell(void)
+{
+    Fixture_Reset();
+    CHECK(!g_outside.fToastsWatched);
+    Begin();
+    CHECK(g_outside.fToastsWatched);
+    End();
+    CHECK(!g_outside.fToastsWatched);
+}
+
 void Tests_Tray(void)
 {
     Test_Suite("The notification area");
@@ -305,4 +370,7 @@ void Tests_Tray(void)
     RUN(windows_b_lists_the_icons_and_enter_clicks);
     RUN(the_applications_key_asks_for_the_icons_menu);
     RUN(a_balloon_is_shown_and_can_be_read_again);
+    RUN(a_toast_is_shown_and_enter_opens_its_app);
+    RUN(a_toast_goes_away_like_a_balloon);
+    RUN(toasts_are_asked_for_only_as_the_shell);
 }

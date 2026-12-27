@@ -203,6 +203,7 @@ typedef struct OUTSIDE {
     BOOL  fAltDown;
     BOOL  fWinKeyWatched;           /* the Windows key by itself is watched for */
     const WCHAR *pszWinKeyHolder;   /* the program that has it, or NULL */
+    BOOL  fToastsWatched;           /* the newer notifications are asked for */
     BOOL  fHasSwitcher;             /* a Windows with an Alt+Tab list of its own */
     int   cSwitches;                /* windows brought to the front */
     HWND  hwndSwitchedTo;           /* the last one */

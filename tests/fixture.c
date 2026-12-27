@@ -319,6 +319,12 @@ static BOOL StandInGetWinKeyHolder(WCHAR *pszOut, UINT cchOut)
     return TRUE;
 }
 
+static BOOL StandInWatchToasts(BOOL fWatch)
+{
+    g_outside.fToastsWatched = fWatch;
+    return TRUE;
+}
+
 static BOOL StandInHasSwitcher(void)
 {
     return g_outside.fHasSwitcher;
@@ -714,6 +720,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsKeyDown,
         StandInWatchWinKey,
         StandInGetWinKeyHolder,
+        StandInWatchToasts,
         StandInHasSwitcher,
         StandInSwitchTo,
         StandInSetFolderOpener,
