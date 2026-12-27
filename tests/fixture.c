@@ -294,6 +294,24 @@ static BOOL StandInIsFirstTimeInSession(void)
     return !g_outside.fNotFirstTime;
 }
 
+static void StandInClaimStartup(void)
+{
+    g_outside.cClaims++;
+    g_outside.cStartedAtClaim = g_outside.cStarted;
+}
+
+static BOOL StandInIsAppHostIdle(void)
+{
+    return g_outside.fAppHostIdle;
+}
+
+static void StandInEndAppHost(BOOL fNow)
+{
+    (void)fNow;
+    g_outside.cHostEnds++;
+    g_outside.cStartedAtHostEnd = g_outside.cStarted;
+}
+
 static BOOL StandInTakeHotKey(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake)
 {
     (void)vkKey;
@@ -743,6 +761,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInStartCommand,
         StandInShellIsReady,
         StandInIsFirstTimeInSession,
+        StandInClaimStartup,
         StandInTakeHotKey,
         StandInIsKeyDown,
         StandInWatchWinKey,
@@ -752,6 +771,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInHasApps,
         StandInListApps,
         StandInOpenApp,
+        StandInIsAppHostIdle,
+        StandInEndAppHost,
         StandInHasSwitcher,
         StandInSwitchTo,
         StandInSetFolderOpener,

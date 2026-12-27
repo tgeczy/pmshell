@@ -1,6 +1,7 @@
 /*
  * TEST_OPENREG.C
- *   Folders open in File Manager, and are given back. These tests write to
+ *   Folders open in File Manager, and are given back; and the marks of the
+ *   startup programs, which are in logonreg.c. These tests write to
  *   a registry of their own: a key that is deleted at the end, put in the
  *   place of HKEY_CURRENT_USER for this process only.
  *
@@ -9,6 +10,7 @@
  */
 
 #include "test.h"
+#include "logonreg.h"
 #include "openreg.h"
 
 #define FOLDERS     L"Software\\Classes\\Directory\\shell"
@@ -47,6 +49,41 @@ static const WCHAR *Get(const WCHAR *pszKey)
     szText[0] = L'\0';
     SHGetValueW(HKEY_CURRENT_USER, pszKey, NULL, NULL, szText, &cb);
     return szText;
+}
+
+/* Explorer reads these, so the names have to be right, and they must be gone after a sign-out. */
+static void the_marks_of_the_startup_programs_last_for_the_session(void)
+{
+    static const WCHAR *const apszMarks[] = { L"RunStuffHasBeenRun", L"StartupHasBeenRun" };
+    WCHAR szKey[MAX_PATH];
+    DWORD idSession = 0;
+    HKEY hKey;
+    UINT i;
+
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    LogonReg_ClaimStartup();
+    LogonReg_ClaimStartup();
+    CHECK(ProcessIdToSessionId(GetCurrentProcessId(), &idSession));
+
+    for (i = 0; i < ARRAYSIZE(apszMarks); i++)
+    {
+        wnsprintfW(szKey, ARRAYSIZE(szKey),
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\SessionInfo\\%u\\%s", idSession, apszMarks[i]);
+        CHECK(RegOpenKeyExW(HKEY_CURRENT_USER, szKey, 0, KEY_QUERY_VALUE, &hKey) == ERROR_SUCCESS);
+        RegCloseKey(hKey);
+
+        /* Windows lets nothing lasting be made in a key that does not last. */
+        lstrcatW(szKey, L"\\x");
+        CHECK(RegCreateKeyExW(HKEY_CURRENT_USER, szKey, 0, NULL, 0, KEY_QUERY_VALUE, NULL, &hKey, NULL) ==
+            ERROR_CHILD_MUST_BE_VOLATILE);
+    }
+
+    End();
 }
 
 static void folders_open_in_file_manager_and_are_given_back(void)
@@ -165,6 +202,7 @@ void Tests_OpenReg(void)
 {
     Test_Suite("Which program opens folders");
 
+    RUN(the_marks_of_the_startup_programs_last_for_the_session);
     RUN(folders_open_in_file_manager_and_are_given_back);
     RUN(a_file_manager_the_user_has_set_is_left_alone);
     RUN(what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager);

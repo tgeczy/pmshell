@@ -83,6 +83,9 @@ typedef struct SYSINT {
     /* TRUE the first time it is asked after a sign-in, whichever PMShell asks. */
     BOOL (*IsFirstTimeInSession)(void);
 
+    /* Notes that this session's startup programs are taken care of; see logonreg.h. */
+    void (*ClaimStartup)(void);
+
     /* Takes a key for the frame in every program, or gives it back. */
     BOOL (*TakeHotKey)(int idHotKey, UINT fModifiers, UINT vkKey, BOOL fTake);
 
@@ -105,6 +108,10 @@ typedef struct SYSINT {
 
     /* Opens an app, or Settings with APP_SETTINGS. It takes its time, so this does not wait. */
     void (*OpenApp)(const WCHAR *pszApp);
+
+    /* Whether that program runs with nothing on its way, and its end; see apphost.h. */
+    BOOL (*IsAppHostIdle)(void);
+    void (*EndAppHost)(BOOL fNow);
 
     /* TRUE if this Windows shows a list of its own on Alt+Tab, also without Explorer. */
     BOOL (*HasSwitcher)(void);

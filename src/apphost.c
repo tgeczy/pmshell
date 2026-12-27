@@ -10,6 +10,8 @@
 #include "apphost.h"
 #include "util.h"
 
+#include <tlhelp32.h>
+
 static const WCHAR c_szHost[] = L"ShellAppRuntime.exe";
 
 BOOL AppHost_IsProgram(const WCHAR *pszFileName)
@@ -61,7 +63,8 @@ BOOL AppHost_IsThere(void)
 #define OPEN_TRIES      3
 
 static LONG  s_cOpening;            /* threads on their way */
-static LONG  s_fStarting;           /* one of them is starting the host */
+static LONG  s_fBusy;               /* one of them is starting the host, or it is being ended */
+static DWORD s_dwLast;              /* when the last one was done */
 static WCHAR s_szLast[MAX_PATH];    /* the app asked for last; the threads keep off it */
 
 /* The host's, or Explorer's when PMShell runs beside it. PMShell itself takes no shell window. */
@@ -112,16 +115,21 @@ static BOOL StartHost(void)
     return TRUE;
 }
 
+/* The host is started and ended by one thread at a time. */
+static void TakeTurn(void)
+{
+    while (InterlockedExchange(&s_fBusy, TRUE))
+        Sleep(HOST_POLL_MS);
+}
+
 /* Two apps asked for at once do not start two hosts: the second waits for the first. */
 static BOOL HaveHost(void)
 {
     BOOL fUp;
 
-    while (InterlockedExchange(&s_fStarting, TRUE))
-        Sleep(HOST_POLL_MS);
-
+    TakeTurn();
     fUp = IsUp() || StartHost();
-    InterlockedExchange(&s_fStarting, FALSE);
+    InterlockedExchange(&s_fBusy, FALSE);
     return fUp;
 }
 
@@ -161,6 +169,7 @@ static DWORD WINAPI OpenAppThread(void *pv)
 
     CoUninitialize();
     Mem_Free(pszApp);
+    s_dwLast = GetTickCount();
     InterlockedDecrement(&s_cOpening);
 
     if (!fOpen)
@@ -194,4 +203,127 @@ void AppHost_OpenApp(const WCHAR *pszApp)
     InterlockedDecrement(&s_cOpening);
     Mem_Free(pszCopy);
     PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+}
+
+/* ---- Ending it ---- */
+
+#define OPENING_MS      10000       /* the most an app may take to show its window */
+#define END_MS          5000        /* the most the host may take to be gone */
+#define HELPERS_MS      500         /* some of the others go with it */
+
+/*
+ * Windows starts the shell again when the program that has the shell
+ * window ends, unless it ends with this code, as Explorer does when it is
+ * told to close.
+ */
+#define HOST_EXITCODE   1
+
+/*
+ * What Windows starts for the host and leaves behind. Not ShellHost.exe,
+ * which is there from the sign-in on and shows the quick settings, and
+ * not RuntimeBroker.exe, which other programs may be using.
+ */
+static const WCHAR *const c_apszHelpers[] = {
+    L"StartMenuExperienceHost.exe",
+    L"ShellExperienceHost.exe",
+    L"ApplicationFrameHost.exe",
+    L"TextInputHost.exe",
+};
+
+static BOOL IsHelper(const WCHAR *pszFileName)
+{
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_apszHelpers); i++)
+    {
+        if (lstrcmpiW(pszFileName, c_apszHelpers[i]) == 0)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static BOOL EndProgram(DWORD idProcess)
+{
+    HANDLE hProcess = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, idProcess);
+    BOOL fEnded;
+
+    if (hProcess == NULL)
+        return FALSE;
+
+    fEnded = TerminateProcess(hProcess, HOST_EXITCODE) && WaitForSingleObject(hProcess, END_MS) == WAIT_OBJECT_0;
+    CloseHandle(hProcess);
+    return fEnded;
+}
+
+/* Only in this session: another user signed in at the same time has their own. */
+static void EndHelpers(void)
+{
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W pe;
+    DWORD idMine;
+    DWORD idTheirs;
+    BOOL fMore;
+
+    if (hSnapshot == INVALID_HANDLE_VALUE)
+        return;
+
+    if (ProcessIdToSessionId(GetCurrentProcessId(), &idMine))
+    {
+        pe.dwSize = sizeof(pe);
+        for (fMore = Process32FirstW(hSnapshot, &pe); fMore; fMore = Process32NextW(hSnapshot, &pe))
+        {
+            if (IsHelper(pe.szExeFile) && ProcessIdToSessionId(pe.th32ProcessID, &idTheirs) && idTheirs == idMine)
+                EndProgram(pe.th32ProcessID);
+        }
+    }
+
+    CloseHandle(hSnapshot);
+}
+
+/* pv is not NULL to end it in any case. */
+static DWORD WINAPI EndThread(void *pv)
+{
+    HWND hwndShell;
+    DWORD idHost = 0;
+
+    TakeTurn();
+
+    /* Asked again here: from now on an app that is asked for waits its turn. */
+    hwndShell = GetShellWindow();
+    if (hwndShell != NULL && (pv != NULL || AppHost_IsIdle()) && AppHost_Owns(hwndShell))
+    {
+        GetWindowThreadProcessId(hwndShell, &idHost);
+        if (EndProgram(idHost))
+        {
+            Sleep(HELPERS_MS);
+            EndHelpers();
+        }
+    }
+
+    InterlockedExchange(&s_fBusy, FALSE);
+    return 0;
+}
+
+BOOL AppHost_IsIdle(void)
+{
+    HWND hwndShell = GetShellWindow();
+
+    return hwndShell != NULL && InterlockedExchangeAdd(&s_cOpening, 0) == 0 &&
+        GetTickCount() - s_dwLast >= OPENING_MS && AppHost_Owns(hwndShell);
+}
+
+void AppHost_End(BOOL fNow)
+{
+    HANDLE hThread;
+
+    if (fNow)
+    {
+        EndThread(&s_fBusy);
+        return;
+    }
+
+    hThread = CreateThread(NULL, 0, EndThread, NULL, 0, NULL);
+    if (hThread != NULL)
+        CloseHandle(hThread);
 }

@@ -198,6 +198,8 @@ typedef struct OUTSIDE {
     int   cStarted;                 /* command lines started */
     WCHAR szStarted[2 * MAX_PATH];  /* the last one */
     BOOL  fStartFails;              /* it could not be started */
+    int   cClaims;                  /* times the startup programs were marked as started */
+    int   cStartedAtClaim;          /* command lines started before the last mark */
     BOOL  fNotFirstTime;            /* the startup programs have been started before */
 
     UINT  fModifiersTaken[16];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
@@ -209,6 +211,9 @@ typedef struct OUTSIDE {
     BOOL  fHasAppHost;              /* a Windows that can run apps without Explorer */
     BOOL  fHasApps;                 /* a Windows that knows of apps */
     WCHAR szApp[MAX_PATH];          /* the last app opened */
+    BOOL  fAppHostIdle;             /* Microsoft's host of the apps runs, and nothing is on its way */
+    int   cHostEnds;                /* times it was ended */
+    int   cStartedAtHostEnd;        /* command lines started before the last end */
     BOOL  fHasSwitcher;             /* a Windows with an Alt+Tab list of its own */
     int   cSwitches;                /* windows brought to the front */
     HWND  hwndSwitchedTo;           /* the last one */

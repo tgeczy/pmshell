@@ -31,12 +31,25 @@ BOOL AppHost_IsThere(void);
 
 /*
  * Opens an app on a thread of its own, starting the host first if there
- * is nothing yet to give the app a window. The host then stays: Windows
- * takes its end for the end of the shell. Where Windows has no host the
- * Control Panel opens for Settings. If all fails the frame gets WM_APPFAILED.
+ * is nothing yet to give the app a window. The host then stays until it is
+ * ended, see appwatch.h. Where Windows has no host the Control Panel opens
+ * for Settings. If all fails the frame gets WM_APPFAILED.
  * Asked for an app that is on its way already, it does nothing.
  *
  * The host also brings Microsoft's Start menu, which opens on the Windows
  * key and does not let go of the keyboard; winkey.c keeps it shut.
  */
 void AppHost_OpenApp(const WCHAR *pszApp);
+
+/*
+ * TRUE if the host runs and no app has been asked for in the last few
+ * seconds. Never while Explorer is the one that gives apps their windows.
+ */
+BOOL AppHost_IsIdle(void);
+
+/*
+ * Ends the host and the programs it has brought with it, on a thread of
+ * its own; if an app has been asked for in the meantime, it does nothing.
+ * With fNow it ends them in any case, and returns when that is done.
+ */
+void AppHost_End(BOOL fNow);

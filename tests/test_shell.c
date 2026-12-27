@@ -13,6 +13,7 @@
 #include "hotkeys.h"
 #include "itemops.h"
 #include "logon.h"
+#include "resource.h"
 #include "settings.h"
 #include "shell.h"
 #include "util.h"
@@ -88,6 +89,93 @@ static void what_starts_with_windows_is_started_once(void)
     Shell_Arrived();
     CHECK_INT(g_outside.cStarted, 2);
     CHECK_INT(g_outside.cLaunches, 2);
+}
+
+/* Explorer, and Microsoft's host of the apps, start them again when they find no mark. */
+static void the_startup_programs_are_marked_before_they_start(void)
+{
+    Fixture_Reset();
+    g_settings.fShellKept = TRUE;
+    g_outside.apszRun[0] = L"one.exe";
+
+    Shell_Arrived();
+    CHECK_INT(g_outside.cClaims, 1);
+    CHECK_INT(g_outside.cStartedAtClaim, 0);
+    CHECK_INT(g_outside.cStarted, 1);
+
+    g_outside.fNotFirstTime = TRUE;
+    Shell_Arrived();
+    CHECK_INT(g_outside.cClaims, 1);
+}
+
+static HWND MakeAppWindow(void)
+{
+    WNDCLASSW wc;
+
+    ZeroMemory(&wc, sizeof(wc));
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.lpszClassName = L"ApplicationFrameWindow";
+    RegisterClassW(&wc);
+    return CreateWindowExW(0, wc.lpszClassName, L"An app", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        0, 0, 200, 100, NULL, NULL, wc.hInstance, NULL);
+}
+
+static void Ticks(int c)
+{
+    while (c-- > 0)
+        SendMessageW(g_hwndFrame, WM_TIMER, IDT_APPWATCH, 0);
+}
+
+static void the_host_of_apps_ends_when_the_last_app_is_closed(void)
+{
+    HWND hwndApp;
+
+    SignIn(TRUE, IDOK);
+    g_outside.fAppHostIdle = TRUE;
+    hwndApp = MakeAppWindow();
+    CHECK(hwndApp != NULL);
+
+    Ticks(10);
+    CHECK_INT(g_outside.cHostEnds, 0);
+
+    ShowWindow(hwndApp, SW_SHOWMINNOACTIVE);
+    Ticks(10);
+    CHECK_INT(g_outside.cHostEnds, 0);
+
+    DestroyWindow(hwndApp);
+    Ticks(1);
+    CHECK_INT(g_outside.cHostEnds, 0);
+    Ticks(2);
+    CHECK_INT(g_outside.cHostEnds, 1);
+}
+
+static void the_host_of_apps_stays_while_an_app_is_on_its_way(void)
+{
+    SignIn(TRUE, IDOK);
+    g_outside.fAppHostIdle = TRUE;
+    Ticks(2);
+    g_outside.fAppHostIdle = FALSE;
+    Ticks(10);
+    g_outside.fAppHostIdle = TRUE;
+    Ticks(2);
+    CHECK_INT(g_outside.cHostEnds, 0);
+    Ticks(1);
+    CHECK_INT(g_outside.cHostEnds, 1);
+}
+
+/* With the host in place Explorer would open a folder, and not be the shell. */
+static void the_host_of_apps_ends_before_explorer_starts(void)
+{
+    SignIn(FALSE, IDNO);
+    CHECK_STR(g_outside.szStarted, L"explorer.exe");
+    CHECK_INT(g_outside.cHostEnds, 1);
+    CHECK_INT(g_outside.cStartedAtHostEnd, 0);
+
+    Fixture_Reset();
+    Shell_GiveUp();
+    CHECK_INT(g_outside.cHostEnds, 1);
+    CHECK_INT(g_outside.cStartedAtHostEnd, 0);
 }
 
 static void windows_r_opens_the_run_dialog(void)
@@ -344,6 +432,10 @@ void Tests_Shell(void)
     RUN(once_kept_it_does_not_ask_again);
     RUN(a_pmshell_that_cannot_start_leaves_explorer);
     RUN(what_starts_with_windows_is_started_once);
+    RUN(the_startup_programs_are_marked_before_they_start);
+    RUN(the_host_of_apps_ends_when_the_last_app_is_closed);
+    RUN(the_host_of_apps_stays_while_an_app_is_on_its_way);
+    RUN(the_host_of_apps_ends_before_explorer_starts);
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);
     RUN(restart_starts_the_same_pmshell_once);

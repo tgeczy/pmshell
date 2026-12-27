@@ -14,3 +14,6 @@
  * others in the order they were last used. Returns how many there are.
  */
 UINT Tasks_List(HWND *phwnd, UINT cMax);
+
+/* TRUE if an app of the newer kind has a window, also a minimized one: Settings, or one from the Store. */
+BOOL Tasks_HasApp(void);

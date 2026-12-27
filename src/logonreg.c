@@ -28,6 +28,10 @@ static const struct {
     { FALSE, 0,               L"Run" },
 };
 
+/* Explorer's marks for the Run keys and for the Startup folders, under the number of the session. */
+static const WCHAR c_szSessions[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\SessionInfo";
+static const WCHAR *const c_apszMarks[] = { L"RunStuffHasBeenRun", L"StartupHasBeenRun" };
+
 static HKEY Hive(BOOL fMachine)
 {
     return fMachine ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
@@ -147,4 +151,25 @@ BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut)
     }
 
     return FALSE;
+}
+
+/* The keys are volatile: Windows keeps them in memory only, until the user signs out. */
+void LogonReg_ClaimStartup(void)
+{
+    WCHAR szKey[MAX_PATH];
+    DWORD idSession;
+    UINT i;
+
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &idSession))
+        return;
+
+    for (i = 0; i < ARRAYSIZE(c_apszMarks); i++)
+    {
+        HKEY hKey;
+
+        wnsprintfW(szKey, ARRAYSIZE(szKey), L"%s\\%u\\%s", c_szSessions, idSession, c_apszMarks[i]);
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, szKey, 0, NULL, REG_OPTION_VOLATILE, KEY_QUERY_VALUE,
+            NULL, &hKey, NULL) == ERROR_SUCCESS)
+            RegCloseKey(hKey);
+    }
 }

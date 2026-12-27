@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "shell.h"
 #include "actions.h"
+#include "appwatch.h"
 #include "hotkeys.h"
 #include "logon.h"
 #include "settings.h"
@@ -36,9 +37,16 @@ void Shell_Arriving(void)
     g_sysint.SetFolderOpener(NULL);
 }
 
+/* The host of the apps has the shell window, and Explorer is the shell only when nobody has it. */
+static BOOL StartExplorer(void)
+{
+    g_sysint.EndAppHost(TRUE);
+    return g_sysint.StartCommand(c_szExplorer);
+}
+
 void Shell_GiveUp(void)
 {
-    g_sysint.StartCommand(c_szExplorer);
+    StartExplorer();
 }
 
 /* After the first sign-in as the shell. No answer but Yes keeps it. */
@@ -60,9 +68,17 @@ void Shell_Arrived(void)
     /* Started again from another program, it would stay behind that one. */
     SetForegroundWindow(g_hwndFrame);
 
-    /* A shell that is started again in the same session must not start them twice. */
+    /*
+     * A shell that is started again in the same session must not start them
+     * twice. The mark comes first, for whoever else would start them.
+     */
     if (g_sysint.IsFirstTimeInSession())
+    {
+        g_sysint.ClaimStartup();
         Startup_RunAll();
+    }
+
+    AppWatch_Start();
 
     if (!g_settings.fShellKept && !AskToKeep())
     {
@@ -76,10 +92,12 @@ void Shell_Arrived(void)
         if (!g_sysint.SetShell(NULL))
             Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
 
-        if (!g_sysint.StartCommand(c_szExplorer))
+        AppWatch_Stop();
+        if (!StartExplorer())
         {
             Msg_Show(g_hwndFrame, IDS_EXPLORERFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
             HotKeys_Take(TRUE);
+            AppWatch_Start();
             Actions_ShowTray(Tray_Start());
         }
         return;

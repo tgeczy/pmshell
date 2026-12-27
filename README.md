@@ -40,7 +40,9 @@ before you do.
   registry is written to only for what Windows itself has to know, and only for
   your account: that PMShell is the shell, that folders open in File Manager
   while it is, and what the name `pmshell` stands for in the Run dialog. All of
-  it goes when you choose Explorer again.
+  it goes when you choose Explorer again. In place of Explorer it also leaves
+  the mark that Explorer leaves when the startup programs have been started, so
+  that nothing starts them twice; Windows forgets it when you sign out.
 
 ## In place of Explorer
 
@@ -200,7 +202,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 226 tests of PMShell's logic
+Either builds one plain C program and runs it: 231 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -238,6 +240,7 @@ thing:
 | `tasks.c` | Which windows belong in that list |
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
+| `appwatch.c` | Ends that program when no app is open any more |
 | `tray.c` | The notification area: where programs send their icons |
 | `notify.c` | Balloons, and the last ones there were |
 | `toast.c` | Reads toasts, the newer kind of notification |

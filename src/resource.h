@@ -108,6 +108,7 @@
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
+#define IDT_APPWATCH            2
 
 /* Strings */
 #define IDS_APPTITLE            1

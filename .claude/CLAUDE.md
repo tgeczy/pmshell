@@ -40,9 +40,10 @@ errors in both builds, so a change is done when both compile and pass.
 - **Every message** goes through `App_ProcessMessage`, in the program and in
   the tests alike.
 - **Settings** go in `pmshell.ini`, never in the registry. The exceptions are what
-  Windows has to know, for this user only: the `Shell` value (`src/logonreg.c`), and
-  what opens folders and the name `pmshell` (`src/openreg.c`). No other file touches
-  the registry, and all of it is undone when Explorer is chosen again.
+  Windows has to know, for this user only: the `Shell` value and the marks that the
+  startup programs have run (`src/logonreg.c`), and what opens folders and the name
+  `pmshell` (`src/openreg.c`). No other file touches the registry. All of it is undone
+  when Explorer is chosen again, but for the marks, which Windows drops at sign-out.
 - **Keys that work in every program** are taken through `g_sysint.TakeHotKey`, never
   directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C

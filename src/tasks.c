@@ -85,6 +85,36 @@ static BOOL CALLBACK AddTask(HWND hwnd, LPARAM lParam)
     return ptl->c < ptl->cMax;
 }
 
+static BOOL IsOfClass(HWND hwnd, const WCHAR *pszClass)
+{
+    WCHAR szClass[64];
+
+    return GetClassNameW(hwnd, szClass, ARRAYSIZE(szClass)) != 0 && lstrcmpiW(szClass, pszClass) == 0;
+}
+
+/* One that has just started may have no title yet, so that is not asked for. */
+static BOOL CALLBACK FindApp(HWND hwnd, LPARAM lParam)
+{
+    if (!IsOfClass(hwnd, L"ApplicationFrameWindow") || !IsWindowVisible(hwnd) || IsCloaked(hwnd))
+        return TRUE;
+
+    *(BOOL *)lParam = TRUE;
+    return FALSE;
+}
+
+BOOL Tasks_HasApp(void)
+{
+    HWND hwndFront = GetForegroundWindow();
+    BOOL fFound = FALSE;
+
+    /* Panels, like the one for emoji, have no frame. They close when something else comes to the front. */
+    if (hwndFront != NULL && IsOfClass(hwndFront, L"Windows.UI.Core.CoreWindow"))
+        return TRUE;
+
+    EnumWindows(FindApp, (LPARAM)&fFound);
+    return fFound;
+}
+
 /* Windows that always stay on top come first by nature; the one in use belongs there. */
 static void PutFirst(TASKLIST *ptl, HWND hwnd)
 {

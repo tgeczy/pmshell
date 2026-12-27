@@ -23,5 +23,13 @@ BOOL LogonReg_SetShell(const WCHAR *pszCommand);
  */
 BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut);
 
+/*
+ * Marks the programs that start with Windows as started, the way Explorer
+ * does it. Without the mark Explorer, or Microsoft's host of the apps,
+ * would start them a second time in the same session. It goes by itself
+ * when the user signs out.
+ */
+void LogonReg_ClaimStartup(void);
+
 /* TRUE unless the user has switched off this item of a Startup folder in Task Manager. */
 BOOL LogonReg_IsStartupItemOn(BOOL fCommon, const WCHAR *pszFileName);

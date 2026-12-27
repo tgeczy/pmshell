@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "frame.h"
 #include "apphost.h"
+#include "appwatch.h"
 #include "a11y.h"
 #include "dialogs.h"
 #include "exitwin.h"
@@ -329,7 +330,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_TIMER:
-        if (Search_OnTimer((UINT_PTR)wParam))
+        if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam))
             return 0;
         break;
 
