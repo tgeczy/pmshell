@@ -19,6 +19,7 @@
 #include "apps.h"
 #include "a11y.h"
 #include "grouporder.h"
+#include "icons.h"
 #include "workspace.h"
 
 static const WCHAR c_szGroupClass[] = L"PMShellGroup";
@@ -136,6 +137,7 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
             SetFocus(g_hwndMDI);
         pg->fPassing = FALSE;
         Workspace_DescribeActive();
+        Icons_UpdateSoon();
         return;
     }
 
@@ -149,6 +151,7 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
     if (GetFocus() == g_hwndMDI && Workspace_GetActive() == pg)
         SetFocus(pg->hwndList);
     Workspace_DescribeActive();
+    Icons_UpdateSoon();
 }
 
 void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
@@ -240,7 +243,10 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_MDIACTIVATE:
         /* lParam is the window that becomes the current one. */
         if ((HWND)lParam == hwnd)
+        {
             Workspace_DescribeActive();
+            Icons_UpdateSoon();
+        }
         break;
 
     case WM_NOTIFY:

@@ -41,16 +41,6 @@ void Workspace_Step(BOOL fBack);
 /* As Workspace_OpenGroup, for a group the user asked for by itself; it counts as a visit. */
 void Workspace_VisitGroup(PMGROUP *pg);
 
-/*
- * Looks at a message before the accelerators do. While the current
- * group is minimized the keyboard is on the MDI client, which does
- * nothing with it; there the arrow keys, Home, End and letters move
- * between the minimized groups, as they move between the items inside
- * one, and never into a group that is open. TRUE if the message was
- * acted on and is to be dropped.
- */
-BOOL Workspace_PreTranslate(const MSG *pmsg);
-
 /* Puts the keyboard where it belongs in the current group. */
 void Workspace_FocusActive(void);
 

@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "groupops.h"
 #include "dialogs.h"
+#include "grouporder.h"
 #include "settings.h"
 #include "startmenu.h"
 #include "sysint.h"
@@ -186,6 +187,23 @@ PMGROUP *Groups_Rename(HWND hwndOwner, PMGROUP *pg)
 
 /* ---- Deleting ---- */
 
+/* The group after this one, or before it if it is the last. Main is always there and always first. */
+static void GetNeighbour(const PMGROUP *pg, WCHAR *pszRel, UINT cchRel)
+{
+    PMGROUP **ppGroups = GroupOrder_Make();
+    UINT i;
+
+    pszRel[0] = L'\0';
+
+    for (i = 1; ppGroups != NULL && i < g_model.cGroups; i++)
+    {
+        if (ppGroups[i] == pg)
+            Str_Copy(pszRel, cchRel, ppGroups[i + 1 < g_model.cGroups ? i + 1 : i - 1]->pszRel);
+    }
+
+    Mem_Free(ppGroups);
+}
+
 void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
 {
     WCHAR szFolder[2][MAX_PATH];
@@ -194,7 +212,7 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
     BOOL fShared, fDone = TRUE;
     BOOL fCurrent = (pg == Workspace_GetActive());
     UINT idsQuestion;
-    int iGroup, fCommon;
+    int fCommon;
 
     if (!IsChangeable(hwndOwner, pg))
         return;
@@ -229,10 +247,8 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
         return;
     }
 
-    /* If they were on it, the user goes on from the group beside it. Main is always there and always first. */
-    iGroup = Model_IndexOfGroup(&g_model, pg);
-    iGroup = (UINT)iGroup + 1 < g_model.cGroups ? iGroup + 1 : iGroup - 1;
-    Str_Copy(szNextRel, ARRAYSIZE(szNextRel), g_model.ppGroups[iGroup]->pszRel);
+    /* If they were on it, the user goes on from the group beside it. */
+    GetNeighbour(pg, szNextRel, ARRAYSIZE(szNextRel));
 
     /* The shared one first here too. */
     for (fCommon = 1; fDone && fCommon >= 0; fCommon--)

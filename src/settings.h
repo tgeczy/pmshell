@@ -10,7 +10,7 @@
 
 #pragma once
 
-/* Groups on the Window menu: as many as Windows itself would show there, and the most there may be. */
+/* Groups in the workspace and on the Window menu: as many as Windows itself would show there, and the most there may be. */
 #define MENUGROUPS_DEFAULT  9
 #define MENUGROUPS_MAX      999
 
@@ -21,7 +21,7 @@ typedef struct PMSETTINGS {
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
-    int  nMenuGroups;       /* how many the Window menu shows */
+    int  nMenuGroups;       /* how many the workspace and the Window menu show */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
 } PMSETTINGS;

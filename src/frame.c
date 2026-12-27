@@ -19,6 +19,7 @@
 #include "grouporder.h"
 #include "groupops.h"
 #include "help.h"
+#include "icons.h"
 #include "itemops.h"
 #include "notify.h"
 #include "search.h"
@@ -103,6 +104,8 @@ static void ShowGroupList(HWND hwnd)
 {
     PMGROUP *pg = Dlg_ChooseGroup(hwnd, Workspace_GetActive());
 
+    /* The Sort button is there too. */
+    Icons_Update();
     if (pg != NULL)
         Workspace_VisitGroup(pg);
 }
@@ -119,8 +122,11 @@ static void GoHome(void)
 /* F3. The same settings are on the Options menu, whose marks must follow. */
 static void ShowSettings(HWND hwnd)
 {
-    if (SettingsDlg_Show(hwnd))
-        UpdateOptionChecks(hwnd);
+    if (!SettingsDlg_Show(hwnd))
+        return;
+
+    UpdateOptionChecks(hwnd);
+    Icons_Update();
 }
 
 /* TRUE if the command was one of ours. */
@@ -184,7 +190,7 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_ACTION_HOME:         GoHome();                                                    break;
     case IDM_WINDOW_CASCADE:      SendMessageW(g_hwndMDI, WM_MDICASCADE, 0, 0);                break;
     case IDM_WINDOW_TILE:         SendMessageW(g_hwndMDI, WM_MDITILE, MDITILE_HORIZONTAL, 0);  break;
-    case IDM_WINDOW_ARRANGEICONS: SendMessageW(g_hwndMDI, WM_MDIICONARRANGE, 0, 0);            break;
+    case IDM_WINDOW_ARRANGEICONS: Icons_Update();                                              break;
 
     case IDM_HELP_KEYS:
         Help_ShowKeys(hwnd);
@@ -260,6 +266,7 @@ static void OnSize(int cx, int cy)
     int cyBar = Toolbar_Layout(cx);
 
     MoveWindow(g_hwndMDI, 0, cyBar, cx, max(0, cy - cyBar), TRUE);
+    Icons_Update();
 }
 
 static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -359,6 +366,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_TOAST:
         Notify_ShowToast((const NOTE *)lParam);
         Mem_Free((void *)lParam);
+        return 0;
+
+    case WM_UPDATEICONS:
+        Icons_Update();
         return 0;
 
     case WM_APPFAILED:

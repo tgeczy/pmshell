@@ -12,6 +12,7 @@
 #include "a11y.h"
 #include "group.h"
 #include "grouporder.h"
+#include "icons.h"
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
@@ -35,10 +36,7 @@ static PMGROUP *ChooseActive(const WCHAR *pszRel)
     return pg;
 }
 
-/*
- * Makes a window for every group of the model, in the model's order,
- * which is also the order of the icons.
- */
+/* Makes a window for every group of the model. */
 static void CreateWindows(const WCHAR *pszActiveRel, BOOL fOpenActive)
 {
     PMGROUP *pgActive;
@@ -66,8 +64,8 @@ static void CreateWindows(const WCHAR *pszActiveRel, BOOL fOpenActive)
             SendMessageW(g_hwndMDI, WM_MDIMAXIMIZE, (WPARAM)pgActive->hwnd, 0);
     }
 
+    Icons_Update();
     SendMessageW(g_hwndMDI, WM_SETREDRAW, TRUE, 0);
-    SendMessageW(g_hwndMDI, WM_MDIICONARRANGE, 0, 0);
     RedrawWindow(g_hwndMDI, NULL, NULL, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
@@ -304,90 +302,4 @@ void Workspace_DescribeActive(void)
     wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_ICONNAME), pg->pszName);
     A11y_SetName(g_hwndMDI, szName);
     A11y_NameChanged(g_hwndMDI);
-}
-
-/* ---- Moving between groups from a minimized one ---- */
-
-/* An open group is not on the way: the keyboard would end up among its items. */
-static BOOL IsIcon(UINT iGroup)
-{
-    HWND hwnd = g_model.ppGroups[iGroup]->hwnd;
-
-    return hwnd != NULL && IsIconic(hwnd);
-}
-
-/* The first minimized group from iGroup on, in steps of nStep; with none left, the user stays. */
-static void GoToIcon(int iGroup, int nStep)
-{
-    while (iGroup >= 0 && iGroup < (int)g_model.cGroups && !IsIcon((UINT)iGroup))
-        iGroup += nStep;
-
-    if (iGroup >= 0 && iGroup < (int)g_model.cGroups)
-        SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)g_model.ppGroups[iGroup]->hwnd, 0);
-}
-
-/* The next minimized group after iFrom, going round, whose name begins with the letter. */
-static BOOL GoToGroupByLetter(int iFrom, WCHAR chLetter)
-{
-    WCHAR szLetter[2];
-    UINT iStep;
-
-    szLetter[0] = chLetter;
-    szLetter[1] = L'\0';
-
-    for (iStep = 1; iStep <= g_model.cGroups; iStep++)
-    {
-        UINT iGroup = (UINT)(iFrom + (int)iStep) % g_model.cGroups;
-
-        if (IsIcon(iGroup) && StrCmpNIW(g_model.ppGroups[iGroup]->pszName, szLetter, 1) == 0)
-        {
-            GoToIcon((int)iGroup, 1);
-            return TRUE;
-        }
-    }
-
-    return FALSE;
-}
-
-BOOL Workspace_PreTranslate(const MSG *pmsg)
-{
-    int iGroup;
-
-    if (pmsg->hwnd != g_hwndMDI || g_model.cGroups == 0)
-        return FALSE;
-
-    if (pmsg->message != WM_KEYDOWN && pmsg->message != WM_CHAR)
-        return FALSE;
-
-    /* The search results are not one of the groups: from there, start at the first. */
-    iGroup = Model_IndexOfGroup(&g_model, Workspace_GetActive());
-
-    if (pmsg->message == WM_CHAR)
-        return pmsg->wParam > L' ' && GoToGroupByLetter(iGroup, (WCHAR)pmsg->wParam);
-
-    if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0)
-        return FALSE;
-
-    switch (pmsg->wParam)
-    {
-    case VK_RIGHT:
-    case VK_DOWN:
-        GoToIcon(iGroup + 1, 1);
-        return TRUE;
-
-    case VK_LEFT:
-    case VK_UP:
-        GoToIcon(iGroup - 1, -1);
-        return TRUE;
-
-    case VK_HOME:
-        GoToIcon(0, 1);
-        return TRUE;
-
-    case VK_END:
-        GoToIcon((int)g_model.cGroups - 1, -1);
-        return TRUE;
-    }
-
-    return FALSE;
 }

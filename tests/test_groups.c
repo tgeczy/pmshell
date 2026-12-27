@@ -392,10 +392,10 @@ static void a_second_group_of_the_same_name_is_refused(void)
 
 static void GoToMinimized(const WCHAR *pszName)
 {
-    GoToMinimizedMain();
-    while (lstrcmpW(ActiveGroup(), pszName) != 0 && lstrcmpW(ActiveGroup(), L"Tools, Deep") != 0)
-        Key(VK_DOWN, 0);
+    Workspace_OpenGroup(Group(pszName), -1);
+    Key(VK_F4, WITH_CTRL);
     CHECK_STR(ActiveGroup(), pszName);
+    CHECK_STR(Focus(), L"workspace");
 }
 
 static void delete_on_a_minimized_group_deletes_it_after_asking(void)

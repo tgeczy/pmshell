@@ -1,6 +1,6 @@
 /*
  * GROUPORDER.C
- *   Which group comes first in the list on F6 and on the Window menu.
+ *   Which group comes first wherever there are groups.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder

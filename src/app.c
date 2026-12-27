@@ -11,6 +11,7 @@
 #include "app.h"
 #include "frame.h"
 #include "group.h"
+#include "icons.h"
 #include "search.h"
 #include "settings.h"
 #include "startmenu.h"
@@ -86,7 +87,7 @@ void App_ProcessMessage(MSG *pmsg)
     if (nKey == KEY_CONSUMED)
         return;
 
-    if (Workspace_PreTranslate(pmsg))
+    if (Icons_PreTranslate(pmsg))
         return;
 
     if (TranslateMDISysAccel(g_hwndMDI, pmsg))

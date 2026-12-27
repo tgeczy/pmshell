@@ -1,7 +1,7 @@
 /*
  * TEST_GROUPORDER.C
- *   The order of the groups in the list on F6 and on the Window menu,
- *   and how many the menu shows.
+ *   The order of the groups in the list on F6, on the Window menu and in
+ *   the workspace, and how many of them the last two show.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -237,6 +237,156 @@ static void moving_an_item_has_no_sort_button(void)
     CHECK(DialogCameUp());
 }
 
+/* ---- The groups shown as icons: as many as on the Window menu, and in the same order ---- */
+
+static BOOL IsShown(const WCHAR *pszName)
+{
+    Pump();
+    return IsWindowVisible(Group(pszName)->hwnd);
+}
+
+/* TRUE if the icon of the first group comes before the other: in the same row, or in the row below. */
+static BOOL IsBefore(const WCHAR *pszFirst, const WCHAR *pszSecond)
+{
+    RECT rcFirst, rcSecond;
+
+    Pump();
+    GetWindowRect(Group(pszFirst)->hwnd, &rcFirst);
+    GetWindowRect(Group(pszSecond)->hwnd, &rcSecond);
+    return rcFirst.top > rcSecond.top || (rcFirst.top == rcSecond.top && rcFirst.left < rcSecond.left);
+}
+
+static void ShowThree(int nOrder)
+{
+    g_settings.nMenuGroups = 3;
+    g_settings.nGroupOrder = nOrder;
+    Workspace_Reload(NULL, FALSE);
+    Pump();
+}
+
+static void the_workspace_shows_only_the_first_groups(void)
+{
+    Fixture_Reset();
+    ShowThree(GROUPS_BYNAME);
+    CHECK(IsShown(L"Main"));
+    CHECK(IsShown(L"Accessories"));
+    CHECK(IsShown(L"Empty"));
+    CHECK(!IsShown(L"Games"));
+    CHECK(!IsShown(L"Tools, Deep"));
+
+    /* And no key goes where nothing is to be seen. */
+    Key(VK_F4, WITH_CTRL);
+    Key(VK_END, 0);
+    CHECK_STR(ActiveGroup(), L"Empty");
+    Key(VK_DOWN, 0);
+    CHECK_STR(ActiveGroup(), L"Empty");
+    Type(L"g");
+    CHECK_STR(ActiveGroup(), L"Empty");
+    CHECK_STR(Focus(), L"workspace");
+}
+
+static void the_arrows_and_the_icons_follow_the_order_too(void)
+{
+    Fixture_Reset();
+    VisitSome();
+    ShowThree(GROUPS_BYVISITS);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    ShowWindow(Group(L"Games")->hwnd, SW_MINIMIZE);
+    ShowWindow(Group(L"Shared")->hwnd, SW_MINIMIZE);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    Key(VK_F4, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Main");
+
+    Key(VK_DOWN, 0);
+    CHECK_STR(ActiveGroup(), L"Games");
+    Key(VK_DOWN, 0);
+    CHECK_STR(ActiveGroup(), L"Shared");
+    Key(VK_DOWN, 0);
+    CHECK_STR(ActiveGroup(), L"Shared");
+    CHECK(!IsShown(L"Accessories"));
+    CHECK(IsBefore(L"Main", L"Games"));
+    CHECK(IsBefore(L"Games", L"Shared"));
+
+    /* A smaller window has fewer in a row; the order stays. */
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, 380, 500, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    CHECK(IsBefore(L"Main", L"Games"));
+    CHECK(IsBefore(L"Games", L"Shared"));
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, 800, 600, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    CHECK(IsBefore(L"Main", L"Games"));
+    CHECK(IsBefore(L"Games", L"Shared"));
+}
+
+/* One that is not among the first is there while the user is on it. */
+static void a_group_put_away_is_shown_until_the_user_goes_on(void)
+{
+    Fixture_Reset();
+    ShowThree(GROUPS_BYNAME);
+    Workspace_OpenGroup(Group(L"Shared"), -1);
+    CHECK(IsShown(L"Shared"));
+    Key(VK_F4, WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Shared");
+    CHECK(IsShown(L"Shared"));
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Shared, minimized group");
+    CHECK(IsBefore(L"Empty", L"Shared"));
+
+    Key(VK_UP, 0);
+    CHECK_STR(ActiveGroup(), L"Empty");
+    CHECK(!IsShown(L"Shared"));
+
+    /* It is still there for F6 and for Ctrl+F6. */
+    PressF6(PickGames);
+    CHECK_STR(Focus(), L"list of Games");
+    CHECK(IsShown(L"Games"));
+    Key(VK_F6, WITH_CTRL);
+    CHECK_STR(Focus(), L"list of Shared");
+    CHECK(IsShown(L"Shared"));
+    Key(VK_F6, WITH_SHIFT);
+    CHECK_STR(Focus(), L"list of Games");
+    CHECK(!IsShown(L"Shared"));
+}
+
+static void ShowTwoByVisits(HWND hwndDlg)
+{
+    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_VISITS);
+    Dialog_SetText(hwndDlg, IDC_MENUGROUPS, L"2");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void the_icons_follow_the_settings_and_the_sort_button_at_once(void)
+{
+    Fixture_Reset();
+    PressF6(PickGames);
+    Key(VK_F4, WITH_CTRL);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    CHECK(IsShown(L"Accessories"));
+
+    OnNextDialog(ShowTwoByVisits);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+    CHECK(IsShown(L"Games"));
+    CHECK(!IsShown(L"Accessories"));
+
+    PressF6(SortByName);
+    CHECK(!IsShown(L"Games"));
+    CHECK(IsShown(L"Accessories"));
+}
+
+/* The one beside it is the one the arrows would go to. */
+static void after_a_deleted_group_comes_the_next_in_the_order(void)
+{
+    Fixture_Reset();
+    VisitSome();
+    ShowThree(GROUPS_BYVISITS);
+    ShowWindow(Group(L"Shared")->hwnd, SW_MINIMIZE);
+    Workspace_OpenGroup(Group(L"Games"), -1);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_DELETEGROUP, 0);
+    CHECK_STR(ActiveGroup(), L"Shared");
+
+    Key(VK_DELETE, 0);
+    CHECK_STR(ActiveGroup(), L"Accessories");
+    CHECK(IsShown(L"Accessories"));
+}
+
 void Tests_GroupOrder(void)
 {
     Test_Suite("The order of the groups");
@@ -250,4 +400,9 @@ void Tests_GroupOrder(void)
     RUN(the_menu_shows_as_many_groups_as_the_user_wants);
     RUN(both_are_in_the_settings_too);
     RUN(moving_an_item_has_no_sort_button);
+    RUN(the_workspace_shows_only_the_first_groups);
+    RUN(the_arrows_and_the_icons_follow_the_order_too);
+    RUN(a_group_put_away_is_shown_until_the_user_goes_on);
+    RUN(the_icons_follow_the_settings_and_the_sort_button_at_once);
+    RUN(after_a_deleted_group_comes_the_next_in_the_order);
 }

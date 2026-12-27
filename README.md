@@ -141,6 +141,11 @@ In a group:
 
 In a group with no items, F2, Alt+Enter, Delete and Shift+Delete are for the group itself.
 
+The workspace shows the first nine groups, the same as the Window menu
+(Alt+W). F3 sets how many, and whether they are in order of name or those
+you open most often come first. "Show all groups" (F6) has every one. A group
+that is not among the first is shown while it is open or you are on it.
+
 Groups:
 
 | Key | What it does |
@@ -150,14 +155,14 @@ Groups:
 | Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, or the little house that goes back to the Main group. Beside Explorer there is only the house |
 | Ctrl+F6, Ctrl+Tab | To the list of the next group, in the order of F6. A minimized group is open only while you are on it |
 | Shift+F6, Ctrl+Shift+F6, Ctrl+Shift+Tab | To the list of the previous group |
-| Arrow keys, Home, End or a letter, on a minimized group | Go to another minimized group. Groups that are open are passed over |
+| Arrow keys, Home, End or a letter, on a minimized group | Go to another of the minimized groups shown. Groups that are open are passed over |
 | Enter on a minimized group | Open it |
 | F2 or Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
 | Shift+Delete on a minimized group | The same, but for good: it does not go to the Recycle Bin |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4 | Minimize the group |
-| Alt+W | The Window menu, with the first groups at its end, nine or as many as F3 says |
+| Alt+W | The Window menu, with the groups that the workspace shows at its end |
 | Shift+F5 | Cascade |
 | Shift+F4 | Tile |
 
@@ -215,7 +220,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 240 tests of PMShell's logic
+Either builds one plain C program and runs it: 245 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -247,7 +252,8 @@ thing:
 | `shortcut.c` | Writing shortcut files |
 | `shell.c` | PMShell in place of Explorer |
 | `hotkeys.c` | The keys that work in every program |
-| `grouporder.c` | Which groups come first on F6 and on the Window menu |
+| `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
+| `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
 | `winkey.c` | The Windows key by itself |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |

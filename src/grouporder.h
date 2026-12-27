@@ -1,12 +1,9 @@
 /*
  * GROUPORDER.H
- *   Which group comes first where the user picks one: in the list on F6
- *   and on the Window menu, and for the keys to the next group. By name, or those that are opened most often
- *   before the others. Main is always the first.
- *
- *   Only these follow the choice. The arrow keys go from one
- *   minimized group to the next by name, whatever is chosen: an order
- *   that changes under the keyboard is worse than none.
+ *   Which group comes first wherever there are groups: in the list on F6,
+ *   on the Window menu, among the icons in the workspace (see icons.h) and
+ *   for the keys to the next group. By name, or those that are opened most
+ *   often before the others. Main is always the first.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
