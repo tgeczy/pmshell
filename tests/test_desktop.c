@@ -408,6 +408,8 @@ static void it_has_a_button_and_only_if_it_is_there(void)
     CHECK(SendMessageW(hwndBar, TB_COMMANDTOINDEX, IDM_ACTION_DESKTOP, 0) >= 0);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKTOP, 0);
     CHECK_STR(Focus(), L"list of Desktop");
+    CHECK(SendMessageW(Group(L"Desktop")->hwnd, WM_GETICON, ICON_SMALL, 0) != 0);
+    CHECK_INT(SendMessageW(Group(L"Main")->hwnd, WM_GETICON, ICON_SMALL, 0), 0);
     End();
     CHECK_INT(SendMessageW(hwndBar, TB_COMMANDTOINDEX, IDM_ACTION_DESKTOP, 0), -1);
 }

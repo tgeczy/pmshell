@@ -16,14 +16,14 @@
 
 enum { FOLDER_USER, FOLDER_COMMON, FOLDER_COUNT };
 
+#define CLOCK_STEP  20000000        /* 2 s, in the units of FILETIME */
+
 /* No folder can have this name, so a folder "Desktop" in the Start Menu is never taken for this one. */
 static const WCHAR c_szRel[] = L"?Desktop";
 
 static WCHAR    s_szFolders[FOLDER_COUNT][MAX_PATH];
 static FILETIME s_aftRead[FOLDER_COUNT];    /* when the folders had last changed, as they were read */
-static BOOL     s_fReadAgain;      /* and whether that says enough, see IsJustChanged */
-
-#define CLOCK_STEP  20000000        /* 2 s, in the units of FILETIME */
+static BOOL     s_fReadAgain;               /* and whether that says enough, see IsJustChanged */
 static HWND     s_hwndCameFrom;             /* the window Windows+D was pressed in */
 
 void Desktop_SetFolders(const WCHAR *pszUser, const WCHAR *pszCommon)

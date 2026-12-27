@@ -307,6 +307,7 @@ BOOL GroupWnd_Register(void)
 HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
 {
     MDICREATESTRUCTW mcs;
+    HWND hwnd;
 
     ZeroMemory(&mcs, sizeof(mcs));
     mcs.szClass = c_szGroupClass;
@@ -316,7 +317,13 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
     mcs.style = fMinimized ? WS_MINIMIZE : 0;
     mcs.lParam = (LPARAM)pg;
 
-    return (HWND)SendMessageW(g_hwndMDI, WM_MDICREATE, 0, (LPARAM)&mcs);
+    hwnd = (HWND)SendMessageW(g_hwndMDI, WM_MDICREATE, 0, (LPARAM)&mcs);
+
+    /* The same picture as on its button. */
+    if (hwnd != NULL && pg->fDesktop)
+        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_DESKTOP),
+            IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+    return hwnd;
 }
 
 PMGROUP *GroupWnd_FromWindow(HWND hwnd)
