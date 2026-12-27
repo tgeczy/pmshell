@@ -215,7 +215,7 @@ BOOL WinKey_GetHolder(WCHAR *pszOut, UINT cchOut)
 
 void WinKey_On(void)
 {
-    if (GetActiveWindow() != g_hwndFrame)
+    if (GetActiveWindow() != g_hwndFrame || !g_sysint.IsInFront())
     {
         g_sysint.SwitchTo(g_hwndFrame);
         return;

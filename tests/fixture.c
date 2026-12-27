@@ -373,6 +373,11 @@ static BOOL StandInHasSwitcher(void)
     return g_outside.fHasSwitcher;
 }
 
+static BOOL StandInIsInFront(void)
+{
+    return !g_outside.fBehind;
+}
+
 static void StandInSwitchTo(HWND hwnd)
 {
     g_outside.cSwitches++;
@@ -783,6 +788,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInEndAppHost,
         StandInHasSwitcher,
         StandInSwitchTo,
+        StandInIsInFront,
         StandInSetFolderOpener,
         StandInSetRunName,
     };

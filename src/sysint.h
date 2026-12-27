@@ -119,6 +119,9 @@ typedef struct SYSINT {
     /* Brings another program's window to the front, also a minimized one. */
     void (*SwitchTo)(HWND hwnd);
 
+    /* TRUE if the user is in this program, and not in another one that is in front of it. */
+    BOOL (*IsInFront)(void);
+
     /* How Windows finds our programs; openreg.h says what each does. */
     BOOL (*SetFolderOpener)(const WCHAR *pszProgram);
     BOOL (*SetRunName)(const WCHAR *pszProgram);

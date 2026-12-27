@@ -91,6 +91,17 @@ static void in_pmshell_it_goes_to_the_current_group(void)
 }
 
 /* For who leaves the setting off. In Explorer it cleared the way to the desktop. */
+/* Started behind another program, PMShell has an active window all the same, but not in front. */
+static void windows_m_works_right_after_a_start_behind_another_program(void)
+{
+    Fixture_Reset();
+    CHECK(GetActiveWindow() == g_hwndFrame);
+    g_outside.fBehind = TRUE;
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_PMSHELL, 0);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+}
+
 static void windows_m_brings_pmshell_forward_without_a_setting(void)
 {
     HWND hwndOther;
@@ -237,6 +248,7 @@ void Tests_WinKey(void)
     RUN(it_brings_pmshell_forward);
     RUN(in_pmshell_it_goes_to_the_current_group);
     RUN(windows_m_brings_pmshell_forward_without_a_setting);
+    RUN(windows_m_works_right_after_a_start_behind_another_program);
     RUN(where_apps_can_run_the_key_never_opens_microsofts_start);
     RUN(windows_i_opens_settings);
     RUN(it_is_a_setting_that_works_at_once);

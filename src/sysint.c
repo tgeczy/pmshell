@@ -321,6 +321,14 @@ static BOOL RealHasSwitcher(void)
 }
 
 /* A window with a dialog open is reached through the dialog. */
+static BOOL RealIsInFront(void)
+{
+    DWORD idProcess = 0;
+
+    GetWindowThreadProcessId(GetForegroundWindow(), &idProcess);
+    return idProcess == GetCurrentProcessId();
+}
+
 static void RealSwitchTo(HWND hwnd)
 {
     HWND hwndPopup = GetLastActivePopup(hwnd);
@@ -363,6 +371,7 @@ SYSINT g_sysint = {
     AppHost_End,
     RealHasSwitcher,
     RealSwitchTo,
+    RealIsInFront,
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
 };
