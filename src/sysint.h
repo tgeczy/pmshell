@@ -40,6 +40,9 @@ typedef struct SYSINT {
     /* Starts a shortcut or program. On failure the shell has told the user why. */
     BOOL (*Launch)(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
 
+    /* The same, but on failure it says nothing. The user saying no to Windows is not a failure. */
+    BOOL (*TryLaunch)(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
+
     /*
      * Moves or copies one file into a folder, deletes a file or folder to
      * the Recycle Bin, or gives one another name. pszTo is the folder, or

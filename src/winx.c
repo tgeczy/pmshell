@@ -429,7 +429,12 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
     switch (pe->nDo)
     {
     case DO_START:       g_sysint.Launch(hwndOwner, pe->szPath, pe->fAdmin);  break;
-    case DO_TERMINAL:    g_sysint.Launch(hwndOwner, s_szTerminal, pe->fAdmin); break;
+    case DO_TERMINAL:
+        /* Installed, it may still not start. The shortcut is PowerShell's, and that always does. */
+        if (!g_sysint.TryLaunch(hwndOwner, s_szTerminal, pe->fAdmin))
+            g_sysint.Launch(hwndOwner, pe->szPath, pe->fAdmin);
+        break;
+
     case DO_SETTINGS:    g_sysint.OpenApp(pe->pszPage);                       break;
     case DO_RUN:         g_sysint.ShowRunDialog(NULL);                        break;
     case DO_FILEMANAGER: Items_OpenFileManager(g_hwndFrame);                  break;
@@ -480,9 +485,23 @@ static UINT Ask(HWND hwndOwner, HMENU hMenu)
     return id;
 }
 
+/* If nothing has come to the front, the user goes back to the window they were in. */
+static void GoBack(HWND hwndOwner, HWND hwndBefore, HWND hwndActive)
+{
+    /* One of ours: this does not depend on what Windows takes to be in front. */
+    if (hwndBefore == NULL || hwndBefore == hwndActive)
+    {
+        if (GetActiveWindow() == hwndOwner && IsWindow(hwndActive))
+            SetActiveWindow(hwndActive);
+    }
+    else if (GetForegroundWindow() == hwndOwner && IsWindow(hwndBefore))
+        SetForegroundWindow(hwndBefore);
+}
+
 void WinX_Show(void)
 {
     HWND hwndBefore = GetForegroundWindow();
+    HWND hwndActive = GetActiveWindow();
     HWND hwndOwner;
     ENTRYLIST *pel;
     HMENU hMenu;
@@ -514,9 +533,7 @@ void WinX_Show(void)
 
     if (hwndOwner != NULL)
     {
-        /* Nothing came to the front: back to where the user was. */
-        if (GetForegroundWindow() == hwndOwner && IsWindow(hwndBefore))
-            SetForegroundWindow(hwndBefore);
+        GoBack(hwndOwner, hwndBefore, hwndActive);
         DestroyWindow(hwndOwner);
     }
 

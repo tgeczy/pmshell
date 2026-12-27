@@ -179,6 +179,11 @@ static BOOL StandInLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdminist
 }
 
 /* Does the operation plainly, with no Recycle Bin and no window. */
+static BOOL StandInTryLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+{
+    return !g_outside.fTryFails && StandInLaunch(hwndOwner, pszPath, fAsAdministrator);
+}
+
 static BOOL StandInFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszToFolder)
 {
     WCHAR szTarget[MAX_PATH];
@@ -761,6 +766,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
     static SYSINT s_standIns = {
         StandInShowMessage,
         StandInLaunch,
+        StandInTryLaunch,
         StandInFileOperation,
         StandInShowProperties,
         StandInShowRunDialog,

@@ -174,6 +174,7 @@ typedef struct OUTSIDE {
     int   cLaunches;                /* programs started */
     WCHAR szLaunched[MAX_PATH];     /* the last one */
     BOOL  fAsAdministrator;
+    BOOL  fTryFails;                /* one that is only tried does not start */
 
     int   cFileOperations;          /* moves, copies, deletes and new names */
     BOOL  fFileOperationFails;      /* Windows does not allow it */

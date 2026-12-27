@@ -32,18 +32,29 @@ static int RealShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR *ps
     return MessageBoxW(hwndOwner, pszText, pszTitle, uFlags);
 }
 
-static BOOL RealLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+static BOOL Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator, ULONG fMask)
 {
     SHELLEXECUTEINFOW sei;
 
     ZeroMemory(&sei, sizeof(sei));
     sei.cbSize = sizeof(sei);
     sei.hwnd = hwndOwner;
+    sei.fMask = fMask;
     sei.lpVerb = fAsAdministrator ? L"runas" : NULL;
     sei.lpFile = pszPath;
     sei.nShow = SW_SHOWNORMAL;
 
     return ShellExecuteExW(&sei);
+}
+
+static BOOL RealLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+{
+    return Start(hwndOwner, pszPath, fAsAdministrator, 0);
+}
+
+static BOOL RealTryLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+{
+    return Start(hwndOwner, pszPath, fAsAdministrator, SEE_MASK_FLAG_NO_UI) || GetLastError() == ERROR_CANCELLED;
 }
 
 /* A path list for the shell's file operations ends in two zeros. */
@@ -343,6 +354,7 @@ static void RealSwitchTo(HWND hwnd)
 SYSINT g_sysint = {
     RealShowMessage,
     RealLaunch,
+    RealTryLaunch,
     RealFileOperation,
     RealShowProperties,
     RealShowRunDialog,

@@ -275,6 +275,19 @@ static void windows_terminal_comes_before_powershell(void)
     End();
 }
 
+/* Installed, but Windows does not let it run: its licence from the Store is missing. */
+static void a_terminal_that_does_not_start_is_replaced_by_powershell(void)
+{
+    Begin();
+    Fixture_MakeFile(L"winx\\wt.exe");
+    g_outside.fTryFails = TRUE;
+    Press("a");
+    CHECK_INT(g_outside.cLaunches, 1);
+    CHECK_STR(g_outside.szLaunched, Fixture_Path(L"winx\\Group3\\01a - Windows PowerShell.lnk"));
+    CHECK(g_outside.fAsAdministrator);
+    End();
+}
+
 /* Windows 8 has nothing else. */
 static void without_powershell_there_is_the_command_prompt(void)
 {
@@ -357,6 +370,7 @@ void Tests_WinX(void)
     RUN(where_settings_cannot_open_the_names_say_so);
     RUN(u_and_u_shut_down);
     RUN(windows_terminal_comes_before_powershell);
+    RUN(a_terminal_that_does_not_start_is_replaced_by_powershell);
     RUN(without_powershell_there_is_the_command_prompt);
     RUN(an_entry_of_the_users_own_is_there_too);
     RUN(the_same_key_closes_it);
