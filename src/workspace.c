@@ -92,6 +92,7 @@ void Workspace_Load(void)
         pg->nState = Settings_GetGroupState(pg->pszRel);
         pg->cVisits = Settings_GetVisits(pg->pszRel);
         pg->nPlace = Settings_GetPlace(pg->pszRel);
+        pg->fHasPlace = Settings_GetWindow(pg->pszRel, &pg->rcPlace);
     }
 
     CreateWindows(NULL, FALSE);
@@ -139,6 +140,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
         pg->nState = GroupWnd_GetState(pg);
         pg->iChosen = GroupWnd_GetChosen(pg);
+        GroupWnd_NotePlace(pg);
         if (pg->hwnd != NULL)
             SendMessageW(g_hwndMDI, WM_MDIDESTROY, (WPARAM)pg->hwnd, 0);
     }
@@ -169,6 +171,13 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
         pg->cVisits = pgOld ? pgOld->cVisits : Settings_GetVisits(pg->pszRel);
         pg->nPlace = pgOld ? pgOld->nPlace : Settings_GetPlace(pg->pszRel);
         pg->fPassing = pgOld != NULL && pgOld->fPassing;
+        if (pgOld != NULL)
+        {
+            pg->fHasPlace = pgOld->fHasPlace;
+            pg->rcPlace = pgOld->rcPlace;
+        }
+        else
+            pg->fHasPlace = Settings_GetWindow(pg->pszRel, &pg->rcPlace);
     }
 
     Model_Free(&old);
@@ -198,10 +207,13 @@ void Workspace_SaveStates(void)
 
     for (i = 0; i < g_model.cGroups; i++)
     {
-        const PMGROUP *pg = g_model.ppGroups[i];
+        PMGROUP *pg = g_model.ppGroups[i];
 
         Settings_SetGroupState(pg->pszRel, pg->fPassing ? GS_MINIMIZED : GroupWnd_GetState(pg));
+        GroupWnd_NotePlace(pg);
     }
+
+    Settings_SaveWindows(g_model.ppGroups, g_model.cGroups);
 }
 
 PMGROUP *Workspace_GetActive(void)

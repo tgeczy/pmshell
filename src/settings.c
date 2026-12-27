@@ -19,11 +19,15 @@ static WCHAR s_szIniFile[MAX_PATH];
 /* A settings file larger than this is not ours to rewrite. */
 #define SETTINGS_FILE_MAX   (1024 * 1024)
 
+#define VALUE_CCH       64
+#define WINDOW_LEAST    40
+
 static const WCHAR c_szSettings[] = L"Settings";
 static const WCHAR c_szGroups[]   = L"Groups";
 static const WCHAR c_szVisits[]   = L"Visits";
 static const WCHAR c_szSeparateIsOurs[] = L"SeparateProcessIsOurs";
 static const WCHAR c_szPlaces[]   = L"Places";
+static const WCHAR c_szWindows[] = L"GroupWindows";
 
 /* The group of Programs itself has no folder name; this stands for it. */
 static const WCHAR c_szMainKey[]  = L"*";
@@ -247,10 +251,16 @@ UINT Settings_GetPlace(const WCHAR *pszRel)
     return ReadCount(c_szPlaces, pszRel);
 }
 
-void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups)
+/*
+ * A whole section in one go: each write by itself would write the whole
+ * file again. pfnLine writes the value of a group, or returns FALSE.
+ */
+static void SaveSection(const WCHAR *pszSection, PMGROUP *const *ppGroups, UINT cGroups,
+    BOOL (*pfnValue)(const PMGROUP *pg, UINT i, WCHAR *pszValue))
 {
-    UINT cchAll = cGroups * (MAX_PATH + 16) + 1;
-    WCHAR *pszAll = Mem_Alloc(cchAll * sizeof(WCHAR));
+    UINT cchLine = MAX_PATH + VALUE_CCH;
+    WCHAR *pszAll = Mem_Alloc((cGroups * cchLine + 2) * sizeof(WCHAR));
+    WCHAR szValue[VALUE_CCH];
     UINT cch = 0;
     UINT i;
 
@@ -260,13 +270,65 @@ void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups)
         return;
     }
 
-    /* All in one go: each write by itself would write the whole file again. */
     for (i = 0; i < cGroups; i++)
-        cch += (UINT)wnsprintfW(pszAll + cch, MAX_PATH + 16, L"%s=%u", GroupKey(ppGroups[i]->pszRel), i + 1) + 1;
+    {
+        if (pfnValue(ppGroups[i], i, szValue))
+            cch += (UINT)wnsprintfW(pszAll + cch, (int)cchLine, L"%s=%s", GroupKey(ppGroups[i]->pszRel), szValue) + 1;
+    }
     pszAll[cch] = L'\0';
+    pszAll[cch + 1] = L'\0';
 
-    WritePrivateProfileSectionW(c_szPlaces, pszAll, s_szIniFile);
+    WritePrivateProfileSectionW(pszSection, pszAll, s_szIniFile);
     Mem_Free(pszAll);
+}
+
+static BOOL GetPlaceValue(const PMGROUP *pg, UINT i, WCHAR *pszValue)
+{
+    (void)pg;
+    wnsprintfW(pszValue, VALUE_CCH, L"%u", i + 1);
+    return TRUE;
+}
+
+void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups)
+{
+    SaveSection(c_szPlaces, ppGroups, cGroups, GetPlaceValue);
+}
+
+static BOOL GetWindowValue(const PMGROUP *pg, UINT i, WCHAR *pszValue)
+{
+    (void)i;
+    wnsprintfW(pszValue, VALUE_CCH, L"%d %d %d %d", pg->rcPlace.left, pg->rcPlace.top, pg->rcPlace.right, pg->rcPlace.bottom);
+    return pg->fHasPlace;
+}
+
+void Settings_SaveWindows(PMGROUP *const *ppGroups, UINT cGroups)
+{
+    SaveSection(c_szWindows, ppGroups, cGroups, GetWindowValue);
+}
+
+BOOL Settings_GetWindow(const WCHAR *pszRel, RECT *prc)
+{
+    WCHAR szValue[VALUE_CCH];
+    const WCHAR *psz = szValue;
+    LONG an[4];
+    UINT i;
+
+    if (GetPrivateProfileStringW(c_szWindows, GroupKey(pszRel), L"", szValue, ARRAYSIZE(szValue), s_szIniFile) == 0)
+        return FALSE;
+
+    for (i = 0; i < ARRAYSIZE(an); i++)
+    {
+        if (psz == NULL)
+            return FALSE;
+        an[i] = StrToIntW(psz);
+        psz = StrChrW(psz, L' ');
+        if (psz != NULL)
+            psz++;
+    }
+
+    /* Written by hand it may be anything; a window must be there to be seen. */
+    SetRect(prc, max(0, an[0]), max(0, an[1]), an[2], an[3]);
+    return prc->right - prc->left >= WINDOW_LEAST && prc->bottom - prc->top >= WINDOW_LEAST;
 }
 
 BOOL Settings_GetSeparateIsOurs(void)

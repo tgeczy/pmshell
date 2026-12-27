@@ -487,6 +487,39 @@ static void delete_in_an_empty_group_is_about_the_group(void)
 
 static WCHAR s_szItem[64];
 
+static BOOL IsAt(const WCHAR *pszGroup, int x, int y, int cx, int cy)
+{
+    WINDOWPLACEMENT wp;
+
+    wp.length = sizeof(wp);
+    GetWindowPlacement(Group(pszGroup)->hwnd, &wp);
+    return wp.rcNormalPosition.left == x && wp.rcNormalPosition.top == y &&
+        wp.rcNormalPosition.right == x + cx && wp.rcNormalPosition.bottom == y + cy;
+}
+
+static void a_group_window_stays_where_the_user_put_it(void)
+{
+    RECT rc;
+
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Accessories"), 0);
+    SetWindowPos(Group(L"Accessories")->hwnd, NULL, 37, 41, 300, 190, SWP_NOZORDER | SWP_NOACTIVATE);
+    Key(VK_F5, 0);
+    CHECK(IsAt(L"Accessories", 37, 41, 300, 190));
+
+    /* Put away it keeps its place too, and so it does until the next start. */
+    ShowWindow(Group(L"Accessories")->hwnd, SW_SHOWMINNOACTIVE);
+    Key(VK_F5, 0);
+    CHECK(IsAt(L"Accessories", 37, 41, 300, 190));
+    Workspace_SaveStates();
+    CHECK(Settings_GetWindow(L"Accessories", &rc));
+    CHECK(rc.left == 37 && rc.top == 41 && rc.right == 337 && rc.bottom == 231);
+
+    CHECK(!Settings_GetWindow(L"No such group", &rc));
+    WritePrivateProfileStringW(L"GroupWindows", L"Accessories", L"5 what", Fixture_Path(L"pmshell.ini"));
+    CHECK(!Settings_GetWindow(L"Accessories", &rc));
+}
+
 /* Takes the chosen item by the mouse and lets it go in the middle of the other window. */
 static void DragTo(HWND hwndTo)
 {
@@ -1052,6 +1085,7 @@ void Tests_Groups(void)
     RUN(a_shared_group_that_cannot_be_deleted_stays_whole);
     RUN(main_and_startup_stay_and_so_does_a_group_with_groups_in_it);
     RUN(delete_in_an_empty_group_is_about_the_group);
+    RUN(a_group_window_stays_where_the_user_put_it);
     RUN(the_mouse_drags_an_item_to_another_group);
     RUN(an_empty_group_says_so_until_it_has_something);
     RUN(f5_keeps_the_item_chosen_in_a_group_that_is_minimized);

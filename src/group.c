@@ -364,6 +364,13 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
     mcs.szTitle = pg->pszName;
     mcs.hOwner = g_hInst;
     mcs.x = mcs.y = mcs.cx = mcs.cy = CW_USEDEFAULT;
+    if (pg->fHasPlace)
+    {
+        mcs.x = pg->rcPlace.left;
+        mcs.y = pg->rcPlace.top;
+        mcs.cx = pg->rcPlace.right - pg->rcPlace.left;
+        mcs.cy = pg->rcPlace.bottom - pg->rcPlace.top;
+    }
     mcs.style = fMinimized ? WS_MINIMIZE : 0;
     mcs.lParam = (LPARAM)pg;
 
@@ -390,6 +397,22 @@ int GroupWnd_GetState(const PMGROUP *pg)
         return GS_MINIMIZED;
 
     return IsZoomed(pg->hwnd) ? GS_MAXIMIZED : GS_NORMAL;
+}
+
+void GroupWnd_NotePlace(PMGROUP *pg)
+{
+    WINDOWPLACEMENT wp;
+
+    /* One that has never been open is where Windows would put it anyway. */
+    if (pg->hwnd == NULL || (IsIconic(pg->hwnd) && !pg->fPopulated && !pg->fHasPlace))
+        return;
+
+    wp.length = sizeof(wp);
+    if (GetWindowPlacement(pg->hwnd, &wp) && !IsRectEmpty(&wp.rcNormalPosition))
+    {
+        pg->rcPlace = wp.rcNormalPosition;
+        pg->fHasPlace = TRUE;
+    }
 }
 
 int GroupWnd_GetSelection(const PMGROUP *pg)

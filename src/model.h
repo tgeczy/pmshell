@@ -38,6 +38,8 @@ typedef struct PMGROUP {
     HWND    hwndList;       /* its list of items */
     BOOL    fPopulated;     /* the list holds the items */
     BOOL    fSaysEmpty;     /* the list is described as empty */
+    BOOL    fHasPlace;      /* rcPlace holds where the window is when it is open */
+    RECT    rcPlace;
     int     iChosen;        /* the item to be on when the list is filled */
     BOOL    fPassing;       /* open only while the user passes through, see Workspace_Step */
     BOOL    fResults;       /* this is the list of search results, not a folder */

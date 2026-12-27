@@ -80,3 +80,7 @@ void Settings_ForgetGroup(const WCHAR *pszRel);
 /* Forgets every group's state, to write them afresh. */
 void Settings_ClearGroupStates(void);
 void Settings_SetGroupState(const WCHAR *pszRel, int nState);
+
+/* Where the windows of the groups are, of those that have been open. */
+void Settings_SaveWindows(PMGROUP *const *ppGroups, UINT cGroups);
+BOOL Settings_GetWindow(const WCHAR *pszRel, RECT *prc);

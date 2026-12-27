@@ -28,6 +28,9 @@ int  GroupWnd_GetSelection(const PMGROUP *pg);
 /* The item the user was on last, or will be on, also while the group is minimized. */
 int  GroupWnd_GetChosen(const PMGROUP *pg);
 
+/* Writes down in the group where its window is, for the next one made for it. */
+void GroupWnd_NotePlace(PMGROUP *pg);
+
 /* Selects an item, if the group is open. */
 void GroupWnd_Select(PMGROUP *pg, int iItem);
 
