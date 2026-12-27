@@ -10,7 +10,7 @@
 
 #pragma once
 
-enum { STATUS_VOLUME, STATUS_NETWORK, STATUS_BATTERY, STATUS_CLOCK, STATUS_COUNT };
+enum { STATUS_DRIVES, STATUS_VOLUME, STATUS_NETWORK, STATUS_BATTERY, STATUS_CLOCK, STATUS_COUNT };
 
 /* How it stands now, in words. FALSE if this computer has none, as with a battery. */
 BOOL Status_GetText(int nWhat, WCHAR *pszOut, UINT cchOut);

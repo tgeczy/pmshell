@@ -37,6 +37,7 @@ enum {
     HOTKEY_FINDFILE,
     HOTKEY_FINDANY,
     HOTKEY_SYSTEM,
+    HOTKEY_LANGUAGE,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

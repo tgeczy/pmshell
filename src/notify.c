@@ -308,6 +308,10 @@ void Notify_Click(DWORD idNote)
     {
         Tell(pn, TRAY_BALLOONCLICK);
     }
+    else if (pn->szOpen[0] != L'\0')
+    {
+        g_sysint.Launch(NULL, pn->szOpen, FALSE);
+    }
     else if (pn->szApp[0] != L'\0')
     {
         Str_Copy(szPath, ARRAYSIZE(szPath), L"shell:AppsFolder\\");

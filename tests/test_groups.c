@@ -13,6 +13,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "drag.h"
 #include "group.h"
 #include "settings.h"
 #include "sysint.h"
@@ -485,6 +486,58 @@ static void delete_in_an_empty_group_is_about_the_group(void)
 }
 
 static WCHAR s_szItem[64];
+
+/* Takes the chosen item by the mouse and lets it go in the middle of the other window. */
+static void DragTo(HWND hwndTo)
+{
+    PMGROUP *pg = Workspace_GetActive();
+    NMLISTVIEW nm;
+    RECT rc;
+    POINT pt;
+
+    ZeroMemory(&nm, sizeof(nm));
+    nm.hdr.hwndFrom = pg->hwndList;
+    nm.hdr.idFrom = (UINT_PTR)GetDlgCtrlID(pg->hwndList);
+    nm.hdr.code = LVN_BEGINDRAG;
+    nm.iItem = GroupWnd_GetSelection(pg);
+    SendMessageW(pg->hwnd, WM_NOTIFY, nm.hdr.idFrom, (LPARAM)&nm);
+    CHECK(Drag_IsOn());
+
+    GetWindowRect(hwndTo, &rc);
+    pt.x = (rc.left + rc.right) / 2;
+    pt.y = (rc.top + rc.bottom) / 2;
+    CHECK(WindowFromPoint(pt) != NULL);
+    ScreenToClient(pg->hwnd, &pt);
+    SendMessageW(pg->hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(pt.x, pt.y));
+    SendMessageW(pg->hwnd, WM_LBUTTONUP, 0, MAKELPARAM(pt.x, pt.y));
+    Pump();
+    CHECK(!Drag_IsOn());
+}
+
+static void the_mouse_drags_an_item_to_another_group(void)
+{
+    PMGROUP *pgTo;
+
+    Fixture_Reset();
+    pgTo = Group(L"Accessories");
+    Workspace_OpenGroup(pgTo, 0);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    SetWindowPos(pgTo->hwnd, NULL, 330, 0, 200, 200, SWP_NOZORDER | SWP_NOACTIVATE);
+    if (IsIconic(pgTo->hwnd))
+        ShowWindow(pgTo->hwnd, SW_SHOWNOACTIVATE);
+    SetWindowPos(Group(L"Main")->hwnd, NULL, 0, 0, 320, 200, SWP_NOZORDER | SWP_NOACTIVATE);
+    GroupWnd_Select(Group(L"Main"), Model_FindItemByPath(Group(L"Main"), Fixture_Path(L"user\\Notepad.lnk")));
+    CHECK_STR(SelectedItem(), L"Notepad");
+
+    /* On its own window nothing happens. */
+    DragTo(Group(L"Main")->hwnd);
+    CHECK(Fixture_Exists(L"user\\Notepad.lnk"));
+
+    DragTo(pgTo->hwnd);
+    CHECK(!Fixture_Exists(L"user\\Notepad.lnk"));
+    CHECK(Fixture_Exists(L"user\\Accessories\\Notepad.lnk"));
+    CHECK_STR(ActiveGroup(), L"Main");
+}
 
 static void an_empty_group_says_so_until_it_has_something(void)
 {
@@ -999,6 +1052,7 @@ void Tests_Groups(void)
     RUN(a_shared_group_that_cannot_be_deleted_stays_whole);
     RUN(main_and_startup_stay_and_so_does_a_group_with_groups_in_it);
     RUN(delete_in_an_empty_group_is_about_the_group);
+    RUN(the_mouse_drags_an_item_to_another_group);
     RUN(an_empty_group_says_so_until_it_has_something);
     RUN(f5_keeps_the_item_chosen_in_a_group_that_is_minimized);
     RUN(alt_enter_on_a_minimized_group_gives_it_another_name);

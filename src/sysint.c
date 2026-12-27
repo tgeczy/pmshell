@@ -21,7 +21,9 @@
 #include "media.h"
 #include "mediakeys.h"
 #include "diskwatch.h"
+#include "drives.h"
 #include "environ.h"
+#include "language.h"
 #include "network.h"
 #include "openreg.h"
 #include "places.h"
@@ -502,4 +504,6 @@ SYSINT g_sysint = {
     LaunchKeys_FindProgram,
     Network_Get,
     RealGetPower,
+    Drives_GetRemovable,
+    Language_Next,
 };

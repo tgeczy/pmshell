@@ -10,12 +10,16 @@
 #include "test.h"
 #include "fixture.h"
 
+#include <dbt.h>
+
 #include "clock.h"
 #include "environ.h"
 #include "hotkeys.h"
 #include "network.h"
+#include "notify.h"
 #include "status.h"
 #include "sysint.h"
+#include "volumebox.h"
 
 static WCHAR s_szText[256];
 static WCHAR s_szEnd[256];
@@ -48,6 +52,70 @@ static void the_volume_and_the_network_are_told_in_words(void)
     CHECK_STR(Say(STATUS_NETWORK), L"Network: Home");
     g_outside.nNetwork = NETWORK_LOCAL;
     CHECK_STR(Say(STATUS_NETWORK), L"Network: Home, without internet");
+}
+
+static void drives_that_can_be_unplugged_have_a_line(void)
+{
+    Fixture_Reset();
+    CHECK_STR(Say(STATUS_DRIVES), L"none");
+    g_outside.dwRemovable = (1u << 4) | (1u << 6);
+    CHECK_STR(Say(STATUS_DRIVES), L"Safely remove hardware: E:, G:");
+    Status_Open(STATUS_DRIVES, FALSE);
+    CHECK_STR(g_outside.szStarted, L"rundll32.exe shell32.dll,Control_RunDLL hotplug.dll");
+}
+
+static void Plug(WPARAM wWhat, WORD wFlags)
+{
+    DEV_BROADCAST_VOLUME dbv;
+
+    ZeroMemory(&dbv, sizeof(dbv));
+    dbv.dbcv_size = sizeof(dbv);
+    dbv.dbcv_devicetype = DBT_DEVTYP_VOLUME;
+    dbv.dbcv_unitmask = 1u << 4;
+    dbv.dbcv_flags = wFlags;
+    SendMessageW(g_hwndFrame, WM_DEVICECHANGE, wWhat, (LPARAM)&dbv);
+}
+
+static void a_drive_that_comes_is_told_and_enter_opens_it(void)
+{
+    DWORD idBefore;
+
+    Fixture_Reset();
+    g_outside.fIsShell = TRUE;
+    Plug(DBT_DEVICEARRIVAL, 0);
+    CHECK_STR(Notify_Get(0)->szText, L"Drive E: is ready.");
+    Notify_Click(Notify_Get(0)->idNote);
+    CHECK_STR(g_outside.szLaunched, L"E:\\");
+
+    Plug(DBT_DEVICEREMOVECOMPLETE, 0);
+    CHECK_STR(Notify_Get(0)->szText, L"Drive E: has been removed.");
+    idBefore = Notify_Get(0)->idNote;
+
+    /* Not a drive on the network, and nothing where Explorer tells of it. */
+    Plug(DBT_DEVICEARRIVAL, DBTF_NET);
+    g_outside.fIsShell = FALSE;
+    Plug(DBT_DEVICEARRIVAL, 0);
+    CHECK_INT(Notify_Get(0)->idNote, idBefore);
+    Notify_Stop();
+}
+
+static void windows_space_shows_the_language_of_the_keyboard(void)
+{
+    HWND hwndBox;
+
+    Fixture_Reset();
+    g_outside.pszLanguage = L"Hungarian";
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_LANGUAGE, 0);
+    hwndBox = FindWindowW(VOLUMEBOX_CLASS, L"Keyboard");
+    CHECK(hwndBox != NULL);
+    CHECK(FindWindowExW(hwndBox, NULL, L"STATIC", L"Hungarian") != NULL);
+
+    /* The volume has a box of its own. */
+    VolumeBox_Show(NULL);
+    CHECK(FindWindowW(VOLUMEBOX_CLASS, L"Keyboard") == NULL);
+    hwndBox = FindWindowW(VOLUMEBOX_CLASS, NULL);
+    CHECK(hwndBox != NULL);
+    DestroyWindow(hwndBox);
 }
 
 static void a_battery_is_told_only_where_there_is_one(void)
@@ -209,6 +277,9 @@ void Tests_Status(void)
     Test_Suite("Volume, network, battery and clock");
 
     RUN(the_volume_and_the_network_are_told_in_words);
+    RUN(drives_that_can_be_unplugged_have_a_line);
+    RUN(a_drive_that_comes_is_told_and_enter_opens_it);
+    RUN(windows_space_shows_the_language_of_the_keyboard);
     RUN(a_battery_is_told_only_where_there_is_one);
     RUN(the_clock_is_at_the_end_of_windows_b);
     RUN(the_menu_of_the_volume_is_the_sound_settings);

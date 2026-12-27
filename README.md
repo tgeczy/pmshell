@@ -227,6 +227,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
 | Windows+S, Windows+F, Windows+Q | To the Find box, from any program |
 | Windows+Pause | About this computer: the version of Windows, the processor, the memory |
+| Windows+Space | The next keyboard language, in the program you are in |
 | Windows+M | To PMShell, from any program |
 | Windows+D | To the Desktop, from any program. Once more: back to where you were |
 | Volume Up, Volume Down, Mute | The volume of the computer. A small box shows the new level for two seconds, and a screen reader says it: "Volume, 52%", then only the number while the box is there |
@@ -299,6 +300,7 @@ thing:
 | `launchkeys.c` | The keys of some keyboards that start a program |
 | `screens.c` | Which screens Windows uses, for Windows+P |
 | `screensdlg.c` | The list on Windows+P |
+| `language.c` | Windows+Space: the next keyboard language |
 | `mediakeys.c` | The keys for volume, play and skip |
 | `volume.c` | How loud the computer is, and the steps of the volume keys |
 | `volumebox.c` | The small box that shows it |
@@ -322,6 +324,8 @@ thing:
 | `status.c` | The volume, the network, the battery and the clock, in words |
 | `network.c` | Whether there is a network, and its name |
 | `crash.c` | A PMShell that crashes in place of Explorer starts the next one |
+| `drag.c` | Drags an item from one group to another with the mouse |
+| `drives.c` | Drives that are plugged in and out: the notification, and safe removal |
 | `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
 | `follow.c` | Shows it in the groups, without disturbing the user |
 | `clock.c` | The clock at the end of the bar |

@@ -20,6 +20,7 @@
 #include "sysint.h"
 #include "traydlg.h"
 #include "util.h"
+#include "volumebox.h"
 #include "winkey.h"
 #include "winx.h"
 
@@ -48,6 +49,7 @@ static const struct {
     { HOTKEY_FINDFILE,    ONCE_MODIFIERS,        'F',       0 },
     { HOTKEY_FINDANY,     ONCE_MODIFIERS,        'Q',       0 },
     { HOTKEY_SYSTEM,      ONCE_MODIFIERS,        VK_PAUSE,  0 },
+    { HOTKEY_LANGUAGE,    ONCE_MODIFIERS,        VK_SPACE,  0 },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB,    IDS_KEY_SWITCH },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB,    IDS_KEY_SWITCHBACK },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB,    IDS_KEY_SWITCHSTAY },
@@ -138,6 +140,14 @@ static void ShowSystem(void)
             L"control.exe /name Microsoft.System" : L"control.exe sysdm.cpl");
 }
 
+static void ShowNextLanguage(void)
+{
+    WCHAR szName[128];
+
+    if (g_sysint.NextLanguage(szName, ARRAYSIZE(szName)))
+        VolumeBox_ShowWords(Str_Load(IDS_KEYBOARD), szName);
+}
+
 void HotKeys_On(int idHotKey)
 {
     switch (idHotKey)
@@ -157,6 +167,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_FINDFILE:
     case HOTKEY_FINDANY:      Search_Show();                       break;
     case HOTKEY_SYSTEM:       ShowSystem();                        break;
+    case HOTKEY_LANGUAGE:     ShowNextLanguage();                  break;
     case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
     case HOTKEY_PMSHELL:      WinKey_On();                         break;

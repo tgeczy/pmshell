@@ -30,6 +30,7 @@ static HWND  s_hwnd;
 static HWND  s_hwndNumber;
 static HFONT s_hfont;
 static UINT  s_uShown;          /* the length of the bar */
+static BOOL  s_fBar;            /* it has one: it shows the volume */
 
 static HFONT MakeFont(void)
 {
@@ -77,7 +78,8 @@ static LRESULT CALLBACK BoxWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
     {
     case WM_PAINT:
         BeginPaint(hwnd, &ps);
-        PaintBar(ps.hdc);
+        if (s_fBar)
+            PaintBar(ps.hdc);
         EndPaint(hwnd, &ps);
         return 0;
 
@@ -113,7 +115,7 @@ static HWND AddText(const WCHAR *pszText, DWORD dwStyle, int x, int cx)
 }
 
 /* On the screen the user works on, in the middle above its lower edge. */
-static BOOL Make(void)
+static BOOL Make(const WCHAR *pszTitle)
 {
     static BOOL s_fRegistered;
     MONITORINFO mi;
@@ -143,7 +145,7 @@ static BOOL Make(void)
     cx = rc.right - rc.left;
     cy = rc.bottom - rc.top;
 
-    s_hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, VOLUMEBOX_CLASS, Str_Load(IDS_VOLUME),
+    s_hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, VOLUMEBOX_CLASS, pszTitle,
         WS_POPUP | WS_DLGFRAME, (mi.rcWork.left + mi.rcWork.right - cx) / 2, mi.rcWork.bottom - cy - FROM_EDGE, cx, cy,
         NULL, NULL, g_hInst, NULL);
     return s_hwnd != NULL;
@@ -157,24 +159,25 @@ static void GetText(const VOLUME *pv, WCHAR *pszOut, UINT cchOut)
         wnsprintfW(pszOut, (int)cchOut, Str_Load(pv->fMuted ? IDS_VOLUME_MUTED : IDS_VOLUME_PERCENT), pv->uPercent);
 }
 
-void VolumeBox_Show(const VOLUME *pv)
+/* One that is up for the same shows the new text; the other kind makes way. */
+static void Show(const WCHAR *pszWhat, const WCHAR *pszHow, BOOL fBar)
 {
-    WCHAR szText[64];
     HWND hwndWord = NULL;
 
-    GetText(pv, szText, ARRAYSIZE(szText));
-    s_uShown = pv != NULL && !pv->fMuted ? pv->uPercent : 0;
+    if (s_hwnd != NULL && s_fBar != fBar)
+        DestroyWindow(s_hwnd);
+    s_fBar = fBar;
 
     if (s_hwnd == NULL)
     {
-        if (!Make())
+        if (!Make(pszWhat))
             return;
-        hwndWord = AddText(Str_Load(IDS_VOLUME), SS_LEFT, MARGIN, 40);
-        s_hwndNumber = AddText(szText, SS_RIGHT, MARGIN + 40, BOX_CX - 2 * MARGIN - 40);
+        hwndWord = AddText(pszWhat, SS_LEFT, MARGIN, 40);
+        s_hwndNumber = AddText(pszHow, SS_RIGHT, MARGIN + 40, BOX_CX - 2 * MARGIN - 40);
     }
     else
     {
-        SetWindowTextW(s_hwndNumber, szText);
+        SetWindowTextW(s_hwndNumber, pszHow);
         InvalidateRect(s_hwnd, NULL, TRUE);
     }
 
@@ -184,4 +187,18 @@ void VolumeBox_Show(const VOLUME *pv)
     if (hwndWord != NULL)
         A11y_AnnounceStatus(hwndWord);
     A11y_AnnounceStatus(s_hwndNumber);
+}
+
+void VolumeBox_Show(const VOLUME *pv)
+{
+    WCHAR szText[64];
+
+    GetText(pv, szText, ARRAYSIZE(szText));
+    s_uShown = pv != NULL && !pv->fMuted ? pv->uPercent : 0;
+    Show(Str_Load(IDS_VOLUME), szText, TRUE);
+}
+
+void VolumeBox_ShowWords(const WCHAR *pszWhat, const WCHAR *pszHow)
+{
+    Show(pszWhat, pszHow, FALSE);
 }

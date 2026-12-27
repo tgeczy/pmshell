@@ -16,3 +16,6 @@
 
 /* pv is NULL if there is no sound device. A box that is up shows the new volume. */
 void VolumeBox_Show(const VOLUME *pv);
+
+/* The same box with two words in place of the volume, for the keyboard language. */
+void VolumeBox_ShowWords(const WCHAR *pszWhat, const WCHAR *pszHow);

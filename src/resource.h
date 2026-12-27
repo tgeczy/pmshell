@@ -257,4 +257,8 @@
 #define IDS_STATUS_LEFT         134
 #define IDS_ATTENTION           135
 #define IDS_STATUS_NOSOUND      136
+#define IDS_STATUS_DRIVES       140
+#define IDS_DRIVECAME           141
+#define IDS_DRIVEGONE           142
+#define IDS_KEYBOARD            143
 #define IDS_EMPTYGROUP          137

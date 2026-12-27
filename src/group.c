@@ -18,6 +18,7 @@
 #include "group.h"
 #include "apps.h"
 #include "a11y.h"
+#include "drag.h"
 #include "grouporder.h"
 #include "icons.h"
 #include "util.h"
@@ -233,7 +234,13 @@ static LRESULT OnNotify(const NMHDR *pnmh)
         PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_OPEN, 0);
         break;
 
+    case LVN_BEGINDRAG:
+        Drag_Begin(GetParent(pnmh->hwndFrom), pnmh->hwndFrom, ((const NMLISTVIEW *)pnmh)->iItem);
+        break;
+
     case LVN_KEYDOWN:
+        if (((const NMLVKEYDOWN *)pnmh)->wVKey == VK_ESCAPE)
+            Drag_Cancel();
         A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
         break;
 
@@ -289,6 +296,13 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_NOTIFY:
         return OnNotify((const NMHDR *)lParam);
+
+    case WM_MOUSEMOVE:
+    case WM_LBUTTONUP:
+    case WM_CAPTURECHANGED:
+        if (Drag_OnMessage(hwnd, uMsg, lParam))
+            return 0;
+        break;
 
     case WM_CONTEXTMENU:
         if (pg != NULL)

@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "status.h"
+#include "drives.h"
 #include "network.h"
 #include "sysint.h"
 #include "util.h"
@@ -16,9 +17,24 @@
 #define BATTERY_NONE        0x80    /* of SYSTEM_POWER_STATUS */
 #define BATTERY_CHARGING    0x08
 #define PERCENT_UNKNOWN     255
+/* The dialog Explorer opens from its icon, the same from Windows XP to 11. */
+#define SAFELY_REMOVE       L"rundll32.exe shell32.dll,Control_RunDLL hotplug.dll"
 #define TIME_UNKNOWN        ((DWORD)-1)
 
 /* ---- In words ---- */
+
+static BOOL GetDrivesText(WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szNames[128];
+    DWORD dwDrives = g_sysint.GetRemovableDrives();
+
+    if (dwDrives == 0)
+        return FALSE;
+
+    Drives_GetNames(dwDrives, szNames, ARRAYSIZE(szNames));
+    wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_STATUS_DRIVES), szNames);
+    return TRUE;
+}
 
 static BOOL GetVolumeText(WCHAR *pszOut, UINT cchOut)
 {
@@ -97,6 +113,7 @@ BOOL Status_GetText(int nWhat, WCHAR *pszOut, UINT cchOut)
 {
     switch (nWhat)
     {
+    case STATUS_DRIVES:  return GetDrivesText(pszOut, cchOut);
     case STATUS_VOLUME:  return GetVolumeText(pszOut, cchOut);
     case STATUS_NETWORK: return GetNetworkText(pszOut, cchOut);
     case STATUS_BATTERY: return GetBatteryText(pszOut, cchOut);
@@ -114,6 +131,7 @@ static const struct {
     const WCHAR *pszPage;
     const WCHAR *pszMore;
 } c_aOpens[STATUS_COUNT] = {
+    { SAFELY_REMOVE,                NULL,                   SAFELY_REMOVE },
     { L"sndvol.exe",                NULL,                   L"control.exe mmsys.cpl" },
     { L"control.exe ncpa.cpl",      L"ms-settings:network-status", L"control.exe ncpa.cpl" },
     { L"control.exe powercfg.cpl",  NULL,                   L"control.exe powercfg.cpl" },

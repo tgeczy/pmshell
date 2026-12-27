@@ -26,6 +26,7 @@ typedef struct NOTE {
     WCHAR szTitle[64];
     WCHAR szText[512];
     WCHAR szApp[130];       /* of a toast: the app, by Windows' name for it, or "" */
+    WCHAR szOpen[8];        /* of one of ours: the drive to open, or "" */
 } NOTE;
 
 /*

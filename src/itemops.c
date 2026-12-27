@@ -209,12 +209,36 @@ void Items_OpenFolders(HWND hwndOwner)
 
 /* ---- Move, copy, rename, delete, properties ---- */
 
-void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
+static void Transfer(HWND hwndOwner, const SELECTION *psel, PMGROUP *pgTarget, BOOL fMove)
 {
     WCHAR szToFolder[MAX_PATH];
+    BOOL fFolder;
+
+    if (!GetFolderFor(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
+    {
+        Msg_Show(hwndOwner, IDS_CREATEFAIL, pgTarget->pszName, NULL, MB_OK | MB_ICONERROR);
+        return;
+    }
+
+    /* From the Desktop. In the Start Menu a folder is a group. */
+    fFolder = PathIsDirectoryW(psel->pi->pszPath) != 0;
+    g_sysint.FileOperation(hwndOwner, fMove ? FILEOP_MOVE : FILEOP_COPY, psel->pi->pszPath, szToFolder);
+
+    if (fFolder)
+    {
+        Workspace_Reload(NULL, FALSE);
+        return;
+    }
+
+    GroupChanged(psel->pgHome);
+    GroupChanged(pgTarget);
+    Search_Update();
+}
+
+void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
+{
     SELECTION sel;
     PMGROUP *pgTarget;
-    BOOL fFolder;
     UINT i, cTargets = 0;
 
     if (!GetFileSelection(hwndOwner, &sel))
@@ -230,28 +254,16 @@ void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
     }
 
     pgTarget = Dlg_PickGroup(hwndOwner, fMove ? IDS_MOVETITLE : IDS_COPYTITLE, sel.pgHome);
-    if (pgTarget == NULL)
-        return;
+    if (pgTarget != NULL)
+        Transfer(hwndOwner, &sel, pgTarget, fMove);
+}
 
-    if (!GetFolderFor(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
-    {
-        Msg_Show(hwndOwner, IDS_CREATEFAIL, pgTarget->pszName, NULL, MB_OK | MB_ICONERROR);
-        return;
-    }
+void Items_MoveOrCopyTo(HWND hwndOwner, PMGROUP *pgTarget, BOOL fMove)
+{
+    SELECTION sel;
 
-    /* From the Desktop. In the Start Menu a folder is a group. */
-    fFolder = PathIsDirectoryW(sel.pi->pszPath) != 0;
-    g_sysint.FileOperation(hwndOwner, fMove ? FILEOP_MOVE : FILEOP_COPY, sel.pi->pszPath, szToFolder);
-
-    if (fFolder)
-    {
-        Workspace_Reload(NULL, FALSE);
-        return;
-    }
-
-    GroupChanged(sel.pgHome);
-    GroupChanged(pgTarget);
-    Search_Update();
+    if (GetFileSelection(hwndOwner, &sel) && pgTarget != sel.pgHome)
+        Transfer(hwndOwner, &sel, pgTarget, fMove);
 }
 
 /* What follows the name of a file. A folder's name may have a dot too, but is all name. */

@@ -17,6 +17,7 @@
 #include "a11y.h"
 #include "dialogs.h"
 #include "diskwatch.h"
+#include "drives.h"
 #include "exitwin.h"
 #include "follow.h"
 #include "hotkeys.h"
@@ -448,6 +449,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (g_settings.fWinKey)
             WinKey_On();
         return 0;
+
+    case WM_DEVICECHANGE:
+        Drives_OnChange(wParam, lParam);
+        break;
 
     case WM_TOAST:
         Notify_ShowToast((const NOTE *)lParam);

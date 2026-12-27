@@ -472,6 +472,17 @@ static BOOL StandInGetPower(SYSTEM_POWER_STATUS *psps)
     return TRUE;
 }
 
+static DWORD StandInGetRemovableDrives(void)
+{
+    return g_outside.dwRemovable;
+}
+
+static BOOL StandInNextLanguage(WCHAR *pszName, UINT cchName)
+{
+    Str_Copy(pszName, cchName, g_outside.pszLanguage != NULL ? g_outside.pszLanguage : L"");
+    return g_outside.pszLanguage != NULL;
+}
+
 static void StandInCloseWindow(HWND hwnd)
 {
     g_outside.hwndClosed = hwnd;
@@ -1037,6 +1048,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInFindProgram,
         StandInGetNetwork,
         StandInGetPower,
+        StandInGetRemovableDrives,
+        StandInNextLanguage,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());

@@ -263,6 +263,8 @@ typedef struct OUTSIDE {
     BOOL  fOnceDone;
     int   cEnvironment;             /* times the variables were read again */
     int   cWatchedFolders;
+    DWORD dwRemovable;              /* the drives that can be unplugged */
+    const WCHAR *pszLanguage;       /* the next one of the keyboard */
     BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */

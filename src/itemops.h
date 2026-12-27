@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "model.h"
+
 /* Starts the selected item; on a minimized group, opens the group. */
 void Items_Open(HWND hwndOwner, BOOL fAsAdministrator);
 
@@ -26,6 +28,9 @@ BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut);
 
 /* Moves or copies the selected item to a group the user picks. */
 void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove);
+
+/* The same to this group, for a drag with the mouse. */
+void Items_MoveOrCopyTo(HWND hwndOwner, PMGROUP *pgTarget, BOOL fMove);
 
 /* Asks for another name for the selected item. */
 void Items_Rename(HWND hwndOwner);

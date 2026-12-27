@@ -186,6 +186,12 @@ typedef struct SYSINT {
     /* What the icons of Windows itself say; NETWORK_* of network.h. */
     int  (*GetNetwork)(WCHAR *pszName, UINT cchName);
     BOOL (*GetPower)(SYSTEM_POWER_STATUS *psps);
+
+    /* The drives that can be unplugged; see drives.h. */
+    DWORD (*GetRemovableDrives)(void);
+
+    /* The next keyboard language; see language.h. */
+    BOOL (*NextLanguage)(WCHAR *pszName, UINT cchName);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */
