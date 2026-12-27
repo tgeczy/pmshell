@@ -28,7 +28,10 @@ before you do.
   asking which. Beside Explorer the menu has a plain Exit there.
 - File Manager shows folders and files, and connects network drives (Disk
   menu). A screen reader gets the name of every folder, file and drive, and
-  whether a folder is open.
+  whether a folder is open, and which one of how many it is.
+- File Manager remembers for each folder how you sorted it (View menu); the
+  others are sorted by name. It keeps this in `winfile.ini` by a number that
+  Windows gives the folder, never by its name.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
 - The Applications key on a file in File Manager has Open With, and the whole
@@ -333,7 +336,8 @@ File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
 hands PMShell the files that a Store app opens, `wfmenu.c`, which
-has Open With and the Windows menu of a file, `wfxp.c`, which lets it start on
+has Open With and the Windows menu of a file, `wfsort.c`, which remembers the
+order of each folder, `wfxp.c`, which lets it start on
 Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code

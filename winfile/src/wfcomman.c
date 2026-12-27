@@ -15,6 +15,7 @@
 #include "wnetcaps.h"              // WNetGetCaps()
 #include "wfdrop.h"
 #include "wfmenu.h"
+#include "wfsort.h"
 
 #include <shlobj.h>
 #include <commctrl.h>
@@ -1937,6 +1938,9 @@ DealWithNetError_NotifyResume:
 
        dwFlags = (id - IDM_BYNAME) + IDD_NAME;
        id = CD_SORT;
+
+       if (HasDirWindow(hwndActive))
+          SortRemember(hwndActive, dwFlags);
 
 ChangeDisplay:
 

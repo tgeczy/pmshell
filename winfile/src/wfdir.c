@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wfsort.h"
 #include "lfn.h"
 #include "wfcopy.h"
 #include "numfmt.h"
@@ -1460,6 +1461,9 @@ CreateLB:
          //
 
          SetWindowLongPtr(hwndListParms, GWL_TYPE, DRIVEID(szPath));
+
+         if (hwnd != hwndListParms)
+            SortForFolder(hwndListParms, szPath, uMsg == WM_CREATE);
 
          SetMDIWindowText(hwndListParms, szPath);
 

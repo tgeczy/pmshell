@@ -662,6 +662,114 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
     CloseMenus();
 }
 
+/* A file that was last written on the first of January of that year. */
+static void MakeOldFile(const WCHAR *pszRelative, WORD wYear)
+{
+    SYSTEMTIME st;
+    FILETIME ft;
+    HANDLE hFile;
+
+    MakeFile(pszRelative, "old");
+    ZeroMemory(&st, sizeof(st));
+    st.wYear = wYear;
+    st.wMonth = st.wDay = 1;
+    st.wHour = 12;
+    SystemTimeToFileTime(&st, &ft);
+    hFile = CreateFileW(InRoot(pszRelative), GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    SetFileTime(hFile, NULL, NULL, &ft);
+    CloseHandle(hFile);
+}
+
+/* Enter on a line of the file list, and the wait until the list has this line at the end. */
+static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    DWORD dwStart = GetTickCount();
+    int iLine = LineNamed(hwndFiles, pszLine) - 1;
+    int i;
+
+    for (i = 0; i < 4 && FocusWindow() != hwndFiles; i++)
+        Key(VK_TAB);
+    SendMessageW(hwndFiles, LB_SETSEL, FALSE, -1);
+    SendMessageW(hwndFiles, LB_SETSEL, TRUE, iLine);
+    SendMessageW(hwndFiles, LB_SETCARETINDEX, (WPARAM)iLine, 0);
+    Key(VK_RETURN);
+
+    do
+    {
+        Settle();
+        hwndFiles = FindList(IDC_FILELIST);
+        if (lstrcmpW(Plain(NameOf(hwndFiles, (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0))), pszLast) == 0)
+            return TRUE;
+    } while (GetTickCount() - dwStart < 3000);
+
+    ShowAll("not in this order", hwndFiles);
+    return FALSE;
+}
+
+/* The section of winfile.ini with the order of the folders, as one line. */
+static const WCHAR *SortSection(void)
+{
+    WCHAR *psz = NextBuffer();
+    DWORD cch, i;
+
+    WritePrivateProfileStringW(NULL, NULL, NULL, InRoot(L"settings\\Microsoft\\WinFile\\winfile.ini"));
+    cch = GetPrivateProfileSectionW(L"FolderSort", psz, TEXT_CCH, InRoot(L"settings\\Microsoft\\WinFile\\winfile.ini"));
+    for (i = 0; i + 1 < cch; i++)
+    {
+        if (psz[i] == L'\0')
+            psz[i] = L' ';
+    }
+    if (s_fShow)
+        printf("    \"%ls\"\n", psz);
+    return psz;
+}
+
+/* By date the newest comes first, so the old file goes from the first place to the last. */
+static void each_folder_keeps_the_order_it_was_sorted_in(void)
+{
+    const WCHAR *pszKept;
+
+    MakeOldFile(L"files\\Alpha\\a-old.txt", 2001);
+    MakeOldFile(L"files\\Alpha\\Inner\\b-old.txt", 2001);
+    MakeFile(L"files\\Alpha\\Inner\\new.txt", "");
+
+    CHECK(EnterFolder(L"Inner, folder", L"new.txt"));
+    CHECK(EnterFolder(L"Up one folder", L"third.txt"));
+    CHECK(SortSection()[0] == L'\0');
+
+    Command(IDM_BYDATE);
+    CHECK_STR(Plain(NameOf(FindList(IDC_FILELIST), 4)), L"a-old.txt");
+    pszKept = SortSection();
+    CHECK(StrStrW(pszKept, L"=3") != NULL);
+    CHECK(StrStrIW(pszKept, L"Alpha") == NULL);
+
+    /* The next folder has an order of its own, and this one still has its own after it. */
+    CHECK(EnterFolder(L"Inner, folder", L"new.txt"));
+    Command(IDM_BYDATE);
+    CHECK_STR(Plain(NameOf(FindList(IDC_FILELIST), 3)), L"b-old.txt");
+    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
+
+    /* Read again, as when a file is added. */
+    Command(IDM_REFRESH);
+    CHECK_STR(Plain(NameOf(FindList(IDC_FILELIST), 4)), L"a-old.txt");
+
+    /* A folder keeps its order under another name. The one that was gone into last
+       is File Manager's current directory, so it is renamed from further up. */
+    CHECK(EnterFolder(L"Up one folder", L"second.txt"));
+    CHECK(MoveFileW(InRoot(L"files\\Alpha\\Inner"), InRoot(L"files\\Alpha\\Other")));
+    CHECK(EnterFolder(L"Alpha, folder", L"a-old.txt"));
+    CHECK(EnterFolder(L"Other, folder", L"b-old.txt"));
+
+    /* By name is how all begin, so nothing is kept for it. */
+    Command(IDM_BYNAME);
+    CHECK_STR(Plain(NameOf(FindList(IDC_FILELIST), 3)), L"new.txt");
+    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
+    Command(IDM_BYNAME);
+    CHECK(SortSection()[0] == L'\0');
+    CHECK(EnterFolder(L"Up one folder", L"second.txt"));
+}
+
 /* The second File Manager's message box, on the desktop of the tests. */
 static HWND FindBoxOf(DWORD idProcess)
 {
@@ -980,6 +1088,7 @@ int main(void)
     RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
     RUN(a_folder_inside_a_hidden_one_opens);
+    RUN(each_folder_keeps_the_order_it_was_sorted_in);
 
     Stop();
     printf("%d checks, %d failed\n", s_cChecks, s_cFailed);

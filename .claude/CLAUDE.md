@@ -50,7 +50,7 @@ errors in both builds, so a change is done when both compile and pass.
   directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
   runtime, and its code is changed as little as possible. What we add goes in files
-  of ours, like `wfa11y.c`, `wfapps.c` and `wfmenu.c`.
+  of ours, like `wfa11y.c`, `wfapps.c`, `wfmenu.c` and `wfsort.c`.
 - **Nothing that ends the session is ever run from a test or a probe**: sign out,
   shut down, restart, sleep. A hidden desktop does not hold it back.
 
