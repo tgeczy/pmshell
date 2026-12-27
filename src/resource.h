@@ -121,6 +121,7 @@
 #define IDC_ORDER_NAME          1030    /* these follow each other, in the order of GROUPS_ in grouporder.h */
 #define IDC_ORDER_VISITS        1031
 #define IDC_ORDER_OWN           1032
+#define IDC_PLACE               1033
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -224,3 +225,5 @@
 #define IDS_DESKTOP             107
 #define IDS_KEY_DESKTOP         108
 #define IDS_WORKSPACE           109
+#define IDS_PLACE               110
+#define IDS_PLACEFIRST          111

@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "dialogs.h"
+#include "a11y.h"
 #include "group.h"
 #include "groupops.h"
 #include "grouporder.h"
@@ -305,6 +306,24 @@ static void Sort(HWND hwndDlg, const PICKGROUPDATA *pData, int nOrder)
         Settings_TellNotSaved(hwndDlg);
 }
 
+/* Where the chosen group is now, to see and to hear: a list tells no more than the name. */
+static void TellPlace(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
+    UINT iEntry = (UINT)SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+    UINT cEntries = (UINT)SendMessageW(hwndList, LB_GETCOUNT, 0, 0);
+    WCHAR szPlace[MAX_PATH + 64];
+
+    if (iEntry == 0)
+        wnsprintfW(szPlace, ARRAYSIZE(szPlace), Str_Load(IDS_PLACEFIRST), cEntries);
+    else
+        wnsprintfW(szPlace, ARRAYSIZE(szPlace), Str_Load(IDS_PLACE), iEntry + 1, cEntries,
+            ((const PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, iEntry - 1, 0))->pszName);
+
+    SetDlgItemTextW(hwndDlg, IDC_PLACE, szPlace);
+    A11y_AnnounceStatus(GetDlgItem(hwndDlg, IDC_PLACE));
+}
+
 /* The chosen group changes places with the one beside it, and stays chosen. */
 static void MoveGroup(HWND hwndDlg, const PICKGROUPDATA *pData, BOOL fUp)
 {
@@ -327,6 +346,8 @@ static void MoveGroup(HWND hwndDlg, const PICKGROUPDATA *pData, BOOL fUp)
     }
 
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+    if (pg != NULL)
+        TellPlace(hwndDlg);
 
     if (g_settings.nGroupOrder != nOrderBefore && !Settings_SaveOptions())
         Settings_TellNotSaved(hwndDlg);

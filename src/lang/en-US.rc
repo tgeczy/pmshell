@@ -153,6 +153,7 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "&Sort", IDC_SORT, 115, 149, 50, 14
     PUSHBUTTON      "&Rename...", IDC_RENAME, 169, 149, 50, 14
     PUSHBUTTON      "&Delete...", IDC_DELETE, 223, 149, 50, 14
+    LTEXT           "", IDC_PLACE, 7, 170, 158, 8, SS_NOPREFIX | SS_ENDELLIPSIS
     DEFPUSHBUTTON   "OK", IDOK, 169, 167, 50, 14
     PUSHBUTTON      "Cancel", IDCANCEL, 223, 167, 50, 14
 }
@@ -309,6 +310,8 @@ STRINGTABLE
     IDS_DESKTOP         "Desktop"
     IDS_KEY_DESKTOP     "Windows+D"
     IDS_WORKSPACE       "Workspace"
+    IDS_PLACE           "Place %u of %u, after %s"
+    IDS_PLACEFIRST      "Place 1 of %u"
     IDS_KEY_SWITCH      "Alt+Tab"
     IDS_KEY_SWITCHBACK  "Alt+Shift+Tab"
     IDS_KEY_SWITCHSTAY  "Ctrl+Alt+Tab"
