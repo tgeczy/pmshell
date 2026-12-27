@@ -338,7 +338,9 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_WINKEY:
-        WinKey_On();
+        /* It may be watched for no other reason than to keep Start shut. */
+        if (g_settings.fWinKey)
+            WinKey_On();
         return 0;
 
     case WM_TOAST:

@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "settingsdlg.h"
 #include "grouporder.h"
+#include "hotkeys.h"
 #include "logon.h"
 #include "settings.h"
 #include "sysint.h"
@@ -142,7 +143,7 @@ static BOOL Apply(HWND hwndDlg)
 
     g_settings.nGroupOrder = IsDlgButtonChecked(hwndDlg, IDC_ORDER_VISITS) == BST_CHECKED ? GROUPS_BYVISITS : GROUPS_BYNAME;
 
-    g_sysint.WatchWinKey(g_settings.fWinKey && g_sysint.IsShell());
+    HotKeys_UpdateWinKey();
     if (!Settings_SaveOptions())
         Settings_TellNotSaved(hwndDlg);
     return TRUE;

@@ -327,6 +327,16 @@ static BOOL StandInWatchToasts(BOOL fWatch)
     return TRUE;
 }
 
+static BOOL StandInHasAppHost(void)
+{
+    return g_outside.fHasAppHost;
+}
+
+static void StandInOpenApp(const WCHAR *pszApp)
+{
+    Str_Copy(g_outside.szApp, ARRAYSIZE(g_outside.szApp), pszApp);
+}
+
 static BOOL StandInHasSwitcher(void)
 {
     return g_outside.fHasSwitcher;
@@ -725,6 +735,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInWatchWinKey,
         StandInGetWinKeyHolder,
         StandInWatchToasts,
+        StandInHasAppHost,
+        StandInOpenApp,
         StandInHasSwitcher,
         StandInSwitchTo,
         StandInSetFolderOpener,

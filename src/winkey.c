@@ -66,6 +66,23 @@ static BOOL IsDown(int vkKey)
     return GetAsyncKeyState(vkKey) < 0;
 }
 
+/*
+ * Windows lets a program come to the front only if the last key was
+ * meant for it. The key nobody has is pressed to be that key. Pressed
+ * before the Windows key goes up, it also keeps Microsoft's Start shut:
+ * the Windows key was then not pressed by itself.
+ */
+static void PressNobodysKey(void)
+{
+    INPUT aInput[2];
+
+    ZeroMemory(aInput, sizeof(aInput));
+    aInput[0].type = aInput[1].type = INPUT_KEYBOARD;
+    aInput[0].ki.wVk = aInput[1].ki.wVk = VK_NOBODYS;
+    aInput[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(ARRAYSIZE(aInput), aInput, sizeof(aInput[0]));
+}
+
 /* Windows waits for this before the key goes on, so it does next to nothing. */
 static LRESULT CALLBACK OnKeyboard(int nCode, WPARAM wParam, LPARAM lParam)
 {
@@ -77,25 +94,13 @@ static LRESULT CALLBACK OnKeyboard(int nCode, WPARAM wParam, LPARAM lParam)
         /* The state of the keys is still the one before this key. */
         if (WinKey_IsTap(pkey->vkCode, fDown, IsDown((int)pkey->vkCode),
             IsDown(VK_CONTROL) || IsDown(VK_MENU) || IsDown(VK_SHIFT)))
+        {
+            PressNobodysKey();
             PostThreadMessageW(GetCurrentThreadId(), TM_TAPPED, 0, 0);
+        }
     }
 
     return CallNextHookEx(NULL, nCode, wParam, lParam);
-}
-
-/*
- * Windows lets a program come to the front only if the last key was
- * meant for it. The key nobody has is pressed to be that key.
- */
-static void PressNobodysKey(void)
-{
-    INPUT aInput[2];
-
-    ZeroMemory(aInput, sizeof(aInput));
-    aInput[0].type = aInput[1].type = INPUT_KEYBOARD;
-    aInput[0].ki.wVk = aInput[1].ki.wVk = VK_NOBODYS;
-    aInput[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(ARRAYSIZE(aInput), aInput, sizeof(aInput[0]));
 }
 
 /* A thread of its own: no window that is busy may hold up the keyboard. */

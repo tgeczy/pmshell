@@ -94,6 +94,12 @@ typedef struct SYSINT {
     /* Has the newer notifications sent to the frame; see toast.h. */
     BOOL (*WatchToasts)(BOOL fWatch);
 
+    /* TRUE if this Windows can give apps their windows without Explorer; see apphost.h. */
+    BOOL (*HasAppHost)(void);
+
+    /* Opens an app, or Settings with APP_SETTINGS. It takes its time, so this does not wait. */
+    void (*OpenApp)(const WCHAR *pszApp);
+
     /* TRUE if this Windows shows a list of its own on Alt+Tab, also without Explorer. */
     BOOL (*HasSwitcher)(void);
 

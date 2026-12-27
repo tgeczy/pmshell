@@ -70,6 +70,7 @@ static void it_brings_pmshell_forward(void)
     HWND hwndOther;
 
     Fixture_Reset();
+    g_settings.fWinKey = TRUE;
     hwndOther = CreateWindowW(L"STATIC", L"Other", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
     SetActiveWindow(hwndOther);
     PressWinKey();
@@ -81,6 +82,7 @@ static void it_brings_pmshell_forward(void)
 static void in_pmshell_it_goes_to_the_current_group(void)
 {
     Fixture_Reset();
+    g_settings.fWinKey = TRUE;
     Key('F', WITH_CTRL);
     CHECK_STR(Focus(), L"find box");
     PressWinKey();
@@ -108,6 +110,41 @@ static void windows_m_brings_pmshell_forward_without_a_setting(void)
 
     HotKeys_Take(FALSE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_PMSHELL], 0);
+}
+
+/*
+ * What runs apps without Explorer brings Microsoft's Start menu, and that
+ * keeps the keyboard. So there the key is watched whatever the setting is;
+ * with the setting off it just does nothing.
+ */
+static void where_apps_can_run_the_key_never_opens_microsofts_start(void)
+{
+    HWND hwndOther;
+
+    Fixture_Reset();
+    g_outside.fIsShell = TRUE;
+    g_outside.fHasAppHost = TRUE;
+    HotKeys_Take(TRUE);
+    CHECK(!g_settings.fWinKey);
+    CHECK(g_outside.fWinKeyWatched);
+
+    hwndOther = CreateWindowW(L"STATIC", L"Other", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
+    SetActiveWindow(hwndOther);
+    PressWinKey();
+    CHECK_INT(g_outside.cSwitches, 0);
+    DestroyWindow(hwndOther);
+
+    HotKeys_Take(FALSE);
+    CHECK(!g_outside.fWinKeyWatched);
+}
+
+static void windows_i_opens_settings(void)
+{
+    Fixture_Reset();
+    HotKeys_Take(TRUE);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SETTINGS], MOD_WIN);
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_SETTINGS, 0);
+    CHECK_STR(g_outside.szApp, L"ms-settings:");
 }
 
 static void Tick(HWND hwndDlg)
@@ -200,6 +237,8 @@ void Tests_WinKey(void)
     RUN(it_brings_pmshell_forward);
     RUN(in_pmshell_it_goes_to_the_current_group);
     RUN(windows_m_brings_pmshell_forward_without_a_setting);
+    RUN(where_apps_can_run_the_key_never_opens_microsofts_start);
+    RUN(windows_i_opens_settings);
     RUN(it_is_a_setting_that_works_at_once);
     RUN(beside_explorer_the_key_is_left_alone);
     RUN(a_program_that_has_the_key_is_named);

@@ -337,6 +337,8 @@ SYSINT g_sysint = {
     WinKey_Watch,
     WinKey_GetHolder,
     Toast_Watch,
+    AppHost_IsThere,
+    AppHost_OpenApp,
     RealHasSwitcher,
     RealSwitchTo,
     OpenReg_SetFolderOpener,

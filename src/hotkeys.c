@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "hotkeys.h"
+#include "apphost.h"
 #include "itemops.h"
 #include "settings.h"
 #include "switcher.h"
@@ -25,6 +26,7 @@ static const struct {
     { HOTKEY_TRAYICONS,   MOD_WIN,               'B' },
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N' },
     { HOTKEY_PMSHELL,     MOD_WIN,               'M' },
+    { HOTKEY_SETTINGS,    MOD_WIN,               'I' },
     { HOTKEY_SWITCH,      MOD_ALT,               VK_TAB },
     { HOTKEY_SWITCHBACK,  MOD_ALT | MOD_SHIFT,   VK_TAB },
     { HOTKEY_SWITCHSTAY,  MOD_ALT | MOD_CONTROL, VK_TAB },
@@ -43,7 +45,13 @@ void HotKeys_Take(BOOL fTake)
         g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, fTake);
     }
 
-    g_sysint.WatchWinKey(fTake && g_settings.fWinKey);
+    g_sysint.WatchWinKey(fTake && (g_settings.fWinKey || g_sysint.HasAppHost()));
+}
+
+void HotKeys_UpdateWinKey(void)
+{
+    /* With apps comes Microsoft's Start menu, which the key must not open; see apphost.h. */
+    g_sysint.WatchWinKey(g_sysint.IsShell() && (g_settings.fWinKey || g_sysint.HasAppHost()));
 }
 
 void HotKeys_On(int idHotKey)
@@ -62,6 +70,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
     case HOTKEY_PMSHELL:      WinKey_On();                         break;
+    case HOTKEY_SETTINGS:     g_sysint.OpenApp(APP_SETTINGS);      break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
     }
 }

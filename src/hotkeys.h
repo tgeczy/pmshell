@@ -20,11 +20,15 @@ enum {
     HOTKEY_TRAYICONS,
     HOTKEY_TRAYNOTES,
     HOTKEY_PMSHELL,
+    HOTKEY_SETTINGS,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 
 /* Takes the keys, or gives them back. */
 void HotKeys_Take(BOOL fTake);
+
+/* The setting for the Windows key may have changed. */
+void HotKeys_UpdateWinKey(void);
 
 /* Does what the key is for. */
 void HotKeys_On(int idHotKey);
