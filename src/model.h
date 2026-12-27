@@ -52,6 +52,7 @@ extern PMMODEL g_model;
 
 PMGROUP *Model_AddGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName);
 PMGROUP *Model_FindGroup(const PMMODEL *pm, const WCHAR *pszRel);
+BOOL     Model_SetGroupFolder(PMGROUP *pg, const WCHAR *pszNewRel);
 int      Model_IndexOfGroup(const PMMODEL *pm, const PMGROUP *pg);
 void     Model_SortGroups(PMMODEL *pm);
 void     Model_Free(PMMODEL *pm);

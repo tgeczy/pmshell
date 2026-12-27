@@ -39,6 +39,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, copying"><param name="Local" value="copy_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, creating"><param name="Local" value="create_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, deleting"><param name="Local" value="delete_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, renaming"><param name="Local" value="change_properties.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, moving"><param name="Local" value="move_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, properties"><param name="Local" value="change_properties.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Program Manager, original"><param name="Local" value="differences.htm"></OBJECT>

@@ -9,17 +9,20 @@
 #include "pmshell.h"
 #include "dialogs.h"
 #include "group.h"
+#include "groupops.h"
 #include "grouporder.h"
 #include "settings.h"
 #include "util.h"
+#include "workspace.h"
 
-/* ---- The name of a group ---- */
+/* ---- The name of a group or an item ---- */
 
-typedef struct NAMEGROUPDATA {
+typedef struct ASKNAMEDATA {
     UINT   idsTitle;
+    UINT   idsLabel;        /* 0 keeps the label of the template */
     WCHAR *pszName;
     UINT   cchName;
-} NAMEGROUPDATA;
+} ASKNAMEDATA;
 
 /* Reads the name box; on a bad name says so and puts the keyboard back. */
 static BOOL ReadName(HWND hwndDlg, WCHAR *pszName, UINT cchName)
@@ -34,16 +37,18 @@ static BOOL ReadName(HWND hwndDlg, WCHAR *pszName, UINT cchName)
     return FALSE;
 }
 
-static INT_PTR CALLBACK NameGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+static INT_PTR CALLBACK AskNameDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    NAMEGROUPDATA *pData = (NAMEGROUPDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
+    ASKNAMEDATA *pData = (ASKNAMEDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
 
     switch (uMsg)
     {
     case WM_INITDIALOG:
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
-        pData = (NAMEGROUPDATA *)lParam;
+        pData = (ASKNAMEDATA *)lParam;
         SetWindowTextW(hwndDlg, Str_Load(pData->idsTitle));
+        if (pData->idsLabel != 0)
+            SetDlgItemTextW(hwndDlg, IDC_NAMELABEL, Str_Load(pData->idsLabel));
         SendDlgItemMessageW(hwndDlg, IDC_NAME, EM_LIMITTEXT, pData->cchName - 1, 0);
         SetDlgItemTextW(hwndDlg, IDC_NAME, pData->pszName);
         return TRUE;
@@ -66,16 +71,17 @@ static INT_PTR CALLBACK NameGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
     return FALSE;
 }
 
-BOOL Dlg_NameGroup(HWND hwndOwner, UINT idsTitle, WCHAR *pszName, UINT cchName)
+BOOL Dlg_AskName(HWND hwndOwner, UINT idsTitle, UINT idsLabel, WCHAR *pszName, UINT cchName)
 {
-    NAMEGROUPDATA data;
+    ASKNAMEDATA data;
 
     data.idsTitle = idsTitle;
+    data.idsLabel = idsLabel;
     data.pszName = pszName;
     data.cchName = cchName;
 
-    return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_NAMEGROUP), hwndOwner,
-        NameGroupDlgProc, (LPARAM)&data) == TRUE;
+    return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_ASKNAME), hwndOwner,
+        AskNameDlgProc, (LPARAM)&data) == TRUE;
 }
 
 /* ---- New item ---- */
@@ -300,6 +306,78 @@ static void Sort(HWND hwndDlg, const PICKGROUPDATA *pData, int nOrder)
         Settings_TellNotSaved(hwndDlg);
 }
 
+/*
+ * Another name for the chosen group, or none of it left. The groups are read
+ * again then, so the list is made anew, and the user goes on in it: on the
+ * same group, or on the one that has come in its place.
+ */
+static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
+    LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+    PMGROUP *pg = GetSelectedGroup(hwndList);
+    WCHAR szRel[MAX_PATH];
+
+    if (pg == NULL)
+        return;
+
+    Str_Copy(szRel, ARRAYSIZE(szRel), pg->pszRel);
+
+    if (idCommand == IDC_RENAME)
+    {
+        pg = Groups_Rename(hwndDlg, pg);
+    }
+    else
+    {
+        Groups_Delete(hwndDlg, pg, idCommand == IDM_FILE_DESTROY);
+        pg = NULL;
+    }
+
+    if (pg == NULL)
+        pg = Model_FindGroup(&g_model, szRel);
+
+    pData->pgCurrent = Workspace_GetActive();
+    FillGroupList(hwndList, pData, pg);
+    if (pg == NULL)
+        SendMessageW(hwndList, LB_SETCURSEL,
+            (WPARAM)min(iEntry, SendMessageW(hwndList, LB_GETCOUNT, 0, 0) - 1), 0);
+
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+}
+
+/* The keys that change a group where the workspace has them too. TRUE if it was one. */
+static BOOL OnListKey(HWND hwndDlg, UINT vkKey)
+{
+    UINT idCommand;
+
+    if (GetKeyState(VK_CONTROL) < 0)
+        return FALSE;
+
+    if (vkKey == VK_F2)
+        idCommand = IDC_RENAME;
+    else if (vkKey == VK_DELETE)
+        idCommand = GetKeyState(VK_SHIFT) < 0 ? IDM_FILE_DESTROY : IDC_DELETE;
+    else
+        return FALSE;
+
+    /* Later: the list is still busy with the key. */
+    PostMessageW(hwndDlg, WM_COMMAND, idCommand, 0);
+    return TRUE;
+}
+
+/* The buttons that are about the groups themselves have no place where an item is moved. */
+static void HideGroupButtons(HWND hwndDlg)
+{
+    static const int c_aidButtons[] = { IDC_SORT, IDC_RENAME, IDC_DELETE };
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aidButtons); i++)
+    {
+        EnableWindow(GetDlgItem(hwndDlg, c_aidButtons[i]), FALSE);
+        ShowWindow(GetDlgItem(hwndDlg, c_aidButtons[i]), SW_HIDE);
+    }
+}
+
 static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     PICKGROUPDATA *pData = (PICKGROUPDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
@@ -314,12 +392,13 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
         if (pData->idsLabel != 0)
             SetDlgItemTextW(hwndDlg, IDC_GROUPSLABEL, Str_Load(pData->idsLabel));
         if (!pData->fShowState)
-        {
-            EnableWindow(GetDlgItem(hwndDlg, IDC_SORT), FALSE);
-            ShowWindow(GetDlgItem(hwndDlg, IDC_SORT), SW_HIDE);
-        }
+            HideGroupButtons(hwndDlg);
         FillGroupList(hwndList, pData, pData->pgCurrent);
         return TRUE;
+
+    case WM_VKEYTOITEM:
+        /* What this returns goes to the list: -2 for a key it need not see, -1 for one that is its own. */
+        return pData->fShowState && OnListKey(hwndDlg, LOWORD(wParam)) ? -2 : -1;
 
     case WM_COMMAND:
         switch (LOWORD(wParam))
@@ -338,6 +417,12 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
 
         case IDC_SORT:
             ShowSortMenu(hwndDlg);
+            return TRUE;
+
+        case IDC_RENAME:
+        case IDC_DELETE:
+        case IDM_FILE_DESTROY:
+            ChangeGroup(hwndDlg, pData, LOWORD(wParam));
             return TRUE;
 
         case IDM_SORT_NAME:

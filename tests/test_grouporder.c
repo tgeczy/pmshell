@@ -222,6 +222,10 @@ static void LookForSort(HWND hwndDlg)
 {
     CHECK(!IsWindowVisible(GetDlgItem(hwndDlg, IDC_SORT)));
     CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_SORT)));
+    CHECK(!IsWindowVisible(GetDlgItem(hwndDlg, IDC_RENAME)));
+    CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_DELETE)));
+    Dialog_Key(hwndDlg, IDC_GROUPS, VK_DELETE, 0);
+    CHECK_INT(g_outside.cMessages, 0);
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 

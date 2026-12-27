@@ -185,6 +185,106 @@ static void delete_with_ok_removes_the_item_and_the_list_follows(void)
     CHECK_STR(SelectedItem(), L"Common Pad");
 }
 
+static void shift_delete_deletes_the_item_for_good(void)
+{
+    Fixture_Reset();
+    Key(VK_DELETE, WITH_SHIFT);
+    CHECK(StrStrW(g_outside.szMessage, L"Calculator") != NULL);
+    CHECK(StrStrW(g_outside.szMessage, L"cannot be brought back") != NULL);
+    CHECK_INT(g_outside.nOperation, FILEOP_DESTROY);
+    CHECK(!Fixture_Exists(L"user\\Calculator.lnk"));
+}
+
+static void NameItZebra(HWND hwndDlg)
+{
+    WCHAR szText[64];
+
+    GetWindowTextW(hwndDlg, szText, ARRAYSIZE(szText));
+    CHECK_STR(szText, L"Rename Program Item");
+    GetDlgItemTextW(hwndDlg, IDC_NAME, szText, ARRAYSIZE(szText));
+    CHECK_STR(szText, L"Calculator");
+    Dialog_SetText(hwndDlg, IDC_NAME, L"Zebra 2.5");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* The file keeps its extension, and the keyboard goes with the item to its new place. */
+static void f2_renames_the_item_and_stays_on_it(void)
+{
+    Fixture_Reset();
+    OnNextDialog(NameItZebra);
+    Key(VK_F2, 0);
+
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.nOperation, FILEOP_RENAME);
+    CHECK(Fixture_Exists(L"user\\Zebra 2.5.lnk"));
+    CHECK(!Fixture_Exists(L"user\\Calculator.lnk"));
+    CHECK_STR(Focus(), L"list of Main");
+    CHECK_STR(SelectedItem(), L"Zebra 2.5");
+}
+
+static void NameItNotepad(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"notepad");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void NameItInCapitals(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"CALCULATOR");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void an_item_does_not_take_the_name_of_another_but_capitals_may_change(void)
+{
+    Fixture_Reset();
+    OnNextDialog(NameItNotepad);
+    Key(VK_F2, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK_INT(g_outside.cFileOperations, 0);
+
+    OnNextDialog(NameItInCapitals);
+    Key(VK_F2, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK_STR(SelectedItem(), L"CALCULATOR");
+}
+
+/* F2 and Shift+Delete in the Find box are not for the item behind it. */
+static void f2_and_shift_delete_in_the_find_box_leave_the_items_alone(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    CHECK_STR(Focus(), L"find box");
+    OnNextDialog(NameItZebra);
+    Key(VK_F2, 0);
+    CHECK(!DialogCameUp());
+    Key(VK_DELETE, WITH_SHIFT);
+    CHECK_INT(g_outside.cMessages, 0);
+    CHECK_INT(g_outside.cFileOperations, 0);
+}
+
+static void NameItCalc(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"My Calculator");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void f2_works_on_a_search_result_too(void)
+{
+    Fixture_Reset();
+    Key('F', WITH_CTRL);
+    Type(L"calc");
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of results");
+    OnNextDialog(NameItCalc);
+    Key(VK_F2, 0);
+    CHECK(DialogCameUp());
+    CHECK(Fixture_Exists(L"user\\My Calculator.lnk"));
+    CHECK_STR(Focus(), L"list of results");
+    CHECK(StrStrW(SelectedItem(), L"My Calculator") != NULL);
+}
+
 static void PickGames(HWND hwndDlg)
 {
     CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games"));
@@ -320,6 +420,11 @@ void Tests_Lists(void)
     RUN(alt_enter_shows_the_properties_and_starts_nothing);
     RUN(delete_asks_first_and_cancel_keeps_the_item);
     RUN(delete_with_ok_removes_the_item_and_the_list_follows);
+    RUN(shift_delete_deletes_the_item_for_good);
+    RUN(f2_renames_the_item_and_stays_on_it);
+    RUN(an_item_does_not_take_the_name_of_another_but_capitals_may_change);
+    RUN(f2_and_shift_delete_in_the_find_box_leave_the_items_alone);
+    RUN(f2_works_on_a_search_result_too);
     RUN(f8_copies_the_item_to_the_group_that_is_picked);
     RUN(f7_moves_the_item_to_the_group_that_is_picked);
     RUN(a_group_that_gets_an_item_keeps_the_one_that_was_chosen);

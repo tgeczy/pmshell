@@ -168,6 +168,11 @@ int Toolbar_PreTranslate(const MSG *pmsg)
         PostMessageW(g_hwndFrame, WM_COMMAND, IDM_WINDOW_GROUPS, 0);
         return KEY_CONSUMED;
 
+    case VK_F2:
+        if (GetKeyState(VK_CONTROL) < 0)
+            break;          /* Ctrl+F2 is for the group, wherever the keyboard is */
+        return KEY_NOACCEL;
+
     case VK_DELETE:
     case VK_F7:
     case VK_F8:

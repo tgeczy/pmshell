@@ -25,30 +25,28 @@ BOOL Groups_IsMeant(void)
     return pg != NULL && !pg->fResults && (pg->cItems == 0 || (pg->hwnd != NULL && IsIconic(pg->hwnd)));
 }
 
-/* The current group, if it is one that may be changed; if not, says why. */
-static PMGROUP *GetChangeable(HWND hwndOwner)
+/* TRUE if the group may be changed; if not, says why. */
+static BOOL IsChangeable(HWND hwndOwner, const PMGROUP *pg)
 {
-    PMGROUP *pg = Workspace_GetActive();
-
     if (pg == NULL || pg->fResults)
     {
         Msg_Show(hwndOwner, IDS_NOGROUP, NULL, NULL, MB_OK | MB_ICONINFORMATION);
-        return NULL;
+        return FALSE;
     }
 
     if (pg->fApps)
     {
         Msg_Show(hwndOwner, IDS_APPSFIXED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
-        return NULL;
+        return FALSE;
     }
 
     if (StartMenu_IsFixed(pg->pszRel))
     {
         Msg_Show(hwndOwner, IDS_GROUPFIXED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
-        return NULL;
+        return FALSE;
     }
 
-    return pg;
+    return TRUE;
 }
 
 /* TRUE if another folder has the name already. A change of capitals only is no other folder. */
@@ -65,7 +63,7 @@ void Groups_New(HWND hwndOwner)
 {
     WCHAR szName[NAME_CCH] = L"";
 
-    if (!Dlg_NameGroup(hwndOwner, IDS_NEWGROUPTITLE, szName, NAME_CCH))
+    if (!Dlg_AskName(hwndOwner, IDS_NEWGROUPTITLE, 0, szName, NAME_CCH))
         return;
 
     /* The folder may be there and be no group, because it only holds others. */
@@ -110,8 +108,11 @@ static BOOL RenameFolders(HWND hwndOwner, const WCHAR *pszRel, const WCHAR *pszN
     return TRUE;
 }
 
-/* The group and those inside it, all still under their old names in the model. */
-static void KeepVisits(const WCHAR *pszRel, const WCHAR *pszNewRel)
+/*
+ * The group and those inside it take the new name in the settings and in the
+ * model, so that each of them is found again and comes back as it stood.
+ */
+static void MoveGroups(const WCHAR *pszRel, const WCHAR *pszNewRel)
 {
     WCHAR szNew[MAX_PATH];
     int cch = lstrlenW(pszRel);
@@ -119,7 +120,8 @@ static void KeepVisits(const WCHAR *pszRel, const WCHAR *pszNewRel)
 
     for (i = 0; i < g_model.cGroups; i++)
     {
-        const WCHAR *pszOld = g_model.ppGroups[i]->pszRel;
+        PMGROUP *pg = g_model.ppGroups[i];
+        const WCHAR *pszOld = pg->pszRel;
 
         if (StrCmpNIW(pszOld, pszRel, cch) != 0 || (pszOld[cch] != L'\0' && pszOld[cch] != L'\\'))
             continue;
@@ -127,39 +129,37 @@ static void KeepVisits(const WCHAR *pszRel, const WCHAR *pszNewRel)
         Str_Copy(szNew, ARRAYSIZE(szNew), pszNewRel);
         Str_Cat(szNew, ARRAYSIZE(szNew), pszOld + cch);
         Settings_RenameGroup(pszOld, szNew);
+        Model_SetGroupFolder(pg, szNew);
     }
 }
 
-void Groups_Rename(HWND hwndOwner)
+PMGROUP *Groups_Rename(HWND hwndOwner, PMGROUP *pg)
 {
     WCHAR szName[NAME_CCH];
     WCHAR szOldName[NAME_CCH];
     WCHAR szRel[MAX_PATH];
     WCHAR szNewRel[MAX_PATH];
-    PMGROUP *pg = GetChangeable(hwndOwner);
-    BOOL fOpen;
 
-    if (pg == NULL)
-        return;
+    if (!IsChangeable(hwndOwner, pg))
+        return NULL;
 
     if (StartMenu_IsNamedByWindows(pg->pszRel))
     {
         Msg_Show(hwndOwner, IDS_GROUPNAMED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
-        return;
+        return NULL;
     }
 
-    fOpen = !IsIconic(pg->hwnd);
     Str_Copy(szRel, ARRAYSIZE(szRel), pg->pszRel);
     Str_Copy(szOldName, ARRAYSIZE(szOldName), PathFindFileNameW(szRel));
     Str_Copy(szName, ARRAYSIZE(szName), szOldName);
 
-    if (!Dlg_NameGroup(hwndOwner, IDS_GROUPPROPSTITLE, szName, ARRAYSIZE(szName)))
-        return;
+    if (!Dlg_AskName(hwndOwner, IDS_RENAMEGROUPTITLE, 0, szName, ARRAYSIZE(szName)))
+        return NULL;
 
     /* As it was shown: a very long one is cut short in the dialog, and loses a space at its end. */
     StrTrimW(szOldName, L" \t");
     if (lstrcmpW(szName, szOldName) == 0)
-        return;
+        return NULL;
 
     Str_Copy(szNewRel, ARRAYSIZE(szNewRel), szRel);
     if (!PathRemoveFileSpecW(szNewRel))
@@ -169,32 +169,34 @@ void Groups_Rename(HWND hwndOwner)
     if (IsTaken(szRel, szNewRel))
     {
         Msg_Show(hwndOwner, IDS_GROUPEXISTS, szName, NULL, MB_OK | MB_ICONWARNING);
-        return;
+        return NULL;
     }
 
     if (!RenameFolders(hwndOwner, szRel, szNewRel))
     {
         Msg_Show(hwndOwner, IDS_GROUPFAIL, pg->pszName, NULL, MB_OK | MB_ICONERROR);
         Workspace_Reload(NULL, FALSE);
-        return;
+        return NULL;
     }
 
-    KeepVisits(szRel, szNewRel);
-    Workspace_Reload(szNewRel, fOpen);
+    MoveGroups(szRel, szNewRel);
+    Workspace_Reload(NULL, FALSE);
+    return Model_FindGroup(&g_model, szNewRel);
 }
 
 /* ---- Deleting ---- */
 
-void Groups_Delete(HWND hwndOwner)
+void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
 {
     WCHAR szFolder[2][MAX_PATH];
     WCHAR szNextRel[MAX_PATH];
-    PMGROUP *pg = GetChangeable(hwndOwner);
     WCHAR szInside[2 * MAX_PATH];
     BOOL fShared, fDone = TRUE;
+    BOOL fCurrent = (pg == Workspace_GetActive());
+    UINT idsQuestion;
     int iGroup, fCommon;
 
-    if (pg == NULL)
+    if (!IsChangeable(hwndOwner, pg))
         return;
 
     /* The disk is asked, not the model: an installer may have been there since. */
@@ -211,7 +213,12 @@ void Groups_Delete(HWND hwndOwner)
     }
 
     fShared = szFolder[TRUE][0] != L'\0';
-    if (Msg_Show(hwndOwner, fShared ? IDS_DELETESHARED : IDS_DELETEGROUP, pg->pszName, NULL,
+    if (fForever)
+        idsQuestion = fShared ? IDS_DESTROYSHARED : IDS_DESTROYGROUP;
+    else
+        idsQuestion = fShared ? IDS_DELETESHARED : IDS_DELETEGROUP;
+
+    if (Msg_Show(hwndOwner, idsQuestion, pg->pszName, NULL,
         MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
 
@@ -222,7 +229,7 @@ void Groups_Delete(HWND hwndOwner)
         return;
     }
 
-    /* The user goes on from the group beside it. Main is always there and always first. */
+    /* If they were on it, the user goes on from the group beside it. Main is always there and always first. */
     iGroup = Model_IndexOfGroup(&g_model, pg);
     iGroup = (UINT)iGroup + 1 < g_model.cGroups ? iGroup + 1 : iGroup - 1;
     Str_Copy(szNextRel, ARRAYSIZE(szNextRel), g_model.ppGroups[iGroup]->pszRel);
@@ -231,11 +238,12 @@ void Groups_Delete(HWND hwndOwner)
     for (fCommon = 1; fDone && fCommon >= 0; fCommon--)
     {
         if (szFolder[fCommon][0] != L'\0')
-            fDone = g_sysint.FileOperation(hwndOwner, FILEOP_DELETE, szFolder[fCommon], NULL);
+            fDone = g_sysint.FileOperation(hwndOwner, fForever ? FILEOP_DESTROY : FILEOP_DELETE,
+                szFolder[fCommon], NULL);
     }
 
     if (fDone)
         Settings_SetVisits(pg->pszRel, 0);
 
-    Workspace_Reload(fDone ? szNextRel : NULL, FALSE);
+    Workspace_Reload(fDone && fCurrent ? szNextRel : NULL, FALSE);
 }

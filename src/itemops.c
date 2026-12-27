@@ -5,7 +5,7 @@
  *
  *   Items are shortcut files and groups are folders, so every change is
  *   an ordinary file operation done by the shell: deleted items go to
- *   the Recycle Bin, and a change to the Start Menu shared by all users
+ *   the Recycle Bin unless the user wants them gone for good, and a change to the Start Menu shared by all users
  *   asks for administrator rights the way it does anywhere else.
  *
  * Copyright (c) 2026 Tamas Geczy
@@ -142,7 +142,7 @@ void Items_OpenFileManager(HWND hwndOwner)
         Launch(hwndOwner, szPath, FALSE);
 }
 
-/* ---- Move, copy, delete, properties ---- */
+/* ---- Move, copy, rename, delete, properties ---- */
 
 void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
 {
@@ -180,7 +180,73 @@ void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
     Search_Update();
 }
 
-void Items_Delete(HWND hwndOwner)
+/* The name as the user reads it, but without the extension: that stays as it is. */
+static void GetNameToEdit(const PMITEM *pi, WCHAR *pszOut, UINT cchOut)
+{
+    const WCHAR *pszExt = PathFindExtensionW(pi->pszPath);
+    int cchExt = lstrlenW(pszExt);
+    int cch;
+
+    Str_Copy(pszOut, cchOut, pi->pszName);
+    cch = lstrlenW(pszOut);
+    if (cch > cchExt && lstrcmpiW(pszOut + cch - cchExt, pszExt) == 0)
+        pszOut[cch - cchExt] = L'\0';
+
+    StrTrimW(pszOut, L" \t");
+}
+
+void Items_Rename(HWND hwndOwner)
+{
+    WCHAR szName[MAX_PATH];
+    WCHAR szOldName[MAX_PATH];
+    WCHAR szPath[MAX_PATH];
+    WCHAR szNewPath[MAX_PATH];
+    const WCHAR *pszExt;
+    SELECTION sel;
+    int iItem;
+
+    if (!GetFileSelection(hwndOwner, &sel))
+        return;
+
+    GetNameToEdit(sel.pi, szOldName, ARRAYSIZE(szOldName));
+    Str_Copy(szName, ARRAYSIZE(szName), szOldName);
+    if (!Dlg_AskName(hwndOwner, IDS_RENAMEITEMTITLE, IDS_ITEMNAMELABEL, szName, ARRAYSIZE(szName)) ||
+        lstrcmpW(szName, szOldName) == 0)
+        return;
+
+    Str_Copy(szPath, ARRAYSIZE(szPath), sel.pi->pszPath);
+    pszExt = PathFindExtensionW(szPath);
+    Str_Copy(szNewPath, ARRAYSIZE(szNewPath), szPath);
+    PathRemoveFileSpecW(szNewPath);
+
+    if (lstrlenW(szNewPath) + 1 + lstrlenW(szName) + lstrlenW(pszExt) >= MAX_PATH)
+    {
+        Msg_Show(hwndOwner, IDS_CREATEFAIL, szName, NULL, MB_OK | MB_ICONERROR);
+        return;
+    }
+
+    Path_Join(szNewPath, ARRAYSIZE(szNewPath), szNewPath, szName);
+    Str_Cat(szNewPath, ARRAYSIZE(szNewPath), pszExt);
+
+    /* A change of capitals only is the same file. */
+    if (lstrcmpiW(szPath, szNewPath) != 0 && PathFileExistsW(szNewPath))
+    {
+        Msg_Show(hwndOwner, IDS_ITEMEXISTS, szName, sel.pgHome->pszName, MB_OK | MB_ICONWARNING);
+        return;
+    }
+
+    g_sysint.FileOperation(hwndOwner, FILEOP_RENAME, szPath, szNewPath);
+
+    GroupChanged(sel.pgHome);
+    Search_Update();
+
+    /* The list is in order of name, so the item may have another place now. */
+    iItem = Model_FindItemByPath(sel.pg, szNewPath);
+    if (iItem >= 0)
+        GroupWnd_Select(sel.pg, iItem);
+}
+
+void Items_Delete(HWND hwndOwner, BOOL fForever)
 {
     SELECTION sel;
 
@@ -192,11 +258,11 @@ void Items_Delete(HWND hwndOwner)
      * a word. OK and Cancel rather than Yes and No, because a box with no
      * Cancel button does not close on Escape.
      */
-    if (Msg_Show(hwndOwner, IDS_CONFIRMDELETE, sel.pi->pszName, sel.pgHome->pszName,
+    if (Msg_Show(hwndOwner, fForever ? IDS_DESTROYITEM : IDS_CONFIRMDELETE, sel.pi->pszName, sel.pgHome->pszName,
         MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
 
-    g_sysint.FileOperation(hwndOwner, FILEOP_DELETE, sel.pi->pszPath, NULL);
+    g_sysint.FileOperation(hwndOwner, fForever ? FILEOP_DESTROY : FILEOP_DELETE, sel.pi->pszPath, NULL);
 
     GroupChanged(sel.pgHome);
     Search_Update();

@@ -134,23 +134,27 @@ In a group:
 | Alt+Enter | Properties of the item |
 | F7 | Move the item to another group |
 | F8 | Copy the item to another group |
+| F2 | Give the item another name |
 | Delete | Delete the item, to the Recycle Bin, after asking |
+| Shift+Delete | Delete the item for good, after asking |
 | Applications key, Shift+F10 | Menu of the item |
 
-In a group with no items, Alt+Enter and Delete are for the group itself.
+In a group with no items, F2, Alt+Enter, Delete and Shift+Delete are for the group itself.
 
 Groups:
 
 | Key | What it does |
 |---|---|
-| F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Sort button puts the groups in order of name, or those you open most often first |
+| F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Sort button puts the groups in order of name, or those you open most often first. F2 or the Rename button gives the chosen group another name; Delete or the Delete button deletes it, and Shift+Delete deletes it for good |
+| Ctrl+F2 | Give the group you are in another name |
 | Tab, Shift+Tab | From the group to the "Show all groups" button, to the main actions, to the Find box, and back. On the main actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, or the little house that goes back to the Main group. Beside Explorer there is only the house |
 | Ctrl+F6, Ctrl+Tab | To the list of the next group, in the order of F6. A minimized group is open only while you are on it |
 | Shift+F6, Ctrl+Shift+F6, Ctrl+Shift+Tab | To the list of the previous group |
-| Arrow keys, Home, End or a letter, on a minimized group | Go to another group |
+| Arrow keys, Home, End or a letter, on a minimized group | Go to another minimized group. Groups that are open are passed over |
 | Enter on a minimized group | Open it |
-| Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
+| F2 or Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
+| Shift+Delete on a minimized group | The same, but for good: it does not go to the Recycle Bin |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4 | Minimize the group |
 | Alt+W | The Window menu, with the first groups at its end, nine or as many as F3 says |
@@ -211,7 +215,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 228 tests of PMShell's logic
+Either builds one plain C program and runs it: 240 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

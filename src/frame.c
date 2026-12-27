@@ -135,15 +135,26 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     case IDM_FILE_MOVE:         Items_MoveOrCopy(hwnd, TRUE);       break;
     case IDM_FILE_COPY:         Items_MoveOrCopy(hwnd, FALSE);      break;
     case IDM_FILE_DELETE:
+    case IDM_FILE_DESTROY:
         if (Groups_IsMeant())
-            Groups_Delete(hwnd);
+            Groups_Delete(hwnd, Workspace_GetActive(), id == IDM_FILE_DESTROY);
         else
-            Items_Delete(hwnd);
+            Items_Delete(hwnd, id == IDM_FILE_DESTROY);
         break;
+
+    case IDM_FILE_RENAME:
+        if (Groups_IsMeant())
+            Groups_Rename(hwnd, Workspace_GetActive());
+        else
+            Items_Rename(hwnd);
+        break;
+
+    case IDM_FILE_RENAMEGROUP:  Groups_Rename(hwnd, Workspace_GetActive());        break;
+    case IDM_FILE_DELETEGROUP:  Groups_Delete(hwnd, Workspace_GetActive(), FALSE); break;
 
     case IDM_FILE_PROPS:
         if (Groups_IsMeant())
-            Groups_Rename(hwnd);
+            Groups_Rename(hwnd, Workspace_GetActive());
         else
             Items_Properties(hwnd);
         break;

@@ -14,8 +14,10 @@
 
 #pragma once
 
+#include "model.h"
+
 /*
- * TRUE if Delete and Properties are about the current group and not about
+ * TRUE if Rename, Delete and Properties are about the current group and not about
  * an item in it: it is minimized, or open with nothing in it.
  */
 BOOL Groups_IsMeant(void);
@@ -23,8 +25,14 @@ BOOL Groups_IsMeant(void);
 /* Makes a new, empty group. */
 void Groups_New(HWND hwndOwner);
 
-/* Asks for another name for the current group. */
-void Groups_Rename(HWND hwndOwner);
+/*
+ * These two read the Start Menu again when they have done something, or
+ * tried to: no PMGROUP from before may be used after them. The current
+ * group stays current, unless it is the one that was deleted.
+ */
 
-/* Deletes the current group and what is in it, to the Recycle Bin, after asking. */
-void Groups_Delete(HWND hwndOwner);
+/* Asks for another name for a group. The group under its new name, or NULL if it has none. */
+PMGROUP *Groups_Rename(HWND hwndOwner, PMGROUP *pg);
+
+/* Deletes a group and what is in it, after asking: to the Recycle Bin, or for good. */
+void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever);

@@ -29,8 +29,12 @@ IDM_MAIN MENU
         MENUITEM "Open as &Administrator\tCtrl+Shift+Enter", IDM_FILE_OPENADMIN
         MENUITEM "&Move...\tF7",                            IDM_FILE_MOVE
         MENUITEM "&Copy...\tF8",                            IDM_FILE_COPY
+        MENUITEM "Rename Program I&tem...\tF2",             IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
         MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
+        MENUITEM SEPARATOR
+        MENUITEM "Rename Current Gro&up...\tCtrl+F2",       IDM_FILE_RENAMEGROUP
+        MENUITEM "De&lete Current Group...",                IDM_FILE_DELETEGROUP
         MENUITEM SEPARATOR
         MENUITEM "&Find\tCtrl+F",                           IDM_FILE_FIND
         MENUITEM "&Run...\tCtrl+R",                         IDM_FILE_RUN
@@ -78,6 +82,7 @@ IDM_ITEMMENU MENU
         MENUITEM SEPARATOR
         MENUITEM "&Move...\tF7",                            IDM_FILE_MOVE
         MENUITEM "&Copy...\tF8",                            IDM_FILE_COPY
+        MENUITEM "Re&name...\tF2",                          IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
         MENUITEM SEPARATOR
         MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
@@ -91,6 +96,7 @@ IDM_GROUPMENU MENU
     {
         MENUITEM "&Open\tEnter",                            IDM_FILE_OPEN
         MENUITEM SEPARATOR
+        MENUITEM "&Rename...\tF2",                          IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
         MENUITEM SEPARATOR
         MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
@@ -109,12 +115,12 @@ IDM_SORTMENU MENU
 
 /* ---- Dialogs ---- */
 
-DLG_NAMEGROUP DIALOGEX 0, 0, 220, 60
+DLG_ASKNAME DIALOGEX 0, 0, 220, 60
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "New Program Group"
 FONT 8, "MS Shell Dlg"
 {
-    LTEXT           "Group &name:", -1, 7, 10, 50, 8
+    LTEXT           "Group &name:", IDC_NAMELABEL, 7, 10, 50, 8
     EDITTEXT        IDC_NAME, 60, 7, 153, 14, ES_AUTOHSCROLL
     DEFPUSHBUTTON   "OK", IDOK, 109, 39, 50, 14
     PUSHBUTTON      "Cancel", IDCANCEL, 163, 39, 50, 14
@@ -134,16 +140,18 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 213, 59, 50, 14
 }
 
-DLG_PICKGROUP DIALOGEX 0, 0, 200, 170
+DLG_PICKGROUP DIALOGEX 0, 0, 280, 170
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Move Program Item"
 FONT 8, "MS Shell Dlg"
 {
-    LTEXT           "&To group:", IDC_GROUPSLABEL, 7, 7, 186, 8
-    LISTBOX         IDC_GROUPS, 7, 18, 186, 124, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&To group:", IDC_GROUPSLABEL, 7, 7, 266, 8
+    LISTBOX         IDC_GROUPS, 7, 18, 266, 124, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_WANTKEYBOARDINPUT | WS_VSCROLL | WS_TABSTOP
     PUSHBUTTON      "&Sort", IDC_SORT, 7, 149, 50, 14
-    DEFPUSHBUTTON   "OK", IDOK, 89, 149, 50, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 143, 149, 50, 14
+    PUSHBUTTON      "&Rename...", IDC_RENAME, 61, 149, 50, 14
+    PUSHBUTTON      "&Delete...", IDC_DELETE, 115, 149, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 169, 149, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 223, 149, 50, 14
 }
 
 DLG_EXITWIN DIALOGEX 0, 0, 200, 110
@@ -235,7 +243,9 @@ STRINGTABLE
     IDS_CREATEFAIL      "%s could not be created."
     IDS_CONFIRMDELETE   "Delete the item %s from the group %s?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
     IDS_NEWGROUPTITLE   "New Program Group"
-    IDS_GROUPPROPSTITLE "Program Group Properties"
+    IDS_RENAMEGROUPTITLE "Rename Program Group"
+    IDS_RENAMEITEMTITLE "Rename Program Item"
+    IDS_ITEMNAMELABEL   "&Name:"
     IDS_GROUPFIXED      "The group %s belongs to Windows. It cannot be renamed or deleted."
     IDS_GROUPNAMED      "Windows itself names the group %s. It cannot be renamed."
     IDS_GROUPHOLDS      "The group %s holds another group, %s. Delete that one first."
@@ -244,6 +254,9 @@ STRINGTABLE
     IDS_GROUPFAIL       "The group %s could not be renamed."
     IDS_DELETEGROUP     "Delete the group %s and every item in it?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
     IDS_DELETESHARED    "The group %s is shared by everyone who uses this computer. Delete it and every item in it, for all of them?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
+    IDS_DESTROYITEM     "Permanently delete the item %s from the group %s?\n\nIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
+    IDS_DESTROYGROUP    "Permanently delete the group %s and every item in it?\n\nIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
+    IDS_DESTROYSHARED   "The group %s is shared by everyone who uses this computer. Permanently delete it and every item in it, for all of them?\n\nIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
     IDS_FINDEMPTY       "Type part of a program's name first."
     IDS_FINDNONE        "No program has ""%s"" in its name."
 
@@ -280,5 +293,5 @@ STRINGTABLE
     IDS_KEY_SWITCHSTAY  "Ctrl+Alt+Tab"
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
-    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nDelete: delete the item\nApplications key or Shift+F10: menu of the item\nWith no items in the group, Alt+Enter and Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, and the Sort button puts those you open most first\nTab: from the group to the Show all groups button, to the main actions, to the Find box, and back\nOn the main actions, arrow keys go from button to button and Enter presses: tray icons, notifications, back to the Main group\nCtrl+F6 or Ctrl+Tab: next group\nShift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another group\nEnter on a minimized group: open it\nAlt+Enter on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it\nCtrl+F4: minimize the group\nAlt+W: the Window menu, with the first groups at its end; F3 says how many\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications; Enter does what a click would have done\nWindows+R: run a command\nWindows+E: File Manager\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+M: to PMShell\nThe Windows key by itself: the same, if you have chosen that in the settings"
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, and the Sort button puts those you open most first\nCtrl+F2: give the group you are in another name\nTab: from the group to the Show all groups button, to the main actions, to the Find box, and back\nOn the main actions, arrow keys go from button to button and Enter presses: tray icons, notifications, back to the Main group\nCtrl+F6 or Ctrl+Tab: next group\nShift+F6 or Ctrl+Shift+Tab: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another minimized group\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+F4: minimize the group\nAlt+W: the Window menu, with the first groups at its end; F3 says how many\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter, Tab or Down Arrow goes to the results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager\nF3: settings\nF5: read the Start Menu again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nCtrl+Alt+Tab: the same list, which stays until Enter or Escape\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu\nWindows+N: the last notifications; Enter does what a click would have done\nWindows+R: run a command\nWindows+E: File Manager\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+M: to PMShell\nThe Windows key by itself: the same, if you have chosen that in the settings"
 }

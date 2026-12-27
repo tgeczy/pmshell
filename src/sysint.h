@@ -14,8 +14,8 @@
 
 #pragma once
 
-/* The file operations PMShell asks of the shell. */
-enum { FILEOP_MOVE, FILEOP_COPY, FILEOP_DELETE, FILEOP_RENAME };
+/* The file operations PMShell asks of the shell. Delete is to the Recycle Bin, destroy is for good. */
+enum { FILEOP_MOVE, FILEOP_COPY, FILEOP_DELETE, FILEOP_DESTROY, FILEOP_RENAME };
 
 /*
  * The ways to leave Windows. A dialog ends with one of these, so none of

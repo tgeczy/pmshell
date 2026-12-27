@@ -151,6 +151,9 @@ void OnNextDialog(void (*pfnInDialog)(HWND hwndDlg));
 BOOL DialogCameUp(void);
 
 void Dialog_Press(HWND hwndDlg, int idButton);
+
+/* A key for a control of the dialog. What it brings up comes after the function in the dialog has returned. */
+void Dialog_Key(HWND hwndDlg, int idControl, UINT vkKey, UINT fModifiers);
 void Dialog_SetText(HWND hwndDlg, int idControl, const WCHAR *pszText);
 
 /* Selects the list entry with exactly this text; FALSE if there is none. */

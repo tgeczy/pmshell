@@ -21,8 +21,11 @@ BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut);
 /* Moves or copies the selected item to a group the user picks. */
 void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove);
 
-/* Deletes the selected item, to the Recycle Bin, after asking. */
-void Items_Delete(HWND hwndOwner);
+/* Asks for another name for the selected item. */
+void Items_Rename(HWND hwndOwner);
+
+/* Deletes the selected item, after asking: to the Recycle Bin, or for good. */
+void Items_Delete(HWND hwndOwner, BOOL fForever);
 
 /* Shows the shell's property sheet of the selected item. */
 void Items_Properties(HWND hwndOwner);

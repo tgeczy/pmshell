@@ -192,7 +192,7 @@ static BOOL StandInFileOperation(HWND hwndOwner, int nOperation, const WCHAR *ps
     if (g_outside.fFileOperationFails)
         return FALSE;
 
-    if (nOperation == FILEOP_DELETE)
+    if (nOperation == FILEOP_DELETE || nOperation == FILEOP_DESTROY)
     {
         if (!PathIsDirectoryW(pszFile))
             return DeleteFileW(pszFile);
@@ -533,6 +533,14 @@ static void HoldModifiers(UINT fModifiers)
     abKeys[VK_SHIFT] = (fModifiers & WITH_SHIFT) ? 0x80 : 0;
     abKeys[VK_MENU] = (fModifiers & WITH_ALT) ? 0x80 : 0;
     SetKeyboardState(abKeys);
+}
+
+void Dialog_Key(HWND hwndDlg, int idControl, UINT vkKey, UINT fModifiers)
+{
+    HoldModifiers(fModifiers);
+    SendDlgItemMessageW(hwndDlg, idControl, WM_KEYDOWN, vkKey, 1);
+    SendDlgItemMessageW(hwndDlg, idControl, WM_KEYUP, vkKey, 1 | ((LPARAM)3 << 30));
+    HoldModifiers(0);
 }
 
 void Key(UINT vkKey, UINT fModifiers)

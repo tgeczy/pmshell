@@ -354,6 +354,11 @@ int Search_PreTranslate(const MSG *pmsg)
             Search_Cancel();
             return KEY_CONSUMED;
 
+        case VK_F2:
+            if (fCtrl)
+                break;      /* Ctrl+F2 is for the group, wherever the keyboard is */
+            return KEY_NOACCEL;
+
         case VK_DELETE:
         case VK_F7:
         case VK_F8:

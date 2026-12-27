@@ -15,6 +15,7 @@
 #include "fixture.h"
 #include "group.h"
 #include "settings.h"
+#include "sysint.h"
 #include "workspace.h"
 
 /* ---- Minimized groups ---- */
@@ -226,19 +227,35 @@ static void on_a_minimized_group_home_and_end_go_to_the_first_and_last_group(voi
     CHECK_STR(AccessibleName(g_hwndMDI), L"Main, minimized group");
 }
 
-/* From a minimized group to one that is open: the keyboard goes into its list. */
-static void arriving_at_an_open_group_puts_the_keyboard_in_its_list(void)
+/*
+ * Reported by a user: Down Arrow past the last minimized group landed in the
+ * items of one that was open. The arrows stay among the minimized ones.
+ */
+static void from_a_minimized_group_no_key_falls_into_an_open_one(void)
 {
     Fixture_Reset();
-    Workspace_OpenGroup(Group(L"Accessories"), -1);
+    Workspace_OpenGroup(Group(L"Tools, Deep"), -1);
+    Workspace_OpenGroup(Group(L"Empty"), -1);
     Workspace_OpenGroup(Group(L"Main"), -1);
     Pump();
     GoToMinimizedMain();
 
+    /* Over the open one in between. */
     Key(VK_DOWN, 0);
-
+    Key(VK_DOWN, 0);
+    CHECK_STR(ActiveGroup(), L"Games");
+    Key(VK_UP, 0);
     CHECK_STR(ActiveGroup(), L"Accessories");
-    CHECK_STR(Focus(), L"list of Accessories");
+
+    /* To the last minimized one, and no further. */
+    Key(VK_END, 0);
+    CHECK_STR(ActiveGroup(), L"Shared");
+    Key(VK_DOWN, 0);
+    CHECK_STR(ActiveGroup(), L"Shared");
+    Type(L"t");
+    CHECK_STR(ActiveGroup(), L"Shared");
+    CHECK_STR(Focus(), L"workspace");
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Shared, minimized group");
 }
 
 /* Left to itself the MDI client makes the next group current instead. */
@@ -472,7 +489,7 @@ static void NameItPlay(HWND hwndDlg)
     WCHAR szText[64];
 
     GetWindowTextW(hwndDlg, szText, ARRAYSIZE(szText));
-    CHECK_STR(szText, L"Program Group Properties");
+    CHECK_STR(szText, L"Rename Program Group");
     GetDlgItemTextW(hwndDlg, IDC_NAME, szText, ARRAYSIZE(szText));
     CHECK_STR(szText, L"Accessories");
     Dialog_SetText(hwndDlg, IDC_NAME, L"Play");
@@ -492,6 +509,170 @@ static void alt_enter_on_a_minimized_group_gives_it_another_name(void)
     CHECK(!Fixture_Exists(L"user\\Accessories"));
     CHECK_STR(ActiveGroup(), L"Play");
     CHECK_STR(AccessibleName(g_hwndMDI), L"Play, minimized group");
+}
+
+/* Open, with an item chosen: ctrl+f2 is about the group all the same. */
+static void ctrl_f2_renames_the_group_one_is_in(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Accessories"), 2);
+    CHECK_STR(SelectedItem(), L"Snipping Tool");
+    ShowWindow(Group(L"Accessories")->hwnd, SW_MAXIMIZE);
+    OnNextDialog(NameItPlay);
+    Key(VK_F2, WITH_CTRL);
+
+    CHECK(DialogCameUp());
+    CHECK(Fixture_Exists(L"user\\Play\\Character Map.lnk"));
+    CHECK_STR(ActiveGroup(), L"Play");
+    CHECK_INT(GroupWnd_GetState(Group(L"Play")), GS_MAXIMIZED);
+    CHECK_STR(Focus(), L"list of Play");
+    CHECK_STR(SelectedItem(), L"Snipping Tool");
+}
+
+static void f2_on_a_minimized_group_renames_it(void)
+{
+    Fixture_Reset();
+    GoToMinimized(L"Accessories");
+    OnNextDialog(NameItPlay);
+    Key(VK_F2, 0);
+    CHECK(DialogCameUp());
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Play, minimized group");
+}
+
+static void shift_delete_on_a_minimized_group_deletes_it_for_good(void)
+{
+    Fixture_Reset();
+    GoToMinimized(L"Games");
+    g_outside.nAnswer = IDCANCEL;
+    Key(VK_DELETE, WITH_SHIFT);
+    CHECK(StrStrW(g_outside.szMessage, L"Games") != NULL);
+    CHECK(StrStrIW(g_outside.szMessage, L"permanently") != NULL);
+    CHECK(StrStrW(g_outside.szMessage, L"cannot be brought back") != NULL);
+    CHECK_INT(g_outside.cFileOperations, 0);
+
+    Key(VK_DELETE, WITH_SHIFT);
+    CHECK_INT(g_outside.nOperation, FILEOP_DESTROY);
+    CHECK(Group(L"Games") == NULL);
+
+    Fixture_Reset();
+    GoToMinimized(L"Accessories");
+    Key(VK_DELETE, WITH_SHIFT);
+    CHECK(StrStrW(g_outside.szMessage, L"shared") != NULL);
+    CHECK(StrStrW(g_outside.szMessage, L"cannot be brought back") != NULL);
+    CHECK_INT(g_outside.nOperation, FILEOP_DESTROY);
+    CHECK(!Fixture_Exists(L"common\\Accessories"));
+}
+
+/* The File menu has the group one is in as well, open and with items or not. */
+static void the_file_menu_deletes_the_group_one_is_in(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 1);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_DELETEGROUP, 0);
+    CHECK_INT(g_outside.nOperation, FILEOP_DELETE);
+    CHECK(!Fixture_Exists(L"user\\Games"));
+    CHECK_STR(ActiveGroup(), L"Shared");
+}
+
+/* ---- The same from the list of all groups ---- */
+
+static void SeePlayThenClose(HWND hwndDlg)
+{
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_GROUPS));
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_GROUPS), L"Play, open");
+    CHECK(Dialog_HasEntry(hwndDlg, IDC_GROUPS, L"Main, current"));
+    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_GROUPS), 6);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void NameItPlayInTheList(HWND hwndDlg)
+{
+    OnNextDialog(SeePlayThenClose);
+    NameItPlay(hwndDlg);
+}
+
+static void F2OnAccessories(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Accessories, open"));
+    OnNextDialog(NameItPlayInTheList);
+    Dialog_Key(hwndDlg, IDC_GROUPS, VK_F2, 0);
+}
+
+static void f2_in_the_list_of_groups_renames_the_one_chosen(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Accessories"), -1);
+    Workspace_OpenGroup(Group(L"Main"), 2);
+    OnNextDialog(F2OnAccessories);
+    Key(VK_F6, 0);
+
+    CHECK(DialogCameUp());
+    CHECK(Fixture_Exists(L"user\\Play\\Character Map.lnk"));
+
+    /* The user is where they were before F6. */
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_STR(Focus(), L"list of Main");
+    CHECK_STR(SelectedItem(), L"Notepad");
+}
+
+static void SeeSharedThenOpenIt(HWND hwndDlg)
+{
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_GROUPS));
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_GROUPS), L"Shared, minimized");
+    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_GROUPS), 5);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void DeleteGames(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, minimized"));
+    OnNextDialog(SeeSharedThenOpenIt);
+    Dialog_Key(hwndDlg, IDC_GROUPS, VK_DELETE, 0);
+}
+
+static void DestroyGames(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, minimized"));
+    OnNextDialog(SeeSharedThenOpenIt);
+    Dialog_Key(hwndDlg, IDC_GROUPS, VK_DELETE, WITH_SHIFT);
+}
+
+static void delete_in_the_list_of_groups_deletes_the_one_chosen(void)
+{
+    Fixture_Reset();
+    OnNextDialog(DeleteGames);
+    Key(VK_F6, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.nOperation, FILEOP_DELETE);
+    CHECK(!Fixture_Exists(L"user\\Games"));
+    CHECK_STR(Focus(), L"list of Shared");
+
+    Fixture_Reset();
+    OnNextDialog(DestroyGames);
+    Key(VK_F6, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.nOperation, FILEOP_DESTROY);
+}
+
+static void DeleteMainWithTheButton(HWND hwndDlg)
+{
+    CHECK(IsWindowVisible(GetDlgItem(hwndDlg, IDC_RENAME)));
+    Dialog_Press(hwndDlg, IDC_DELETE);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_GROUPS));
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_GROUPS), L"Main, current");
+    Dialog_Key(hwndDlg, IDC_GROUPS, VK_DOWN, 0);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_GROUPS), L"Accessories, minimized");
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void the_list_of_groups_has_buttons_too_and_main_stays(void)
+{
+    Fixture_Reset();
+    OnNextDialog(DeleteMainWithTheButton);
+    Key(VK_F6, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cFileOperations, 0);
 }
 
 static void NameItInCapitals(HWND hwndDlg)
@@ -548,7 +729,7 @@ static void CALLBACK CloseMenu(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwT
     (void)dwTime;
     KillTimer(hwnd, idTimer);
     if (hwndMenu != NULL)
-        s_idFirstInMenu = GetMenuItemID((HMENU)SendMessageW(hwndMenu, 0x01E1 /* MN_GETHMENU */, 0, 0), 2);
+        s_idFirstInMenu = GetMenuItemID((HMENU)SendMessageW(hwndMenu, 0x01E1 /* MN_GETHMENU */, 0, 0), 3);
     EndMenu();
 }
 
@@ -776,7 +957,7 @@ void Tests_Groups(void)
     RUN(on_a_minimized_group_the_arrows_go_to_the_groups_beside_it);
     RUN(on_a_minimized_group_a_letter_goes_to_the_next_group_that_starts_with_it);
     RUN(on_a_minimized_group_home_and_end_go_to_the_first_and_last_group);
-    RUN(arriving_at_an_open_group_puts_the_keyboard_in_its_list);
+    RUN(from_a_minimized_group_no_key_falls_into_an_open_one);
     RUN(ctrl_f4_minimizes_the_group_and_stays_on_it);
     RUN(f6_lists_every_group_with_how_it_stands_and_opens_the_one_picked);
     RUN(escape_from_the_list_of_groups_changes_nothing);
@@ -792,6 +973,13 @@ void Tests_Groups(void)
     RUN(a_group_inside_another_keeps_its_place_and_capitals_may_change);
     RUN(a_name_another_group_has_is_refused);
     RUN(a_group_that_windows_names_itself_is_not_renamed);
+    RUN(ctrl_f2_renames_the_group_one_is_in);
+    RUN(f2_on_a_minimized_group_renames_it);
+    RUN(shift_delete_on_a_minimized_group_deletes_it_for_good);
+    RUN(the_file_menu_deletes_the_group_one_is_in);
+    RUN(f2_in_the_list_of_groups_renames_the_one_chosen);
+    RUN(delete_in_the_list_of_groups_deletes_the_one_chosen);
+    RUN(the_list_of_groups_has_buttons_too_and_main_stays);
     RUN(the_applications_key_on_a_minimized_group_opens_its_menu);
     RUN(after_a_menu_a_screen_reader_is_told_where_the_keyboard_is);
     RUN(f5_picks_up_what_changed_on_disk_and_keeps_the_user_where_they_were);

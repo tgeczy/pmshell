@@ -37,6 +37,10 @@
 #define IDM_FILE_EXIT           122
 #define IDM_FILE_FILEMANAGER    124
 #define IDM_FILE_EXITWINDOWS    125
+#define IDM_FILE_RENAME         126     /* the item or, if it is meant, the group */
+#define IDM_FILE_RENAMEGROUP    127     /* the current group, whatever is chosen in it */
+#define IDM_FILE_DELETEGROUP    128
+#define IDM_FILE_DESTROY        129     /* no menu entry: Delete without the Recycle Bin */
 #define IDM_FILE_FINDCLOSE      123     /* no menu entry: leaves the search results */
 
 /* Options menu */
@@ -74,7 +78,7 @@
 #define MENUPOS_WINDOW          2
 
 /* Dialogs */
-#define DLG_NAMEGROUP           200
+#define DLG_ASKNAME             200
 #define DLG_NEWITEM             201
 #define DLG_PICKGROUP           202
 #define DLG_EXITWIN             203
@@ -105,6 +109,9 @@
 #define IDC_SORT                1020
 #define IDC_ACTIONS             1021
 #define IDC_APPS                1022
+#define IDC_RENAME              1023
+#define IDC_DELETE              1024
+#define IDC_NAMELABEL           1025
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -161,7 +168,7 @@
 #define IDS_NOICONS             58
 #define IDS_NONOTES             59
 #define IDS_NEWGROUPTITLE       60
-#define IDS_GROUPPROPSTITLE     61
+#define IDS_RENAMEGROUPTITLE    61
 #define IDS_GROUPFIXED          62
 #define IDS_GROUPHOLDS          63
 #define IDS_GROUPFAIL           64
@@ -189,3 +196,8 @@
 #define IDS_APPSGROUP           88
 #define IDS_APPSFIXED           89
 #define IDS_APPFAIL             90
+#define IDS_RENAMEITEMTITLE     91
+#define IDS_ITEMNAMELABEL       92
+#define IDS_DESTROYITEM         93
+#define IDS_DESTROYGROUP        94
+#define IDS_DESTROYSHARED       95

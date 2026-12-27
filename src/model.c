@@ -66,6 +66,19 @@ PMGROUP *Model_FindGroup(const PMMODEL *pm, const WCHAR *pszRel)
     return NULL;
 }
 
+/* The folder of the group has another name now. */
+BOOL Model_SetGroupFolder(PMGROUP *pg, const WCHAR *pszNewRel)
+{
+    WCHAR *pszNew = Str_Dup(pszNewRel);
+
+    if (pszNew == NULL)
+        return FALSE;
+
+    Mem_Free(pg->pszRel);
+    pg->pszRel = pszNew;
+    return TRUE;
+}
+
 int Model_IndexOfGroup(const PMMODEL *pm, const PMGROUP *pg)
 {
     UINT i;

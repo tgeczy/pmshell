@@ -66,7 +66,12 @@ static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFi
     fo.pFrom = szFrom;
     fo.fFlags = FOF_ALLOWUNDO;
 
-    if (nOperation == FILEOP_DELETE)
+    if (nOperation == FILEOP_DESTROY)
+    {
+        fo.wFunc = FO_DELETE;
+        fo.fFlags = FOF_NOCONFIRMATION;
+    }
+    else if (nOperation == FILEOP_DELETE)
     {
         /* PMShell has asked already, but not about a thing too big for the Recycle Bin. */
         fo.wFunc = FO_DELETE;

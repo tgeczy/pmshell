@@ -101,7 +101,9 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     WCHAR szActiveRel[MAX_PATH];
     WCHAR szChosen[MAX_PATH] = L"";
     int iItem;
-    BOOL fHadFocus = (GetFocus() != NULL);
+    /* From within a dialog the keyboard stays in the dialog. */
+    BOOL fHadFocus = (GetFocus() != NULL && IsWindowEnabled(g_hwndFrame));
+    BOOL fSameGroup;
     UINT i;
 
     /* Search results point into the groups that are about to be replaced. */
@@ -116,6 +118,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
         Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pszActiveRel);
     else if (pgActive != NULL)
         Str_Copy(szActiveRel, ARRAYSIZE(szActiveRel), pgActive->pszRel);
+    fSameGroup = pgActive != NULL && lstrcmpiW(szActiveRel, pgActive->pszRel) == 0;
 
     /* And so does its item, wherever in the list it comes now. */
     iItem = pgActive != NULL ? GroupWnd_GetSelection(pgActive) : -1;
@@ -159,9 +162,14 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     CreateWindows((pszActiveRel != NULL || pgActive != NULL) ? szActiveRel : NULL, fOpen);
 
     pgActive = Workspace_GetActive();
-    iItem = pgActive != NULL ? Model_FindItemByPath(pgActive, szChosen) : -1;
-    if (iItem >= 0)
-        GroupWnd_Select(pgActive, iItem);
+    if (pgActive != NULL && Model_FindItemByPath(pgActive, szChosen) >= 0)
+        iItem = Model_FindItemByPath(pgActive, szChosen);
+    else if (!fSameGroup)
+        iItem = -1;
+
+    /* Gone from the disk, or in a folder with a new name: then the same place in the list. */
+    if (pgActive != NULL && iItem >= 0 && pgActive->cItems > 0)
+        GroupWnd_Select(pgActive, min(iItem, (int)pgActive->cItems - 1));
 
     if (fHadFocus)
         Workspace_FocusActive();
@@ -300,16 +308,25 @@ void Workspace_DescribeActive(void)
 
 /* ---- Moving between groups from a minimized one ---- */
 
-/* Makes a group current; a screen reader hears its name or its first item. */
-static void GoToGroup(UINT iGroup)
+/* An open group is not on the way: the keyboard would end up among its items. */
+static BOOL IsIcon(UINT iGroup)
 {
-    PMGROUP *pg = g_model.ppGroups[iGroup];
+    HWND hwnd = g_model.ppGroups[iGroup]->hwnd;
 
-    if (pg->hwnd != NULL)
-        SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)pg->hwnd, 0);
+    return hwnd != NULL && IsIconic(hwnd);
 }
 
-/* The next group after iFrom, going round, whose name begins with the letter. */
+/* The first minimized group from iGroup on, in steps of nStep; with none left, the user stays. */
+static void GoToIcon(int iGroup, int nStep)
+{
+    while (iGroup >= 0 && iGroup < (int)g_model.cGroups && !IsIcon((UINT)iGroup))
+        iGroup += nStep;
+
+    if (iGroup >= 0 && iGroup < (int)g_model.cGroups)
+        SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)g_model.ppGroups[iGroup]->hwnd, 0);
+}
+
+/* The next minimized group after iFrom, going round, whose name begins with the letter. */
 static BOOL GoToGroupByLetter(int iFrom, WCHAR chLetter)
 {
     WCHAR szLetter[2];
@@ -322,9 +339,9 @@ static BOOL GoToGroupByLetter(int iFrom, WCHAR chLetter)
     {
         UINT iGroup = (UINT)(iFrom + (int)iStep) % g_model.cGroups;
 
-        if (StrCmpNIW(g_model.ppGroups[iGroup]->pszName, szLetter, 1) == 0)
+        if (IsIcon(iGroup) && StrCmpNIW(g_model.ppGroups[iGroup]->pszName, szLetter, 1) == 0)
         {
-            GoToGroup(iGroup);
+            GoToIcon((int)iGroup, 1);
             return TRUE;
         }
     }
@@ -334,7 +351,7 @@ static BOOL GoToGroupByLetter(int iFrom, WCHAR chLetter)
 
 BOOL Workspace_PreTranslate(const MSG *pmsg)
 {
-    int iGroup, iLast;
+    int iGroup;
 
     if (pmsg->hwnd != g_hwndMDI || g_model.cGroups == 0)
         return FALSE;
@@ -344,7 +361,6 @@ BOOL Workspace_PreTranslate(const MSG *pmsg)
 
     /* The search results are not one of the groups: from there, start at the first. */
     iGroup = Model_IndexOfGroup(&g_model, Workspace_GetActive());
-    iLast = (int)g_model.cGroups - 1;
 
     if (pmsg->message == WM_CHAR)
         return pmsg->wParam > L' ' && GoToGroupByLetter(iGroup, (WCHAR)pmsg->wParam);
@@ -356,22 +372,20 @@ BOOL Workspace_PreTranslate(const MSG *pmsg)
     {
     case VK_RIGHT:
     case VK_DOWN:
-        if (iGroup < iLast)
-            GoToGroup((UINT)(iGroup + 1));
+        GoToIcon(iGroup + 1, 1);
         return TRUE;
 
     case VK_LEFT:
     case VK_UP:
-        if (iGroup > 0)
-            GoToGroup((UINT)(iGroup - 1));
+        GoToIcon(iGroup - 1, -1);
         return TRUE;
 
     case VK_HOME:
-        GoToGroup(0);
+        GoToIcon(0, 1);
         return TRUE;
 
     case VK_END:
-        GoToGroup((UINT)iLast);
+        GoToIcon((int)g_model.cGroups - 1, -1);
         return TRUE;
     }
 
