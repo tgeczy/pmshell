@@ -321,8 +321,6 @@ thing:
   battery, clock), the buttons and pictures of toasts, the programs of the RunOnce keys (they wait until
   Explorer runs again), shortcut keys of shortcuts, and Explorer's other
   Windows key combinations. On Windows XP also what a CD or a USB drive brings up by itself.
-- A file that an app of the Microsoft Store opens, opened by another program than
-  PMShell or File Manager.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
