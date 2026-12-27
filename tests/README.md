@@ -121,6 +121,7 @@ every other group minimized.
 | `test_switcher.c` | The list of open windows, Alt+Tab |
 | `test_tray.c` | The notification area and balloons |
 | `test_openreg.c` | Which program opens folders |
+| `test_foldertalk.c` | Opening folders for other programs, as Windows XP asks for it |
 
 ## The stand-ins
 

@@ -102,6 +102,14 @@ Microsoft's that is part of Windows 11 24H2 and later. What you may notice:
 - `ShellHost.exe` goes on running, with some 20 to 30 MB. It does not come with
   the apps: Windows starts it when you sign in, and it shows Quick Settings.
 
+**The startup sound.** Turn it on and off where Windows has it: in Control
+Panel, Sound, on the Sounds page, "Play Windows Startup sound". PMShell has no
+setting of its own. The sign-in screen plays it, before any shell has started.
+Only when Windows signs in by itself does it leave the sound to the shell, and
+PMShell then asks Windows to play it, as Explorer would. It is heard once each
+time the computer starts, not at every sign-in. On Windows XP it is the "Start Windows" sound
+in the list of sounds, and Windows plays it whatever the shell is.
+
 **The way back.** Choose Explorer on F3 and sign out. If PMShell cannot start,
 Explorer is the shell again at the next sign-in, because PMShell gives the
 place back each time it starts and takes it again only once it is up. If you
@@ -229,7 +237,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 286 tests of PMShell's logic
+Either builds one plain C program and runs it: 291 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -278,6 +286,8 @@ thing:
 | `startup.c` | Starting the programs that start with Windows |
 | `logonreg.c` | What the registry holds about signing in |
 | `shellplace.c` | Windows XP: keeps Explorer from becoming the shell beside PMShell |
+| `foldertalk.c` | Windows XP: opens folders in Explorer when other programs ask the shell for it |
+| `startsound.c` | The sound of Windows starting, when it is left to the shell |
 | `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell`; and whether Explorer opens its windows in a program of their own |
 | `startmenu.c` | Reading and writing the Start Menu |
 | `model.c` | Groups and items as plain data |
@@ -293,9 +303,8 @@ thing:
 - In place of Explorer: the icons that are Explorer's own (volume, network,
   battery, clock), the buttons and pictures of toasts, the programs of the RunOnce keys (they wait until
   Explorer runs again), shortcut keys of shortcuts, and Explorer's other
-  Windows key combinations.
+  Windows key combinations. On Windows XP also what a CD or a USB drive brings up by itself.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
-- The startup sound of Windows 11, which PMShell does not ask for.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
 
