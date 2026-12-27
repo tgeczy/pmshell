@@ -755,6 +755,48 @@ static BOOL Start(const WCHAR *pszWork)
     return TRUE;
 }
 
+/* Windows XP starts no program that asks its C runtime for a function that
+   came later, and those that File Manager could ask for all end in "_s". */
+static void nothing_is_asked_of_the_runtime_that_windows_xp_lacks(void)
+{
+    BYTE *pb = (BYTE *)LoadLibraryExW(s_szExe, NULL, DONT_RESOLVE_DLL_REFERENCES);
+    const IMAGE_NT_HEADERS *pnt;
+    const IMAGE_IMPORT_DESCRIPTOR *pDll;
+    UINT cDlls = 0;
+
+    CHECK(pb != NULL);
+    if (pb == NULL)
+        return;
+
+    pnt = (const IMAGE_NT_HEADERS *)(pb + ((const IMAGE_DOS_HEADER *)pb)->e_lfanew);
+    pDll = (const IMAGE_IMPORT_DESCRIPTOR *)(pb
+        + pnt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+
+    for (; pDll->Name != 0; pDll++, cDlls++)
+    {
+        const IMAGE_THUNK_DATA *pThunk = (const IMAGE_THUNK_DATA *)(pb + pDll->OriginalFirstThunk);
+
+        if (lstrcmpiA((const char *)(pb + pDll->Name), "msvcrt.dll") != 0)
+            continue;
+
+        for (; pThunk->u1.AddressOfData != 0; pThunk++)
+        {
+            const char *pszName;
+            int cch;
+
+            if (IMAGE_SNAP_BY_ORDINAL(pThunk->u1.Ordinal))
+                continue;
+            pszName = (const char *)((const IMAGE_IMPORT_BY_NAME *)(pb + pThunk->u1.AddressOfData))->Name;
+            cch = lstrlenA(pszName);
+            if (cch > 2 && lstrcmpA(pszName + cch - 2, "_s") == 0)
+                Check(FALSE, pszName, __LINE__);
+        }
+    }
+
+    CHECK(cDlls > 0);
+    FreeLibrary((HMODULE)pb);
+}
+
 /* Ends the one process this program started. */
 static void Stop(void)
 {
@@ -805,6 +847,8 @@ int main(void)
             "show those. Give another one with --work.\n");
         return 2;
     }
+
+    RUN(nothing_is_asked_of_the_runtime_that_windows_xp_lacks);
     if (!Start(szWork))
     {
         printf("File Manager could not be started for the tests\n");

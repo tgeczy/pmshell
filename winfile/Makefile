@@ -36,7 +36,7 @@ all: $(EXE)
 $(EXE): $(OBJECTS)
 	$(CXX) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
 
-$(OBJ)/wfa11y.o $(OBJ)/wfmenu.o: $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
+$(OBJ)/wfa11y.o $(OBJ)/wfmenu.o $(OBJ)/wfxp.o: $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)

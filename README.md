@@ -310,7 +310,8 @@ from there; the rest was written anew for this fork.
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfmenu.c`, which
-has Open With and the Windows menu of a file, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
+has Open With and the Windows menu of a file, `wfxp.c`, which lets it start on
+Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code
 was taken from it.
