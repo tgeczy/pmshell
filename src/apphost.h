@@ -23,6 +23,9 @@ BOOL AppHost_Owns(HWND hwnd);
 /* TRUE if this Windows has the host. */
 BOOL AppHost_IsThere(void);
 
+/* Sent to the frame when an app could not be opened. */
+#define WM_APPFAILED    (WM_APP + 4)
+
 /* What Settings is opened by. */
 #define APP_SETTINGS    L"ms-settings:"
 
@@ -30,7 +33,8 @@ BOOL AppHost_IsThere(void);
  * Opens an app on a thread of its own, starting the host first if there
  * is nothing yet to give the app a window. The host then stays: Windows
  * takes its end for the end of the shell. Where Windows has no host the
- * Control Panel opens for Settings, and nothing for the rest.
+ * Control Panel opens for Settings. If all fails the frame gets WM_APPFAILED.
+ * Asked for an app that is on its way already, it does nothing.
  *
  * The host also brings Microsoft's Start menu, which opens on the Windows
  * key and does not let go of the keyboard; winkey.c keeps it shut.

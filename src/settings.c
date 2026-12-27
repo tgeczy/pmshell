@@ -131,6 +131,7 @@ void Settings_Load(void)
     g_settings.fMinOnRun = ReadInt(c_szSettings, L"MinimizeOnUse", FALSE);
     g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
     g_settings.fWinKey = ReadInt(c_szSettings, L"WindowsKey", FALSE);
+    g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
     g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME) == GROUPS_BYVISITS ?
         GROUPS_BYVISITS : GROUPS_BYNAME;
@@ -153,6 +154,7 @@ BOOL Settings_SaveOptions(void)
     return WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun) &&
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
         WriteInt(c_szSettings, L"WindowsKey", g_settings.fWinKey) &&
+        WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
         WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups) &&

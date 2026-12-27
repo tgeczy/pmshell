@@ -112,6 +112,7 @@ every other group minimized.
 | `test_lists.c` | Inside a group: moving, and the commands on an item |
 | `test_groups.c` | Between groups: minimized groups, the list of groups, new groups, F5 |
 | `test_search.c` | The search box and its results |
+| `test_apps.c` | The Windows Apps group |
 | `test_toolbar.c` | The bar, the Tab key, and commands of the menu |
 | `test_exitwin.c` | Exit Windows, and the way to File Manager |
 | `test_settingsdlg.c` | The Settings dialog, and what starts at sign-in |

@@ -31,6 +31,8 @@ enum {
     EXITWIN_HIBERNATE
 };
 
+struct PMGROUP;
+
 typedef struct SYSINT {
     /* A message box; returns the button, IDOK and so on. */
     int  (*ShowMessage)(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags);
@@ -96,6 +98,10 @@ typedef struct SYSINT {
 
     /* TRUE if this Windows can give apps their windows without Explorer; see apphost.h. */
     BOOL (*HasAppHost)(void);
+
+    /* TRUE if this Windows knows of apps, whoever opens them; and puts them in a group. See apps.h. */
+    BOOL (*HasApps)(void);
+    void (*ListApps)(struct PMGROUP *pg);
 
     /* Opens an app, or Settings with APP_SETTINGS. It takes its time, so this does not wait. */
     void (*OpenApp)(const WCHAR *pszApp);

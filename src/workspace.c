@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "workspace.h"
+#include "apps.h"
 #include "a11y.h"
 #include "group.h"
 #include "grouporder.h"
@@ -70,11 +71,17 @@ static void CreateWindows(const WCHAR *pszActiveRel, BOOL fOpenActive)
     RedrawWindow(g_hwndMDI, NULL, NULL, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
+static void ReadGroups(void)
+{
+    StartMenu_Scan(&g_model);
+    Apps_AddGroup(&g_model);
+}
+
 void Workspace_Load(void)
 {
     UINT i;
 
-    StartMenu_Scan(&g_model);
+    ReadGroups();
 
     for (i = 0; i < g_model.cGroups; i++)
     {
@@ -135,7 +142,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     g_model.ppGroups = NULL;
     g_model.cGroups = 0;
     g_model.cGroupsAlloc = 0;
-    StartMenu_Scan(&g_model);
+    ReadGroups();
 
     /* A group that was here before comes back as it stood. */
     for (i = 0; i < g_model.cGroups; i++)

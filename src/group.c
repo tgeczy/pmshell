@@ -16,6 +16,7 @@
 
 #include "pmshell.h"
 #include "group.h"
+#include "apps.h"
 #include "a11y.h"
 #include "grouporder.h"
 #include "workspace.h"
@@ -36,6 +37,9 @@ static HIMAGELIST GetSystemImageList(void)
 static int GetIconIndex(const WCHAR *pszPath)
 {
     SHFILEINFOW sfi;
+
+    if (Apps_IsApp(pszPath))
+        return Apps_GetIconIndex(pszPath);
 
     if (!SHGetFileInfoW(pszPath, 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX | SHGFI_LARGEICON))
         return 0;

@@ -14,6 +14,7 @@
 
 #include "pmshell.h"
 #include "itemops.h"
+#include "apps.h"
 #include "dialogs.h"
 #include "group.h"
 #include "search.h"
@@ -55,6 +56,19 @@ static BOOL GetSelection(HWND hwndOwner, SELECTION *psel)
     return TRUE;
 }
 
+/* For what is done to a file: an app is none, and the user is told. */
+static BOOL GetFileSelection(HWND hwndOwner, SELECTION *psel)
+{
+    if (!GetSelection(hwndOwner, psel))
+        return FALSE;
+
+    if (!psel->pgHome->fApps)
+        return TRUE;
+
+    Msg_Show(hwndOwner, IDS_APPSFIXED, psel->pgHome->pszName, NULL, MB_OK | MB_ICONINFORMATION);
+    return FALSE;
+}
+
 /* Reads a changed group from disk again and shows it. */
 static void GroupChanged(PMGROUP *pg)
 {
@@ -75,9 +89,19 @@ static void GroupChanged(PMGROUP *pg)
 
 /* ---- Open ---- */
 
+static BOOL Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+{
+    if (!Apps_IsApp(pszPath))
+        return g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
+
+    /* Apps do not run as administrator. This does not wait; if it fails, the frame is told. */
+    g_sysint.OpenApp(pszPath);
+    return TRUE;
+}
+
 static void Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
-    if (g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator) && g_settings.fMinOnRun)
+    if (Start(hwndOwner, pszPath, fAsAdministrator) && g_settings.fMinOnRun)
         ShowWindow(g_hwndFrame, SW_MINIMIZE);
 }
 
@@ -125,11 +149,15 @@ void Items_MoveOrCopy(HWND hwndOwner, BOOL fMove)
     WCHAR szToFolder[MAX_PATH];
     SELECTION sel;
     PMGROUP *pgTarget;
+    UINT i, cTargets = 0;
 
-    if (!GetSelection(hwndOwner, &sel))
+    if (!GetFileSelection(hwndOwner, &sel))
         return;
 
-    if (g_model.cGroups < 2)
+    for (i = 0; i < g_model.cGroups; i++)
+        cTargets += !g_model.ppGroups[i]->fApps && g_model.ppGroups[i] != sel.pgHome;
+
+    if (cTargets == 0)
     {
         Msg_Show(hwndOwner, IDS_NOOTHERGROUP, NULL, NULL, MB_OK | MB_ICONINFORMATION);
         return;
@@ -156,7 +184,7 @@ void Items_Delete(HWND hwndOwner)
 {
     SELECTION sel;
 
-    if (!GetSelection(hwndOwner, &sel))
+    if (!GetFileSelection(hwndOwner, &sel))
         return;
 
     /*
@@ -178,7 +206,7 @@ void Items_Properties(HWND hwndOwner)
 {
     SELECTION sel;
 
-    if (GetSelection(hwndOwner, &sel))
+    if (GetFileSelection(hwndOwner, &sel))
         g_sysint.ShowProperties(hwndOwner, sel.pi->pszPath);
 }
 
@@ -196,6 +224,12 @@ void Items_New(HWND hwndOwner)
     if (pg == NULL || pg->fResults)
     {
         Msg_Show(hwndOwner, IDS_NOGROUP, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+
+    if (pg->fApps)
+    {
+        Msg_Show(hwndOwner, IDS_APPSFIXED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
         return;
     }
 

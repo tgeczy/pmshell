@@ -36,6 +36,12 @@ static PMGROUP *GetChangeable(HWND hwndOwner)
         return NULL;
     }
 
+    if (pg->fApps)
+    {
+        Msg_Show(hwndOwner, IDS_APPSFIXED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
+        return NULL;
+    }
+
     if (StartMenu_IsFixed(pg->pszRel))
     {
         Msg_Show(hwndOwner, IDS_GROUPFIXED, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);

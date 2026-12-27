@@ -11,6 +11,7 @@
 #include "pmshell.h"
 #include "sysint.h"
 #include "apphost.h"
+#include "apps.h"
 #include "logonreg.h"
 #include "openreg.h"
 #include "toast.h"
@@ -338,6 +339,8 @@ SYSINT g_sysint = {
     WinKey_GetHolder,
     Toast_Watch,
     AppHost_IsThere,
+    Apps_AreThere,
+    Apps_List,
     AppHost_OpenApp,
     RealHasSwitcher,
     RealSwitchTo,

@@ -246,6 +246,7 @@ int main(void)
     Tests_Groups();
     Tests_GroupOrder();
     Tests_Search();
+    Tests_Apps();
     Tests_Toolbar();
     Tests_Help();
     Tests_WinKey();

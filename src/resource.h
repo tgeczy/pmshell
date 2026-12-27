@@ -104,6 +104,7 @@
 #define IDC_MENUGROUPS          1019
 #define IDC_SORT                1020
 #define IDC_ACTIONS             1021
+#define IDC_APPS                1022
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -187,3 +188,6 @@
 #define IDS_KEY_SWITCH          85
 #define IDS_KEY_SWITCHBACK      86
 #define IDS_KEY_SWITCHSTAY      87
+#define IDS_APPSGROUP           88
+#define IDS_APPSFIXED           89
+#define IDS_APPFAIL             90

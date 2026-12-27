@@ -1,0 +1,216 @@
+/*
+ * TEST_APPS.C
+ *   The "Windows Apps" group. The apps here are made up; none is started.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "apphost.h"
+#include "group.h"
+#include "settings.h"
+#include "workspace.h"
+
+static const WCHAR c_szTerminal[] = L"shell:AppsFolder\\Test.Terminal_0123456789abc!App";
+
+static BOOL s_fShown, s_fTicked;
+
+/* The group as it is once the user has asked for it, and its first item chosen. */
+static void Begin(void)
+{
+    Fixture_Reset();
+    g_outside.fHasApps = TRUE;
+    g_settings.fApps = TRUE;
+    Workspace_Reload(NULL, FALSE);
+    CHECK(Group(L"Windows Apps") != NULL);
+    if (Group(L"Windows Apps") != NULL)
+        Workspace_OpenGroup(Group(L"Windows Apps"), 0);
+}
+
+static void End(void)
+{
+    g_settings.fApps = FALSE;
+    Workspace_Reload(NULL, FALSE);
+    CHECK(Group(L"Windows Apps") == NULL);
+}
+
+static void Look(HWND hwndDlg)
+{
+    HWND hwndBox = GetDlgItem(hwndDlg, IDC_APPS);
+
+    s_fShown = IsWindowEnabled(hwndBox) && (GetWindowLongW(hwndBox, GWL_STYLE) & WS_VISIBLE);
+    s_fTicked = IsDlgButtonChecked(hwndDlg, IDC_APPS) == BST_CHECKED;
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void Tick(HWND hwndDlg)
+{
+    CheckDlgButton(hwndDlg, IDC_APPS, BST_CHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void PressF3(void (*pfnInDialog)(HWND hwndDlg))
+{
+    OnNextDialog(pfnInDialog);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+}
+
+static void there_is_no_such_group_until_the_user_wants_it(void)
+{
+    Fixture_Reset();
+    g_outside.fHasApps = TRUE;
+    Key(VK_F5, 0);
+    CHECK(Group(L"Windows Apps") == NULL);
+
+    PressF3(Look);
+    CHECK(s_fShown);
+    CHECK(!s_fTicked);
+
+    PressF3(Tick);
+    CHECK(Group(L"Windows Apps") != NULL);
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_INT(GetPrivateProfileIntW(L"Settings", L"WindowsApps", 0, Fixture_Path(L"pmshell.ini")), 1);
+    PressF3(Look);
+    CHECK(s_fTicked);
+    End();
+}
+
+static void it_is_only_offered_where_apps_can_run(void)
+{
+    /* Windows 7. */
+    Fixture_Reset();
+    PressF3(Look);
+    CHECK(!s_fShown);
+
+    /* In place of Explorer, before 24H2: they are there, but nothing gives them a window. */
+    g_outside.fHasApps = TRUE;
+    g_outside.fIsShell = TRUE;
+    PressF3(Look);
+    CHECK(!s_fShown);
+    g_settings.fApps = TRUE;
+    Workspace_Reload(NULL, FALSE);
+    CHECK(Group(L"Windows Apps") == NULL);
+
+    g_outside.fHasAppHost = TRUE;
+    PressF3(Look);
+    CHECK(s_fShown);
+    Workspace_Reload(NULL, FALSE);
+    CHECK(Group(L"Windows Apps") != NULL);
+    g_outside.fIsShell = FALSE;
+    End();
+}
+
+static void enter_opens_the_app(void)
+{
+    Begin();
+    CHECK_STR(Focus(), L"list of Windows Apps");
+    CHECK_STR(SelectedItem(), L"Paint 3D");
+    Key(VK_DOWN, 0);
+    Key(VK_RIGHT, 0);
+    CHECK_STR(SelectedItem(), L"Terminal");
+    Key(VK_RETURN, 0);
+    CHECK_STR(g_outside.szApp, c_szTerminal);
+    CHECK_INT(g_outside.cLaunches, 0);
+    End();
+}
+
+static void what_needs_a_file_says_that_there_is_none(void)
+{
+    static const struct { UINT vkKey, fModifiers; } c_aKeys[] = {
+        { VK_F7, 0 }, { VK_F8, 0 }, { VK_DELETE, 0 }, { VK_RETURN, WITH_ALT }, { 'N', WITH_CTRL }
+    };
+    UINT i;
+
+    Begin();
+    for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
+    {
+        Key(c_aKeys[i].vkKey, c_aKeys[i].fModifiers);
+        CHECK_INT(g_outside.cMessages, (int)i + 1);
+        CHECK(StrStrW(g_outside.szMessage, L"Windows Apps") != NULL);
+        CHECK(!DialogCameUp());
+    }
+    CHECK_INT(g_outside.cFileOperations, 0);
+    CHECK_INT(g_outside.cProperties, 0);
+
+    /* The group itself. */
+    Key(VK_F4, WITH_CTRL);
+    Key(VK_DELETE, 0);
+    Key(VK_RETURN, WITH_ALT);
+    CHECK_INT(g_outside.cMessages, (int)ARRAYSIZE(c_aKeys) + 2);
+    CHECK_INT(g_outside.cFileOperations, 0);
+    End();
+}
+
+static BOOL s_fOffered;
+
+static void LookForTheGroup(HWND hwndDlg)
+{
+    s_fOffered = SendDlgItemMessageW(hwndDlg, IDC_GROUPS, LB_FINDSTRING, (WPARAM)-1, (LPARAM)L"Windows Apps") >= 0;
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void it_is_on_f6_but_no_item_can_go_there(void)
+{
+    Begin();
+    OnNextDialog(LookForTheGroup);
+    Key(VK_F6, 0);
+    CHECK(DialogCameUp());
+    CHECK(s_fOffered);
+
+    Workspace_OpenGroup(Group(L"Main"), 0);
+    OnNextDialog(LookForTheGroup);
+    Key(VK_F7, 0);
+    CHECK(DialogCameUp());
+    CHECK(!s_fOffered);
+    End();
+}
+
+static void f5_reads_the_apps_again_and_keeps_your_place(void)
+{
+    Begin();
+    GroupWnd_Select(Group(L"Windows Apps"), 1);
+    Key(VK_F5, 0);
+    CHECK_STR(ActiveGroup(), L"Windows Apps");
+    CHECK_STR(SelectedItem(), L"Terminal");
+    End();
+}
+
+static void the_search_finds_apps_too(void)
+{
+    Begin();
+    Key('F', WITH_CTRL);
+    Type(L"termin");
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of results");
+    CHECK_STR(SelectedItem(), L"Terminal, Windows Apps");
+    Key(VK_DELETE, 0);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK_INT(g_outside.cFileOperations, 0);
+    Key(VK_RETURN, 0);
+    CHECK_STR(g_outside.szApp, c_szTerminal);
+    End();
+}
+
+static void an_app_that_does_not_open_is_told(void)
+{
+    Fixture_Reset();
+    SendMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
+    CHECK_INT(g_outside.cMessages, 1);
+}
+
+void Tests_Apps(void)
+{
+    Test_Suite("The Windows Apps group");
+
+    RUN(there_is_no_such_group_until_the_user_wants_it);
+    RUN(it_is_only_offered_where_apps_can_run);
+    RUN(enter_opens_the_app);
+    RUN(what_needs_a_file_says_that_there_is_none);
+    RUN(it_is_on_f6_but_no_item_can_go_there);
+    RUN(f5_reads_the_apps_again_and_keeps_your_place);
+    RUN(the_search_finds_apps_too);
+    RUN(an_app_that_does_not_open_is_told);
+}

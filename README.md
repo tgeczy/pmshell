@@ -33,6 +33,9 @@ before you do.
   group, and takes it out again.
 - The Applications key on a file in File Manager has Open With, and the whole
   menu Windows has for the file, with 7-Zip and whatever else has added to it.
+- F3 can add a Windows Apps group, for the apps of the Microsoft Store, which have
+  no shortcut in the Start Menu. In place of Explorer that takes Windows 11 24H2
+  or later.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
   registry is written to only for what Windows itself has to know, and only for
   your account: that PMShell is the shell, that folders open in File Manager
@@ -197,7 +200,7 @@ again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 211 tests of PMShell's logic
+Either builds one plain C program and runs it: 219 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -233,6 +236,7 @@ thing:
 | `winkey.c` | The Windows key by itself |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
+| `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `tray.c` | The notification area: where programs send their icons |
 | `notify.c` | Balloons, and the last ones there were |
@@ -258,7 +262,6 @@ thing:
   Windows key combinations.
 - "Show in folder" in some programs calls Explorer by name and still gets it.
 - PMShell in place of Explorer on Windows XP; the choice is greyed there.
-- Apps from the Microsoft Store, which have no shortcut in the Start Menu.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
 

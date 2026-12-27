@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "settingsdlg.h"
+#include "apps.h"
 #include "grouporder.h"
 #include "hotkeys.h"
 #include "logon.h"
@@ -24,6 +25,7 @@ static const struct {
     { IDC_MINONRUN,   &g_settings.fMinOnRun },
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
     { IDC_WINKEY,     &g_settings.fWinKey },
+    { IDC_APPS,       &g_settings.fApps },
 };
 
 /* The boxes a number is typed in. */
@@ -66,6 +68,13 @@ static void Fill(HWND hwndDlg)
     CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
     EnableWindow(GetDlgItem(hwndDlg, IDC_LOGON_SHELL), Logon_CanBeShell());
+
+    /* Older versions of Windows have no apps. The box keeps its value, hidden or not. */
+    if (!Apps_CanOpen())
+    {
+        EnableWindow(GetDlgItem(hwndDlg, IDC_APPS), FALSE);
+        ShowWindow(GetDlgItem(hwndDlg, IDC_APPS), SW_HIDE);
+    }
 }
 
 /* PMShell in place of Explorer: says what will happen, and how to get back. */
@@ -125,6 +134,8 @@ static BOOL MayTakeWinKey(HWND hwndDlg)
 static BOOL Apply(HWND hwndDlg)
 {
     LOGONCHOICE choice = ReadLogonChoice(hwndDlg);
+    BOOL fHadApps = g_settings.fApps;
+    BOOL fReload = FALSE;
     UINT i;
 
     if (!MayTakeWinKey(hwndDlg))
@@ -136,7 +147,7 @@ static BOOL Apply(HWND hwndDlg)
             return FALSE;
 
         /* The Startup group has gained or lost an item. */
-        Workspace_Reload(NULL, FALSE);
+        fReload = TRUE;
     }
 
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)
@@ -146,6 +157,9 @@ static BOOL Apply(HWND hwndDlg)
         *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
 
     g_settings.nGroupOrder = IsDlgButtonChecked(hwndDlg, IDC_ORDER_VISITS) == BST_CHECKED ? GROUPS_BYVISITS : GROUPS_BYNAME;
+
+    if (fReload || g_settings.fApps != fHadApps)
+        Workspace_Reload(NULL, FALSE);
 
     HotKeys_UpdateWinKey();
     if (!Settings_SaveOptions())

@@ -244,7 +244,8 @@ static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGRO
         WCHAR szEntry[MAX_PATH + 32];
         LRESULT iEntry;
 
-        if (pg == pData->pgExclude)
+        /* Only the list on F6 has the apps: nothing can be put there. */
+        if (pg == pData->pgExclude || (pg->fApps && !pData->fShowState))
             continue;
 
         FormatGroupEntry(pg, pData, szEntry, ARRAYSIZE(szEntry));

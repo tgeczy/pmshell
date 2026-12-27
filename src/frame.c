@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "frame.h"
+#include "apphost.h"
 #include "a11y.h"
 #include "dialogs.h"
 #include "exitwin.h"
@@ -346,6 +347,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_TOAST:
         Notify_ShowToast((const NOTE *)lParam);
         Mem_Free((void *)lParam);
+        return 0;
+
+    case WM_APPFAILED:
+        Msg_Show(hwnd, IDS_APPFAIL, NULL, NULL, MB_OK | MB_ICONEXCLAMATION);
         return 0;
 
     case WM_HOTKEY:

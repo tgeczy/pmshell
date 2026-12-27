@@ -6,6 +6,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="accessibility"><param name="Local" value="screenreader.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="administrator, starting a program as"><param name="Local" value="start_group.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Alt+Tab"><param name="Local" value="switch.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="apps of the Microsoft Store"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="balloons"><param name="Local" value="notifications.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="cascade"><param name="Local" value="arrange_groups.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="command line"><param name="Local" value="start_run.htm"></OBJECT>
@@ -27,6 +28,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="integrated"><param name="Local" value="shell.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="keyboard commands"><param name="Local" value="keys.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="keys"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Microsoft Store"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="MS-DOS prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="network drives"><param name="Local" value="filemanager.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new group"><param name="Local" value="create_group.htm"></OBJECT>
@@ -59,6 +61,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="tile"><param name="Local" value="arrange_groups.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="trouble"><param name="Local" value="way_back.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows 3.11"><param name="Local" value="differences.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Windows Apps"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="windows, switching between"><param name="Local" value="switch.htm"></OBJECT>
 </UL>
 </BODY>

@@ -60,8 +60,9 @@ BOOL AppHost_IsThere(void)
 #define HOST_SETTLE_MS  300         /* from there until apps can be opened */
 #define OPEN_TRIES      3
 
-static LONG  s_fOpening;
-static WCHAR s_szApp[MAX_PATH];
+static LONG  s_cOpening;            /* threads on their way */
+static LONG  s_fStarting;           /* one of them is starting the host */
+static WCHAR s_szLast[MAX_PATH];    /* the app asked for last; the threads keep off it */
 
 /* The host's, or Explorer's when PMShell runs beside it. PMShell itself takes no shell window. */
 static BOOL IsUp(void)
@@ -101,6 +102,19 @@ static BOOL StartHost(void)
     return TRUE;
 }
 
+/* Two apps asked for at once do not start two hosts: the second waits for the first. */
+static BOOL HaveHost(void)
+{
+    BOOL fUp;
+
+    while (InterlockedExchange(&s_fStarting, TRUE))
+        Sleep(HOST_POLL_MS);
+
+    fUp = IsUp() || StartHost();
+    InterlockedExchange(&s_fStarting, FALSE);
+    return fUp;
+}
+
 static BOOL Open(const WCHAR *pszWhat)
 {
     SHELLEXECUTEINFOW sei;
@@ -113,47 +127,61 @@ static BOOL Open(const WCHAR *pszWhat)
     return ShellExecuteExW(&sei);
 }
 
+/* pv is the app's path, and the thread's to free. */
 static DWORD WINAPI OpenAppThread(void *pv)
 {
+    WCHAR *pszApp = (WCHAR *)pv;
     BOOL fOpen = FALSE;
     UINT iTry;
 
-    (void)pv;
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-    if (IsUp() || StartHost())
+    if (HaveHost())
     {
         for (iTry = 0; iTry < OPEN_TRIES && !fOpen; iTry++)
         {
             if (iTry > 0)
                 Sleep(HOST_SETTLE_MS);
-            fOpen = Open(s_szApp);
+            fOpen = Open(pszApp);
         }
     }
 
-    if (!fOpen && lstrcmpW(s_szApp, APP_SETTINGS) == 0)
-        Open(L"control.exe");
+    if (!fOpen && lstrcmpW(pszApp, APP_SETTINGS) == 0)
+        fOpen = Open(L"control.exe");
 
     CoUninitialize();
-    InterlockedExchange(&s_fOpening, FALSE);
+    Mem_Free(pszApp);
+    InterlockedDecrement(&s_cOpening);
+
+    if (!fOpen)
+        PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
     return 0;
 }
 
 void AppHost_OpenApp(const WCHAR *pszApp)
 {
+    WCHAR *pszCopy;
     HANDLE hThread;
 
     /* The key pressed again while it is on its way. */
-    if (InterlockedExchange(&s_fOpening, TRUE))
+    if (InterlockedExchangeAdd(&s_cOpening, 0) > 0 && lstrcmpW(s_szLast, pszApp) == 0)
         return;
 
     /* The app is another program, and may come to the front in our place. */
     AllowSetForegroundWindow(ASFW_ANY);
 
-    Str_Copy(s_szApp, ARRAYSIZE(s_szApp), pszApp);
-    hThread = CreateThread(NULL, 0, OpenAppThread, NULL, 0, NULL);
+    Str_Copy(s_szLast, ARRAYSIZE(s_szLast), pszApp);
+    pszCopy = Str_Dup(pszApp);
+    InterlockedIncrement(&s_cOpening);
+
+    hThread = pszCopy != NULL ? CreateThread(NULL, 0, OpenAppThread, pszCopy, 0, NULL) : NULL;
     if (hThread != NULL)
+    {
         CloseHandle(hThread);
-    else
-        InterlockedExchange(&s_fOpening, FALSE);
+        return;
+    }
+
+    InterlockedDecrement(&s_cOpening);
+    Mem_Free(pszCopy);
+    PostMessageW(g_hwndFrame, WM_APPFAILED, 0, 0);
 }

@@ -334,6 +334,17 @@ static BOOL StandInHasAppHost(void)
     return g_outside.fHasAppHost;
 }
 
+static BOOL StandInHasApps(void)
+{
+    return g_outside.fHasApps;
+}
+
+static void StandInListApps(PMGROUP *pg)
+{
+    Model_AddItem(pg, L"Terminal", L"shell:AppsFolder\\Test.Terminal_0123456789abc!App");
+    Model_AddItem(pg, L"Paint 3D", L"shell:AppsFolder\\Test.Paint_0123456789abc!Paint");
+}
+
 static void StandInOpenApp(const WCHAR *pszApp)
 {
     Str_Copy(g_outside.szApp, ARRAYSIZE(g_outside.szApp), pszApp);
@@ -738,6 +749,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInGetWinKeyHolder,
         StandInWatchToasts,
         StandInHasAppHost,
+        StandInHasApps,
+        StandInListApps,
         StandInOpenApp,
         StandInHasSwitcher,
         StandInSwitchTo,
@@ -842,6 +855,7 @@ void Fixture_Reset(void)
 
     Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
+    g_settings.fApps = FALSE;
     g_settings.nNoteMinutes = 0;
     g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.nMenuGroups = MENUGROUPS_DEFAULT;
