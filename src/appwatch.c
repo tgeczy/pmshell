@@ -27,6 +27,7 @@ static UINT  s_cVain;               /* times the host was ended without that, fo
 /* What was in front when an app was asked for, and the app above all others, until the new window is there. */
 static BOOL  s_fToFront;
 static BOOL  s_fJustAsked;
+static UINT  s_cWaited;
 static HWND  s_hwndBefore;
 static HWND  s_hwndOtherApp;
 
@@ -37,6 +38,7 @@ static void NoteFront(void)
 {
     s_fToFront = TRUE;
     s_fJustAsked = TRUE;
+    s_cWaited = 0;
     s_hwndBefore = g_sysint.GetFront();
     s_hwndOtherApp = Tasks_FindApp();
     s_fSettings = FALSE;
@@ -92,6 +94,12 @@ static void BringToFront(void)
 
     if (!s_fToFront)
         return;
+
+    if (++s_cWaited > APPWATCH_FRONT_TICKS)
+    {
+        s_fToFront = FALSE;
+        return;
+    }
 
     hwndSettings = s_fSettings ? g_sysint.FindSettings() : NULL;
     hwndApp = hwndSettings != NULL ? hwndSettings : Tasks_FindApp();

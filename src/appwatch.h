@@ -15,6 +15,9 @@
 /* The host is ended when it has been idle at this many ticks: an app may be about to show its window. */
 #define APPWATCH_IDLE_TICKS     15
 
+/* So long is the window of an app waited for, to bring it to the front: 30 seconds. */
+#define APPWATCH_FRONT_TICKS    75
+
 /* When PMShell is the shell. */
 void AppWatch_Start(void);
 

@@ -283,6 +283,22 @@ static void settings_opened_from_a_message_come_to_the_front(void)
     DestroyWindow(hwndPlayer);
 }
 
+/* An app that was asked for never came. One that shows up much later has nothing to do with that. */
+static void an_app_that_comes_much_later_is_left_where_it_is(void)
+{
+    HWND hwndApp;
+
+    SignIn();
+    g_outside.hwndFront = GetDesktopWindow();
+    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    Ticks(APPWATCH_FRONT_TICKS + 2);
+
+    hwndApp = MakeAppWindow();
+    Ticks(3);
+    CHECK_INT(g_outside.cSwitches, 0);
+    DestroyWindow(hwndApp);
+}
+
 /* It only changes its page then, and no new window comes. */
 static void settings_that_are_open_already_come_to_the_front_too(void)
 {
@@ -655,6 +671,7 @@ void Tests_Shell(void)
     RUN(an_app_another_program_opened_comes_to_the_front);
     RUN(settings_opened_from_a_message_come_to_the_front);
     RUN(settings_that_are_open_already_come_to_the_front_too);
+    RUN(an_app_that_comes_much_later_is_left_where_it_is);
     RUN(the_host_of_apps_ends_before_explorer_starts);
     RUN(windows_r_opens_the_run_dialog);
     RUN(typing_pmshell_starts_the_shell_again);
