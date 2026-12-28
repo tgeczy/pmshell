@@ -10,21 +10,64 @@
 #include "app.h"
 #include "crash.h"
 #include "frame.h"
+#include "handover.h"
+#include "install.h"
+#include "logon.h"
 #include "shell.h"
+#include "sysint.h"
+#include "update.h"
 #include "util.h"
+
+/* Another PMShell in the place of this one, whose files are no longer there. */
+static BOOL StartOther(BOOL fShell)
+{
+    WCHAR szCommand[MAX_PATH + 16];
+
+    return Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) && g_sysint.StartCommand(szCommand);
+}
+
+/*
+ * A new version that keeps crashing, just installed: the one before takes
+ * its place again, and is started. FALSE if there is none.
+ */
+static BOOL GoBack(void)
+{
+    if (!Install_GoBack())
+        return FALSE;
+
+    g_hInst = GetModuleHandleW(NULL);
+    Msg_Show(NULL, IDS_UPDATE_BACK, NULL, NULL, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+    if (Crash_WasChosen())
+        Logon_SetShell();
+    if (StartOther(TRUE))
+        return TRUE;
+
+    g_sysint.SetShell(NULL);
+    return FALSE;
+}
 
 static int Run(void)
 {
     int nCrash = Crash_LookBack();
     BOOL fShell = Shell_WasAsked();
+    BOOL fNew;
     MSG msg;
 
     /* One PMShell is enough: a second start brings the first forward. */
     if (Frame_ActivatePrevious())
         return 0;
 
+    /* An update was cut off in the middle. */
+    if (Install_Recover() && StartOther(fShell))
+        return 1;
+
+    fNew = Handover_LookBack();
     if (fShell)
     {
+        /* Windows XP starts Explorer when the shell ends, but not when it ends with 1. */
+        if (nCrash == CRASH_AGAIN && GoBack())
+            return 1;
+
         Shell_Arriving();
 
         /* PMShell cannot keep itself up here, and an empty screen helps nobody. */
@@ -35,12 +78,15 @@ static int Run(void)
             Msg_Show(NULL, IDS_CRASHEDAGAIN, NULL, NULL, MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
             return 0;
         }
-        Crash_Watch();
+
+        /* The version before waits, and is the one that does something. */
+        if (!fNew)
+            Crash_Watch();
     }
 
     if (!App_Init())
     {
-        if (fShell)
+        if (fShell && !fNew)
             Shell_GiveUp();
         return 1;
     }
@@ -48,8 +94,12 @@ static int Run(void)
     if (fShell)
     {
         Shell_Arrived();
+        if (fNew)
+            Crash_Watch();
         Crash_Tell();
     }
+    Handover_TellReady();
+    Update_Start();
 
     while (GetMessageW(&msg, NULL, 0, 0) > 0)
         App_ProcessMessage(&msg);

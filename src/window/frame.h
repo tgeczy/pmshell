@@ -12,6 +12,12 @@
 /* If PMShell is running already, brings it forward and returns TRUE. One that does not answer is ended. */
 BOOL Frame_ActivatePrevious(void);
 
+/* The frame of the PMShell that runs, this one or another; NULL if there is none. */
+HWND Frame_Find(void);
+
+/* Closes PMShell and starts it again. */
+void Frame_Restart(void);
+
 /* On coming to the front the keyboard goes to the current group, not to where it was. */
 void Frame_ForgetFocus(void);
 

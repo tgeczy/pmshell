@@ -69,8 +69,11 @@ static BOOL Load(void)
     return TRUE;
 }
 
+/* The first one is kept: Windows 7 leaves three handles behind for each. */
+static HINTERNET volatile s_hSession;
+
 /* By the proxy the user has set for the web, if there is one. */
-static HINTERNET OpenSession(void)
+static HINTERNET MakeSession(void)
 {
     static const WCHAR c_szAgent[] = L"PMShell/" TEXT(VER_STRING);
     WINHTTP_CURRENT_USER_IE_PROXY_CONFIG proxy;
@@ -98,6 +101,22 @@ static HINTERNET OpenSession(void)
         s_http.SetOption(hSession, WINHTTP_OPTION_SECURE_PROTOCOLS, &dwProtocols, sizeof(dwProtocols));
     }
     s_http.SetTimeouts(hSession, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS);
+    return hSession;
+}
+
+static HINTERNET GetSession(void)
+{
+    HINTERNET hSession = s_hSession;
+
+    if (hSession == NULL)
+    {
+        hSession = MakeSession();
+        if (hSession != NULL && InterlockedCompareExchangePointer((void *volatile *)&s_hSession, hSession, NULL) != NULL)
+        {
+            s_http.Close(hSession);
+            hSession = s_hSession;
+        }
+    }
     return hSession;
 }
 
@@ -179,7 +198,7 @@ DWORD Web_Get(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb)
     if (!Load())
         return ERROR_MOD_NOT_FOUND;
 
-    hSession = OpenSession();
+    hSession = GetSession();
     hConnection = hSession != NULL ? s_http.Connect(hSession, szHost, INTERNET_DEFAULT_HTTPS_PORT, 0) : NULL;
     hRequest = hConnection != NULL ? s_http.OpenRequest(hConnection, NULL, pszPath, NULL, WINHTTP_NO_REFERER,
         WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : NULL;
@@ -189,8 +208,6 @@ DWORD Web_Get(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb)
         s_http.Close(hRequest);
     if (hConnection != NULL)
         s_http.Close(hConnection);
-    if (hSession != NULL)
-        s_http.Close(hSession);
     return dwError;
 }
 

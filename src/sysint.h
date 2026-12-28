@@ -208,6 +208,10 @@ typedef struct SYSINT {
 
     /* The system's dialog for choosing a folder. It begins at the one in pszFolder, and puts the new one there. */
     BOOL (*BrowseForFolder)(HWND hwndOwner, const WCHAR *pszWords, WCHAR *pszFolder);
+
+    /* A file from the web, see web.h; and the start of a new version, see handover.h. */
+    DWORD (*GetFromWeb)(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb);
+    BOOL (*StartNewVersion)(const WCHAR *pszCommand, BOOL fChosen);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

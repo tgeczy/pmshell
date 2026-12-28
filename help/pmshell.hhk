@@ -34,6 +34,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="network drives"><param name="Local" value="filemanager.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new group"><param name="Local" value="create_group.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new item"><param name="Local" value="create_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="new version"><param name="Local" value="update.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="notification area"><param name="Local" value="notifications.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="NVDA"><param name="Local" value="screenreader.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell"><param name="Local" value="welcome.htm"></OBJECT>
@@ -62,6 +63,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Task Manager"><param name="Local" value="way_back.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="tile"><param name="Local" value="arrange_groups.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="trouble"><param name="Local" value="way_back.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="updates"><param name="Local" value="update.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows 3.11"><param name="Local" value="differences.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows Apps"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows+D"><param name="Local" value="desktop.htm"></OBJECT>

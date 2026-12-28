@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "crash.h"
+#include "frame.h"
 #include "logon.h"
 #include "notify.h"
 #include "settings.h"
@@ -17,10 +18,12 @@
 #define SOON_MS     60000
 #define GONE_MS     10000
 
-/* The number of the crashed process and "+" if it was the second, for the next one. */
+/* "+" if it was the second, the number of the crashed process, and "c" as in Crash_WasChosen, for the next one. */
 static const WCHAR c_szVariable[] = L"PMSHELL_CRASHED";
 
 static int   s_nBefore;         /* CRASH_*: why this one was started */
+static BOOL  s_fWasChosen;      /* what that one said */
+static BOOL  s_fChosen;
 static DWORD s_dwBegan;
 static WCHAR s_szProgram[MAX_PATH];
 static WCHAR s_szLine[MAX_PATH + 16];
@@ -35,6 +38,7 @@ int Crash_LookBack(void)
     DWORD cch = GetEnvironmentVariableW(c_szVariable, szValue, ARRAYSIZE(szValue));
 
     s_nBefore = CRASH_NONE;
+    s_fWasChosen = FALSE;
     if (cch == 0 || cch >= ARRAYSIZE(szValue))
         return CRASH_NONE;
 
@@ -42,15 +46,35 @@ int Crash_LookBack(void)
     SetEnvironmentVariableW(c_szVariable, NULL);
     s_nBefore = szValue[0] == L'+' ? CRASH_AGAIN : CRASH_ONCE;
 
+    s_fWasChosen = StrChrW(szValue, L'c') != NULL;
+
     /* Its window is still there until it has ended, and would be taken for a PMShell that runs. */
     idOld = (DWORD)StrToIntW(szValue[0] == L'+' ? szValue + 1 : szValue);
-    hOld = OpenProcess(SYNCHRONIZE, FALSE, idOld);
+    hOld = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, idOld);
     if (hOld != NULL)
     {
-        WaitForSingleObject(hOld, GONE_MS);
+        if (WaitForSingleObject(hOld, GONE_MS) == WAIT_TIMEOUT)
+        {
+            DWORD idOwner = 0;
+
+            /* Not another program that has got its number since. */
+            GetWindowThreadProcessId(Frame_Find(), &idOwner);
+            if (idOwner == idOld && TerminateProcess(hOld, 1))
+                WaitForSingleObject(hOld, GONE_MS);
+        }
         CloseHandle(hOld);
     }
     return s_nBefore;
+}
+
+BOOL Crash_WasChosen(void)
+{
+    return s_fWasChosen;
+}
+
+void Crash_SetChosen(BOOL fChosen)
+{
+    s_fChosen = fChosen;
 }
 
 int Crash_Judge(DWORD msUp)
@@ -102,8 +126,8 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS *pep)
         return EXCEPTION_EXECUTE_HANDLER;
     }
 
-    wnsprintfW(szValue, ARRAYSIZE(szValue), L"%s%u",
-        Crash_Judge(GetTickCount() - s_dwBegan) == CRASH_AGAIN ? L"+" : L"", GetCurrentProcessId());
+    wnsprintfW(szValue, ARRAYSIZE(szValue), L"%s%u%s",
+        Crash_Judge(GetTickCount() - s_dwBegan) == CRASH_AGAIN ? L"+" : L"", GetCurrentProcessId(), s_fChosen ? L"c" : L"");
     SetEnvironmentVariableW(c_szVariable, szValue);
 
     ZeroMemory(&si, sizeof(si));

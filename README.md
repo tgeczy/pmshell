@@ -71,6 +71,9 @@ legacy long forgotten, and it is still a good one to build on.
 - F3 can add a Windows Apps group, for the apps of the Microsoft Store, which have
   no shortcut in the Start Menu. In place of Explorer that takes Windows 11,
   or an up-to-date Windows 10; see below.
+- PMShell looks for a new version once a day, tells you in a balloon, and installs
+  it when you say yes: Check for a New Version on the Help menu. F3 says how
+  often it looks; 0 never does. See below.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
   registry is written to only for what Windows itself has to know, and only for
   your account: that PMShell is the shell, that folders open in File Manager
@@ -171,6 +174,23 @@ without it either. Windows+R does: type `nvda` there to start NVDA.
 **What has been tried.** PMShell has been the shell of a real Windows 11, and
 of Windows 7 and Windows XP. On Windows 8 and 10 it uses the same setting, but
 nobody has signed in with it there yet. Get to know it beside Explorer first.
+
+## New versions
+
+PMShell asks GitHub for the list of its releases once a day, or as often as you
+say on F3. It sends its name and version with the question, and nothing about
+you. If there is a new version, a balloon says so. Click it, or choose Check for
+a New Version on the Help menu, and PMShell asks whether to install it.
+
+It gets the zip for your kind of Windows, 32 or 64 bits, checks it against the
+checksum GitHub gives, and replaces all files or none. The files from before
+stay in the folder `pmshell-previous` until the new version has been up for a
+minute and a half. If it does not start, or in place of Explorer crashes twice in a
+short time, the version before comes back by itself. An update that is cut off, by
+a power failure say, is undone at the next start.
+
+Windows XP and Vista cannot make the secure connection that GitHub asks for. There
+you get the zip with a web browser, as before.
 
 ## Keys
 
@@ -406,6 +426,19 @@ thing:
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
 | `attention.c` | Which of them want attention |
+
+`src\update`: looking for a new version, and installing it.
+
+| File | What it does |
+|---|---|
+| `update.c` | When to look, what the user is told and asked |
+| `release.c` | Which release is the newest one for this computer |
+| `install.c` | Puts the new files in the place of the old ones, and back |
+| `handover.c` | Starts the new version, and waits until it is up |
+| `web.c` | Gets a file over a secure connection |
+| `json.c` | Reads what GitHub answers |
+| `unzip.c` | Takes the files out of the zip |
+| `sha256.c` | The checksum of the zip |
 
 ## Not done yet
 

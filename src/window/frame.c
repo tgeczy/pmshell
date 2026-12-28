@@ -42,6 +42,7 @@
 #include "toast.h"
 #include "toolbar.h"
 #include "traydlg.h"
+#include "update.h"
 #include "util.h"
 #include "winkey.h"
 #include "workspace.h"
@@ -164,6 +165,8 @@ static void ShowSettings(HWND hwnd)
 
     s_fHoldFocus = TRUE;
     fChanged = SettingsDlg_Show(hwnd);
+    if (!IsWindow(hwnd))
+        return;     /* PMShell starts again */
     LetFocusGo(hwnd);
     if (!fChanged)
         return;
@@ -247,10 +250,12 @@ static BOOL DoCommand(HWND hwnd, UINT id)
         break;
 
     case IDM_HELP_RESTART:
-        if (g_settings.fSaveOnExit)
-            SaveWindows(hwnd);
-        Shell_WantRestart();
-        DestroyWindow(hwnd);
+        Frame_Restart();
+        break;
+
+    case IDM_HELP_UPDATE:
+        if (Update_Ask(hwnd, NULL))
+            Frame_Restart();
         break;
 
     case IDM_HELP_ABOUT:
@@ -445,7 +450,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_TIMER:
         if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam) || Clock_OnTimer((UINT_PTR)wParam) ||
-            Follow_OnTimer((UINT_PTR)wParam))
+            Follow_OnTimer((UINT_PTR)wParam) || Update_OnTimer((UINT_PTR)wParam))
             return 0;
         break;
 
@@ -538,6 +543,14 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
 /* ---- For the rest of the program ---- */
 
+void Frame_Restart(void)
+{
+    if (g_settings.fSaveOnExit)
+        SaveWindows(g_hwndFrame);
+    Shell_WantRestart();
+    DestroyWindow(g_hwndFrame);
+}
+
 void Frame_ForgetFocus(void)
 {
     s_hwndLastFocus = NULL;
@@ -569,9 +582,14 @@ static BOOL EndIfStuck(HWND hwnd)
     return fEnded;
 }
 
+HWND Frame_Find(void)
+{
+    return FindWindowW(c_szFrameClass, NULL);
+}
+
 BOOL Frame_ActivatePrevious(void)
 {
-    HWND hwnd = FindWindowW(c_szFrameClass, NULL);
+    HWND hwnd = Frame_Find();
 
     if (hwnd == NULL || EndIfStuck(hwnd))
         return FALSE;

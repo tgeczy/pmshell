@@ -66,6 +66,7 @@ IDM_MAIN MENU
     {
         MENUITEM "&Help Topics\tF1",                        IDM_HELP_TOPICS
         MENUITEM "&Keyboard Commands\tShift+F1",            IDM_HELP_KEYS
+        MENUITEM "&Check for a New Version...",             IDM_HELP_UPDATE
         MENUITEM "&Restart PMShell",                        IDM_HELP_RESTART
         MENUITEM SEPARATOR
         MENUITEM "&About PMShell",                          IDM_HELP_ABOUT
@@ -169,6 +170,16 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
 }
 
+/* While PMShell looks for a new version, or gets it. */
+DLG_UPDATE DIALOGEX 0, 0, 200, 50
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Version of PMShell"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "", IDC_UPDATETEXT, 7, 9, 186, 8, SS_NOPREFIX
+    DEFPUSHBUTTON   "Cancel", IDCANCEL, 75, 29, 50, 14
+}
+
 DLG_SETTINGS DIALOGEX 0, 0, 440, 232
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
@@ -201,6 +212,10 @@ FONT 8, "MS Shell Dlg"
     AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 235, 79, 190, 10, WS_GROUP | WS_TABSTOP
     AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 235, 93, 190, 10
     AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 235, 107, 190, 10
+    GROUPBOX        "New versions of PMShell", -1, 227, 129, 206, 50, WS_GROUP
+    LTEXT           "Look every so many &hours (0 never does):", -1, 235, 144, 158, 8
+    EDITTEXT        IDC_UPDATEHOURS, 395, 141, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    PUSHBUTTON      "&Check for a new version now...", IDC_UPDATENOW, 235, 159, 190, 14
     DEFPUSHBUTTON   "OK", IDOK, 329, 211, 50, 14, WS_GROUP
     PUSHBUTTON      "Cancel", IDCANCEL, 383, 211, 50, 14
 }
@@ -276,6 +291,19 @@ STRINGTABLE
     IDS_GROUPFIXED      "The group %s belongs to Windows. It cannot be renamed or deleted."
     IDS_GROUPNAMED      "Windows itself names the group %s. It cannot be renamed."
     IDS_GROUPUNREAD     "Windows does not let PMShell see what is in the folder of the group %s, so it is not deleted."
+    IDS_UPDATE_NEWS     "PMShell %s is there. Click here, or choose Check for a New Version on the Help menu."
+    IDS_UPDATE_DONE     "This is the new version, PMShell %s."
+    IDS_UPDATE_LOOKING  "Looking for a new version..."
+    IDS_UPDATE_GETTING  "Getting PMShell %s..."
+    IDS_UPDATE_NONE     "You have the newest version, PMShell %s."
+    IDS_UPDATE_ASK      "PMShell %s is there. You have %s.\n\nInstall it now? PMShell closes and starts again. Your other programs stay open."
+    IDS_UPDATE_NOTREACHED "PMShell could not look for a new version or get it. Is there a connection to the internet?\n\nThe error is %s."
+    IDS_UPDATE_TOOOLD   "This version of Windows cannot make the secure connection that GitHub asks for. Get the new version with a web browser, from github.com/tgeczy/pmshell, and put its files in the place of the old ones.\n\nThe error is %s."
+    IDS_UPDATE_DAMAGED  "The new version did not arrive as it should be. Nothing has been changed. Try again later."
+    IDS_UPDATE_NOTWRITTEN "The new version could not be written to the folder of PMShell. Nothing has been changed. Is the disk full, or may you not write there?\n\n%s"
+    IDS_UPDATE_INUSE    "A file of PMShell could not be replaced. Nothing has been changed. Close File Manager and the help, and try again.\n\n%s"
+    IDS_UPDATE_HALFWAY  "Not all files of the new version could be put in their place, and not all of the old ones back. The rest is in the folder pmshell-previous, and PMShell tries again when it starts. Close File Manager and the help, and choose Restart PMShell on the Help menu.\n\n%s"
+    IDS_UPDATE_BACK     "The new version of PMShell stopped twice in a short time because of an error. The version you had before is back."
     IDS_GROUPHOLDS      "The group %s holds another group, %s. Delete that one first."
     IDS_APPSFIXED       "The group %s holds the apps of the Microsoft Store. They can be opened here, but nothing can be added, moved, copied, deleted or changed."
     IDS_APPFAIL         "Windows did not open the app. It may still be getting ready: try again in a moment.\n\nWindows gave the number %s."

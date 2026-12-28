@@ -308,6 +308,10 @@ void Notify_Click(DWORD idNote)
     {
         Tell(pn, TRAY_BALLOONCLICK);
     }
+    else if (pn->idCommand != 0)
+    {
+        PostMessageW(g_hwndFrame, WM_COMMAND, pn->idCommand, 0);
+    }
     else if (pn->szOpen[0] != L'\0')
     {
         g_sysint.Launch(NULL, pn->szOpen, FALSE);

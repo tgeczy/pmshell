@@ -9,12 +9,15 @@
 #include "pmshell.h"
 #include "settingsdlg.h"
 #include "apps.h"
+#include "crash.h"
+#include "frame.h"
 #include "grouporder.h"
 #include "hotkeys.h"
 #include "logon.h"
 #include "places.h"
 #include "settings.h"
 #include "sysint.h"
+#include "update.h"
 #include "util.h"
 #include "workspace.h"
 
@@ -36,6 +39,7 @@ static const struct {
     int  cDigits;
 } c_aNumbers[] = {
     { IDC_NOTEMINUTES, &g_settings.nNoteMinutes, 4 },
+    { IDC_UPDATEHOURS, &g_settings.nUpdateHours, 4 },
     { IDC_MENUGROUPS,  &g_settings.nMenuGroups,  3 },   /* MENUGROUPS_MAX */
 };
 
@@ -54,6 +58,9 @@ static const struct {
 
 /* The Windows Apps group was not there before, and is to be opened when the dialog has closed. */
 static BOOL s_fNewApps;
+
+/* A new version has been put in the place of this one. */
+#define RESULT_RESTART  2
 
 static int GetChoice(HWND hwndDlg, int idList)
 {
@@ -249,6 +256,7 @@ static BOOL Apply(HWND hwndDlg)
     {
         if (!SetLogonChoice(hwndDlg, choice))
             return FALSE;
+        Crash_SetChosen(Logon_GetChoice() == LOGON_SHELL);
 
         /* It may be the one that needs less. */
         choice = Logon_GetChoice();
@@ -311,6 +319,12 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
             BrowseForStart(hwndDlg);
             return TRUE;
 
+        case IDC_UPDATENOW:
+            /* PMShell starts again: what was chosen here until now is not to be lost. */
+            if (Update_Ask(hwndDlg, Apply))
+                EndDialog(hwndDlg, RESULT_RESTART);
+            return TRUE;
+
         case IDOK:
             if (Apply(hwndDlg))
                 EndDialog(hwndDlg, TRUE);
@@ -340,10 +354,14 @@ static void ShowNewApps(void)
 
 BOOL SettingsDlg_Show(HWND hwndOwner)
 {
+    INT_PTR nResult;
     BOOL fApplied;
 
     s_fNewApps = FALSE;
-    fApplied = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_SETTINGS), hwndOwner, SettingsDlgProc, 0) == TRUE;
+    nResult = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_SETTINGS), hwndOwner, SettingsDlgProc, 0);
+    fApplied = nResult == TRUE;
+    if (nResult == RESULT_RESTART)
+        Frame_Restart();
     if (fApplied && s_fNewApps)
         ShowNewApps();
     return fApplied;

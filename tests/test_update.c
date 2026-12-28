@@ -8,10 +8,19 @@
  */
 
 #include "test.h"
+#include "fixture.h"
+#include "crash.h"
+#include "install.h"
 #include "json.h"
 #include "release.h"
+#include "settings.h"
 #include "sha256.h"
+#include "shell.h"
+#include "logon.h"
+#include "notify.h"
+#include "sysint.h"
 #include "unzip.h"
+#include "update.h"
 #include "util.h"
 
 /* ---- The list of releases ---- */
@@ -335,6 +344,558 @@ static void a_damaged_zip_gives_no_wrong_file(void)
     Mem_Free(pb);
 }
 
+/* ---- Looking and installing ---- */
+
+#define OUR_BITS    (sizeof(void *) == 8 ? "64" : "32")
+#define NEW_VERSION "0.99.1"
+
+/* A zip with files as they are, made by the test. */
+static BYTE  s_abZip[8192];
+static DWORD s_cbZip;
+static BYTE  s_abCentral[2048];
+static DWORD s_cbCentral;
+static WORD  s_cEntries;
+
+static void PutWord(BYTE *pb, UINT ib, DWORD dw)  { pb[ib] = (BYTE)dw; pb[ib + 1] = (BYTE)(dw >> 8); }
+static void PutDword(BYTE *pb, UINT ib, DWORD dw) { PutWord(pb, ib, dw); PutWord(pb, ib + 2, dw >> 16); }
+
+static DWORD CrcOf(const BYTE *pb, DWORD cb)
+{
+    DWORD dwCrc = MAXDWORD;
+    int i;
+
+    for (; cb > 0; cb--, pb++)
+    {
+        dwCrc ^= *pb;
+        for (i = 0; i < 8; i++)
+            dwCrc = dwCrc >> 1 ^ (dwCrc & 1 ? 0xEDB88320 : 0);
+    }
+    return ~dwCrc;
+}
+
+static void BeginZip(void)
+{
+    ZeroMemory(s_abZip, sizeof(s_abZip));
+    ZeroMemory(s_abCentral, sizeof(s_abCentral));
+    s_cbZip = s_cbCentral = s_cEntries = 0;
+}
+
+static void AddToZip(const char *pszName, const void *pv, DWORD cb)
+{
+    BYTE *pbLocal = s_abZip + s_cbZip;
+    BYTE *pbCentral = s_abCentral + s_cbCentral;
+    DWORD cchName = (DWORD)lstrlenA(pszName);
+    DWORD dwCrc = CrcOf(pv, cb);
+
+    PutDword(pbLocal, 0, 0x04034b50);
+    PutDword(pbLocal, 14, dwCrc);
+    PutDword(pbLocal, 18, cb);
+    PutDword(pbLocal, 22, cb);
+    PutWord(pbLocal, 26, cchName);
+    CopyMemory(pbLocal + 30, pszName, cchName);
+    CopyMemory(pbLocal + 30 + cchName, pv, cb);
+
+    PutDword(pbCentral, 0, 0x02014b50);
+    PutDword(pbCentral, 16, dwCrc);
+    PutDword(pbCentral, 20, cb);
+    PutDword(pbCentral, 24, cb);
+    PutWord(pbCentral, 28, cchName);
+    PutDword(pbCentral, 42, s_cbZip);
+    CopyMemory(pbCentral + 46, pszName, cchName);
+
+    s_cbZip += 30 + cchName + cb;
+    s_cbCentral += 46 + cchName;
+    s_cEntries++;
+}
+
+static void EndZip(void)
+{
+    BYTE *pb = s_abZip + s_cbZip + s_cbCentral;
+
+    CopyMemory(s_abZip + s_cbZip, s_abCentral, s_cbCentral);
+    PutDword(pb, 0, 0x06054b50);
+    PutWord(pb, 10, s_cEntries);
+    PutDword(pb, 12, s_cbCentral);
+    PutDword(pb, 16, s_cbZip);
+    s_cbZip += s_cbCentral + 22;
+}
+
+/* As much of a program as is looked at. */
+static void AddProgram(const char *pszName, WORD wMachine, DWORD dwMinor)
+{
+    static struct {
+        IMAGE_DOS_HEADER dos;
+        IMAGE_NT_HEADERS nt;
+        VS_FIXEDFILEINFO vi;
+    } s_program;
+
+    ZeroMemory(&s_program, sizeof(s_program));
+    s_program.dos.e_magic = IMAGE_DOS_SIGNATURE;
+    s_program.dos.e_lfanew = (LONG)((BYTE *)&s_program.nt - (BYTE *)&s_program);
+    s_program.nt.Signature = IMAGE_NT_SIGNATURE;
+    s_program.nt.FileHeader.Machine = wMachine;
+    s_program.vi.dwSignature = 0xFEEF04BD;
+    s_program.vi.dwStrucVersion = 0x00010000;
+    s_program.vi.dwFileVersionMS = dwMinor;
+    s_program.vi.dwFileVersionLS = 1 << 16;
+    AddToZip(pszName, &s_program, sizeof(s_program));
+}
+
+#define OUR_MACHINE     (sizeof(void *) == 8 ? IMAGE_FILE_MACHINE_AMD64 : IMAGE_FILE_MACHINE_I386)
+#define OTHER_MACHINE   (sizeof(void *) == 8 ? IMAGE_FILE_MACHINE_I386 : IMAGE_FILE_MACHINE_AMD64)
+
+static void MakeGoodZip(void)
+{
+    BeginZip();
+    AddToZip("PMShell/", "", 0);
+    AddToZip("PMShell/README.md", "new", 3);
+    AddToZip("PMShell/added.txt", "new", 3);
+    AddToZip("PMShell/../evil.txt", "new", 3);
+    AddToZip("evil.txt", "new", 3);
+    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
+    AddProgram("PMShell/winfile.exe", OUR_MACHINE, 4);
+    EndZip();
+}
+
+static void PutFile(const WCHAR *pszFile, const char *pszText)
+{
+    HANDLE hFile = CreateFileW(Fixture_Path(pszFile), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD cb;
+
+    CHECK(hFile != INVALID_HANDLE_VALUE);
+    WriteFile(hFile, pszText, (DWORD)lstrlenA(pszText), &cb, NULL);
+    CloseHandle(hFile);
+}
+
+static BOOL Holds(const WCHAR *pszFile, const char *pszText)
+{
+    char szText[16] = "";
+    DWORD cb = 0;
+    HANDLE hFile = CreateFileW(Fixture_Path(pszFile), GENERIC_READ, 7, NULL, OPEN_EXISTING, 0, NULL);
+
+    if (hFile == INVALID_HANDLE_VALUE)
+        return FALSE;
+    ReadFile(hFile, szText, sizeof(szText) - 1, &cb, NULL);
+    CloseHandle(hFile);
+    return lstrcmpA(szText, pszText) == 0;
+}
+
+static BOOL IsThere(const WCHAR *pszFile)
+{
+    return GetFileAttributesW(Fixture_Path(pszFile)) != INVALID_FILE_ATTRIBUTES;
+}
+
+static BOOL MoveOne(const WCHAR *pszFrom, const WCHAR *pszTo)
+{
+    WCHAR szFrom[MAX_PATH];
+
+    lstrcpynW(szFrom, Fixture_Path(pszFrom), MAX_PATH);
+    return MoveFileW(szFrom, Fixture_Path(pszTo));
+}
+
+static char s_szList[2048];
+
+/* What GitHub says: a release with this version, and the zip made last. */
+static void SayReleased(const char *pszVersion)
+{
+    WCHAR szDigest[SHA256_CCH];
+
+    Sha256_Get(s_abZip, s_cbZip, szDigest);
+    wsprintfA(s_szList, "[{\"tag_name\":\"v%s\",\"assets\":[{\"name\":\"pmshell-%s-%sbit.zip\",\"size\":%u,\"digest\":\"sha256:%ls\","
+        "\"browser_download_url\":\"" PLACE "v%s/pmshell-%s-%sbit.zip\"}]}]",
+        pszVersion, pszVersion, OUR_BITS, (UINT)s_cbZip, szDigest, pszVersion, pszVersion, OUR_BITS);
+    g_outside.pszWebList = s_szList;
+    g_outside.pbWebZip = s_abZip;
+    g_outside.cbWebZip = s_cbZip;
+}
+
+/* PMShell as it was installed, in the folder of the tests, and a new one on the web. */
+static void Prepare(void)
+{
+    Fixture_Reset();
+    Install_ForgetPrevious();
+    CreateDirectoryW(Fixture_Path(L"program"), NULL);
+    PutFile(L"program\\pmshell.exe", "old");
+    PutFile(L"program\\winfile.exe", "old");
+    PutFile(L"program\\README.md", "old");
+    PutFile(L"program\\mine.txt", "mine");
+    DeleteFileW(Fixture_Path(L"program\\added.txt"));
+    Install_SetFolder(Fixture_Path(L"program"));
+    Settings_SetInstalled(L"0.0.0", L"");
+    Settings_SetLastLook(0);
+    MakeGoodZip();
+    SayReleased(NEW_VERSION);
+}
+
+static BOOL IsAsBefore(void)
+{
+    return Holds(L"program\\pmshell.exe", "old") && Holds(L"program\\winfile.exe", "old") &&
+        Holds(L"program\\README.md", "old") && Holds(L"program\\mine.txt", "mine") && !IsThere(L"program\\added.txt") &&
+        !IsThere(L"program\\pmshell-new") && !IsThere(L"program\\pmshell-previous");
+}
+
+static BOOL IsNew(void)
+{
+    return !Holds(L"program\\pmshell.exe", "old") && !Holds(L"program\\winfile.exe", "old") && IsThere(L"program\\winfile.exe") &&
+        Holds(L"program\\README.md", "new") && Holds(L"program\\added.txt", "new") && Holds(L"program\\mine.txt", "mine") &&
+        !IsThere(L"program\\pmshell-new") && Holds(L"program\\pmshell-previous\\pmshell.exe", "old");
+}
+
+static void who_says_yes_gets_the_new_version(void)
+{
+    WCHAR szDigest[SHA256_CCH], szInstalled[SHA256_CCH];
+
+    Prepare();
+    g_outside.nAnswer = IDYES;
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"" NEW_VERSION) != NULL);
+    CHECK(IsNew());
+    CHECK(!IsThere(L"evil.txt") && !IsThere(L"program\\evil.txt"));
+
+    Sha256_Get(s_abZip, s_cbZip, szDigest);
+    Settings_GetInstalled(L"" NEW_VERSION, szInstalled, ARRAYSIZE(szInstalled));
+    CHECK_STR(szInstalled, szDigest);
+    Settings_GetInstalled(L"0.99.2", szInstalled, ARRAYSIZE(szInstalled));
+    CHECK_STR(szInstalled, L"");
+
+    /* The one before is let go only by the new one, not by this one that is still here. */
+    g_settings.nUpdateHours = 0;
+    SendMessageW(g_hwndFrame, WM_TIMER, 43, 0);
+    CHECK(Install_HasPrevious());
+    Install_ForgetPrevious();
+    CHECK(!IsThere(L"program\\pmshell-previous"));
+}
+
+static void who_says_no_keeps_what_they_have(void)
+{
+    Prepare();
+    g_outside.nAnswer = IDNO;
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK_INT(g_outside.cWebAsked, 1);
+    CHECK(IsAsBefore());
+}
+
+static void who_has_the_newest_is_told_so(void)
+{
+    Prepare();
+    SayReleased("0.1.0");
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"newest") != NULL);
+    CHECK(IsAsBefore());
+}
+
+static void CheckRefused(const WCHAR *pszWhy)
+{
+    g_outside.nAnswer = IDYES;
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK(StrStrW(g_outside.szMessage, pszWhy) != NULL);
+    CHECK(IsAsBefore());
+}
+
+static void a_zip_that_is_not_right_changes_nothing(void)
+{
+    /* Not the one that GitHub described. */
+    Prepare();
+    s_abZip[60] ^= 1;
+    CheckRefused(L"did not arrive");
+
+    /* For the other kind of Windows. */
+    Prepare();
+    BeginZip();
+    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
+    AddProgram("PMShell/winfile.exe", OTHER_MACHINE, 4);
+    EndZip();
+    SayReleased(NEW_VERSION);
+    CheckRefused(L"did not arrive");
+
+    /* Another version than its name says, which would be offered for ever. */
+    Prepare();
+    BeginZip();
+    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 98);
+    AddProgram("PMShell/winfile.exe", OUR_MACHINE, 4);
+    EndZip();
+    SayReleased(NEW_VERSION);
+    CheckRefused(L"did not arrive");
+
+    /* The list of what is in it breaks off after the two programs. */
+    Prepare();
+    BeginZip();
+    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
+    AddProgram("PMShell/winfile.exe", OUR_MACHINE, 4);
+    s_cEntries++;
+    EndZip();
+    SayReleased(NEW_VERSION);
+    CheckRefused(L"did not arrive");
+
+    /* Without File Manager. */
+    Prepare();
+    BeginZip();
+    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
+    EndZip();
+    SayReleased(NEW_VERSION);
+    CheckRefused(L"did not arrive");
+}
+
+static void a_file_that_is_in_use_changes_nothing(void)
+{
+    HANDLE hFile;
+
+    Prepare();
+    hFile = CreateFileW(Fixture_Path(L"program\\winfile.exe"), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    CHECK(hFile != INVALID_HANDLE_VALUE);
+    CheckRefused(L"winfile.exe");
+    CloseHandle(hFile);
+}
+
+static void without_a_connection_who_asked_is_told(void)
+{
+    Prepare();
+    g_outside.dwWebError = 12007;
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK(StrStrW(g_outside.szMessage, L"12007") != NULL);
+    CHECK_INT(Settings_GetLastLook(), 0);
+}
+
+/* 43 is the timer of update.c. The first tick may begin a search, and one after its end collects what it found. */
+static void Tick(void)
+{
+    int cAsked = g_outside.cWebAsked;
+    int i;
+
+    SendMessageW(g_hwndFrame, WM_TIMER, 43, 0);
+    for (i = 0; i < 10 && g_outside.cWebAsked == cAsked; i++)
+        Sleep(10);
+    if (g_outside.cWebAsked != cAsked)
+    {
+        Sleep(50);
+        SendMessageW(g_hwndFrame, WM_TIMER, 43, 0);
+    }
+    Pump();
+}
+
+static void by_itself_it_looks_every_so_many_hours_and_tells_in_a_balloon(void)
+{
+    const NOTE *pn;
+    int nHour;
+
+    Prepare();
+    Notify_Stop();
+    g_settings.nUpdateHours = 24;
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 1);
+    CHECK_INT(g_outside.cMessages, 0);
+    pn = Notify_Get(0);
+    CHECK(pn != NULL && StrStrW(pn->szText, L"" NEW_VERSION) != NULL);
+    CHECK(IsAsBefore());
+    nHour = Settings_GetLastLook();
+    CHECK(nHour > 3700000 && nHour < 5000000);     /* hours since 1601, in this century */
+
+    /* A click asks, and installs nothing by itself. */
+    g_outside.nAnswer = IDNO;
+    if (pn != NULL)
+        Notify_Click(pn->idNote);
+    Pump();
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK_INT(g_outside.cWebAsked, 2);
+
+    /* Not again before its time, nor when it is turned off. */
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 2);
+    Settings_SetLastLook(nHour - 24);
+    g_settings.nUpdateHours = 0;
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 2);
+    g_settings.nUpdateHours = 24;
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 3);
+
+    /* The clock was wrong the last time. */
+    Settings_SetLastLook(nHour + 1000);
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 4);
+    Notify_Stop();
+}
+
+static void by_itself_it_does_not_say_that_it_could_not_look(void)
+{
+    const NOTE *pn = Notify_Get(0);
+    DWORD idBefore = pn != NULL ? pn->idNote : 0;
+
+    Prepare();
+    g_settings.nUpdateHours = 24;
+    g_outside.dwWebError = 12007;
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 1);
+    CHECK_INT(g_outside.cMessages, 0);
+    pn = Notify_Get(0);
+    CHECK_INT(pn != NULL ? pn->idNote : 0, idBefore);
+
+    /* The next time it tries again. */
+    CHECK_INT(Settings_GetLastLook(), 0);
+    Tick();
+    CHECK_INT(g_outside.cWebAsked, 2);
+}
+
+static void a_new_version_that_does_not_start_makes_way_for_the_old_one(void)
+{
+    Prepare();
+    g_outside.nAnswer = IDYES;
+    g_outside.fIsShell = TRUE;
+    CHECK(Logon_SetShell());
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    g_outside.fNewFails = TRUE;
+    Shell_WantRestart();
+    CHECK(Shell_RestartIfWanted());
+    CHECK_INT(g_outside.cNewStarted, 1);
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK(StrStrIW(g_outside.szStarted, L"explorer") == NULL);
+    CHECK(IsAsBefore());
+
+    /* While nobody knew how it would end the next sign-in was Explorer's. Now it is PMShell's again. */
+    CHECK(g_outside.fNewChosen);
+    CHECK(!g_outside.fChosenMeanwhile);
+    CHECK(Logon_GetChoice() == LOGON_SHELL);
+
+    /* The next restart is one like any other. */
+    Shell_WantRestart();
+    CHECK(Shell_RestartIfWanted());
+    CHECK_INT(g_outside.cNewStarted, 1);
+}
+
+/* As the files are when the power goes off, before pmshell.exe has changed places, and after. */
+static void an_update_that_was_cut_off_is_undone_at_the_next_start(void)
+{
+    int i;
+
+    for (i = 0; i < 2; i++)
+    {
+        Prepare();
+        g_outside.nAnswer = IDYES;
+        CHECK(!Install_Recover());
+        CHECK(Update_Ask(g_hwndFrame, NULL));
+        CHECK(!Install_Recover());
+        CHECK(MoveOne(L"program\\pmshell-previous\\added.lst", L"program\\pmshell-previous\\underway.lst"));
+        if (i == 0)
+        {
+            CreateDirectoryW(Fixture_Path(L"program\\pmshell-new"), NULL);
+            CHECK(MoveOne(L"program\\pmshell.exe", L"program\\pmshell-new\\pmshell.exe"));
+            CHECK(MoveOne(L"program\\pmshell-previous\\pmshell.exe", L"program\\pmshell.exe"));
+        }
+
+        /* Not taken for an update that is done, nor thrown away. */
+        CHECK(!Install_HasPrevious());
+        Install_ForgetPrevious();
+        CHECK(IsThere(L"program\\pmshell-previous\\winfile.exe"));
+
+        CHECK(Install_Recover());
+        CHECK(IsAsBefore());
+        CHECK(!Install_Recover());
+    }
+}
+
+static void what_cannot_be_put_back_yet_is_kept(void)
+{
+    HANDLE hFile;
+
+    Prepare();
+    g_outside.nAnswer = IDYES;
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    CHECK(MoveOne(L"program\\pmshell-previous\\added.lst", L"program\\pmshell-previous\\underway.lst"));
+
+    hFile = CreateFileW(Fixture_Path(L"program\\README.md"), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    CHECK(!Install_Recover());
+    CHECK(Holds(L"program\\pmshell-previous\\README.md", "old"));
+    CHECK(Holds(L"program\\pmshell.exe", "old") && Holds(L"program\\winfile.exe", "old"));
+
+    /* Another update has to wait for it. */
+    g_outside.nAnswer = IDYES;
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK(StrStrW(g_outside.szMessage, L"pmshell-previous") != NULL);
+    CHECK(Holds(L"program\\pmshell-previous\\README.md", "old"));
+    CloseHandle(hFile);
+
+    CHECK(Install_Recover());
+    CHECK(IsAsBefore());
+}
+
+static BOOL MayNot(HWND hwndOwner)
+{
+    (void)hwndOwner;
+    return FALSE;
+}
+
+/* On F3: a folder that is not there, say. */
+static void when_the_settings_cannot_be_taken_nothing_is_installed(void)
+{
+    Prepare();
+    g_outside.nAnswer = IDYES;
+    CHECK(!Update_Ask(g_hwndFrame, MayNot));
+    CHECK(IsAsBefore());
+}
+
+/* The start takes the choice back for a while; a crash then must not forget it. */
+static void a_crash_does_not_forget_who_is_the_shell(void)
+{
+    SetEnvironmentVariableW(L"PMSHELL_CRASHED", L"+4294967292c");
+    CHECK_INT(Crash_LookBack(), CRASH_AGAIN);
+    CHECK(Crash_WasChosen());
+    SetEnvironmentVariableW(L"PMSHELL_CRASHED", L"4294967292");
+    CHECK_INT(Crash_LookBack(), CRASH_ONCE);
+    CHECK(!Crash_WasChosen());
+    CHECK_INT(Crash_LookBack(), CRASH_NONE);
+}
+
+static BOOL s_fCancelled;
+
+/* The search ends by itself; the zip waits at the gate. */
+static void CancelTheZip(HWND hwndDlg)
+{
+    WCHAR szText[128];
+
+    GetDlgItemTextW(hwndDlg, IDC_UPDATETEXT, szText, ARRAYSIZE(szText));
+    if (StrStrW(szText, L"Getting") == NULL)
+    {
+        OnNextDialog(CancelTheZip);
+        return;
+    }
+    s_fCancelled = TRUE;
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* The thread still works when the user has long gone on. What it brings is not wanted any more. */
+static void a_zip_that_comes_after_cancel_is_not_installed(void)
+{
+    int i;
+
+    Prepare();
+    s_fCancelled = FALSE;
+    g_outside.nAnswer = IDYES;
+    g_outside.hWebGate = CreateEventW(NULL, TRUE, FALSE, NULL);
+    OnNextDialog(CancelTheZip);
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK(s_fCancelled);
+    CHECK(IsAsBefore());
+
+    SetEvent(g_outside.hWebGate);
+    for (i = 0; i < 20; i++)
+    {
+        Sleep(10);
+        Pump();
+    }
+    CHECK(IsAsBefore());
+    CHECK_INT(g_outside.cMessages, 1);
+
+    /* And the next one goes well. */
+    g_outside.nAnswer = IDYES;
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    CHECK(IsNew());
+    CloseHandle(g_outside.hWebGate);
+    g_outside.hWebGate = NULL;
+    Install_ForgetPrevious();
+}
+
 void Tests_Update(void)
 {
     Test_Suite("Updates");
@@ -351,4 +912,18 @@ void Tests_Update(void)
     RUN(the_checksum_is_that_of_the_standard);
     RUN(every_kind_of_file_comes_out_of_a_zip);
     RUN(a_damaged_zip_gives_no_wrong_file);
+    RUN(who_says_yes_gets_the_new_version);
+    RUN(who_says_no_keeps_what_they_have);
+    RUN(who_has_the_newest_is_told_so);
+    RUN(a_zip_that_is_not_right_changes_nothing);
+    RUN(a_file_that_is_in_use_changes_nothing);
+    RUN(without_a_connection_who_asked_is_told);
+    RUN(by_itself_it_looks_every_so_many_hours_and_tells_in_a_balloon);
+    RUN(by_itself_it_does_not_say_that_it_could_not_look);
+    RUN(a_new_version_that_does_not_start_makes_way_for_the_old_one);
+    RUN(an_update_that_was_cut_off_is_undone_at_the_next_start);
+    RUN(what_cannot_be_put_back_yet_is_kept);
+    RUN(when_the_settings_cannot_be_taken_nothing_is_installed);
+    RUN(a_crash_does_not_forget_who_is_the_shell);
+    RUN(a_zip_that_comes_after_cancel_is_not_installed);
 }

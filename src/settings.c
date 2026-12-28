@@ -26,6 +26,8 @@ static const WCHAR c_szSettings[] = L"Settings";
 static const WCHAR c_szGroups[]   = L"Groups";
 static const WCHAR c_szVisits[]   = L"Visits";
 static const WCHAR c_szSeparateIsOurs[] = L"SeparateProcessIsOurs";
+static const WCHAR c_szLastLook[] = L"UpdateLastLook";
+static const WCHAR c_szInstalled[] = L"UpdateInstalled";
 static const WCHAR c_szPlaces[]   = L"Places";
 static const WCHAR c_szWindows[] = L"GroupWindows";
 
@@ -156,6 +158,7 @@ void Settings_Load(void)
         (g_settings.nFileManagerStart == FILEMAN_FOLDER && g_settings.szFileManagerFolder[0] == L'\0'))
         g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
+    g_settings.nUpdateHours = max(0, ReadInt(c_szSettings, L"UpdateHours", UPDATEHOURS_DEFAULT));
     g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME);
     if (g_settings.nGroupOrder != GROUPS_BYVISITS && g_settings.nGroupOrder != GROUPS_BYHAND)
         g_settings.nGroupOrder = GROUPS_BYNAME;
@@ -184,6 +187,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"FileManagerStart", g_settings.nFileManagerStart) &&
         WritePrivateProfileStringW(c_szSettings, L"FileManagerFolder", g_settings.szFileManagerFolder, s_szIniFile) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
+        WriteInt(c_szSettings, L"UpdateHours", g_settings.nUpdateHours) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
         WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups);
 }
@@ -349,6 +353,37 @@ BOOL Settings_GetSeparateIsOurs(void)
 void Settings_SetSeparateIsOurs(BOOL fOurs)
 {
     WriteInt(c_szSettings, c_szSeparateIsOurs, fOurs);
+}
+
+int Settings_GetLastLook(void)
+{
+    return ReadInt(c_szSettings, c_szLastLook, 0);
+}
+
+void Settings_SetLastLook(int nHour)
+{
+    WriteInt(c_szSettings, c_szLastLook, nHour);
+}
+
+void Settings_GetInstalled(const WCHAR *pszVersion, WCHAR *pszDigest, UINT cchDigest)
+{
+    WCHAR szValue[128];
+    WCHAR *psz;
+
+    GetPrivateProfileStringW(c_szSettings, c_szInstalled, L"", szValue, ARRAYSIZE(szValue), s_szIniFile);
+    psz = StrChrW(szValue, L' ');
+    if (psz != NULL)
+        *psz++ = L'\0';
+    Str_Copy(pszDigest, cchDigest, psz != NULL && lstrcmpiW(szValue, pszVersion) == 0 ? psz : L"");
+}
+
+void Settings_SetInstalled(const WCHAR *pszVersion, const WCHAR *pszDigest)
+{
+    WCHAR szValue[128];
+
+    wnsprintfW(szValue, ARRAYSIZE(szValue), L"%s %s", pszVersion, pszDigest);
+    if (s_szIniFile[0] != L'\0')
+        WritePrivateProfileStringW(c_szSettings, c_szInstalled, szValue, s_szIniFile);
 }
 
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)

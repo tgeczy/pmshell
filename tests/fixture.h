@@ -186,6 +186,18 @@ typedef struct OUTSIDE {
     WCHAR szFile[MAX_PATH];
     WCHAR szToFolder[MAX_PATH];
 
+    DWORD dwWebError;               /* what the web answers: this, or for the zip these bytes and else the list */
+    const char *pszWebList;
+    const BYTE *pbWebZip;
+    DWORD cbWebZip;
+    int   cWebAsked;
+    HANDLE hWebGate;                /* the zip does not come before this is set */
+    WCHAR szWebAsked[256];
+    BOOL  fNewFails;                /* the new version ends before its window comes */
+    int   cNewStarted;
+    BOOL  fChosenMeanwhile;         /* and the registry says so while it starts */
+    BOOL  fNewChosen;               /* it is told that PMShell is the shell of the next sign-in */
+
     int   cProperties;              /* property sheets shown */
     WCHAR szProperties[MAX_PATH];
 

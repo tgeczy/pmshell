@@ -25,6 +25,7 @@
 #include "drives.h"
 #include "environ.h"
 #include "inputpanel.h"
+#include "handover.h"
 #include "language.h"
 #include "network.h"
 #include "openreg.h"
@@ -37,6 +38,7 @@
 #include "toast.h"
 #include "util.h"
 #include "volume.h"
+#include "web.h"
 #include "winkey.h"
 
 static int RealShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags)
@@ -551,4 +553,6 @@ SYSINT g_sysint = {
     AppHost_IsAppComing,
     Tasks_FindSettings,
     RealBrowseForFolder,
+    Web_Get,
+    Handover_Start,
 };

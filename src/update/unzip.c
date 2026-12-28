@@ -54,6 +54,13 @@ static const BYTE *FindEnd(const BYTE *pbZip, DWORD cbZip)
     }
 }
 
+UINT Unzip_Count(const BYTE *pbZip, DWORD cbZip)
+{
+    const BYTE *pbEnd = FindEnd(pbZip, cbZip);
+
+    return pbEnd != NULL ? Word(pbEnd + 10) : 0;
+}
+
 BOOL Unzip_GetEntry(const BYTE *pbZip, DWORD cbZip, UINT iEntry, ZIPENTRY *pze)
 {
     const BYTE *pbEnd = FindEnd(pbZip, cbZip);

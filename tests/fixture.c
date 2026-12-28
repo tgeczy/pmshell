@@ -10,6 +10,7 @@
 #include "fixture.h"
 #include "desktop.h"
 #include "help.h"
+#include "install.h"
 #include "app.h"
 #include "actions.h"
 #include "clock.h"
@@ -522,6 +523,35 @@ static BOOL StandInBrowseForFolder(HWND hwndOwner, const WCHAR *pszWords, WCHAR 
     return TRUE;
 }
 
+/* On a thread of its own, as the real one. */
+static DWORD StandInGetFromWeb(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb)
+{
+    BOOL fZip = StrStrIW(pszUrl, L".zip") != NULL;
+    const void *pv = fZip ? (const void *)g_outside.pbWebZip : g_outside.pszWebList;
+
+    (void)cbMax;
+    g_outside.cWebAsked++;
+    lstrcpynW(g_outside.szWebAsked, pszUrl, ARRAYSIZE(g_outside.szWebAsked));
+    if (fZip && g_outside.hWebGate != NULL)
+        WaitForSingleObject(g_outside.hWebGate, 5000);
+    if (g_outside.dwWebError != 0 || pv == NULL)
+        return g_outside.dwWebError != 0 ? g_outside.dwWebError : 404;
+
+    *pcb = fZip ? g_outside.cbWebZip : (DWORD)lstrlenA(g_outside.pszWebList);
+    *ppb = Mem_Alloc(*pcb + 1);
+    CopyMemory(*ppb, pv, *pcb);
+    return 0;
+}
+
+static BOOL StandInStartNewVersion(const WCHAR *pszCommand, BOOL fChosen)
+{
+    (void)pszCommand;
+    g_outside.fNewChosen = fChosen;
+    g_outside.fChosenMeanwhile = g_outside.szShell[0] != L'\0';
+    g_outside.cNewStarted++;
+    return !g_outside.fNewFails;
+}
+
 static HWND StandInFindSettings(void)
 {
     return g_outside.hwndSettings;
@@ -704,7 +734,7 @@ static VOID CALLBACK DialogTimerProc(HWND hwndUnused, UINT uMsg, UINT_PTR idTime
         s_fDialogCameUp = TRUE;
         pfnInDialog(hwndDlg);
     }
-    else
+    else if (GetDlgItem(hwndDlg, IDC_UPDATETEXT) == NULL)     /* that one ends by itself */
     {
         g_outside.cStrayDialogs++;
         Dialog_Press(hwndDlg, IDCANCEL);
@@ -1107,6 +1137,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsAppComing,
         StandInFindSettings,
         StandInBrowseForFolder,
+        StandInGetFromWeb,
+        StandInStartNewVersion,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1163,6 +1195,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
     StartMenu_SetRoots(Fixture_Path(L"user"), Fixture_Path(L"common"));
     Desktop_SetFolders(Fixture_Path(L"desktop"), Fixture_Path(L"desktop-common"));
     Settings_SetFile(Fixture_Path(L"pmshell.ini"));
+    Install_SetFolder(Fixture_Path(L"program"));
     Help_SetFile(Fixture_Path(L"pmshell.chm"));
     WinX_SetFolder(Fixture_Path(L"winx"), Fixture_Path(L"winx-default"), Fixture_Path(L"winx\\wt.exe"));
     Fixture_BuildStartMenu();

@@ -77,6 +77,7 @@
 #define IDM_HELP_ABOUT          172
 #define IDM_HELP_RESTART        173
 #define IDM_HELP_TOPICS         174
+#define IDM_HELP_UPDATE         175
 
 /* Position of the Window menu on the menu bar */
 #define MENUPOS_WINDOW          2
@@ -89,6 +90,7 @@
 #define DLG_SETTINGS            204
 #define DLG_TRAY                205
 #define DLG_SCREENS             206
+#define DLG_UPDATE              207
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -131,6 +133,9 @@
 #define IDC_STARTFOLDER         1039    /* these are there when a folder is to be chosen */
 #define IDC_STARTFOLDERLABEL    1040
 #define IDC_STARTBROWSE         1041
+#define IDC_UPDATEHOURS         1042
+#define IDC_UPDATENOW           1043
+#define IDC_UPDATETEXT          1044
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -295,3 +300,16 @@
 #define IDS_NOSTARTFOLDER       169
 #define IDS_CHOOSESTARTFOLDER   170
 #define IDS_GROUPUNREAD         171
+#define IDS_UPDATE_NEWS         172
+#define IDS_UPDATE_DONE         173
+#define IDS_UPDATE_LOOKING      174
+#define IDS_UPDATE_GETTING      175
+#define IDS_UPDATE_NONE         176
+#define IDS_UPDATE_ASK          177
+#define IDS_UPDATE_NOTREACHED   178
+#define IDS_UPDATE_TOOOLD       179
+#define IDS_UPDATE_DAMAGED      180
+#define IDS_UPDATE_NOTWRITTEN   181
+#define IDS_UPDATE_INUSE        182
+#define IDS_UPDATE_HALFWAY      184
+#define IDS_UPDATE_BACK         183

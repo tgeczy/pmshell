@@ -11,7 +11,10 @@
 #include "actions.h"
 #include "appwatch.h"
 #include "clock.h"
+#include "crash.h"
+#include "handover.h"
 #include "hotkeys.h"
+#include "install.h"
 #include "logon.h"
 #include "shortcutkeys.h"
 #include "startup.h"
@@ -46,7 +49,8 @@ static BOOL s_fWasChosen = TRUE;    /* PMShell was to be the shell at the next s
 
 void Shell_Arriving(void)
 {
-    s_fWasChosen = Logon_GetChoice() == LOGON_SHELL;
+    s_fWasChosen = Logon_GetChoice() == LOGON_SHELL || Crash_WasChosen() || Handover_WasChosen();
+    Crash_SetChosen(s_fWasChosen);
 
     g_sysint.SetShell(NULL);
     g_sysint.SetFolderOpener(NULL);
@@ -108,7 +112,10 @@ void Shell_Arrived(void)
     if (!Logon_SetShell())
         Msg_Show(g_hwndFrame, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
     else
+    {
+        Crash_SetChosen(TRUE);
         Logon_TakeNames();
+    }
 }
 
 void Shell_WantRestart(void)
@@ -116,17 +123,51 @@ void Shell_WantRestart(void)
     s_fRestart = TRUE;
 }
 
+/*
+ * The new version, in the place of this one. Until it is up the next
+ * sign-in belongs to Explorer. If it does not come up, the version before
+ * takes its place again.
+ */
+static BOOL StartNewVersion(const WCHAR *pszCommand, BOOL fShell)
+{
+    BOOL fChosen = Logon_GetChoice() == LOGON_SHELL;
+    BOOL fStarted;
+
+    if (fChosen)
+        g_sysint.SetShell(NULL);
+
+    if (g_sysint.StartNewVersion(pszCommand, fChosen))
+    {
+        /* As the shell it does that itself. */
+        if (fChosen && !fShell)
+            Logon_SetShell();
+        return TRUE;
+    }
+
+    if (!Install_GoBack())
+        return FALSE;
+    if (fChosen)
+        Logon_SetShell();
+    fStarted = g_sysint.StartCommand(pszCommand);
+    if (!fStarted && fChosen)
+        g_sysint.SetShell(NULL);
+    return fStarted;
+}
+
 BOOL Shell_RestartIfWanted(void)
 {
     WCHAR szCommand[MAX_PATH + 16];
     BOOL fShell = g_sysint.IsShell();
+    BOOL fStarted;
 
     if (!s_fRestart)
         return FALSE;
 
     s_fRestart = FALSE;
     g_sysint.TakeShellPlace(FALSE);     /* for the next one */
-    if ((!Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) || !g_sysint.StartCommand(szCommand)) && fShell)
+    fStarted = Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) &&
+        (Install_IsDone() ? StartNewVersion(szCommand, fShell) : g_sysint.StartCommand(szCommand));
+    if (!fStarted && fShell)
         Shell_GiveUp();
     return TRUE;
 }

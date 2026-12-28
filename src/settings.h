@@ -16,6 +16,8 @@
 #define MENUGROUPS_DEFAULT  9
 #define MENUGROUPS_MAX      999
 
+#define UPDATEHOURS_DEFAULT 24
+
 /* Where Explorer starts, in the order of the list on F3. */
 #define EXPLORER_THISPC     0
 #define EXPLORER_USERFOLDER 1
@@ -42,6 +44,7 @@ typedef struct PMSETTINGS {
     int  nFileManagerStart; /* where File Manager starts on Windows+E: FILEMAN_* */
     WCHAR szFileManagerFolder[MAX_PATH];
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
+    int  nUpdateHours;      /* how often to look for a new version; 0 never does */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
     int  nMenuGroups;       /* how many the workspace and the Window menu show */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
@@ -69,6 +72,14 @@ BOOL Settings_SaveFramePlacement(HWND hwndFrame);
  */
 BOOL Settings_GetSeparateIsOurs(void);
 void Settings_SetSeparateIsOurs(BOOL fOurs);
+
+/* When a new version was last looked for, in hours; see update.c. */
+int  Settings_GetLastLook(void);
+void Settings_SetLastLook(int nHour);
+
+/* The digest of the zip this version was installed from, or "" if it did not come by an update. */
+void Settings_GetInstalled(const WCHAR *pszVersion, WCHAR *pszDigest, UINT cchDigest);
+void Settings_SetInstalled(const WCHAR *pszVersion, const WCHAR *pszDigest);
 
 const WCHAR *Settings_GetFile(void);
 

@@ -20,6 +20,13 @@ enum { CRASH_NONE, CRASH_ONCE, CRASH_AGAIN };
  */
 int  Crash_LookBack(void);
 
+/*
+ * TRUE if PMShell was to be the shell of the next sign-in as well. Shell_Arriving
+ * takes that back for the time of the start, so a crash then would forget it.
+ */
+BOOL Crash_WasChosen(void);
+void Crash_SetChosen(BOOL fChosen);
+
 /* From now on a crash starts PMShell again. */
 void Crash_Watch(void);
 
