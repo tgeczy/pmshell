@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "update.h"
 #include "install.h"
+#include "logon.h"
 #include "notify.h"
 #include "release.h"
 #include "settings.h"
@@ -54,7 +55,7 @@ static BOOL  s_fSettled;            /* the files from before an update are gone 
 
 static DWORD GetOwnVersion(void)
 {
-    return Release_ParseVersion(TEXT(VER_STRING), L"");
+    return RELEASE_VERSION(VER_MAJOR, VER_MINOR, VER_PATCH);
 }
 
 static UINT GetWebError(JOB *pjob, DWORD dwError)
@@ -382,7 +383,14 @@ BOOL Update_Ask(HWND hwndOwner, BOOL (*pfnMay)(HWND hwndOwner))
 
     if (pfnMay == NULL || pfnMay(hwndOwner))
     {
+        /* For the moment there may be no pmshell.exe, and the power could fail. */
+        BOOL fChosen = Logon_GetChoice() == LOGON_SHELL;
+
+        if (fChosen)
+            g_sysint.SetShell(NULL);
         idsWrong = Install_Swap(szAbout);
+        if (fChosen)
+            Logon_SetShell();
         fDone = idsWrong == 0;
         if (fDone)
             Settings_SetInstalled(pjob->release.szVersion, pjob->release.szDigest);

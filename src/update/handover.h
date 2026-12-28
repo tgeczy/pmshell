@@ -6,6 +6,9 @@
  *   new one starts nothing else, whatever happens to it.
  *
  *   How they talk can never change: the two are of different versions.
+ *   Every later PMShell must read PMSHELL_HANDOVER and set the event
+ *   PMShellReady-N, or at least show its frame, PMShellFrame, within two
+ *   minutes, and must start no other PMShell or Explorer before that.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder

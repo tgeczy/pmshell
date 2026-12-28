@@ -11,13 +11,16 @@
 #include "handover.h"
 #include "util.h"
 
-#define READY_MS    30000
+/* Long, for an old computer whose virus scanner reads the new files first. One that ends is noticed at once. */
+#define READY_MS    120000
+#define END_MS      10000
 
 /* The number of the old one, and "c" if PMShell is the shell of the next sign-in. */
 static const WCHAR c_szVariable[] = L"PMSHELL_HANDOVER";
 
 static BOOL   s_fChosen;
 static HANDLE s_hReady;
+static UINT   s_uErrorMode;
 
 static HANDLE OpenReady(DWORD idOld, BOOL fMake)
 {
@@ -72,7 +75,7 @@ BOOL Handover_Start(const WCHAR *pszCommand, BOOL fChosen)
 
     /* It hangs, and its files are to make way for the old ones. */
     if (!fUp && dwWhich == WAIT_TIMEOUT && TerminateProcess(pi.hProcess, 1))
-        WaitForSingleObject(pi.hProcess, READY_MS);
+        WaitForSingleObject(pi.hProcess, END_MS);
 
     CloseHandle(ahWait[0]);
     CloseHandle(pi.hThread);
@@ -96,7 +99,8 @@ BOOL Handover_LookBack(void)
         return FALSE;
 
     /* The old one waits for the end of a crashed one, not for the user to close a box about it. */
-    SetErrorMode(SetErrorMode(0) | SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
+    s_uErrorMode = SetErrorMode(0);
+    SetErrorMode(s_uErrorMode | SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
     return TRUE;
 }
 
@@ -113,4 +117,5 @@ void Handover_TellReady(void)
     SetEvent(s_hReady);
     CloseHandle(s_hReady);
     s_hReady = NULL;
+    SetErrorMode(s_uErrorMode);
 }

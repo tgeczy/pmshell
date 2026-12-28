@@ -94,6 +94,7 @@ static int Run(void)
     if (fShell)
     {
         Shell_Arrived();
+        Handover_TellReady();
         if (fNew)
             Crash_Watch();
         Crash_Tell();

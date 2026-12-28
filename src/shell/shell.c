@@ -151,6 +151,10 @@ static BOOL StartNewVersion(const WCHAR *pszCommand, BOOL fShell)
     fStarted = g_sysint.StartCommand(pszCommand);
     if (!fStarted && fChosen)
         g_sysint.SetShell(NULL);
+
+    /* It has taken its time, and the user would not know why the version is still the old one. */
+    if (fStarted)
+        Msg_Show(NULL, IDS_UPDATE_NOTSTARTED, NULL, NULL, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
     return fStarted;
 }
 

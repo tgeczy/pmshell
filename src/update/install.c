@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "install.h"
+#include "release.h"
 #include "unzip.h"
 #include "util.h"
 
@@ -275,8 +276,8 @@ static BOOL IsForUs(const BYTE *pb, DWORD cb)
         pnt->FileHeader.Machine == (sizeof(void *) == 8 ? IMAGE_FILE_MACHINE_AMD64 : IMAGE_FILE_MACHINE_I386);
 }
 
-/* As Release_ParseVersion gives it. */
-static DWORD GetVersionOf(const BYTE *pb, DWORD cb)
+/* The mark may be in the code as well, so every place that looks like it is tried. */
+static BOOL HasVersion(const BYTE *pb, DWORD cb, DWORD dwVersion)
 {
     DWORD ib;
 
@@ -284,11 +285,11 @@ static DWORD GetVersionOf(const BYTE *pb, DWORD cb)
     {
         const VS_FIXEDFILEINFO *pvi = (const VS_FIXEDFILEINFO *)(pb + ib);
 
-        if (pvi->dwSignature == VERSION_MARK && pvi->dwStrucVersion == VERSION_FORMAT)
-            return (DWORD)HIWORD(pvi->dwFileVersionMS) << 20 | (DWORD)LOWORD(pvi->dwFileVersionMS) << 10 |
-                HIWORD(pvi->dwFileVersionLS);
+        if (pvi->dwSignature == VERSION_MARK && pvi->dwStrucVersion == VERSION_FORMAT &&
+            RELEASE_VERSION(HIWORD(pvi->dwFileVersionMS), LOWORD(pvi->dwFileVersionMS), HIWORD(pvi->dwFileVersionLS)) == dwVersion)
+            return TRUE;
     }
-    return 0;
+    return FALSE;
 }
 
 /* Its name without the folder all are in, or NULL for what does not go beside PMShell. */
@@ -330,7 +331,7 @@ UINT Install_Lay(const BYTE *pbZip, DWORD cbZip, DWORD dwVersion, WCHAR *pszAbou
             idsWrong = IDS_UPDATE_DAMAGED;
         else if (lstrcmpiW(pszName, c_szProgram) == 0)
         {
-            fProgram = IsForUs(pb, entry.cb) && GetVersionOf(pb, entry.cb) == dwVersion;
+            fProgram = IsForUs(pb, entry.cb) && HasVersion(pb, entry.cb, dwVersion);
             idsWrong = fProgram ? 0 : IDS_UPDATE_DAMAGED;
         }
         else if (lstrcmpiW(pszName, c_szFileManager) == 0)
@@ -361,12 +362,28 @@ static BOOL Exchange(const WCHAR *pszName)
 
 UINT Install_Swap(WCHAR *pszAbout)
 {
-    FILELIST *pfl = ListFiles(c_szNew);
+    FILELIST *pfl;
     BOOL fAll;
     UINT i;
 
+    /* One from the update before last, of a File Manager that still runs, would be taken for the one that makes way now. */
+    if (Make(c_szPrevious) && (pfl = ListFiles(c_szPrevious)) != NULL)
+    {
+        fAll = pfl->cNames == 0;
+        if (!fAll)
+            Str_Copy(pszAbout, MAX_PATH, pfl->aszNames[0]);
+        Mem_Free(pfl);
+        if (!fAll)
+        {
+            Remove(c_szNew);
+            return IDS_UPDATE_INUSE;
+        }
+    }
+
     GetPathOf(NULL, L"", pszAbout);
-    fAll = pfl != NULL && pfl->cNames > 0 && Make(c_szPrevious) && WriteList(pfl);
+    pfl = ListFiles(c_szNew);
+    fAll = pfl != NULL && IsThere(c_szNew, c_szProgram) && IsThere(c_szNew, c_szFileManager) &&
+        IsThere(NULL, L"pmshell-previous") && WriteList(pfl);
     if (!fAll)
     {
         Remove(c_szPrevious);
@@ -421,7 +438,8 @@ BOOL Install_GoBack(void)
 
 BOOL Install_Recover(void)
 {
-    return IsThere(c_szPrevious, c_szUnderWay) && PutBack();
+    /* If the list were still there, PMShell would be started again and again. */
+    return IsThere(c_szPrevious, c_szUnderWay) && PutBack() && !IsThere(c_szPrevious, c_szUnderWay);
 }
 
 void Install_ForgetPrevious(void)

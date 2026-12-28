@@ -4,8 +4,16 @@
  *   whether it is worth telling. It is judged by the names of its files:
  *   a tag can be moved, and says nothing about 32 or 64 bits.
  *
- *   The address, the names of the zips and what is in them can never
- *   change again: every PMShell from 0.5 on looks for these.
+ *   Every PMShell from 0.5 on looks for just these, so they can never
+ *   change again:
+ *   - The address, and a zip pmshell-A.B.C-32bit.zip or -64bit.zip at one
+ *     of the ten newest releases, no part of its version above 1023.
+ *   - In the zip, 32 MB at most and packed the plain way, the folder
+ *     PMShell with up to 32 files and no folder in it: pmshell.exe with
+ *     the version of the zip in its version resource, winfile.exe, both
+ *     for as many bits as the zip says, and others with names of less than
+ *     64 characters that begin with no dot.
+ *   - What handover.h says, and the two lists of install.c.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -26,6 +34,10 @@ typedef struct RELEASE {
     WCHAR szUrl[256];               /* of the zip */
     WCHAR szDigest[SHA256_CCH];     /* of the zip, or "" if GitHub does not say */
 } RELEASE;
+
+/* A version as one number, larger for a later one. */
+#define RELEASE_VERSION(nMajor, nMinor, nPatch) \
+    ((DWORD)(nMajor) << 20 | (DWORD)(nMinor) << 10 | (DWORD)(nPatch))
 
 /* "0.5.0" as a number that is larger for a later one; 0 if it is no version. pszEnd: what follows it. */
 DWORD Release_ParseVersion(const WCHAR *psz, const WCHAR *pszEnd);

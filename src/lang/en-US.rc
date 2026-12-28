@@ -303,6 +303,7 @@ STRINGTABLE
     IDS_UPDATE_NOTWRITTEN "The new version could not be written to the folder of PMShell. Nothing has been changed. Is the disk full, or may you not write there?\n\n%s"
     IDS_UPDATE_INUSE    "A file of PMShell could not be replaced. Nothing has been changed. Close File Manager and the help, and try again.\n\n%s"
     IDS_UPDATE_HALFWAY  "Not all files of the new version could be put in their place, and not all of the old ones back. The rest is in the folder pmshell-previous, and PMShell tries again when it starts. Close File Manager and the help, and choose Restart PMShell on the Help menu.\n\n%s"
+    IDS_UPDATE_NOTSTARTED "The new version of PMShell did not start. The version you had before is back."
     IDS_UPDATE_BACK     "The new version of PMShell stopped twice in a short time because of an error. The version you had before is back."
     IDS_GROUPHOLDS      "The group %s holds another group, %s. Delete that one first."
     IDS_APPSFIXED       "The group %s holds the apps of the Microsoft Store. They can be opened here, but nothing can be added, moved, copied, deleted or changed."

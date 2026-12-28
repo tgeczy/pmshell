@@ -190,7 +190,10 @@ BOOL Json_GetString(const JSON *pjs, const char *pszName, WCHAR *pszOut, UINT cc
         {
             cchPlain = MultiByteToWideChar(CP_UTF8, 0, pchPlain, (int)(pch - pchPlain), pszOut + cch, (int)(cchOut - cch - 1));
             if (cchPlain == 0)
+            {
+                pch = pchPlain;     /* it does not fit */
                 break;
+            }
             cch += (UINT)cchPlain;
         }
         else

@@ -21,6 +21,7 @@
 #include "sysint.h"
 #include "unzip.h"
 #include "update.h"
+#include "version.h"
 #include "util.h"
 
 /* ---- The list of releases ---- */
@@ -162,7 +163,7 @@ static void only_what_is_newer_or_was_replaced_is_news(void)
 
 static void a_string_in_json_is_read_with_all_it_can_hold(void)
 {
-    static const char c_szJson[] = "{ \"other\" : {\"text\":\"no\"} , \"text\" : \"a\\\"b\\\\c\\/d\\n\\u00e9\xc3\xa9\" , \"n\":12, \"bad\":\"\\u00\"}";
+    static const char c_szJson[] = "{ \"plain\":\"abcde\", \"other\" : {\"text\":\"no\"} , \"text\" : \"a\\\"b\\\\c\\/d\\n\\u00e9\xc3\xa9\" , \"n\":12, \"bad\":\"\\u00\"}";
     WCHAR szText[32];
     DWORD dw;
     JSON js;
@@ -171,6 +172,9 @@ static void a_string_in_json_is_read_with_all_it_can_hold(void)
     CHECK(Json_GetString(&js, "text", szText, ARRAYSIZE(szText)));
     CHECK_STR(szText, L"a\"b\\c/d\n\x00e9\x00e9");
     CHECK(!Json_GetString(&js, "text", szText, 5));
+    CHECK(Json_GetString(&js, "plain", szText, 6));
+    CHECK_STR(szText, L"abcde");
+    CHECK(!Json_GetString(&js, "plain", szText, 5));
     CHECK_STR(szText, L"");
     CHECK(!Json_GetString(&js, "bad", szText, ARRAYSIZE(szText)));
     CHECK(!Json_GetString(&js, "n", szText, ARRAYSIZE(szText)));
@@ -752,6 +756,7 @@ static void a_new_version_that_does_not_start_makes_way_for_the_old_one(void)
     CHECK_INT(g_outside.cStarted, 1);
     CHECK(StrStrIW(g_outside.szStarted, L"explorer") == NULL);
     CHECK(IsAsBefore());
+    CHECK(StrStrW(g_outside.szMessage, L"did not start") != NULL);
 
     /* While nobody knew how it would end the next sign-in was Explorer's. Now it is PMShell's again. */
     CHECK(g_outside.fNewChosen);
@@ -762,6 +767,48 @@ static void a_new_version_that_does_not_start_makes_way_for_the_old_one(void)
     Shell_WantRestart();
     CHECK(Shell_RestartIfWanted());
     CHECK_INT(g_outside.cNewStarted, 1);
+}
+
+/* A File Manager that has been open since the update before the last one holds its file there. */
+static void an_old_file_that_is_still_held_is_not_taken_for_the_last_one(void)
+{
+    HANDLE hFile;
+
+    Prepare();
+    CreateDirectoryW(Fixture_Path(L"program\\pmshell-previous"), NULL);
+    PutFile(L"program\\pmshell-previous\\winfile.exe", "older");
+    hFile = CreateFileW(Fixture_Path(L"program\\pmshell-previous\\winfile.exe"), GENERIC_READ, FILE_SHARE_READ, NULL,
+        OPEN_EXISTING, 0, NULL);
+    g_outside.nAnswer = IDYES;
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK(StrStrW(g_outside.szMessage, L"winfile.exe") != NULL);
+    CHECK(!Install_Recover());
+    CHECK(Holds(L"program\\winfile.exe", "old") && Holds(L"program\\pmshell.exe", "old"));
+    CloseHandle(hFile);
+
+    g_outside.nAnswer = IDYES;
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    CHECK(IsNew());
+    CHECK(Holds(L"program\\pmshell-previous\\winfile.exe", "old"));
+    Install_ForgetPrevious();
+}
+
+/* A virus scanner may take one away. */
+static void a_file_that_has_gone_before_the_swap_changes_nothing(void)
+{
+    WCHAR szAbout[MAX_PATH];
+
+    Prepare();
+    CHECK_INT(Install_Lay(s_abZip, s_cbZip, RELEASE_VERSION(0, 99, 1), szAbout), 0);
+    DeleteFileW(Fixture_Path(L"program\\pmshell-new\\winfile.exe"));
+    CHECK_INT(Install_Swap(szAbout), IDS_UPDATE_NOTWRITTEN);
+    CHECK(IsAsBefore());
+}
+
+/* They are written down twice in version.h. If they differed, a version would offer itself for ever. */
+static void the_version_is_the_same_in_words_and_in_numbers(void)
+{
+    CHECK_INT(Release_ParseVersion(TEXT(VER_STRING), L""), RELEASE_VERSION(VER_MAJOR, VER_MINOR, VER_PATCH));
 }
 
 /* As the files are when the power goes off, before pmshell.exe has changed places, and after. */
@@ -921,6 +968,9 @@ void Tests_Update(void)
     RUN(by_itself_it_looks_every_so_many_hours_and_tells_in_a_balloon);
     RUN(by_itself_it_does_not_say_that_it_could_not_look);
     RUN(a_new_version_that_does_not_start_makes_way_for_the_old_one);
+    RUN(an_old_file_that_is_still_held_is_not_taken_for_the_last_one);
+    RUN(a_file_that_has_gone_before_the_swap_changes_nothing);
+    RUN(the_version_is_the_same_in_words_and_in_numbers);
     RUN(an_update_that_was_cut_off_is_undone_at_the_next_start);
     RUN(what_cannot_be_put_back_yet_is_kept);
     RUN(when_the_settings_cannot_be_taken_nothing_is_installed);
