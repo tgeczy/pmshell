@@ -688,8 +688,8 @@ DirWndProc(
       // There is a weird behavior in listbox which selects all between anchor an caret
       // if SHIFT is pressed. Since we return the position here and thus caret will be 
       // updated, anchor is behind, and pressing shift selects all between anchor and caret
-      // To overcome this we bring the anchor there.  The listbox selects the position itself:
-      // LB_SETSEL here made a screen reader say it twice.
+      // To overcome this we select the current position, and bring anchor and cart in sync.
+      A11ySelectQuietly(hwndLB, pos);
       SendMessage(hwndLB, LB_SETANCHORINDEX, pos, 0L);
 
       return pos;

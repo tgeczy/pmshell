@@ -665,6 +665,15 @@ A11yTreeItemChanged(HWND hwndLB, INT iItem)
 }
 
 VOID
+A11ySelectQuietly(HWND hwndLB, INT iItem)
+{
+   if (iItem <= 0xFFFF)
+      SendMessage(hwndLB, LB_SELITEMRANGE, TRUE, MAKELPARAM(iItem, iItem));
+   else
+      SendMessage(hwndLB, LB_SETSEL, TRUE, iItem);
+}
+
+VOID
 A11yChooseLine(HWND hwndLB, BOOL bComing)
 {
    INT iItem = (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L);
@@ -676,13 +685,9 @@ A11yChooseLine(HWND hwndLB, BOOL bComing)
    if (GetKeyState(VK_LBUTTON) < 0 || GetKeyState(VK_RBUTTON) < 0)
       return;
 
-   /* LB_SETSEL would tell of the line a second time, as if the keyboard came to it again. */
    if (iItem < 0 || SendMessage(hwndLB, LB_GETSELCOUNT, 0, 0L) != 0)
       return;
-   if (iItem <= 0xFFFF)
-      SendMessage(hwndLB, LB_SELITEMRANGE, TRUE, MAKELPARAM(iItem, iItem));
-   else
-      SendMessage(hwndLB, LB_SETSEL, TRUE, iItem);
+   A11ySelectQuietly(hwndLB, iItem);
 }
 
 VOID

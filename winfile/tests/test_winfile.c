@@ -600,6 +600,39 @@ static BOOL IsToldAndChosen(HWND hwndLB)
         && SendMessageW(hwndLB, LB_GETSEL, (WPARAM)s_iToldLast - 1, 0) > 0;
 }
 
+static void TypeCapitalT(void)
+{
+    PostMessageW(FocusWindow(), WM_KEYDOWN, 'T', 1);
+    PostMessageW(FocusWindow(), WM_KEYUP, 'T', 1 | ((LPARAM)3 << 30));
+    Settle();
+}
+
+/* Not all the lines on the way as well: Delete would take them along. */
+static void a_capital_letter_chooses_one_file_only(void)
+{
+    HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_NAMECHANGE, NULL, WatchProc,
+        s_pi.dwProcessId, 0, WINEVENT_OUTOFCONTEXT);
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    int cLines = (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0);
+
+    s_hwndWatched = hwndFiles;
+    GoTo(hwndFiles);
+    KeyWatched(VK_HOME);
+    CHECK(SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0) == 0);
+    Watch();
+    WithShift(TypeCapitalT);
+    WaitWatched();
+    CHECK(s_cFocusEvents == 1);
+    CHECK_STR(FocusedName(hwndFiles), L"third.txt");
+    CHECK(SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0) >= 2 && cLines >= 3);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 1);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0), 0) > 0);
+    UnhookWinEvent(hHook);
+    Key(VK_HOME);
+    Key(VK_TAB);
+    Key(VK_TAB);
+}
+
 /*
  * By Tab, by going into a folder, and by a letter; and each time it is told
  * once. The old line was told again when a folder opened, and by then it
@@ -1592,6 +1625,7 @@ int main(void)
     RUN(opening_and_closing_a_folder_is_told_once);
     RUN(tab_goes_round_and_every_stop_has_a_name);
     RUN(the_line_come_to_in_the_list_of_files_is_told_and_chosen);
+    RUN(a_capital_letter_chooses_one_file_only);
     RUN(enter_in_the_tree_goes_to_the_files_of_the_folder);
     RUN(the_arrows_on_the_drive_bar_say_each_drive);
     RUN(each_drive_says_its_label);

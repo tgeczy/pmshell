@@ -47,6 +47,12 @@ VOID A11yForget(HWND hwnd);
 VOID A11yTreeItemChanged(HWND hwndLB, INT iItem);
 
 /*
+ * Adds a line to what is chosen. LB_SETSEL would also tell of the line, as if
+ * the keyboard came to it once more.
+ */
+VOID A11ySelectQuietly(HWND hwndLB, INT iItem);
+
+/*
  * Chooses the line the keyboard is on if none is chosen: Enter would do
  * nothing. bComing says that the keyboard is not there yet but on its way: a
  * screen reader that meets the line before it is chosen says it twice.
