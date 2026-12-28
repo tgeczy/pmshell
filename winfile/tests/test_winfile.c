@@ -718,10 +718,15 @@ static void enter_on_a_drive_goes_to_its_files(void)
 {
     HWND hwndFiles = FindList(IDC_FILELIST);
     HWND hwndNew;
+    int i;
 
     GoTo(FindList(IDC_TREELIST));
     Key(VK_TAB);
     Key(VK_TAB);
+
+    /* The last one may be a drive in the network that is not there. */
+    for (i = 0; i < 26 && StrStrW(NameOf(FocusWindow(), 0), L", current") == NULL; i++)
+        Key(VK_UP);
     Key(VK_RETURN);
     Sleep(500);
     Settle();
@@ -730,6 +735,8 @@ static void enter_on_a_drive_goes_to_its_files(void)
     CHECK(GetDlgCtrlID(hwndNew) == IDC_FILELIST);
     CHECK(SendMessageW(hwndNew, LB_GETSELCOUNT, 0, 0) == 1);
     CHECK(FocusedName(hwndNew)[0] != L'\0');
+    if (GetDlgCtrlID(hwndNew) != IDC_FILELIST)
+        return;     /* closing that would close File Manager */
 
     /* The list, the window of the list, the window of the drive. */
     PostMessageW(GetParent(GetParent(hwndNew)), WM_CLOSE, 0, 0);

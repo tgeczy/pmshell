@@ -397,8 +397,13 @@ static BOOL IsInList(const WCHAR *pszFileName, const WCHAR *const *ppszList, UIN
     return FALSE;
 }
 
-/* Windows starts these for itself, and they are left alone. */
+/*
+ * Windows starts these for itself, and they are left alone. The first two
+ * do the work of an app in the background, under its name, without a window.
+ */
 static const WCHAR *const c_apszOfWindows[] = {
+    L"backgroundTaskHost.exe",
+    L"RuntimeBroker.exe",
     L"LockApp.exe",
     L"SearchHost.exe",
     L"ShellHost.exe",

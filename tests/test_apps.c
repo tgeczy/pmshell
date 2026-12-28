@@ -278,6 +278,43 @@ static void one_that_never_shows_a_window_is_given_up(void)
     LetTheHostEnd();
 }
 
+/*
+ * Several apps that only did some work in the background took turns, and each
+ * made the one before forgotten: every few minutes the host came and went.
+ */
+static void those_that_take_turns_are_given_up_too(void)
+{
+    static const WCHAR *const c_apszApps[] = {
+        L"shell:AppsFolder\\Test.Feedback_0123456789abc!App",
+        L"shell:AppsFolder\\Test.Weather_0123456789abc!App",
+        L"shell:AppsFolder\\Test.Mail_0123456789abc!App",
+    };
+    UINT i, iApp;
+
+    Fixture_Reset();
+    for (i = 0; i < 4; i++)
+    {
+        for (iApp = 0; iApp < ARRAYSIZE(c_apszApps); iApp++)
+        {
+            g_outside.szApp[0] = L'\0';
+            g_outside.pszWaitingApp = c_apszApps[iApp];
+            AppWatch_OnTimer(IDT_APPWATCH);
+            CHECK_STR(g_outside.szApp, i < 2 ? c_apszApps[iApp] : L"");
+            if (i < 2)
+                LetTheHostEnd();
+        }
+    }
+}
+
+/* It runs under the name of the app whose work it does, and never has a window. */
+static void what_windows_runs_in_the_background_is_no_waiting_app(void)
+{
+    CHECK(AppHost_IsHelper(L"backgroundTaskHost.exe"));
+    CHECK(AppHost_IsHelper(L"RuntimeBroker.exe"));
+    CHECK(!AppHost_IsHelper(L"Microsoft.Media.Player.exe"));
+    CHECK(!AppHost_IsHelper(L"WWAHost.exe"));
+}
+
 void Tests_Apps(void)
 {
     Test_Suite("The Windows Apps group");
@@ -293,4 +330,6 @@ void Tests_Apps(void)
     RUN(an_app_that_is_there_is_not_told_as_missing);
     RUN(an_app_opened_by_another_program_gets_its_window);
     RUN(one_that_never_shows_a_window_is_given_up);
+    RUN(those_that_take_turns_are_given_up_too);
+    RUN(what_windows_runs_in_the_background_is_no_waiting_app);
 }

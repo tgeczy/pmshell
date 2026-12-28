@@ -18,11 +18,18 @@
 
 #define WATCH_MS        400
 #define MAX_VAIN        2
+#define MAX_KNOWN       32
 
-static UINT  s_cIdle;
-static WCHAR s_szLast[MAX_PATH];    /* the last app that had to wait for the host */
-static BOOL  s_fShown;              /* an app has shown a window since */
-static UINT  s_cVain;               /* times the host was ended without that, for the same app */
+/* An app that had to wait for the host, known by a number made of its name. */
+typedef struct WAITER {
+    DWORD dwName;
+    UINT  cVain;                    /* times the host was ended and no app had shown a window */
+} WAITER;
+
+static UINT    s_cIdle;
+static WAITER  s_aWaiters[MAX_KNOWN];
+static WAITER *s_pLast;             /* the last one that was helped, or NULL */
+static BOOL    s_fShown;            /* an app has shown a window since */
 
 /* What was in front when an app was asked for, and the app above all others, until the new window is there. */
 static BOOL  s_fToFront;
@@ -61,20 +68,42 @@ void AppWatch_Start(void)
     SetTimer(g_hwndFrame, IDT_APPWATCH, WATCH_MS, NULL);
 }
 
+static WAITER *GetWaiter(const WCHAR *pszApp)
+{
+    static UINT s_iNext;
+    WAITER *pw;
+    DWORD dwName = 0;
+    UINT i;
+
+    HashData((BYTE *)pszApp, (DWORD)lstrlenW(pszApp) * sizeof(WCHAR), (BYTE *)&dwName, sizeof(dwName));
+    for (i = 0; i < MAX_KNOWN; i++)
+    {
+        if (s_aWaiters[i].dwName == dwName)
+            return &s_aWaiters[i];
+    }
+
+    /* The one that has been known longest makes place. */
+    pw = &s_aWaiters[s_iNext];
+    s_iNext = (s_iNext + 1) % MAX_KNOWN;
+    pw->dwName = dwName;
+    pw->cVain = 0;
+    return pw;
+}
+
 /* An app that never shows a window is given up, or the host would come and go for ever. */
 static void HelpWaitingApp(void)
 {
     WCHAR szApp[MAX_PATH];
+    WAITER *pw;
 
     if (!g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp)))
         return;
 
-    if (lstrcmpW(szApp, s_szLast) != 0)
-        s_cVain = 0;
-    else if (s_cVain >= MAX_VAIN)
+    pw = GetWaiter(szApp);
+    if (pw->cVain >= MAX_VAIN)
         return;
 
-    Str_Copy(s_szLast, ARRAYSIZE(s_szLast), szApp);
+    s_pLast = pw;
     s_fShown = FALSE;
     NoteFront();
     g_sysint.HelpApp(szApp);
@@ -132,7 +161,9 @@ static void LeaveHost(void)
 static void EndHost(void)
 {
     s_cIdle = 0;
-    s_cVain = s_fShown ? 0 : s_cVain + 1;
+    if (s_pLast != NULL)
+        s_pLast->cVain = s_fShown ? 0 : s_pLast->cVain + 1;
+    s_pLast = NULL;
     g_sysint.EndAppHost(FALSE);
 }
 
