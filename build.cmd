@@ -18,6 +18,13 @@ set SRC=%ROOT%src
 set OUT=%ROOT%build
 set LIBS=kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib comctl32.lib comdlg32.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib
 
+rem The folders of src are for people: no two files have the same name, and
+rem each includes the others by name alone.
+set INCLUDES=/I "%SRC%"
+set FOLDERS=
+for /d %%d in ("%SRC%\*") do if exist "%%d\*.c" call set INCLUDES=%%INCLUDES%% /I "%%d"
+for /d %%d in ("%SRC%\*") do if exist "%%d\*.c" call set FOLDERS=%%FOLDERS%% "%%d\*.c"
+
 if /i "%~1"=="test" goto tests
 if not "%~1"=="" set OUT=%~f1
 
@@ -27,8 +34,8 @@ pushd "%OUT%"
 rc /nologo /i "%SRC%" /fo pmshell.res "%SRC%\pmshell.rc"
 if errorlevel 1 goto failed
 
-cl /nologo /W4 /WX /O1 /GS- /Zl /MP /DUNICODE /D_UNICODE /Fepmshell.exe ^
-    "%SRC%\*.c" pmshell.res ^
+cl /nologo /W4 /WX /O1 /GS- /Zl /MP /DUNICODE /D_UNICODE %INCLUDES% /Fepmshell.exe ^
+    "%SRC%\*.c" %FOLDERS% pmshell.res ^
     /link /NODEFAULTLIB /ENTRY:PMShellEntry /SUBSYSTEM:WINDOWS ^
     /INCREMENTAL:NO /OPT:REF /OPT:ICF /MANIFEST:NO %LIBS%
 if errorlevel 1 goto failed
@@ -52,13 +59,13 @@ if not exist "%OUT%\tests" mkdir "%OUT%\tests"
 pushd "%OUT%\tests"
 
 rem PMShell's own modules, without its entry point and its stand-in runtime.
-set TEST_SRC=
+set TEST_SRC=%FOLDERS%
 for %%f in ("%SRC%\*.c") do if /i not "%%~nxf"=="main.c" if /i not "%%~nxf"=="nocrt.c" call set TEST_SRC=%%TEST_SRC%% "%%f"
 
 rc /nologo /i "%SRC%" /fo pmshell.res "%SRC%\pmshell.rc"
 if errorlevel 1 goto failed
 
-cl /nologo /W4 /WX /O1 /MP /utf-8 /DUNICODE /D_UNICODE /I "%SRC%" /Fepmshell_tests.exe ^
+cl /nologo /W4 /WX /O1 /MP /utf-8 /DUNICODE /D_UNICODE %INCLUDES% /Fepmshell_tests.exe ^
     %TEST_SRC% "%ROOT%tests\*.c" pmshell.res ^
     /link /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /MANIFEST:NO %LIBS% oleaut32.lib
 if errorlevel 1 goto failed

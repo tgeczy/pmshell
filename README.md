@@ -301,76 +301,111 @@ thing:
 |---|---|
 | `main.c` | Where the program starts |
 | `app.c` | Bringing the program up, passing it one message, taking it down |
+| `model.c` | Groups and items as plain data |
+| `settings.c` | The settings file |
+| `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
+| `a11y.c` | What a screen reader needs from a plain list |
+| `util.c` | Memory, strings, paths, windows, message boxes |
+| `nocrt.c` | The few routines a compiler needs when there is no C runtime |
+| `lang\en-US.rc` | Every word the program shows |
+
+`src\window`: the main window, and what is on it.
+
+| File | What it does |
+|---|---|
 | `frame.c` | The main window and where every command arrives |
+| `toolbar.c` | The bar under the menu, and the Tab key round the window |
+| `actions.c` | The "Main actions" toolbar: tray icons, notifications, the Desktop, back to Main |
+| `clock.c` | The clock at the end of the bar |
+
+`src\groups`: the groups and what is in them.
+
+| File | What it does |
+|---|---|
 | `workspace.c` | All the group windows together |
 | `group.c` | One group window and its list |
-| `actions.c` | The "Main actions" toolbar: tray icons, notifications, the Desktop, back to Main |
-| `toolbar.c` | The bar under the menu, and the Tab key round the window |
-| `search.c` | The search box and its results |
-| `itemops.c` | The commands that act on an item |
 | `groupops.c` | The commands that act on a group: new, another name, delete |
-| `dialogs.c` | The small dialogs |
-| `help.c` | The help file on F1, and the list of keys |
-| `exitwin.c` | The Exit Windows dialog |
-| `settingsdlg.c` | The Settings dialog |
-| `logon.c` | What starts when the user signs in |
-| `shortcut.c` | Reading and writing shortcut files |
-| `shell.c` | PMShell in place of Explorer |
-| `hotkeys.c` | The keys that work in every program |
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
+| `itemops.c` | The commands that act on an item |
+| `shortcut.c` | Reading and writing shortcut files |
+| `drag.c` | Drags an item from one group to another with the mouse |
+| `search.c` | The search box and its results |
+| `startmenu.c` | Reading and writing the Start Menu |
+| `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
+| `places.c` | What is on the desktop without being a file there: your own folder, the Recycle Bin, This PC |
+| `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
+| `follow.c` | Shows it in the groups, without disturbing the user |
+
+`src\dialogs`: dialogs, and the help.
+
+| File | What it does |
+|---|---|
+| `dialogs.c` | The small dialogs |
+| `settingsdlg.c` | The Settings dialog |
+| `traydlg.c` | The lists on Windows+B and Windows+N |
+| `screensdlg.c` | The list on Windows+P |
+| `rundlg.c` | The Run dialog of Windows |
+| `exitwin.c` | The Exit Windows dialog |
+| `help.c` | The help file on F1, and the list of keys |
+
+`src\keys`: keys that work in every program.
+
+| File | What it does |
+|---|---|
+| `hotkeys.c` | The keys that work in every program |
 | `winkey.c` | The Windows key by itself |
+| `winx.c` | The menu on Windows+X |
 | `shortcutkeys.c` | The keys that shortcuts have of their own |
 | `launchkeys.c` | The keys of some keyboards that start a program |
-| `screens.c` | Which screens Windows uses, for Windows+P |
-| `screensdlg.c` | The list on Windows+P |
+| `mediakeys.c` | The keys for volume, play and skip |
 | `language.c` | Windows+Space: the next keyboard language |
 | `inputpanel.c` | Windows+Period, Windows+V and the touch keyboard |
 | `dictation.c` | Windows+H: dictation |
-| `mediakeys.c` | The keys for volume, play and skip |
+
+`src\tray`: what is told by the notification area and the status lines, and the volume.
+
+| File | What it does |
+|---|---|
+| `tray.c` | The notification area: where programs send their icons |
+| `notify.c` | Balloons, and the last ones there were |
+| `toast.c` | Reads toasts, the newer kind of notification |
+| `status.c` | The volume, the network, the battery and the clock, in words |
+| `network.c` | Whether there is a network, and its name |
+| `drives.c` | Drives that are plugged in and out: the notification, and safe removal |
 | `volume.c` | How loud the computer is, and the steps of the volume keys |
 | `volumebox.c` | The small box that shows it |
 | `media.c` | Tells the program that plays something to pause or skip |
-| `winx.c` | The menu on Windows+X |
-| `switcher.c` | The list of open windows, Alt+Tab |
-| `tasks.c` | Which windows belong in that list |
-| `attention.c` | Which of them want attention |
-| `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
-| `places.c` | What is on the desktop without being a file there: your own folder, the Recycle Bin, This PC |
+| `screens.c` | Which screens Windows uses, for Windows+P |
+
+`src\apps`: apps of the Microsoft Store.
+
+| File | What it does |
+|---|---|
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `appfiles.c` | Which files and addresses such an app opens |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `appwait.c` | Finds apps that another program has opened and that wait for a window |
 | `appwatch.c` | Starts that program for them, and ends it when no app is open any more |
-| `tray.c` | The notification area: where programs send their icons |
-| `notify.c` | Balloons, and the last ones there were |
-| `toast.c` | Reads toasts, the newer kind of notification |
 | `winrt.c` | Calling the Windows Runtime, the newer part of Windows, from plain C |
-| `traydlg.c` | The lists on Windows+B and Windows+N |
-| `status.c` | The volume, the network, the battery and the clock, in words |
-| `network.c` | Whether there is a network, and its name |
-| `crash.c` | A PMShell that crashes in place of Explorer starts the next one |
-| `drag.c` | Drags an item from one group to another with the mouse |
-| `drives.c` | Drives that are plugged in and out: the notification, and safe removal |
-| `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
-| `follow.c` | Shows it in the groups, without disturbing the user |
-| `clock.c` | The clock at the end of the bar |
-| `environ.c` | PATH and the like, for the programs that are started after a change |
-| `startup.c` | Starting the programs that start with Windows |
-| `logonreg.c` | What the registry holds about signing in |
+
+`src\shell`: in place of Explorer.
+
+| File | What it does |
+|---|---|
+| `shell.c` | PMShell in place of Explorer |
 | `shellplace.c` | Windows XP: keeps Explorer from becoming the shell beside PMShell |
-| `foldertalk.c` | Windows XP: opens folders in Explorer when other programs ask the shell for it |
+| `logon.c` | What starts when the user signs in |
+| `logonreg.c` | What the registry holds about signing in |
+| `startup.c` | Starting the programs that start with Windows |
 | `startsound.c` | The sound of Windows starting, when it is left to the shell |
 | `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell`; and whether Explorer opens its windows in a program of their own |
-| `startmenu.c` | Reading and writing the Start Menu |
-| `model.c` | Groups and items as plain data |
-| `settings.c` | The settings file |
-| `a11y.c` | What a screen reader needs from a plain list |
-| `rundlg.c` | The Run dialog of Windows |
-| `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
-| `util.c` | Memory, strings, paths, windows, message boxes |
-| `nocrt.c` | The few routines a compiler needs when there is no C runtime |
-| `lang\en-US.rc` | Every word the program shows |
+| `foldertalk.c` | Windows XP: opens folders in Explorer when other programs ask the shell for it |
+| `environ.c` | PATH and the like, for the programs that are started after a change |
+| `crash.c` | A PMShell that crashes in place of Explorer starts the next one |
+| `switcher.c` | The list of open windows, Alt+Tab |
+| `tasks.c` | Which windows belong in that list |
+| `attention.c` | Which of them want attention |
 
 ## Not done yet
 

@@ -12,11 +12,16 @@ SRC   = src
 OUT   = build
 EXE   = $(OUT)/pmshell.exe
 
-SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OUT)/%.o,$(SOURCES)) $(OUT)/pmshell.res.o
-HEADERS = $(wildcard $(SRC)/*.h)
+# The folders of src/ are for people: no two files have the same name, and
+# each includes the others by name alone.
+SOURCES = $(wildcard $(SRC)/*.c $(SRC)/*/*.c)
+FOLDERS = $(patsubst %/,%,$(sort $(dir $(SOURCES))))
+OBJECTS = $(patsubst %.c,$(OUT)/%.o,$(notdir $(SOURCES))) $(OUT)/pmshell.res.o
+HEADERS = $(wildcard $(SRC)/*.h $(SRC)/*/*.h)
+INCLUDE = $(addprefix -I,$(FOLDERS))
+vpath %.c $(FOLDERS) tests
 
-CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -ffreestanding
+CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -ffreestanding $(INCLUDE)
 LDFLAGS = -nostdlib -mwindows -s -Wl,--entry,$(ENTRY)
 LIBS    = -lkernel32 -luser32 -lgdi32 -ladvapi32 -lshell32 -lshlwapi -lcomctl32 \
           -lcomdlg32 -lole32 -loleaut32 -loleacc -luuid -lgcc
@@ -36,7 +41,7 @@ filemanager:
 $(EXE): $(OBJECTS)
 	$(CC) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
 
-$(OUT)/%.o: $(SRC)/%.c $(HEADERS) | $(OUT)
+$(OUT)/%.o: %.c $(HEADERS) | $(OUT)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 $(OUT)/pmshell.res.o: $(SRC)/pmshell.rc $(SRC)/lang/en-US.rc $(wildcard $(SRC)/icons/*.ico) $(HEADERS) | $(OUT)
@@ -68,7 +73,7 @@ TEST_WORK    = $(OUT)
 TEST_EXE     = $(OUT)/pmshell_tests.exe
 TEST_SOURCES = $(filter-out $(SRC)/main.c $(SRC)/nocrt.c,$(SOURCES)) $(wildcard tests/*.c)
 TEST_HEADERS = $(HEADERS) $(wildcard tests/*.h)
-TEST_CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -I$(SRC)
+TEST_CFLAGS  = -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE $(INCLUDE)
 TEST_LIBS    = -lshell32 -lshlwapi -lcomctl32 -lcomdlg32 -lole32 -loleaut32 -loleacc -luuid -lgdi32
 
 test: $(TEST_EXE)
@@ -78,7 +83,6 @@ test: $(TEST_EXE)
 # Compiled apart from the program's own objects, which know no C runtime. One
 # file at a time, so that "make -j8 test" can use all of the processor.
 TEST_OBJECTS = $(patsubst %.c,$(OUT)/tests/%.o,$(notdir $(TEST_SOURCES)))
-vpath %.c $(SRC) tests
 
 $(TEST_EXE): $(TEST_OBJECTS) $(OUT)/pmshell.res.o
 	$(CC) -mconsole -o $@ $(TEST_OBJECTS) $(OUT)/pmshell.res.o $(TEST_LIBS)

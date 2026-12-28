@@ -47,9 +47,9 @@ machine without a sound device.
   the tests alike.
 - **Settings** go in `pmshell.ini`, never in the registry. The exceptions are what
   Windows has to know, for this user only: the `Shell` value, the marks that the
-  startup programs have run, and what is taken out of the RunOnce keys as it runs (`src/logonreg.c`), and what opens folders, the name
+  startup programs have run, and what is taken out of the RunOnce keys as it runs (`src/shell/logonreg.c`), and what opens folders, the name
   `pmshell` and, on Windows XP, whether Explorer opens its windows in a program
-  of their own (`src/openreg.c`). No other file touches the registry. All of it is undone
+  of their own (`src/shell/openreg.c`). No other file touches the registry. All of it is undone
   when Explorer is chosen again, but for the marks, which Windows drops at sign-out.
 - **Keys that work in every program** are taken through `g_sysint.TakeHotKey`, never
   directly: a test that took Alt+Tab for real would take it from the user.
@@ -75,7 +75,8 @@ machine without a sound device.
 - What a topic in `help` describes: change the topic, then `make help` and commit
   the new `pmshell.chm` with it.
 - A new source file: add it to the table in `README.md`. Both builds pick up
-  `src/*.c` and `tests/*.c` by themselves.
+  `src/*.c`, `src/*/*.c` and `tests/*.c` by themselves. It goes in the folder of `src`
+  it belongs to, and no two files have the same name: they include each other by name alone.
 - No code is taken from Windows NT's Program Manager or from the projects listed
   under "Projects we learned from" in `README.md`: they are there for facts and
   ideas. A project that teaches us something is added to that list. Keep the
