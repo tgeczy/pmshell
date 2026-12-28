@@ -402,13 +402,14 @@ static BOOL StandInNeedsAppHost(const WCHAR *pszWhat)
 }
 
 /* Told of once, as the real one does. */
-static BOOL StandInFindWaitingApp(WCHAR *pszApp, UINT cchApp)
+static BOOL StandInFindWaitingApp(WCHAR *pszApp, UINT cchApp, BOOL *pfLong)
 {
     if (g_outside.pszWaitingApp == NULL)
         return FALSE;
 
     Str_Copy(pszApp, cchApp, g_outside.pszWaitingApp);
     g_outside.pszWaitingApp = NULL;
+    *pfLong = g_outside.fWaitsLong;
     return TRUE;
 }
 

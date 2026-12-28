@@ -17,7 +17,8 @@
 #include "util.h"
 
 #define WATCH_MS        400
-#define MAX_VAIN        2
+#define MAX_VAIN        2           /* an app that did this often is only helped if it waits long, */
+#define MAX_VAIN_LONG   4           /* and after this not at all */
 #define MAX_KNOWN       32
 
 /* An app that had to wait for the host, known by a number made of its name. */
@@ -61,10 +62,11 @@ void AppWatch_Open(const WCHAR *pszApp)
 void AppWatch_Start(void)
 {
     WCHAR szApp[MAX_PATH];
+    BOOL fLong;
 
     /* The first look takes note of what is there already; nobody waits for that any more. */
     s_cIdle = 0;
-    g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp));
+    g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp), &fLong);
     SetTimer(g_hwndFrame, IDT_APPWATCH, WATCH_MS, NULL);
 }
 
@@ -90,17 +92,23 @@ static WAITER *GetWaiter(const WCHAR *pszApp)
     return pw;
 }
 
-/* An app that never shows a window is given up, or the host would come and go for ever. */
+/*
+ * An app that never shows a window is given up, or the host would come and
+ * go for ever. But it may be opened in earnest later, and then it waits for
+ * longer than its work in the background takes.
+ */
 static void HelpWaitingApp(void)
 {
     WCHAR szApp[MAX_PATH];
     WAITER *pw;
+    BOOL fLong;
 
-    if (!g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp)))
+    if (!g_sysint.FindWaitingApp(szApp, ARRAYSIZE(szApp), &fLong))
         return;
 
+    /* If it was not given up, it has been helped the first time. */
     pw = GetWaiter(szApp);
-    if (pw->cVain >= MAX_VAIN)
+    if (fLong ? pw->cVain < MAX_VAIN || pw->cVain >= MAX_VAIN_LONG : pw->cVain >= MAX_VAIN)
         return;
 
     s_pLast = pw;

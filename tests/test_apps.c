@@ -306,6 +306,31 @@ static void those_that_take_turns_are_given_up_too(void)
     }
 }
 
+/* A song in the player that had only looked for news before. */
+static void one_that_was_given_up_is_helped_when_it_waits_long(void)
+{
+    static const WCHAR c_szPlayer[] = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    UINT i;
+
+    Fixture_Reset();
+    for (i = 0; i < 6; i++)
+    {
+        g_outside.szApp[0] = L'\0';
+        g_outside.fWaitsLong = FALSE;
+        g_outside.pszWaitingApp = c_szPlayer;
+        AppWatch_OnTimer(IDT_APPWATCH);
+        CHECK_STR(g_outside.szApp, i < 2 ? c_szPlayer : L"");
+
+        g_outside.szApp[0] = L'\0';
+        g_outside.fWaitsLong = TRUE;
+        g_outside.pszWaitingApp = c_szPlayer;
+        AppWatch_OnTimer(IDT_APPWATCH);
+        CHECK_STR(g_outside.szApp, i >= 2 && i < 4 ? c_szPlayer : L"");
+        if (i < 4)
+            LetTheHostEnd();
+    }
+}
+
 /* It runs under the name of the app whose work it does, and never has a window. */
 static void what_windows_runs_in_the_background_is_no_waiting_app(void)
 {
@@ -331,5 +356,6 @@ void Tests_Apps(void)
     RUN(an_app_opened_by_another_program_gets_its_window);
     RUN(one_that_never_shows_a_window_is_given_up);
     RUN(those_that_take_turns_are_given_up_too);
+    RUN(one_that_was_given_up_is_helped_when_it_waits_long);
     RUN(what_windows_runs_in_the_background_is_no_waiting_app);
 }

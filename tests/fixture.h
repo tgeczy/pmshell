@@ -233,6 +233,7 @@ typedef struct OUTSIDE {
     WCHAR szApp[MAX_PATH];          /* the last app opened, or what an app opens */
     const WCHAR *pszForApp;         /* the end of the names that an app opens, or NULL */
     const WCHAR *pszWaitingApp;     /* one that another program has opened, or NULL */
+    BOOL  fWaitsLong;               /* and it is still waiting */
     int   cAppsHelped;              /* those of them that got a window */
     BOOL  fAppHostIdle;             /* Microsoft's host of the apps runs, and nothing is on its way */
     int   cHostEnds;                /* times it was ended */

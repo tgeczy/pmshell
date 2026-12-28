@@ -14,6 +14,7 @@
 #define MAX_PROGRAMS    1024
 #define CCH_APPID       160
 #define TICKS_AWAKE     2       /* one that only does some work in the background is marked so by then */
+#define TICKS_LONG      25      /* 10 seconds; Windows gives an app that is waited for much longer */
 
 /* What Windows says of a program, from Windows 8 on. */
 #define PROGRAM_LIMITED 0x1000  /* PROCESS_QUERY_LIMITED_INFORMATION */
@@ -41,8 +42,9 @@ static PFNGETPATH      s_pfnGetPath;
 typedef struct PROGRAM {
     DWORD id;
     BOOL  fApp;         /* it has the name of an app; others are not looked at again */
-    BOOL  fDone;        /* it has its window, or has been told of */
-    UINT  cAwake;       /* times it was seen without either */
+    BOOL  fTold;        /* it has been told of once */
+    BOOL  fDone;        /* it has its window, or has been told of twice */
+    UINT  cAwake;       /* times it was seen without a window */
 } PROGRAM;
 
 static PROGRAM  s_aPrograms[2][MAX_PROGRAMS];
@@ -147,9 +149,11 @@ static BOOL IsAwake(DWORD id)
 /* TRUE if it is time to tell of this one. */
 static BOOL Look(PROGRAM *pp, APPHOSTSTATE state)
 {
+    UINT cLeast;
+
     if (!IsAwake(pp->id))
     {
-        pp->fDone = FALSE;
+        pp->fTold = pp->fDone = FALSE;
         pp->cAwake = 0;
         return FALSE;
     }
@@ -165,10 +169,11 @@ static BOOL Look(PROGRAM *pp, APPHOSTSTATE state)
     }
 
     pp->cAwake++;
-    return pp->cAwake >= TICKS_AWAKE && state != APPHOST_COMING;
+    cLeast = pp->fTold ? TICKS_LONG : TICKS_AWAKE;
+    return pp->cAwake >= cLeast && state != APPHOST_COMING;
 }
 
-BOOL AppWait_Find(WCHAR *pszApp, UINT cchApp)
+BOOL AppWait_Find(WCHAR *pszApp, UINT cchApp, BOOL *pfLong)
 {
     static BOOL  s_fLooked;
     static DWORD s_aIds[MAX_PROGRAMS];
@@ -204,7 +209,8 @@ BOOL AppWait_Find(WCHAR *pszApp, UINT cchApp)
 
         if (pp->fApp && Look(pp, state) && !fFound && GetAppId(pp->id, szId))
         {
-            pp->fDone = TRUE;
+            *pfLong = pp->fDone = pp->fTold;
+            pp->fTold = TRUE;
             fFound = TRUE;
             Str_Copy(pszApp, cchApp, L"shell:AppsFolder\\");
             Str_Cat(pszApp, cchApp, szId);

@@ -17,8 +17,10 @@
 
 /*
  * TRUE if an app waits, with what AppHost_OpenApp opens it by. Each is told
- * of once, until it has slept or ended. To be called every now and then,
- * also while the host runs: that is how it knows the apps that have their
- * windows already. Reached through g_sysint only.
+ * of at once, and with *pfLong once more if it is still awake when most work
+ * in the background would be done; then not until it has slept or ended. To
+ * be called every now and then, also while the host runs: that is how it
+ * knows the apps that have their windows already. Reached through g_sysint
+ * only.
  */
-BOOL AppWait_Find(WCHAR *pszApp, UINT cchApp);
+BOOL AppWait_Find(WCHAR *pszApp, UINT cchApp, BOOL *pfLong);
