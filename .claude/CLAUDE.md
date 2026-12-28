@@ -25,6 +25,12 @@ GCC (w64devkit, 64-bit or 32-bit, with its `bin` folder on the PATH):
 `make OUT=build/gcc` keeps the GCC output apart from Microsoft's. Warnings are
 errors in both builds, so a change is done when both compile and pass.
 
+**Test once, at the end.** Finish the whole piece of work, reviews and their fixes
+included, and then run all tests once, on the final code. Until then only compile,
+and run at most the one suite that a change touches. Words, help and notes need no
+test run. Windows XP gets its run once per release. A new test checks something
+really different: one solid test is worth more than ten that look alike.
+
 **On Tomi's own computer only compile, never run a test**: nobody sees the hidden
 desktop, but every message box on it is heard. `make`, `build.cmd`, and with
 `NORUN=1` also `build.cmd test`, are silent. The test programs run in a virtual
