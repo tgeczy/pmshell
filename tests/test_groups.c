@@ -138,7 +138,7 @@ static void the_search_results_are_on_the_round_too(void)
     Fixture_Reset();
     Key('F', WITH_CTRL);
     Type(L"a");
-    Key(VK_RETURN, 0);
+    Key(VK_DOWN, 0);
     CHECK_STR(Focus(), L"list of results");
     Key(VK_F6, WITH_CTRL);
     CHECK_STR(Focus(), L"list of Main");
@@ -1145,7 +1145,7 @@ static void f5_after_a_search_stays_in_the_group_gone_to_since(void)
     Fixture_Reset();
     Key('F', WITH_CTRL);
     Type(L"note");
-    Key(VK_RETURN, 0);
+    Key(VK_DOWN, 0);
     CHECK_STR(Focus(), L"list of results");
     Workspace_VisitGroup(Group(L"Games"));
     Key(VK_F5, 0);

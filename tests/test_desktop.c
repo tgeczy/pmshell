@@ -156,7 +156,7 @@ static void the_places_of_windows_cannot_be_deleted_moved_or_renamed(void)
     g_outside.szMessage[0] = L'\0';
     Key('F', WITH_CTRL);
     Type(L"zoe");
-    Key(VK_RETURN, 0);
+    Key(VK_DOWN, 0);
     Key(VK_DELETE, 0);
     CHECK(StrStrW(g_outside.szMessage, L"part of Windows") != NULL);
 

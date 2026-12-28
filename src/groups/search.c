@@ -3,15 +3,18 @@
  *   The search box on the bar under the menu, and the window of its
  *   results.
  *
- *   The results window is made when the user leaves the box for it, with
- *   Enter, Tab or the down arrow, and not while they type: a new MDI
+ *   Enter in the box starts the best match, as in the Start menu of
+ *   Windows 7. The results window is made when the user leaves the box
+ *   for it, with Tab or the down arrow, and not while they type: a new MDI
  *   child takes the keyboard, and a search box that loses the keyboard
  *   at the first letter is no search box. Once the window is there it
  *   follows the typing.
  *
  *   What the search has found is told at once all the same: a status
  *   line beside the box shows the best match and how many there are, and
- *   a screen reader reads it out a moment after the typing stops.
+ *   a screen reader reads it out a moment after the typing stops. It is
+ *   highlighted, and so is the first result while the keyboard is in the
+ *   box: that is the one Enter starts.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -21,6 +24,7 @@
 #include "search.h"
 #include "a11y.h"
 #include "group.h"
+#include "itemops.h"
 #include "sysint.h"
 #include "util.h"
 #include "workspace.h"
@@ -40,6 +44,9 @@ static HWND    s_hwndStatus;
 static PMGROUP s_results;       /* the group of the results; fResults is set */
 static HWND    s_hwndBefore;    /* the group that was current before them */
 static BOOL    s_fBusy;         /* our own change of the box: do not react */
+static BOOL    s_fMatch;        /* the status is a match, not "No match" */
+static BOOL    s_fTellAgain;    /* the keyboard has come to the box: tell the match even if it is no news */
+static RECT    s_rcStatus;      /* the room for the status; it takes what its text needs */
 
 /* ---- The results ---- */
 
@@ -97,16 +104,42 @@ static void BuildResults(const WCHAR *pszText)
     Model_SortItems(&s_results, cAtStart);
 }
 
+/* As wide as its text, so that the highlight is on the words and not on the rest of the bar. */
+static void PlaceStatus(void)
+{
+    WCHAR szText[STATUS_CCH];
+    int cch = GetWindowTextW(s_hwndStatus, szText, ARRAYSIZE(szText));
+    int cxRoom = max(0, s_rcStatus.right - s_rcStatus.left);
+    SIZE size = { 0, 0 };
+    HDC hdc = GetDC(s_hwndStatus);
+
+    if (hdc != NULL)
+    {
+        HGDIOBJ hOld = SelectObject(hdc, (HFONT)SendMessageW(s_hwndStatus, WM_GETFONT, 0, 0));
+
+        GetTextExtentPoint32W(hdc, szText, cch, &size);
+        SelectObject(hdc, hOld);
+        ReleaseDC(s_hwndStatus, hdc);
+    }
+
+    MoveWindow(s_hwndStatus, s_rcStatus.left, s_rcStatus.top, min(size.cx, cxRoom),
+        s_rcStatus.bottom - s_rcStatus.top, TRUE);
+}
+
 /* Shows a status text; if it is news, has a screen reader read it out. */
-static void SetStatus(const WCHAR *pszStatus)
+static void SetStatus(const WCHAR *pszStatus, BOOL fMatch)
 {
     WCHAR szOld[STATUS_CCH];
+    BOOL fAgain = (fMatch && s_fTellAgain);
 
+    s_fTellAgain = FALSE;
     GetWindowTextW(s_hwndStatus, szOld, ARRAYSIZE(szOld));
-    if (lstrcmpW(szOld, pszStatus) == 0)
+    if (lstrcmpW(szOld, pszStatus) == 0 && !fAgain)
         return;
 
+    s_fMatch = fMatch;
     SetWindowTextW(s_hwndStatus, pszStatus);
+    PlaceStatus();
     if (pszStatus[0] != L'\0')
         A11y_AnnounceStatus(s_hwndStatus);
 }
@@ -124,7 +157,7 @@ static void TellStatus(void)
     GetText(szText, ARRAYSIZE(szText));
     if (szText[0] == L'\0')
     {
-        SetStatus(L"");
+        SetStatus(L"", FALSE);
         return;
     }
 
@@ -134,13 +167,13 @@ static void TellStatus(void)
 
     if (s_results.cItems == 0)
     {
-        SetStatus(Str_Load(IDS_FINDNOMATCH));
+        SetStatus(Str_Load(IDS_FINDNOMATCH), FALSE);
         return;
     }
 
     wnsprintfW(szStatus, ARRAYSIZE(szStatus), Str_Load(IDS_FINDSTATUS),
         s_results.pItems[0].pszName, (int)s_results.cItems);
-    SetStatus(szStatus);
+    SetStatus(szStatus, TRUE);
 }
 
 static void RemoveResults(void)
@@ -151,8 +184,8 @@ static void RemoveResults(void)
     Model_ClearItems(&s_results);
 }
 
-/* Enter, Tab or the down arrow in the box: show the results and go there. */
-static void GoToResults(void)
+/* Finds what is typed now; if that is nothing, says so and stays in the box. */
+static BOOL FindNow(void)
 {
     WCHAR szText[TEXT_CCH];
 
@@ -161,29 +194,48 @@ static void GoToResults(void)
     {
         Msg_Show(g_hwndFrame, IDS_FINDEMPTY, NULL, NULL, MB_OK | MB_ICONINFORMATION);
         SetFocus(s_hwndBox);
-        return;
+        return FALSE;
     }
 
-    BuildResults(szText);
+    /* A results window that is shown is up to date already. */
+    if (s_results.hwnd == NULL)
+        BuildResults(szText);
+
     if (s_results.cItems == 0)
     {
         Msg_Show(g_hwndFrame, IDS_FINDNONE, szText, NULL, MB_OK | MB_ICONINFORMATION);
         SetFocus(s_hwndBox);
-        return;
+        return FALSE;
     }
+
+    return TRUE;
+}
+
+/* Enter in the box: start the best match. The keyboard stays where it is. */
+static void StartBest(BOOL fAsAdministrator)
+{
+    WCHAR szPath[MAX_PATH];
+
+    if (!FindNow())
+        return;
+
+    /* A copy: while the program starts, the results may be collected afresh. */
+    Str_Copy(szPath, ARRAYSIZE(szPath), s_results.pItems[0].pszPath);
+    Items_Launch(g_hwndFrame, szPath, fAsAdministrator);
+}
+
+/* Tab or the down arrow in the box: show the results and go there. */
+static void GoToResults(void)
+{
+    if (!FindNow())
+        return;
 
     /* The results may be there from a search before this one, and the user in another group since. */
     if (Workspace_GetActive() != &s_results)
         s_hwndBefore = (HWND)SendMessageW(g_hwndMDI, WM_MDIGETACTIVE, 0, 0);
 
     if (s_results.hwnd == NULL)
-    {
         GroupWnd_Create(&s_results, FALSE);
-    }
-    else
-    {
-        GroupWnd_Refresh(&s_results);
-    }
 
     Workspace_OpenGroup(&s_results, 0);
 }
@@ -237,7 +289,19 @@ void Search_Layout(int x, int y, int cx, int cy)
 
     MoveWindow(s_hwndLabel, x, y, LABEL_WIDTH, cy, TRUE);
     MoveWindow(s_hwndBox, xBox, y, cxBox, cy, TRUE);
-    MoveWindow(s_hwndStatus, xStatus, y, max(0, x + cx - xStatus), cy, TRUE);
+
+    SetRect(&s_rcStatus, xStatus, y, max(xStatus, x + cx), y + cy);
+    PlaceStatus();
+}
+
+HBRUSH Search_OnColor(HWND hwnd, HDC hdc)
+{
+    if (hwnd != s_hwndStatus || !s_fMatch)
+        return NULL;
+
+    SetTextColor(hdc, GetSysColor(COLOR_HIGHLIGHTTEXT));
+    SetBkColor(hdc, GetSysColor(COLOR_HIGHLIGHT));
+    return GetSysColorBrush(COLOR_HIGHLIGHT);
 }
 
 void Search_Focus(void)
@@ -270,7 +334,7 @@ void Search_Cancel(void)
     s_fBusy = FALSE;
 
     KillTimer(g_hwndFrame, IDT_FINDSTATUS);
-    SetWindowTextW(s_hwndStatus, L"");
+    SetStatus(L"", FALSE);
 
     RemoveResults();
 
@@ -316,8 +380,9 @@ void Search_Update(void)
     BuildResults(szText);
     GroupWnd_Refresh(&s_results);
 
-    /* Someone who is among the results stays on the same one, wherever it has gone. */
-    iItem = fInBox ? -1 : Model_FindItemByPath(&s_results, szChosen);
+    /* Someone who is among the results stays on the same one, wherever it has gone;
+       in the box the first is chosen, the one Enter starts. */
+    iItem = fInBox ? 0 : Model_FindItemByPath(&s_results, szChosen);
     if (iItem >= 0)
         GroupWnd_Select(&s_results, iItem);
 }
@@ -336,7 +401,10 @@ BOOL Search_OnCommand(UINT id, UINT uCode)
     }
     else if (uCode == EN_SETFOCUS)
     {
-        /* The user may have left before the last text was told. */
+        GroupWnd_Select(&s_results, 0);
+
+        /* The user may have left before the last text was told, or heard other results since. */
+        s_fTellAgain = TRUE;
         SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
     }
 
@@ -371,6 +439,9 @@ int Search_PreTranslate(const MSG *pmsg)
         switch (pmsg->wParam)
         {
         case VK_RETURN:
+            StartBest(fCtrl && GetKeyState(VK_SHIFT) < 0);
+            return KEY_CONSUMED;
+
         case VK_DOWN:
             GoToResults();
             return KEY_CONSUMED;

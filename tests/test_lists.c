@@ -275,7 +275,7 @@ static void f2_works_on_a_search_result_too(void)
     Fixture_Reset();
     Key('F', WITH_CTRL);
     Type(L"calc");
-    Key(VK_RETURN, 0);
+    Key(VK_DOWN, 0);
     CHECK_STR(Focus(), L"list of results");
     OnNextDialog(NameItCalc);
     Key(VK_F2, 0);

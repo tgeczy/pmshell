@@ -191,7 +191,7 @@ static void the_search_finds_apps_too(void)
     Begin();
     Key('F', WITH_CTRL);
     Type(L"termin");
-    Key(VK_RETURN, 0);
+    Key(VK_DOWN, 0);
     CHECK_STR(Focus(), L"list of results");
     CHECK_STR(SelectedItem(), L"Terminal, Windows Apps");
     Key(VK_DELETE, 0);

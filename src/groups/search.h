@@ -1,7 +1,7 @@
 /*
  * SEARCH.H
  *   The search box on the bar under the menu, and the window of its
- *   results. The
+ *   results. Enter in the box starts the best match. The
  *   results are a group window like any other, so every item command
  *   works on a result as it does on an item in its own group.
  *
@@ -39,6 +39,9 @@ void Search_Update(void);
 
 /* A notification from the search box; TRUE if it was one. */
 BOOL Search_OnCommand(UINT id, UINT uCode);
+
+/* The colours of the best match beside the box; NULL if the control is another one. */
+HBRUSH Search_OnColor(HWND hwnd, HDC hdc);
 
 /* A timer of the frame; TRUE if it was the search's. */
 BOOL Search_OnTimer(UINT_PTR idTimer);

@@ -454,6 +454,15 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         break;
 
+    case WM_CTLCOLORSTATIC:
+    {
+        HBRUSH hbr = Search_OnColor((HWND)lParam, (HDC)wParam);
+
+        if (hbr != NULL)
+            return (LRESULT)hbr;
+        break;
+    }
+
     case WM_SETTINGCHANGE:
         if (lParam != 0 && lstrcmpiW((const WCHAR *)lParam, L"Environment") == 0)
             g_sysint.UpdateEnvironment();

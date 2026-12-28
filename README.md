@@ -242,7 +242,7 @@ Everywhere:
 
 | Key | What it does |
 |---|---|
-| Ctrl+F | Go to the search box. The best match is shown and spoken as you type. Enter, Tab or Down Arrow goes to the results, Escape leaves them |
+| Ctrl+F | Go to the search box. The best match is shown and spoken as you type, and Enter starts it; Ctrl+Shift+Enter as administrator. Tab or Down Arrow goes to all the results, Escape leaves them |
 | Ctrl+N | New program item |
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |

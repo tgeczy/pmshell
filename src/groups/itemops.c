@@ -130,7 +130,7 @@ BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
     return Apps_OpenIfApp(pszPath) || g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
 }
 
-static void Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+void Items_Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
     if (Items_Start(hwndOwner, pszPath, fAsAdministrator) && g_settings.fMinOnRun)
         ShowWindow(g_hwndFrame, SW_MINIMIZE);
@@ -149,7 +149,7 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator)
     }
 
     if (GetSelection(hwndOwner, &sel))
-        Launch(hwndOwner, sel.pi->pszPath, fAsAdministrator);
+        Items_Launch(hwndOwner, sel.pi->pszPath, fAsAdministrator);
 }
 
 BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut)
@@ -170,7 +170,7 @@ void Items_OpenFileManager(HWND hwndOwner)
     WCHAR szPath[MAX_PATH];
 
     if (Items_GetFileManager(szPath, ARRAYSIZE(szPath)))
-        Launch(hwndOwner, szPath, FALSE);
+        Items_Launch(hwndOwner, szPath, FALSE);
 }
 
 /* Where Windows+E is to begin; the words are in winfile/src/wfmenu.h. */
@@ -233,9 +233,9 @@ void Items_OpenFolders(HWND hwndOwner)
     }
     else if (g_settings.nExplorerStart == EXPLORER_USERFOLDER &&
         SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szPath)))
-        Launch(hwndOwner, szPath, FALSE);
+        Items_Launch(hwndOwner, szPath, FALSE);
     else
-        Launch(hwndOwner, PLACE_THISPC, FALSE);
+        Items_Launch(hwndOwner, PLACE_THISPC, FALSE);
 }
 
 /* ---- Move, copy, rename, delete, properties ---- */
