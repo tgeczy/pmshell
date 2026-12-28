@@ -205,8 +205,8 @@ tells you. What you gain:
 
 - **No more questions.** What you start from PMShell has the rights too, and
   Windows does not ask each time.
-- **File Manager gets in everywhere you may**: `C:\Windows`, `C:\Program Files`,
-  or right on drive C.
+- **File Manager can browse and change system folders without UAC prompts**, such as
+  `C:\Windows` and `C:\Program Files`, or work right on drive C.
 - **PMShell can be anywhere**, `C:\Windows\PMShell` for example, and new versions
   install there by themselves.
 - **Your keys reach further.** Windows hides your keys from ordinary programs
