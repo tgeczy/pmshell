@@ -15,6 +15,8 @@
 #include "wifi.h"
 
 #define TIMER_JOIN      1
+#define SIGNAL_NEWS     15      /* percent */
+#define PASSWORD_LEAST  8
 #define JOIN_WITHIN     40000   /* Windows says how it ended; if it ever does not, this does */
 
 static HWND     s_hwndDlg;
@@ -82,12 +84,42 @@ static void AddNet(HWND hwndList, const WIFINET *pn)
     ListBox_AddString(hwndList, szEntry);
 }
 
-/* The chosen one stays chosen, wherever it is now. What is being typed for it stays too. */
-static void Fill(HWND hwndDlg)
+static BOOL IsAlike(const WIFINET *p1, const WIFINET *p2)
+{
+    return lstrcmpW(p1->szName, p2->szName) == 0 && p1->nAsks == p2->nAsks && p1->fJoined == p2->fJoined &&
+        (p1->szProfile[0] != L'\0') == (p2->szProfile[0] != L'\0');
+}
+
+/* The same networks, in whatever order, and none much stronger or weaker than it was. */
+static BOOL IsNothingNew(const WIFINET *pNew, UINT cNew)
+{
+    UINT i;
+    UINT j;
+
+    for (i = 0; i < cNew && cNew == s_cNets; i++)
+    {
+        for (j = 0; j < s_cNets && !IsAlike(&pNew[i], &s_pNets[j]); j++)
+            ;
+        if (j == s_cNets || max(pNew[i].uSignal, s_pNets[j].uSignal) - min(pNew[i].uSignal, s_pNets[j].uSignal) >=
+            SIGNAL_NEWS)
+            return FALSE;
+    }
+
+    return cNew > 0 && cNew == s_cNets;
+}
+
+/*
+ * The chosen one stays chosen, wherever it is now. A list that is filled
+ * again is read out again, so it is left alone if there is nothing new.
+ * TRUE if what is chosen is not what it was: then ShowChosen is needed.
+ */
+static BOOL Fill(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_WIFILIST);
     const WIFINET *pn = GetChosen(hwndDlg);
+    WIFINET *pNew;
     WIFINET was;
+    UINT cNew;
     BOOL fSame = FALSE;
     int iChosen = 0;
     UINT i;
@@ -96,19 +128,27 @@ static void Fill(HWND hwndDlg)
     if (pn != NULL)
         was = *pn;
 
+    pNew = g_sysint.wifi.List(&cNew, &s_fDenied);
+    if (pNew == NULL)
+        cNew = 0;
+    if (pNew != NULL && IsNothingNew(pNew, cNew))
+    {
+        Mem_Free(pNew);
+        return FALSE;
+    }
+
     Mem_Free(s_pNets);
-    s_pNets = g_sysint.wifi.List(&s_cNets, &s_fDenied);
-    if (s_pNets == NULL)
-        s_cNets = 0;
+    s_pNets = pNew;
+    s_cNets = cNew;
 
     SendMessageW(hwndList, WM_SETREDRAW, FALSE, 0);
     ListBox_ResetContent(hwndList);
     for (i = 0; i < s_cNets; i++)
     {
         AddNet(hwndList, &s_pNets[i]);
-        if (lstrcmpW(s_pNets[i].szName, was.szName) == 0 && (!fSame || s_pNets[i].nAsks == was.nAsks))
+        if (lstrcmpW(s_pNets[i].szName, was.szName) == 0 && !fSame)
         {
-            fSame = s_pNets[i].nAsks == was.nAsks && s_pNets[i].fJoined == was.fJoined;
+            fSame = IsAlike(&s_pNets[i], &was);
             iChosen = (int)i;
         }
     }
@@ -118,8 +158,22 @@ static void Fill(HWND hwndDlg)
     SendMessageW(hwndList, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(hwndList, NULL, TRUE);
     ListBox_SetCurSel(hwndList, iChosen);
-    if (!fSame)
+    return !fSame;
+}
+
+/* When the news is not for the control with the keyboard on it. */
+static void Refresh(HWND hwndDlg)
+{
+    if (Fill(hwndDlg))
         ShowChosen(hwndDlg);
+}
+
+/* Filled before the keyboard goes there, it is read once; and only then may the password go away. */
+static void GoToList(HWND hwndDlg)
+{
+    Fill(hwndDlg);
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_WIFILIST), TRUE);
+    ShowChosen(hwndDlg);
 }
 
 static void EndJoining(HWND hwndDlg)
@@ -137,7 +191,7 @@ static void OnRefused(HWND hwndDlg, BOOL fPassword)
 
     EndJoining(hwndDlg);
     g_sysint.wifi.DropNew();
-    Fill(hwndDlg);
+    Refresh(hwndDlg);
     Say(hwndDlg, fPassword ? IDS_WIFI_WRONG : IDS_WIFI_FAILED, s_szJoining);
 
     if (fPassword && IsWindowEnabled(hwndPassword))
@@ -146,15 +200,11 @@ static void OnRefused(HWND hwndDlg, BOOL fPassword)
 
 static void OnJoined(HWND hwndDlg)
 {
-    HWND hwndList = GetDlgItem(hwndDlg, IDC_WIFILIST);
-
     if (!s_fJoining)
         return;
 
-    /* The box of the password goes away: not with the keyboard on it. */
     EndJoining(hwndDlg);
-    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
-    Fill(hwndDlg);
+    GoToList(hwndDlg);
     Say(hwndDlg, IDS_WIFI_JOINED, s_szJoining);
 }
 
@@ -165,7 +215,7 @@ static void OnWifi(HWND hwndDlg, WPARAM wWhat, BOOL fPassword)
     case WIFI_LOOKED:
         if (!s_fJoining)
         {
-            Fill(hwndDlg);
+            Refresh(hwndDlg);
             SayCount(hwndDlg);
         }
         break;
@@ -180,7 +230,7 @@ static void OnWifi(HWND hwndDlg, WPARAM wWhat, BOOL fPassword)
 
     case WIFI_CHANGED:
         if (!s_fJoining)
-            Fill(hwndDlg);
+            Refresh(hwndDlg);
         break;
     }
 }
@@ -208,23 +258,32 @@ static void Join(HWND hwndDlg, const WIFINET *pn)
         return;
     }
 
+    /* Windows refuses a short one at once; there is nothing to wait for. The oldest networks have keys of five. */
     GetWindowTextW(hwndPassword, szPassword, ARRAYSIZE(szPassword));
-    if (NeedsPassword(pn) && !fKnown && szPassword[0] == L'\0')
+    if (NeedsPassword(pn) && (szPassword[0] != L'\0' || !fKnown) &&
+        lstrlenW(szPassword) < (pn->fOldKey ? 1 : PASSWORD_LEAST))
     {
+        if (szPassword[0] != L'\0')
+            Say(hwndDlg, IDS_WIFI_SHORT, NULL);
         SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndPassword, TRUE);
         return;
     }
 
     Str_Copy(s_szJoining, ARRAYSIZE(s_szJoining), pn->szName);
     s_fJoining = TRUE;
-    Say(hwndDlg, IDS_WIFI_JOINING, s_szJoining);
     fTried = g_sysint.wifi.Join(pn, szPassword[0] != L'\0' ? szPassword : NULL);
     SecureZeroMemory(szPassword, sizeof(szPassword));
 
+    /* Only one of the two is said: a screen reader told twice at once reads the last text twice. */
     if (fTried)
+    {
+        Say(hwndDlg, IDS_WIFI_JOINING, s_szJoining);
         SetTimer(hwndDlg, TIMER_JOIN, JOIN_WITHIN, NULL);
+    }
     else
+    {
         OnRefused(hwndDlg, NeedsPassword(pn));
+    }
 }
 
 static void OnOk(HWND hwndDlg)
@@ -254,9 +313,7 @@ static void OnForget(HWND hwndDlg)
     if (!g_sysint.wifi.Forget(pn))
         return;
 
-    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_WIFILIST), TRUE);
-    Fill(hwndDlg);
-    ShowChosen(hwndDlg);
+    GoToList(hwndDlg);
     Say(hwndDlg, IDS_WIFI_FORGOTTEN, szName);
 }
 

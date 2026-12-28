@@ -32,6 +32,7 @@ typedef struct WIFINET {
     int   nAuth;                /* DOT11_AUTH_ALGORITHM */
     int   nCipher;              /* DOT11_CIPHER_ALGORITHM */
     UINT  uSignal;              /* percent */
+    BOOL  fOldKey;              /* WEP, whose keys are shorter than a password */
     BOOL  fJoined;
 } WIFINET;
 

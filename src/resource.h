@@ -373,3 +373,4 @@
 #define IDS_WIFI_WRONG          227
 #define IDS_WIFI_FAILED         228
 #define IDS_WIFI_FORGOTTEN      229
+#define IDS_WIFI_SHORT          230

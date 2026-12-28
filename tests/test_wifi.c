@@ -76,6 +76,13 @@ static void JoinHome(HWND hwndDlg)
     CHECK(IsOn(hwndDlg, IDC_WIFIPASSWORD));
     CHECK_INT(g_outside.cJoins, 0);
 
+    /* One that cannot be right is not even tried. */
+    Dialog_SetText(hwndDlg, IDC_WIFIPASSWORD, L"seven77");
+    Dialog_Press(hwndDlg, IDOK);
+    CHECK_INT(g_outside.cJoins, 0);
+    CHECK_STR(Text(hwndDlg, IDC_WIFISTATUS), L"A Wi-Fi password has at least 8 characters.");
+    CHECK(IsOn(hwndDlg, IDC_WIFIPASSWORD));
+
     Dialog_SetText(hwndDlg, IDC_WIFIPASSWORD, L"not this one");
     Dialog_Press(hwndDlg, IDOK);
     CHECK_STR(g_outside.szJoined, L"Home");
@@ -137,6 +144,11 @@ static void JoinOthers(HWND hwndDlg)
     SendMessageW(hwndDlg, WM_WIFI, WIFI_LOOKED, 0);
     CHECK_STR(Text(hwndDlg, IDC_WIFIPASSWORD), L"half a pass");
     CHECK_STR(Text(hwndDlg, IDC_WIFISTATUS), L"Networks in reach: 3");
+
+    /* A list that is filled again is read again: not for a signal a little better. */
+    s_aNets[0].uSignal += 5;
+    SendMessageW(hwndDlg, WM_WIFI, WIFI_LOOKED, 0);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WIFILIST), L"Home, password, signal 90%");
 
     /* Windows asks for a user name itself. */
     g_outside.fHasAppHost = TRUE;

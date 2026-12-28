@@ -176,6 +176,20 @@ void Wifi_Look(void)
         PostMessageW(s_hwndTold, WM_WIFI, WIFI_LOOKED, 0);
 }
 
+static const WCHAR *GetCipherName(const WIFINET *pn)
+{
+    switch (pn->nCipher)
+    {
+    case DOT11_CIPHER_ALGO_NONE:   return L"none";
+    case DOT11_CIPHER_ALGO_TKIP:   return L"TKIP";
+    case DOT11_CIPHER_ALGO_WEP40:
+    case DOT11_CIPHER_ALGO_WEP104:
+    case DOT11_CIPHER_ALGO_WEP:    return L"WEP";
+    }
+
+    return L"AES";
+}
+
 static int GetAsks(const WLAN_AVAILABLE_NETWORK *pa)
 {
     switch ((int)pa->dot11DefaultAuthAlgorithm)
@@ -296,6 +310,7 @@ WIFINET *Wifi_List(UINT *pcNets, BOOL *pfDenied)
         net.nAuth = (int)pa->dot11DefaultAuthAlgorithm;
         net.nCipher = (int)pa->dot11DefaultCipherAlgorithm;
         net.uSignal = pa->wlanSignalQuality;
+        net.fOldKey = lstrcmpW(GetCipherName(&net), L"WEP") == 0;
         *pcNets = Add(pNets, *pcNets, &net);
     }
 
@@ -342,20 +357,6 @@ static const WCHAR *GetAuthName(const WIFINET *pn)
     }
 
     return L"open";
-}
-
-static const WCHAR *GetCipherName(const WIFINET *pn)
-{
-    switch (pn->nCipher)
-    {
-    case DOT11_CIPHER_ALGO_NONE:   return L"none";
-    case DOT11_CIPHER_ALGO_TKIP:   return L"TKIP";
-    case DOT11_CIPHER_ALGO_WEP40:
-    case DOT11_CIPHER_ALGO_WEP104:
-    case DOT11_CIPHER_ALGO_WEP:    return L"WEP";
-    }
-
-    return L"AES";
 }
 
 BOOL Wifi_MakeProfile(const WIFINET *pn, const WCHAR *pszPassword, WCHAR *pszOut, UINT cchOut)
