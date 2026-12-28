@@ -18,6 +18,12 @@ set SRC=%ROOT%src
 set OUT=%ROOT%build
 set LIBS=kernel32.lib user32.lib gdi32.lib advapi32.lib shell32.lib shlwapi.lib comctl32.lib comdlg32.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib
 
+rem For ARM the compiler would leave the interlocked functions to its runtime,
+rem which is not linked. chkstk.obj is the one piece of it that is needed.
+set ARM=
+if /i "%VSCMD_ARG_TGT_ARCH%"=="arm64" set ARM=/forceInterlockedFunctions-
+if /i "%VSCMD_ARG_TGT_ARCH%"=="arm64" set LIBS=%LIBS% chkstk.obj
+
 rem The folders of src are for people: no two files have the same name, and
 rem each includes the others by name alone.
 set INCLUDES=/I "%SRC%"
@@ -34,7 +40,7 @@ pushd "%OUT%"
 rc /nologo /i "%SRC%" /fo pmshell.res "%SRC%\pmshell.rc"
 if errorlevel 1 goto failed
 
-cl /nologo /W4 /WX /O1 /GS- /Zl /MP /DUNICODE /D_UNICODE %INCLUDES% /Fepmshell.exe ^
+cl /nologo /W4 /WX /O1 %ARM% /GS- /Zl /MP /DUNICODE /D_UNICODE %INCLUDES% /Fepmshell.exe ^
     "%SRC%\*.c" %FOLDERS% pmshell.res ^
     /link /NODEFAULTLIB /ENTRY:PMShellEntry /SUBSYSTEM:WINDOWS ^
     /INCREMENTAL:NO /OPT:REF /OPT:ICF /MANIFEST:NO %LIBS%

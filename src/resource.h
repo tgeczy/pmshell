@@ -333,3 +333,4 @@
 #define IDS_SHELLCONFIRMALL     200
 #define IDS_NOTADMIN            201
 #define IDS_ADMINFAIL           202
+#define IDS_ADMINCONFIRM        203

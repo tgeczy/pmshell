@@ -43,27 +43,32 @@
 #define BOTH(tag, version) \
     ASSET(tag, "pmshell-" version "-32bit.zip", DIGEST_A) "," ASSET(tag, "pmshell-" version "-64bit.zip", DIGEST_B)
 
-static BOOL Find(const char *pszJson, int cBits, RELEASE *pr)
+static BOOL Find(const char *pszJson, const WCHAR *pszKind, RELEASE *pr)
 {
-    return Release_FindNewest(pszJson, (DWORD)lstrlenA(pszJson), cBits, pr);
+    return Release_FindNewest(pszJson, (DWORD)lstrlenA(pszJson), pszKind, pr);
 }
 
-static void the_newest_release_is_found_for_32_and_for_64_bits(void)
+static void the_newest_release_is_found_for_each_processor(void)
 {
     static const char c_szList[] =
         "[" RELEASED("v0.4.0", BOTH("v0.4.0", "0.4.0")) ",\r\n " RELEASED("v0.10.0", BOTH("v0.10.0", "0.10.0")) ","
         RELEASED("v0.9.2", BOTH("v0.9.2", "0.9.2")) "]\n";
     RELEASE release;
 
-    CHECK(Find(c_szList, 64, &release));
+    CHECK(Find(c_szList, L"64bit", &release));
     CHECK_STR(release.szVersion, L"0.10.0");
     CHECK_STR(release.szUrl, L"https://github.com/tgeczy/pmshell/releases/download/v0.10.0/pmshell-0.10.0-64bit.zip");
     CHECK_STR(release.szDigest, L"" DIGEST_B);
     CHECK_INT(release.cbZip, 543523);
 
-    CHECK(Find(c_szList, 32, &release));
+    CHECK(Find(c_szList, L"32bit", &release));
     CHECK_STR(release.szUrl, L"https://github.com/tgeczy/pmshell/releases/download/v0.10.0/pmshell-0.10.0-32bit.zip");
     CHECK_STR(release.szDigest, L"" DIGEST_A);
+
+    /* These came later, and no older release has one. */
+    CHECK(!Find(c_szList, L"arm64", &release));
+    CHECK(Find("[" RELEASED("v0.6.0", BOTH("v0.6.0", "0.6.0") "," ASSET("v0.6.0", "pmshell-0.6.0-arm64.zip", DIGEST_A)) "]", L"arm64", &release));
+    CHECK_STR(release.szUrl, L"https://github.com/tgeczy/pmshell/releases/download/v0.6.0/pmshell-0.6.0-arm64.zip");
 }
 
 /* A release is published first and gets its files after, and one may be for other computers. */
@@ -74,7 +79,7 @@ static void a_release_without_our_zip_is_passed_over(void)
     CHECK(Find("[" RELEASED("v0.7.0", "") "," RELEASED("v0.6.0", ASSET("v0.6.0", "pmshell-0.6.0-32bit.zip", DIGEST_A) ","
         ASSET("v0.6.0", "pmshell-0.6.0-arm64.zip", DIGEST_A) "," ASSET("v0.6.0", "source-0.6.0-64bit.zip", DIGEST_A) ","
         ASSET("v0.6.0", "pmshell-0.6-64bit.zip", DIGEST_A) "," ASSET("v0.6.0", "pmshell-0.6.0-64bit.zip.txt", DIGEST_A)) ","
-        RELEASED("v0.5.0", BOTH("v0.5.0", "0.5.0")) "]", 64, &release));
+        RELEASED("v0.5.0", BOTH("v0.5.0", "0.5.0")) "]", L"64bit", &release));
     CHECK_STR(release.szVersion, L"0.5.0");
 }
 
@@ -83,7 +88,7 @@ static void the_version_is_that_of_the_zip_and_not_of_the_tag(void)
 {
     RELEASE release;
 
-    CHECK(Find("[" RELEASED("v0.9.0", BOTH("v0.9.0", "0.5.0")) "]", 64, &release));
+    CHECK(Find("[" RELEASED("v0.9.0", BOTH("v0.9.0", "0.5.0")) "]", L"64bit", &release));
     CHECK_STR(release.szVersion, L"0.5.0");
 }
 
@@ -92,10 +97,10 @@ static void a_file_from_somewhere_else_is_not_taken(void)
     RELEASE release;
 
     CHECK(!Find("[{\"assets\":[{\"name\":\"pmshell-0.9.0-64bit.zip\",\"size\":5,"
-        "\"browser_download_url\":\"https://example.com/pmshell-0.9.0-64bit.zip\"}]}]", 64, &release));
-    CHECK(!Find("[{\"draft\":true,\"assets\":[" BOTH("v0.9.0", "0.9.0") "]}]", 64, &release));
+        "\"browser_download_url\":\"https://example.com/pmshell-0.9.0-64bit.zip\"}]}]", L"64bit", &release));
+    CHECK(!Find("[{\"draft\":true,\"assets\":[" BOTH("v0.9.0", "0.9.0") "]}]", L"64bit", &release));
     CHECK(!Find("[{\"assets\":[{\"name\":\"pmshell-0.9.0-64bit.zip\",\"size\":5,\"state\":\"starter\","
-        "\"browser_download_url\":\"" PLACE "v0.9.0/pmshell-0.9.0-64bit.zip\"}]}]", 64, &release));
+        "\"browser_download_url\":\"" PLACE "v0.9.0/pmshell-0.9.0-64bit.zip\"}]}]", L"64bit", &release));
 }
 
 /* GitHub may stop giving it. The update must go on without. */
@@ -104,7 +109,7 @@ static void a_zip_without_a_digest_is_still_found(void)
     RELEASE release;
 
     CHECK(Find("[{\"assets\":[{\"name\":\"pmshell-0.9.0-64bit.zip\",\"size\":5,\"digest\":null,"
-        "\"browser_download_url\":\"" PLACE "v0.9.0/pmshell-0.9.0-64bit.zip\"}]}]", 64, &release));
+        "\"browser_download_url\":\"" PLACE "v0.9.0/pmshell-0.9.0-64bit.zip\"}]}]", L"64bit", &release));
     CHECK_STR(release.szDigest, L"");
 }
 
@@ -114,10 +119,10 @@ static void an_answer_that_is_no_list_of_releases_finds_nothing(void)
     RELEASE release;
     DWORD cb;
 
-    CHECK(!Find("", 64, &release));
-    CHECK(!Find("[]", 64, &release));
-    CHECK(!Find("<html>Sign in to the hotel network</html>", 64, &release));
-    CHECK(!Find("{\"message\":\"API rate limit exceeded\"}", 64, &release));
+    CHECK(!Find("", L"64bit", &release));
+    CHECK(!Find("[]", L"64bit", &release));
+    CHECK(!Find("<html>Sign in to the hotel network</html>", L"64bit", &release));
+    CHECK(!Find("{\"message\":\"API rate limit exceeded\"}", L"64bit", &release));
 
     /* Cut short anywhere. */
     for (cb = 0; cb < sizeof(c_szList) - 1; cb++)
@@ -125,7 +130,7 @@ static void an_answer_that_is_no_list_of_releases_finds_nothing(void)
         char *pch = Mem_Alloc(cb + 1);
 
         CopyMemory(pch, c_szList, cb);
-        if (Release_FindNewest(pch, cb, 64, &release))
+        if (Release_FindNewest(pch, cb, L"64bit", &release))
             break;
         Mem_Free(pch);
     }
@@ -149,7 +154,7 @@ static void only_what_is_newer_or_was_replaced_is_news(void)
     RELEASE release;
     DWORD dwFive = Release_ParseVersion(L"0.5.0", L"");
 
-    CHECK(Find("[" RELEASED("v0.5.0", BOTH("v0.5.0", "0.5.0")) "]", 64, &release));
+    CHECK(Find("[" RELEASED("v0.5.0", BOTH("v0.5.0", "0.5.0")) "]", L"64bit", &release));
     CHECK(Release_IsNews(&release, Release_ParseVersion(L"0.4.0", L""), L""));
     CHECK(!Release_IsNews(&release, Release_ParseVersion(L"0.6.0", L""), L"" DIGEST_A));
 
@@ -352,7 +357,6 @@ static void a_damaged_zip_gives_no_wrong_file(void)
 
 /* ---- Looking and installing ---- */
 
-#define OUR_BITS    (sizeof(void *) == 8 ? "64" : "32")
 #define NEW_VERSION "0.99.1"
 
 /* A zip with files as they are, made by the test. */
@@ -447,7 +451,6 @@ static void AddProgram(const char *pszName, WORD wMachine, DWORD dwMinor)
     AddToZip(pszName, &s_program, sizeof(s_program));
 }
 
-#define OUR_MACHINE     (sizeof(void *) == 8 ? IMAGE_FILE_MACHINE_AMD64 : IMAGE_FILE_MACHINE_I386)
 #define OTHER_MACHINE   (sizeof(void *) == 8 ? IMAGE_FILE_MACHINE_I386 : IMAGE_FILE_MACHINE_AMD64)
 
 static void MakeGoodZip(void)
@@ -458,8 +461,8 @@ static void MakeGoodZip(void)
     AddToZip("PMShell/added.txt", "new", 3);
     AddToZip("PMShell/../evil.txt", "new", 3);
     AddToZip("evil.txt", "new", 3);
-    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
-    AddProgram("PMShell/winfile.exe", OUR_MACHINE, 4);
+    AddProgram("PMShell/pmshell.exe", RELEASE_MACHINE, 99);
+    AddProgram("PMShell/winfile.exe", RELEASE_MACHINE, 4);
     EndZip();
 }
 
@@ -507,9 +510,9 @@ static void SayReleased(const char *pszVersion)
     WCHAR szDigest[SHA256_CCH];
 
     Sha256_Get(s_abZip, s_cbZip, szDigest);
-    wsprintfA(s_szList, "[{\"tag_name\":\"v%s\",\"assets\":[{\"name\":\"pmshell-%s-%sbit.zip\",\"size\":%u,\"digest\":\"sha256:%ls\","
-        "\"browser_download_url\":\"" PLACE "v%s/pmshell-%s-%sbit.zip\"}]}]",
-        pszVersion, pszVersion, OUR_BITS, (UINT)s_cbZip, szDigest, pszVersion, pszVersion, OUR_BITS);
+    wsprintfA(s_szList, "[{\"tag_name\":\"v%s\",\"assets\":[{\"name\":\"pmshell-%s-%ls.zip\",\"size\":%u,\"digest\":\"sha256:%ls\","
+        "\"browser_download_url\":\"" PLACE "v%s/pmshell-%s-%ls.zip\"}]}]",
+        pszVersion, pszVersion, RELEASE_KIND, (UINT)s_cbZip, szDigest, pszVersion, pszVersion, RELEASE_KIND);
     g_outside.pszWebList = s_szList;
     g_outside.pbWebZip = s_abZip;
     g_outside.cbWebZip = s_cbZip;
@@ -666,7 +669,7 @@ static void a_zip_that_is_not_right_changes_nothing(void)
     /* For the other kind of Windows. */
     Prepare();
     BeginZip();
-    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
+    AddProgram("PMShell/pmshell.exe", RELEASE_MACHINE, 99);
     AddProgram("PMShell/winfile.exe", OTHER_MACHINE, 4);
     EndZip();
     SayReleased(NEW_VERSION);
@@ -675,8 +678,8 @@ static void a_zip_that_is_not_right_changes_nothing(void)
     /* Another version than its name says, which would be offered for ever. */
     Prepare();
     BeginZip();
-    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 98);
-    AddProgram("PMShell/winfile.exe", OUR_MACHINE, 4);
+    AddProgram("PMShell/pmshell.exe", RELEASE_MACHINE, 98);
+    AddProgram("PMShell/winfile.exe", RELEASE_MACHINE, 4);
     EndZip();
     SayReleased(NEW_VERSION);
     CheckRefused(L"did not arrive");
@@ -684,8 +687,8 @@ static void a_zip_that_is_not_right_changes_nothing(void)
     /* The list of what is in it breaks off after the two programs. */
     Prepare();
     BeginZip();
-    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
-    AddProgram("PMShell/winfile.exe", OUR_MACHINE, 4);
+    AddProgram("PMShell/pmshell.exe", RELEASE_MACHINE, 99);
+    AddProgram("PMShell/winfile.exe", RELEASE_MACHINE, 4);
     s_cEntries++;
     EndZip();
     SayReleased(NEW_VERSION);
@@ -694,7 +697,7 @@ static void a_zip_that_is_not_right_changes_nothing(void)
     /* Without File Manager. */
     Prepare();
     BeginZip();
-    AddProgram("PMShell/pmshell.exe", OUR_MACHINE, 99);
+    AddProgram("PMShell/pmshell.exe", RELEASE_MACHINE, 99);
     EndZip();
     SayReleased(NEW_VERSION);
     CheckRefused(L"did not arrive");
@@ -1005,7 +1008,7 @@ void Tests_Update(void)
 {
     Test_Suite("Updates");
 
-    RUN(the_newest_release_is_found_for_32_and_for_64_bits);
+    RUN(the_newest_release_is_found_for_each_processor);
     RUN(a_release_without_our_zip_is_passed_over);
     RUN(the_version_is_that_of_the_zip_and_not_of_the_tag);
     RUN(a_file_from_somewhere_else_is_not_taken);

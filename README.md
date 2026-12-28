@@ -10,6 +10,10 @@ Windows API. Beside it go `winfile.exe`, the File Manager of old Windows,
 made to speak, and the help for each, `pmshell.chm` and `winfile.chm`. None of them needs
 anything installed.
 
+The [releases](https://github.com/tgeczy/pmshell/releases) have three zips: `64bit` is for
+most computers, `arm64` for Windows on ARM, as on computers with a Snapdragon
+processor, and `32bit` for old ones.
+
 This is an early version. It runs beside Explorer as an ordinary program, or
 in place of Explorer if you choose that; read "In place of Explorer" below
 before you do.
@@ -193,7 +197,8 @@ nobody has signed in with it there yet. Get to know it beside Explorer first.
 
 Windows holds back a lot from ordinary programs, even when your account is an
 administrator's. Check **Always run PMShell as administrator** on F3, and those
-doors open. Windows asks you once, right there. From then on the Task Scheduler of
+doors open. It is not required, and meant for power users: PMShell first tells you what
+it means for the programs you start. Then Windows asks you once, right there. From then on the Task Scheduler of
 Windows starts PMShell so at every sign-in, and no question comes up before your
 screen reader is there. If that ever fails, PMShell starts without the rights and
 tells you. What you gain:
@@ -226,7 +231,7 @@ say on F3. It sends its name and version with the question, and nothing about
 you. If there is a new version, a balloon says so. Click it, or choose Check for
 a New Version on the Help menu, and PMShell asks whether to install it.
 
-It gets the zip for your kind of Windows, 32 or 64 bits, checks it against the
+It gets the same kind of zip as yours (32 bits, 64 bits or ARM), checks it against the
 checksum GitHub gives, and replaces all files or none. The files from before
 stay in the folder `pmshell-previous` until the new version has been up for a
 minute and a half. If it does not start, or in place of Explorer crashes twice in a
@@ -335,6 +340,9 @@ With Microsoft's compiler, from a Developer Command Prompt:
 
     build.cmd
 
+For Windows on ARM, run `vcvarsarm64.bat` first, or `vcvarsamd64_arm64.bat` on another computer.
+`.github/workflows/arm64.yml` builds it on a computer with ARM and runs all tests there.
+
 With GCC for Windows (MinGW-w64, for example w64devkit), 64-bit or 32-bit:
 
     make
@@ -349,7 +357,7 @@ both again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 311 tests of PMShell's logic
+Either builds one plain C program and runs it: 422 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

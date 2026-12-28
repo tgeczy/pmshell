@@ -80,14 +80,14 @@ static BOOL ReadAsset(const JSON *pjsAsset, const WCHAR *pszEnd, RELEASE *pr)
         StrCmpNIW(pr->szUrl, RELEASE_DOWNLOADS, ARRAYSIZE(RELEASE_DOWNLOADS) - 1) == 0;
 }
 
-BOOL Release_FindNewest(const char *pchJson, DWORD cbJson, int cBits, RELEASE *pr)
+BOOL Release_FindNewest(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, RELEASE *pr)
 {
     WCHAR szEnd[16];
     JSON jsList, jsRelease;
 
     ZeroMemory(pr, sizeof(*pr));
     ZeroMemory(&jsRelease, sizeof(jsRelease));
-    wnsprintfW(szEnd, ARRAYSIZE(szEnd), L"-%dbit.zip", cBits);
+    wnsprintfW(szEnd, ARRAYSIZE(szEnd), L"-%s.zip", pszKind);
     if (!Json_Open(pchJson, cbJson, &jsList))
         return FALSE;
 

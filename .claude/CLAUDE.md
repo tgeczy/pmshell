@@ -17,6 +17,9 @@ Microsoft's compiler, from a Developer Command Prompt (or after `vcvars64.bat`):
     build.cmd
     build.cmd test
 
+For Windows on ARM: `gh workflow run arm64.yml`, on GitHub's own ARM computer, tests included. The zip for ARM
+gets the programs that run leaves behind.
+
 GCC (w64devkit, 64-bit or 32-bit, with its `bin` folder on the PATH):
 
     make

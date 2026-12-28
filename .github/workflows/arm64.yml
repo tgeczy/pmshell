@@ -36,6 +36,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: build\tests\winfile_tests.exe --exe build\winfile.exe --work build
 
+      # The tests have the modules of pmshell.exe in them, but not that file itself.
+      - name: Start PMShell
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $p = Start-Process build\pmshell.exe -PassThru
+          for ($i = 0; $i -lt 30 -and -not $p.HasExited -and -not $p.MainWindowTitle; $i++) { Start-Sleep 1; $p.Refresh() }
+          "Window: '$($p.MainWindowTitle)', answers: $($p.Responding), $([math]::Round($p.PrivateMemorySize64 / 1MB, 1)) MB"
+          if ($p.HasExited -or $p.MainWindowTitle -ne 'PMShell' -or -not $p.Responding) { exit 1 }
+          $null = $p.CloseMainWindow()
+          if (-not $p.WaitForExit(15000)) { 'It did not close.'; exit 1 }
+          "Closed with $($p.ExitCode)"
+
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

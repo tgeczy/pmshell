@@ -292,7 +292,7 @@ static BOOL IsForUs(const BYTE *pb, DWORD cb)
 
     pnt = (const IMAGE_NT_HEADERS *)(pb + pdos->e_lfanew);
     return pnt->Signature == IMAGE_NT_SIGNATURE &&
-        pnt->FileHeader.Machine == (sizeof(void *) == 8 ? IMAGE_FILE_MACHINE_AMD64 : IMAGE_FILE_MACHINE_I386);
+        pnt->FileHeader.Machine == RELEASE_MACHINE;
 }
 
 /* The mark may be in the code as well, so every place that looks like it is tried. */

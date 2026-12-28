@@ -237,7 +237,7 @@ static void an_app_another_program_opened_comes_to_the_front(void)
 
     SignIn();
     g_outside.hwndFront = hwndBrowser;
-    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Cinema_0123456789abc!App";
     Ticks(3);
     CHECK_INT(g_outside.cSwitches, 0);
 
@@ -248,7 +248,7 @@ static void an_app_another_program_opened_comes_to_the_front(void)
     DestroyWindow(hwndApp);
 
     /* Not if the user has gone somewhere else by then. */
-    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Cinema_0123456789abc!App";
     Ticks(1);
     g_outside.hwndFront = g_hwndFrame;
     hwndApp = MakeAppWindow();
@@ -290,7 +290,7 @@ static void an_app_that_comes_much_later_is_left_where_it_is(void)
 
     SignIn();
     g_outside.hwndFront = GetDesktopWindow();
-    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Player_0123456789abc!App";
+    g_outside.pszWaitingApp = L"shell:AppsFolder\\Test.Cinema_0123456789abc!App";
     Ticks(APPWATCH_FRONT_TICKS + 2);
 
     hwndApp = MakeAppWindow();

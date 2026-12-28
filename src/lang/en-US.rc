@@ -181,7 +181,7 @@ FONT 8, "MS Shell Dlg"
     DEFPUSHBUTTON   "Cancel", IDCANCEL, 75, 29, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 440, 252
+DLG_SETTINGS DIALOGEX 0, 0, 440, 261
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
@@ -206,24 +206,24 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "Fo&lder:", IDC_STARTFOLDERLABEL, 14, 196, 28, 8
     EDITTEXT        IDC_STARTFOLDER, 44, 193, 110, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "&Browse...", IDC_STARTBROWSE, 158, 193, 50, 14
-    GROUPBOX        "Shell and startup", -1, 225, 5, 208, 104, WS_GROUP
+    GROUPBOX        "Shell and startup", -1, 225, 5, 208, 113, WS_GROUP
     LTEXT           "When I sign in to Windows, start:", -1, 232, 17, 194, 8
     AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 232, 29, 194, 10, WS_GROUP | WS_TABSTOP
     AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 232, 43, 194, 10
     AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 232, 57, 194, 10
     AUTOCHECKBOX    "For all &users of this computer", IDC_FORALL, 244, 71, 182, 10, WS_GROUP | WS_TABSTOP
-    AUTOCHECKBOX    "&Always run PMShell as administrator", IDC_ADMIN, 232, 91, 194, 10, WS_GROUP | WS_TABSTOP
-    GROUPBOX        "Keys and notifications", -1, 225, 115, 208, 56, WS_GROUP
-    LTEXT           "The &Windows key by itself (in place of Explorer only):", -1, 232, 127, 194, 8
-    COMBOBOX        IDC_WINKEY, 232, 137, 194, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 232, 156, 163, 8
-    EDITTEXT        IDC_NOTEMINUTES, 396, 153, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    GROUPBOX        "Updates", -1, 225, 177, 208, 49, WS_GROUP
-    LTEXT           "Look for one every so many &hours (0 never does):", -1, 232, 191, 163, 8
-    EDITTEXT        IDC_UPDATEHOURS, 396, 188, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    PUSHBUTTON      "&Check for a new version now...", IDC_UPDATENOW, 232, 206, 194, 14
-    DEFPUSHBUTTON   "OK", IDOK, 329, 232, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 383, 232, 50, 14
+    AUTOCHECKBOX    "&Always run PMShell as administrator (not required, for power users)", IDC_ADMIN, 232, 88, 194, 20, BS_MULTILINE | BS_TOP | WS_GROUP | WS_TABSTOP
+    GROUPBOX        "Keys and notifications", -1, 225, 124, 208, 56, WS_GROUP
+    LTEXT           "The &Windows key by itself (in place of Explorer only):", -1, 232, 136, 194, 8
+    COMBOBOX        IDC_WINKEY, 232, 146, 194, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 232, 165, 163, 8
+    EDITTEXT        IDC_NOTEMINUTES, 396, 162, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    GROUPBOX        "Updates", -1, 225, 186, 208, 49, WS_GROUP
+    LTEXT           "Look for one every so many &hours (0 never does):", -1, 232, 200, 163, 8
+    EDITTEXT        IDC_UPDATEHOURS, 396, 197, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    PUSHBUTTON      "&Check for a new version now...", IDC_UPDATENOW, 232, 215, 194, 14
+    DEFPUSHBUTTON   "OK", IDOK, 329, 241, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 383, 241, 50, 14
 }
 
 /* For all accounts, but in a folder of the user's own. */
@@ -458,6 +458,7 @@ STRINGTABLE
     IDS_CHOOSEPLACE     "Choose where PMShell goes. It gets a folder of its own there."
     IDS_SHELLCONFIRMALL "From the next sign-in on, PMShell starts in place of Explorer for every account on this computer, and for new ones. There will be no taskbar and no Start button; what is on the desktop is in the window Desktop, on Windows+D. Anybody can choose Explorer again for their own account.\n\nWindows+R runs a command, Ctrl+E opens File Manager, and Exit Windows is on the File menu. To give Explorer back to everybody, choose it here with the box for all users checked.\n\nShould you ever be left without a shell, press Ctrl+Shift+Esc for Task Manager and run explorer.exe from there."
     IDS_NOTADMIN        "PMShell could not start as administrator this time. To set it up again, press F3 and check Always run PMShell as administrator."
+    IDS_ADMINCONFIRM    "PMShell will run as administrator, and so will every program you start from it, your web browser and anything you have downloaded included. Some see that as a security risk: these programs no longer run with the rights of a normal user, and Windows does not hold them back or ask you first.\n\nOnly do this if you want what it gives you: File Manager gets in everywhere, and your Windows key works in front of programs that run as administrator, too. Be careful with programs you download.\n\nPMShell works well without it."
     IDS_ADMINFAIL       "Windows did not let PMShell set up a start as administrator. The Task Scheduler of Windows is needed for it; it may be turned off."
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 

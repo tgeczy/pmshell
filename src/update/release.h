@@ -2,16 +2,16 @@
  * RELEASE.H
  *   Which release of PMShell is the newest one for this computer, and
  *   whether it is worth telling. It is judged by the names of its files:
- *   a tag can be moved, and says nothing about 32 or 64 bits.
+ *   a tag can be moved, and says nothing about the processor.
  *
  *   Every PMShell from 0.5 on looks for just these, so they can never
  *   change again:
- *   - The address, and a zip pmshell-A.B.C-32bit.zip or -64bit.zip at one
- *     of the ten newest releases, no part of its version above 1023.
+ *   - The address, and a zip pmshell-A.B.C-32bit.zip, -64bit.zip or, from
+ *     0.5.3 on, -arm64.zip at one of the ten newest releases, no part of its version above 1023.
  *   - In the zip, 32 MB at most and packed the plain way, the folder
  *     PMShell with up to 32 files and no folder in it: pmshell.exe with
  *     the version of the zip in its version resource, winfile.exe, both
- *     for as many bits as the zip says, and others with names of less than
+ *     for the processor the zip says, and others with names of less than
  *     64 characters that begin with no dot.
  *   - What handover.h says, and the two lists of install.c.
  *
@@ -25,6 +25,18 @@
 
 #define RELEASE_HOST        L"api.github.com"
 #define RELEASE_PATH        L"/repos/tgeczy/pmshell/releases?per_page=10"
+/* The kind of zip this PMShell came from: what stands in its name after the version, and the processor of its programs. */
+#if defined(_M_ARM64) || defined(__aarch64__)
+#define RELEASE_KIND        L"arm64"
+#define RELEASE_MACHINE     IMAGE_FILE_MACHINE_ARM64
+#elif defined(_WIN64)
+#define RELEASE_KIND        L"64bit"
+#define RELEASE_MACHINE     IMAGE_FILE_MACHINE_AMD64
+#else
+#define RELEASE_KIND        L"32bit"
+#define RELEASE_MACHINE     IMAGE_FILE_MACHINE_I386
+#endif
+
 #define RELEASE_DOWNLOADS   L"https://github.com/tgeczy/pmshell/releases/download/"
 
 typedef struct RELEASE {
@@ -43,10 +55,10 @@ typedef struct RELEASE {
 DWORD Release_ParseVersion(const WCHAR *psz, const WCHAR *pszEnd);
 
 /*
- * The newest release that has a zip for so many bits, 32 or 64, from
+ * The newest release that has a zip of this kind, such as RELEASE_KIND, from
  * the list GitHub gives. FALSE if there is none, or it is not such a list.
  */
-BOOL  Release_FindNewest(const char *pchJson, DWORD cbJson, int cBits, RELEASE *pr);
+BOOL  Release_FindNewest(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, RELEASE *pr);
 
 /*
  * TRUE if it should be offered to who has this version. pszDigest is that

@@ -575,6 +575,45 @@ static void always_as_administrator_starts_again_only_for_who_has_not_the_rights
     CHECK_INT(g_outside.cRestarts, 1);
 }
 
+/* As the user does it, with the space bar. */
+static void Tick(HWND hwndDlg, int idBox)
+{
+    CheckDlgButton(hwndDlg, idBox, BST_CHECKED);
+    SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(idBox, BN_CLICKED), (LPARAM)GetDlgItem(hwndDlg, idBox));
+}
+
+static void TickBothBoxes(HWND hwndDlg)
+{
+    Choose(hwndDlg, IDC_LOGON_SHELL);
+    g_outside.nAnswer = IDCANCEL;
+    Tick(hwndDlg, IDC_ADMIN);
+    CHECK(StrStrW(g_outside.szMessage, L"security risk") != NULL);
+    CHECK(IsDlgButtonChecked(hwndDlg, IDC_ADMIN) != BST_CHECKED);
+    g_outside.nAnswer = IDCANCEL;
+    Tick(hwndDlg, IDC_FORALL);
+    CHECK(StrStrW(g_outside.szMessage, L"every account") != NULL);
+    CHECK(IsDlgButtonChecked(hwndDlg, IDC_FORALL) != BST_CHECKED);
+
+    Tick(hwndDlg, IDC_ADMIN);
+    Tick(hwndDlg, IDC_FORALL);
+    CHECK(IsDlgButtonChecked(hwndDlg, IDC_ADMIN) == BST_CHECKED);
+    CHECK(IsDlgButtonChecked(hwndDlg, IDC_FORALL) == BST_CHECKED);
+    CHECK_INT(g_outside.cMessages, 4);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void each_box_that_reaches_far_says_what_it_does_before_it_is_checked(void)
+{
+    Fixture_Reset();
+    Place_SetFolder(L"C:\\Windows\\PMShell");
+    PressF3(TickBothBoxes);
+
+    /* OK does not ask the same once more. */
+    CHECK_INT(g_outside.cMessages, 4);
+    CHECK(g_settings.fAdmin);
+    CHECK_STR(g_outside.szShellForAll, L"C:\\Windows\\PMShell\\pmshell.exe /shell");
+}
+
 static WCHAR s_szTwice[64];
 static WCHAR s_szNoName[64];
 static BOOL  s_afStartReached[2];
@@ -663,5 +702,6 @@ void Tests_SettingsDlg(void)
     RUN(a_pmshell_in_ones_own_folder_moves_out_for_everybody);
     RUN(who_says_no_to_windows_changes_nothing_for_anybody);
     RUN(always_as_administrator_starts_again_only_for_who_has_not_the_rights_yet);
+    RUN(each_box_that_reaches_far_says_what_it_does_before_it_is_checked);
     RUN(each_letter_of_the_settings_is_there_once);
 }

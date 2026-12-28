@@ -29,7 +29,6 @@
 #define CB_LIST_MAX     (4 * 1024 * 1024)
 #define CB_ZIP_MAX      (32 * 1024 * 1024)
 
-#define OUR_BITS        ((int)sizeof(void *) * 8)
 
 enum { JOB_WORKING, JOB_DONE, JOB_GIVENUP };
 
@@ -82,7 +81,7 @@ static void Look(JOB *pjob)
         pjob->idsWrong = GetWebError(pjob, dwError);
         return;
     }
-    if (!Release_FindNewest((const char *)pb, cb, OUR_BITS, &pjob->release))
+    if (!Release_FindNewest((const char *)pb, cb, RELEASE_KIND, &pjob->release))
         pjob->idsWrong = GetWebError(pjob, ERROR_INVALID_DATA);
     Mem_Free(pb);
 }

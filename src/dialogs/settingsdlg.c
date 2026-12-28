@@ -71,6 +71,9 @@ static BOOL s_fRestart;
 /* PMShell was the shell of all accounts, and of this one too, when the dialog opened. */
 static BOOL s_fWasForAll;
 
+/* The user has read what PMShell for all accounts means, and wants it. */
+static BOOL s_fMayForAll;
+
 static int GetChoice(HWND hwndDlg, int idList)
 {
     return (int)SendDlgItemMessageW(hwndDlg, idList, CB_GETCURSEL, 0, 0);
@@ -200,6 +203,29 @@ static void ShowForAll(HWND hwndDlg)
         (choice == LOGON_SHELL || (choice == LOGON_EXPLORER && IsShellForAll())));
 }
 
+static BOOL MayBeForAll(HWND hwndDlg)
+{
+    if (!s_fMayForAll)
+        s_fMayForAll = Msg_Show(hwndDlg, IDS_SHELLCONFIRMALL, NULL, NULL, MB_OKCANCEL | MB_ICONINFORMATION) == IDOK;
+    return s_fMayForAll;
+}
+
+static BOOL MayBeAdmin(HWND hwndDlg)
+{
+    return Msg_Show(hwndDlg, IDS_ADMINCONFIRM, NULL, NULL, MB_OKCANCEL | MB_ICONEXCLAMATION) == IDOK;
+}
+
+/* A box that reaches far is checked only once the user has said yes to what it does. */
+static void AskFirst(HWND hwndDlg, int idBox, BOOL (*pfnMay)(HWND))
+{
+    if (IsDlgButtonChecked(hwndDlg, idBox) != BST_CHECKED)
+        return;
+
+    CheckDlgButton(hwndDlg, idBox, BST_UNCHECKED);
+    if (pfnMay(hwndDlg))
+        CheckDlgButton(hwndDlg, idBox, BST_CHECKED);
+}
+
 static void Fill(HWND hwndDlg)
 {
     UINT i;
@@ -294,7 +320,9 @@ static BOOL SetForAll(HWND hwndDlg, int nChange, LOGONCHOICE choice)
         Str_Copy(szFolder, ARRAYSIZE(szFolder), szOwn);
         if (!Place_IsForAll(szFolder) && !PlaceDlg_Ask(hwndDlg, szFolder))
             return FALSE;
-        if (Msg_Show(hwndDlg, IDS_SHELLCONFIRMALL, NULL, NULL, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+
+        /* It may have been checked while it was about Explorer. */
+        if (!MayBeForAll(hwndDlg))
             return FALSE;
     }
 
@@ -419,6 +447,7 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        s_fMayForAll = FALSE;
         Fill(hwndDlg);
         return TRUE;
 
@@ -436,6 +465,15 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
         case IDC_LOGON_PMSHELL:
         case IDC_LOGON_SHELL:
             ShowForAll(hwndDlg);
+            break;
+
+        case IDC_FORALL:
+            if (ReadLogonChoice(hwndDlg) == LOGON_SHELL)
+                AskFirst(hwndDlg, IDC_FORALL, MayBeForAll);
+            break;
+
+        case IDC_ADMIN:
+            AskFirst(hwndDlg, IDC_ADMIN, MayBeAdmin);
             break;
 
         case IDC_STARTBROWSE:
