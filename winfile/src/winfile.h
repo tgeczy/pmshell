@@ -854,6 +854,12 @@ BOOL  RectTreeItem(HWND hwndLB, INT iItem, BOOL bFocusOn);
 
 #define FS_TESTEMPTY               (WM_USER+0x119)
 
+//
+// Posted when a list gets the keyboard: the status bar is updated a moment
+// later. If it changes before the line is told, a screen reader says the line twice.
+//
+#define FS_STATUSLATER             (WM_USER+0x11A)
+
 #define WM_FSC                     (WM_USER+0x120)
 
 #define FS_ENABLEFSC               (WM_USER+0x121)

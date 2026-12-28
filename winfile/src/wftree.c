@@ -640,6 +640,10 @@ TreeWndProc(
 
          break;
       }
+      case FS_STATUSLATER:
+         UpdateStatus(hwnd);
+         break;
+
       case WM_MDIACTIVATE:
 
          //

@@ -903,7 +903,7 @@ DirWndProc(
             SetWindowLongPtr(hwndParent, GWL_LASTFOCUS, (LPARAM)GET_WM_COMMAND_HWND(wParam, lParam));
             UpdateSelection(GET_WM_COMMAND_HWND(wParam, lParam));
          }
-         UpdateStatus(hwndParent);
+         PostMessage(hwndParent, FS_STATUSLATER, 0, 0L);
          break;
 
       case LBN_KILLFOCUS:

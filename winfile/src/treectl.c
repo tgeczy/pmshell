@@ -2732,7 +2732,7 @@ TreeControlWndProc(
          RECT rect;
 
          SetWindowLongPtr(hwndParent, GWL_LASTFOCUS, (LPARAM)GET_WM_COMMAND_HWND(wParam, lParam));
-         UpdateStatus(hwndParent);  // update the status bar
+         PostMessage(hwndParent, FS_STATUSLATER, 0, 0L);
 UpdateSelection:
 
          iSel = (INT)SendMessage(hwndLB, LB_GETCURSEL, 0, 0L);

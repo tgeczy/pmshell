@@ -460,13 +460,20 @@ static HWND s_hwndWatched;
 static int  s_cFocusEvents, s_cStateEvents;
 static LONG s_iToldLast;
 
-static BOOL s_fListTold;
-static BOOL s_fChosenLate;      /* after the list was told: a screen reader says the line again */
+/*
+ * A list that gets the keyboard is told first, then its line. A screen reader
+ * takes the two for one only when nothing comes between them, and when the
+ * line is chosen already; or it says the line twice.
+ */
+static BOOL s_fListTold, s_fChosenLate, s_fComesBetween;
 
 static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
     DWORD idThread, DWORD dwTime)
 {
     (void)hHook; (void)idThread;
+
+    if (s_fListTold && s_cFocusEvents == 0 && hwnd != s_hwndWatched && idObject == OBJID_CLIENT)
+        s_fComesBetween = TRUE;
 
     /* A longer tree gets a scroll bar, whose arrows tell of themselves. */
     if (hwnd != s_hwndWatched || idObject != OBJID_CLIENT)
@@ -490,7 +497,7 @@ static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LO
 static void Watch(void)
 {
     s_cFocusEvents = s_cStateEvents = 0;
-    s_fListTold = s_fChosenLate = FALSE;
+    s_fListTold = s_fChosenLate = s_fComesBetween = FALSE;
 }
 
 static void WaitWatched(void)
@@ -600,7 +607,7 @@ static BOOL IsToldAndChosen(HWND hwndLB)
  */
 static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
 {
-    HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_STATECHANGE, NULL, WatchProc,
+    HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_NAMECHANGE, NULL, WatchProc,
         s_pi.dwProcessId, 0, WINEVENT_OUTOFCONTEXT);
     HWND hwndTree = FindList(IDC_TREELIST);
     RECT rc;
@@ -613,7 +620,7 @@ static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
     KeyWatched(VK_TAB);
     CHECK(FocusWindow() == s_hwndWatched);
     CHECK(s_cFocusEvents == 1);
-    CHECK(s_fListTold && !s_fChosenLate);
+    CHECK(s_fListTold && !s_fChosenLate && !s_fComesBetween);
     CHECK(IsToldAndChosen(s_hwndWatched));
     CHECK_STR(FocusedName(s_hwndWatched), L"Inner, folder");
 
@@ -645,8 +652,11 @@ static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
     Settle();
 
     Key(VK_TAB);
-    Key(VK_TAB);
+    s_hwndWatched = hwndTree;
+    KeyWatched(VK_TAB);
     CHECK(FocusWindow() == hwndTree);
+    CHECK(s_cFocusEvents == 1);
+    CHECK(s_fListTold && !s_fComesBetween);
     UnhookWinEvent(hHook);
 }
 
