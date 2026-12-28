@@ -93,6 +93,7 @@
 #define DLG_UPDATE              207
 #define DLG_PLACE               208
 #define DLG_NOTES               209
+#define DLG_WIFI                210
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -146,6 +147,13 @@
 #define IDC_NOTECHOOSELABEL     1052
 #define IDC_NOTECHOOSE          1053
 #define IDC_NOTEBUTTON          1054    /* and the four after it */
+#define IDC_WIFILIST            1060
+#define IDC_WIFIPASSWORDLABEL   1061
+#define IDC_WIFIPASSWORD        1062
+#define IDC_WIFISHOWIT          1063
+#define IDC_WIFISTATUS          1064
+#define IDC_WIFIFORGET          1065
+#define IDC_WIFILOOK            1066
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -346,3 +354,22 @@
 #define IDS_NOTE_CHOOSE         207
 #define IDS_NOTE_BUTTON         208
 #define IDS_NOTE_BUTTONS        209
+#define IDS_WIFI_PASSWORD       210
+#define IDS_WIFI_NEWPASSWORD    211
+#define IDS_WIFI_JOIN           212
+#define IDS_WIFI_LEAVE          213
+#define IDS_WIFI_ALLOW          214
+#define IDS_WIFI_ISJOINED       215
+#define IDS_WIFI_ISKNOWN        216
+#define IDS_WIFI_ISOPEN         217
+#define IDS_WIFI_ISWORK         218
+#define IDS_WIFI_ISLOCKED       219
+#define IDS_WIFI_NONE           220
+#define IDS_WIFI_DENIED         221
+#define IDS_WIFI_LOOKING        222
+#define IDS_WIFI_FOUND          223
+#define IDS_WIFI_JOINING        225
+#define IDS_WIFI_JOINED         226
+#define IDS_WIFI_WRONG          227
+#define IDS_WIFI_FAILED         228
+#define IDS_WIFI_FORGOTTEN      229

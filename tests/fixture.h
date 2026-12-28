@@ -243,6 +243,16 @@ typedef struct OUTSIDE {
     WCHAR szTyped[64];              /* what was typed, */
     WCHAR szChosen[64];             /* and what was chosen */
     BOOL  fCannotTell;              /* the program has no class for that */
+    BOOL  fHasWifi;                 /* a computer with a wireless card */
+    struct WIFINET *pNets;          /* the networks in reach, */
+    UINT  cNets;                    /* and how many */
+    BOOL  fWifiDenied;              /* Windows does not show them */
+    int   cJoins;                   /* times one was to be joined, */
+    WCHAR szJoined[64];             /* the last one, */
+    WCHAR szPassword[70];           /* with this password, or "" */
+    int   cDropped;                 /* times a new one was forgotten because it refused */
+    int   cLeft;
+    WCHAR szForgotten[64];
     BOOL  fHasAppHost;              /* a Windows that can run apps without Explorer */
     BOOL  fHasApps;                 /* a Windows that knows of apps */
     WCHAR szApp[MAX_PATH];          /* the last app opened, or what an app opens */

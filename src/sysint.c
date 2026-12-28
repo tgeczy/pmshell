@@ -41,6 +41,7 @@
 #include "tasks.h"
 #include "toast.h"
 #include "toastact.h"
+#include "wifi.h"
 #include "util.h"
 #include "volume.h"
 #include "web.h"
@@ -495,6 +496,7 @@ SYSINT g_sysint = {
     Toast_Watch,
     ToastAct_Get,
     ToastAct_Tell,
+    { Wifi_IsThere, Wifi_Begin, Wifi_End, Wifi_Look, Wifi_List, Wifi_Join, Wifi_DropNew, Wifi_Leave, Wifi_Forget },
     AppHost_IsThere,
     Apps_AreThere,
     Apps_List,

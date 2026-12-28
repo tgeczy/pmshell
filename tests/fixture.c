@@ -24,6 +24,7 @@
 #include "shortcutkeys.h"
 #include "sysint.h"
 #include "toastxml.h"
+#include "wifi.h"
 #include "util.h"
 #include "winx.h"
 #include "workspace.h"
@@ -390,6 +391,56 @@ static BOOL StandInTellToast(const WCHAR *pszApp, const TOASTACTION *pa, const T
     Str_Copy(g_outside.szTold, ARRAYSIZE(g_outside.szTold), pa->szArgs);
     Str_Copy(g_outside.szTyped, ARRAYSIZE(g_outside.szTyped), pt->type.szValue);
     Str_Copy(g_outside.szChosen, ARRAYSIZE(g_outside.szChosen), pt->choose.szValue);
+    return TRUE;
+}
+
+static BOOL StandInHasWifi(void)
+{
+    return g_outside.fHasWifi;
+}
+
+static BOOL StandInBeginWifi(HWND hwndTold)
+{
+    (void)hwndTold;
+    return g_outside.fHasWifi;
+}
+
+static void StandInEndWifi(void)
+{
+}
+
+static WIFINET *StandInListWifi(UINT *pcNets, BOOL *pfDenied)
+{
+    WIFINET *pNets = Mem_Alloc((g_outside.cNets + 1) * sizeof(*pNets));
+
+    *pcNets = g_outside.cNets;
+    *pfDenied = g_outside.fWifiDenied;
+    CopyMemory(pNets, g_outside.pNets, g_outside.cNets * sizeof(*pNets));
+    return pNets;
+}
+
+static BOOL StandInJoinWifi(const WIFINET *pn, const WCHAR *pszPassword)
+{
+    g_outside.cJoins++;
+    Str_Copy(g_outside.szJoined, ARRAYSIZE(g_outside.szJoined), pn->szName);
+    Str_Copy(g_outside.szPassword, ARRAYSIZE(g_outside.szPassword), pszPassword != NULL ? pszPassword : L"");
+    return TRUE;
+}
+
+static void StandInDropWifi(void)
+{
+    g_outside.cDropped++;
+}
+
+static BOOL StandInLeaveWifi(void)
+{
+    g_outside.cLeft++;
+    return TRUE;
+}
+
+static BOOL StandInForgetWifi(const WIFINET *pn)
+{
+    Str_Copy(g_outside.szForgotten, ARRAYSIZE(g_outside.szForgotten), pn->szName);
     return TRUE;
 }
 
@@ -1165,6 +1216,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInWatchToasts,
         StandInGetToast,
         StandInTellToast,
+        { StandInHasWifi, StandInBeginWifi, StandInEndWifi, StandInEndWifi, StandInListWifi, StandInJoinWifi,
+            StandInDropWifi, StandInLeaveWifi, StandInForgetWifi },
         StandInHasAppHost,
         StandInHasApps,
         StandInListApps,

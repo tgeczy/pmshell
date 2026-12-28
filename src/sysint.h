@@ -36,6 +36,21 @@ enum {
 struct PMGROUP;
 struct VOLUME;
 
+struct WIFINET;
+
+/* Wireless networks; wifi.h says what each does. */
+typedef struct WIFICALLS {
+    BOOL (*IsThere)(void);
+    BOOL (*Begin)(HWND hwndTold);
+    void (*End)(void);
+    void (*Look)(void);
+    struct WIFINET *(*List)(UINT *pcNets, BOOL *pfDenied);
+    BOOL (*Join)(const struct WIFINET *pn, const WCHAR *pszPassword);
+    void (*DropNew)(void);
+    BOOL (*Leave)(void);
+    BOOL (*Forget)(const struct WIFINET *pn);
+} WIFICALLS;
+
 struct TOAST;
 struct TOASTACTION;
 
@@ -115,6 +130,8 @@ typedef struct SYSINT {
     /* What is in one, and tells its program that it was clicked; see toastact.h. */
     BOOL (*GetToast)(const WCHAR *pszApp, UINT uId, struct TOAST *pt);
     BOOL (*TellToast)(const WCHAR *pszApp, const struct TOASTACTION *pa, const struct TOAST *pt);
+
+    WIFICALLS wifi;
 
     /* TRUE if this Windows can give apps their windows without Explorer; see apphost.h. */
     BOOL (*HasAppHost)(void);

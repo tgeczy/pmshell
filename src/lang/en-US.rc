@@ -270,6 +270,22 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Close", IDCANCEL, 293, 191, 50, 14
 }
 
+DLG_WIFI DIALOGEX 0, 0, 270, 196
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Wireless Networks"
+FONT 8, "MS Shell Dlg"
+{
+    LISTBOX         IDC_WIFILIST, 7, 7, 256, 90, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Password:", IDC_WIFIPASSWORDLABEL, 7, 106, 78, 8
+    EDITTEXT        IDC_WIFIPASSWORD, 88, 103, 175, 14, ES_PASSWORD | ES_AUTOHSCROLL
+    AUTOCHECKBOX    "&Show the password", IDC_WIFISHOWIT, 88, 121, 175, 10
+    LTEXT           "", IDC_WIFISTATUS, 7, 138, 256, 26, SS_NOPREFIX
+    DEFPUSHBUTTON   "&Connect", IDOK, 7, 175, 61, 14
+    PUSHBUTTON      "&Forget", IDC_WIFIFORGET, 72, 175, 61, 14
+    PUSHBUTTON      "&Look again", IDC_WIFILOOK, 137, 175, 61, 14
+    PUSHBUTTON      "Close", IDCANCEL, 202, 175, 61, 14
+}
+
 DLG_SCREENS DIALOGEX 0, 0, 180, 92
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Project"
@@ -381,6 +397,25 @@ STRINGTABLE
     IDS_NOTE_CHOOSE     "Choose:"
     IDS_TOAST_SNOOZE    "Snooze"
     IDS_TOAST_DISMISS   "Dismiss"
+    IDS_WIFI_PASSWORD   "&Password:"
+    IDS_WIFI_NEWPASSWORD "New &password:"
+    IDS_WIFI_JOIN       "&Connect"
+    IDS_WIFI_LEAVE      "Dis&connect"
+    IDS_WIFI_ALLOW      "&Change..."
+    IDS_WIFI_ISJOINED   "%s, connected, signal %u%%"
+    IDS_WIFI_ISKNOWN    "%s, saved, signal %u%%"
+    IDS_WIFI_ISOPEN     "%s, open to everyone, signal %u%%"
+    IDS_WIFI_ISWORK     "%s, asks for a user name, signal %u%%"
+    IDS_WIFI_ISLOCKED   "%s, password, signal %u%%"
+    IDS_WIFI_NONE       "No wireless networks in reach"
+    IDS_WIFI_DENIED     "Windows shows networks only to programs that may know your location. PMShell may not."
+    IDS_WIFI_LOOKING    "Looking for networks..."
+    IDS_WIFI_FOUND      "Networks in reach: %u"
+    IDS_WIFI_JOINING    "Connecting to %s..."
+    IDS_WIFI_JOINED     "Connected to %s."
+    IDS_WIFI_WRONG      "Could not connect to %s. The password may be wrong."
+    IDS_WIFI_FAILED     "Could not connect to %s."
+    IDS_WIFI_FORGOTTEN  "%s is forgotten. Windows will not connect to it by itself any more."
 
     IDS_SAVEFAIL        "The settings could not be saved. PMShell may not write to this file:\n\n%s\n\nWhat you chose holds until PMShell closes."
     IDS_WINKEYHELD      "%s is holding the Windows key. It must be removed from this computer, or at least closed, before the key can go to PMShell.\n\nThe Windows key is left as it was."

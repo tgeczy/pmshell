@@ -254,6 +254,7 @@ static void (*const c_aSuites[])(void) = {
     Tests_OpenReg,
     Tests_FolderTalk,
     Tests_Update,
+    Tests_Wifi,
 };
 
 /*

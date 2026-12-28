@@ -14,6 +14,7 @@
 #include "network.h"
 #include "sysint.h"
 #include "util.h"
+#include "wifidlg.h"
 #include "volume.h"
 
 #define BATTERY_NONE        0x80    /* of SYSTEM_POWER_STATUS */
@@ -159,7 +160,10 @@ void Status_Open(int nWhat, BOOL fMore)
     if (nWhat == STATUS_VOLUME && !g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
         fMore = TRUE;
 
-    if (nWhat == STATUS_TOUCH && !fMore)
+    /* Wireless networks have a list of ours; the page of Windows is one more key away. */
+    if (nWhat == STATUS_NETWORK && !fMore && g_sysint.wifi.IsThere())
+        PostMessageW(g_hwndFrame, WM_OPENWIFI, 0, 0);
+    else if (nWhat == STATUS_TOUCH && !fMore)
         g_sysint.OpenInputPanel(INPUTPANEL_KEYBOARD);
     else if (fMore)
         g_sysint.StartCommand(c_aOpens[nWhat].pszMore);
