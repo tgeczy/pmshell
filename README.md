@@ -52,7 +52,8 @@ legacy long forgotten, and it is still a good one to build on.
 - A folder or drive you open in File Manager has the keyboard in its list of files.
   Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
-  others are sorted by name, or as you say with Sort All Folders Like This. It keeps this in `winfile.ini` by a number that
+  others are sorted by name, or as you say with Sort All Folders Like This. Ctrl+N, Ctrl+I and Ctrl+D
+  sort by name, size and date. It keeps this in `winfile.ini` by a number that
   Windows gives the folder, never by its name.
 - Ctrl+G in File Manager goes to a folder by a part of its name and says the best match
   as you type. It reads the names of the folders when you first need them;

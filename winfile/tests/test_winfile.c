@@ -762,6 +762,7 @@ static void a_double_click_in_the_tree_opens_and_closes_the_folder(void)
 {
     HWND hwndTree = FindList(IDC_TREELIST);
     int cLines, i;
+    DWORD dwStart;
     RECT rc;
 
     GoTo(hwndTree);
@@ -769,9 +770,14 @@ static void a_double_click_in_the_tree_opens_and_closes_the_folder(void)
     for (i = 0; i < 2; i++)
     {
         SendMessageW(hwndTree, LB_GETITEMRECT, SendMessageW(hwndTree, LB_GETCURSEL, 0, 0), (LPARAM)&rc);
-        PostMessageW(hwndTree, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(rc.left + 60, (rc.top + rc.bottom) / 2));
-        PostMessageW(hwndTree, WM_LBUTTONUP, 0, MAKELPARAM(rc.left + 60, (rc.top + rc.bottom) / 2));
-        Sleep(500);
+        /* At its top: the last line may be cut off by the edge of the window. */
+        PostMessageW(hwndTree, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(rc.left + 60, rc.top + 2));
+        PostMessageW(hwndTree, WM_LBUTTONUP, 0, MAKELPARAM(rc.left + 60, rc.top + 2));
+        /* It opens when it has been read, and that takes as long as it takes. */
+        dwStart = GetTickCount();
+        while (((int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0) == cLines) != (i == 1) && GetTickCount() - dwStart < WAIT_MS)
+            Sleep(50);
+        Settle();
         if (s_fShow)
             printf("    %d lines, then %d\n", cLines, (int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0));
         CHECK(((int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0) == cLines) == (i == 1));
@@ -1015,6 +1021,7 @@ static void the_drives_of_go_to_can_be_chosen(void)
 {
     HWND hwndDialog = OpenDialog(IDM_PREF), hwndList;
     int cLines, iLast;
+    RECT rc;
 
     if (hwndDialog == NULL)
         return;
@@ -1032,10 +1039,19 @@ static void the_drives_of_go_to_can_be_chosen(void)
     CloseDialog(hwndDialog, IDOK);
     CHECK_STR(Setting(L"CachedPath"), s_szRoot);
 
-    /* Space takes the mark away. */
     hwndDialog = OpenDialog(IDM_PREF);
     if (hwndDialog == NULL)
         return;
+
+    /* The arrow keys went to a check box that is there for Hebrew only, and is not seen. */
+    SendMessageW(hwndDialog, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDialog, IDC_GOTO), TRUE);
+    Settle();
+    CHECK(FocusWindow() == GetDlgItem(hwndDialog, IDC_GOTO));
+    Key(VK_DOWN);
+    GetClientRect(FocusWindow(), &rc);
+    CHECK(!IsRectEmpty(&rc));
+
+    /* Space takes the mark away. */
     hwndList = GetDlgItem(hwndDialog, IDC_GOTODRIVES);
     SendMessageW(hwndDialog, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
     Key(VK_END);

@@ -759,6 +759,8 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
     ofn.lpstrInitialDir = NULL;
     ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
 
+    RECT rcMirror;
+
     /* Language prefrence variables */
     HWND hLangComboBox = GetDlgItem(hDlg, IDC_LANGCB);
 
@@ -774,6 +776,12 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
             CheckDlgButton(hDlg, IDC_GOTO, bIndexOnLaunch);
             GotoFillDrives(GetDlgItem(hDlg, IDC_GOTODRIVES));
             CheckDlgButton(hDlg, IDC_MIRROR, bMirrorContent);
+
+            /* Only Hebrew shows it. Elsewhere it has no size, but the arrow keys would still go there. */
+            GetClientRect(GetDlgItem(hDlg, IDC_MIRROR), &rcMirror);
+            if (IsRectEmpty(&rcMirror))
+                ShowWindow(GetDlgItem(hDlg, IDC_MIRROR), SW_HIDE);
+
             break;
 
         case WM_COMMAND:
