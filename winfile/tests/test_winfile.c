@@ -866,6 +866,45 @@ static void the_arrows_on_the_drive_bar_say_each_drive(void)
     }
 }
 
+/* Three dots are no name: a screen reader says "button", or "dot dot dot". */
+static BOOL CALLBACK CheckHasName(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szClass[32] = L"", szText[256] = L"";
+    int i;
+
+    GetClassNameW(hwnd, szClass, ARRAYSIZE(szClass));
+    if (lstrcmpiW(szClass, L"Button") != 0 || !(GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE))
+        return TRUE;
+    SendMessageW(hwnd, WM_GETTEXT, ARRAYSIZE(szText), (LPARAM)szText);
+    if (s_fShow)
+        printf("    \"%ls\"\n", szText);
+    for (i = 0; szText[i] != L'\0' && !IsCharAlphaW(szText[i]); i++)
+        ;
+    CHECK(szText[i] != L'\0');
+    (*(int *)lParam)++;
+    return TRUE;
+}
+
+static void every_button_of_the_preferences_has_a_name(void)
+{
+    DWORD dwStart = GetTickCount();
+    HWND hwndDialog = NULL;
+    int cButtons = 0;
+
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDM_PREF, 0);
+    while ((hwndDialog = GetLastActivePopup(s_hwndFrame)) == s_hwndFrame && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    CHECK(hwndDialog != s_hwndFrame);
+    if (hwndDialog == s_hwndFrame)
+        return;
+    Settle();
+    EnumChildWindows(hwndDialog, CheckHasName, (LPARAM)&cButtons);
+    CHECK(cButtons >= 6);
+    PostMessageW(hwndDialog, WM_COMMAND, IDCANCEL, 0);
+    Settle();
+    CHECK(GetLastActivePopup(s_hwndFrame) == s_hwndFrame);
+}
+
 static void the_network_drive_dialog_is_in_the_disk_menu(void)
 {
     WCHAR szText[128] = L"";
@@ -1022,16 +1061,32 @@ static void MakeOldFile(const WCHAR *pszRelative, WORD wYear)
     CloseHandle(hFile);
 }
 
+/* Whether the line is still chosen a moment later. */
+static BOOL ChooseLine(HWND hwndFiles, int iLine)
+{
+    int i;
+
+    for (i = 0; i < 4 && FocusWindow() != hwndFiles; i++)
+        Key(VK_TAB);
+    SendMessageW(hwndFiles, LB_SETSEL, FALSE, -1);
+    SendMessageW(hwndFiles, LB_SETSEL, TRUE, iLine);
+    SendMessageW(hwndFiles, LB_SETCARETINDEX, (WPARAM)iLine, 0);
+    Settle();
+    return SendMessageW(hwndFiles, LB_GETSEL, (WPARAM)iLine, 0) > 0
+        && SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0) == iLine;
+}
+
 /* Enter on a line of the file list, and the wait until the list has this line at the end. */
 static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
 {
     HWND hwndFiles = FindList(IDC_FILELIST);
     DWORD dwStart = GetTickCount();
     int iLine;
-    int i;
 
-    /* The folder may still be on its way from the disk. */
-    while ((iLine = LineNamed(hwndFiles, pszLine) - 1) < 0)
+    /* The folder may still be on its way from the disk, or be read again: then the
+       list is empty for a moment, and what was chosen in it is gone. */
+    while ((iLine = LineNamed(hwndFiles, pszLine) - 1) < 0 || !ChooseLine(hwndFiles, iLine)
+        || LineNamed(hwndFiles, pszLine) - 1 != iLine)
     {
         if (GetTickCount() - dwStart >= 3000)
         {
@@ -1042,11 +1097,6 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
         hwndFiles = FindList(IDC_FILELIST);
     }
 
-    for (i = 0; i < 4 && FocusWindow() != hwndFiles; i++)
-        Key(VK_TAB);
-    SendMessageW(hwndFiles, LB_SETSEL, FALSE, -1);
-    SendMessageW(hwndFiles, LB_SETSEL, TRUE, iLine);
-    SendMessageW(hwndFiles, LB_SETCARETINDEX, (WPARAM)iLine, 0);
     Key(VK_RETURN);
 
     do
@@ -1631,6 +1681,7 @@ int main(void)
     RUN(each_drive_says_its_label);
     RUN(enter_on_a_drive_goes_to_its_files);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
+    RUN(every_button_of_the_preferences_has_a_name);
     RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
     RUN(a_folder_inside_a_hidden_one_opens);
