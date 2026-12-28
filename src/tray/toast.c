@@ -10,6 +10,8 @@
  *   But asking makes Windows write as well, on some computers tens of
  *   megabytes for one answer. So the counter is taken when that is over, or
  *   each answer would be the reason for the next question, day and night.
+ *   It writes the same amount each time, though. If it was more, something
+ *   may have come while the others were read, and they are read again.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -25,6 +27,8 @@
 #define READ_EVERY          5000    /* where the counter cannot be read */
 #define REST_MOST           30000   /* between two readings, if there is nothing new again and again */
 #define SETTLE_TIMES        20      /* looks, until it is taken for something else that writes */
+#define AGAIN_AFTER         1500
+#define AGAIN_MOST          3
 #define ANSWER_WITHIN       5000
 #define STOP_WITHIN         2000
 
@@ -240,51 +244,60 @@ static BOOL GetCounter(DWORD *pdwCounter)
     return fRead;
 }
 
-/* Waits until Windows is done with what the reading made it write. FALSE if the counter cannot be read. */
+/* Waits until nothing is written any more. TRUE if something still was. */
 static BOOL Settle(HANDLE hStop, DWORD *pdwCounter)
 {
     DWORD dwBefore;
     UINT i;
 
-    if (!GetCounter(pdwCounter))
-        return FALSE;
-
     for (i = 0; i < SETTLE_TIMES; i++)
     {
         dwBefore = *pdwCounter;
-        if (WaitForSingleObject(hStop, LOOK_EVERY) != WAIT_TIMEOUT || !GetCounter(pdwCounter))
-            return FALSE;
-        if (*pdwCounter == dwBefore)
+        if (WaitForSingleObject(hStop, LOOK_EVERY) != WAIT_TIMEOUT || !GetCounter(pdwCounter) ||
+            *pdwCounter == dwBefore)
             break;
     }
 
-    return TRUE;
+    return i > 0;
 }
 
 static void ReadUntilStopped(void *pvListener, HANDLE hStop)
 {
     DWORD dwCounter = 0;
-    DWORD dwLast = 0;
+    DWORD dwLast = 0;       /* the counter after the last reading */
+    DWORD dwWrote = 0;      /* how far that reading moved it */
     DWORD dwRead = 0;
     DWORD dwRest = 0;
     DWORD dwSince;
+    UINT cAgain = 0;
+    BOOL fCounter;
     BOOL fRead = FALSE;
-    BOOL fAgain = FALSE;    /* once more: one may have come while the last ones were read */
-    BOOL fMoved;
+    BOOL fAgain = FALSE;    /* one may have come during the last reading */
     SEEN seen;
 
     ZeroMemory(&seen, sizeof(seen));
     do
     {
+        fCounter = GetCounter(&dwCounter);
         dwSince = GetTickCount() - dwRead;
-        fMoved = fRead && GetCounter(&dwCounter) && dwCounter != dwLast;
-        if (!seen.fPrimed || (fMoved && dwSince >= dwRest) ||
-            ((fAgain || !fRead) && dwSince >= max(dwRest, READ_EVERY)))
+        if (!seen.fPrimed || (fCounter && fRead && dwCounter != dwLast && dwSince >= dwRest) ||
+            (fAgain && dwSince >= max(dwRest, AGAIN_AFTER)) ||
+            (!(fCounter && fRead) && dwSince >= max(dwRest, READ_EVERY)))
         {
-            fAgain = fMoved;
-            fRead = Read(pvListener, &seen, hStop) && Settle(hStop, &dwLast);
-            dwRead = GetTickCount();
+            fRead = Read(pvListener, &seen, hStop) && fCounter && GetCounter(&dwLast);
+            fAgain = fRead && dwLast - dwCounter != dwWrote;
+            dwWrote = dwLast - dwCounter;
+            fAgain |= fRead && Settle(hStop, &dwLast);
+
+            cAgain = seen.fNew ? 0 : cAgain + 1;
+            fAgain = seen.fNew || (fAgain && cAgain < AGAIN_MOST);
             dwRest = seen.fNew ? 0 : min(max(dwRest * 2, LOOK_EVERY), REST_MOST);
+            dwRead = GetTickCount();
+        }
+        else if (dwSince >= REST_MOST)
+        {
+            cAgain = 0;     /* it has been quiet */
+            dwRest = 0;
         }
     } while (WaitForSingleObject(hStop, LOOK_EVERY) == WAIT_TIMEOUT);
 
