@@ -52,7 +52,7 @@ static const struct {
 } c_aLists[] = {
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
-    { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_USERFOLDER + 1 },
+    { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
     { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },
 };
 
@@ -74,7 +74,16 @@ static BOOL IsExplorerChosen(HWND hwndDlg)
 
 static BOOL IsStartFolderChosen(HWND hwndDlg)
 {
-    return !IsExplorerChosen(hwndDlg) && GetChoice(hwndDlg, IDC_FILEMANSTART) == FILEMAN_FOLDER;
+    return IsExplorerChosen(hwndDlg) ?
+        GetChoice(hwndDlg, IDC_EXPLORERSTART) == EXPLORER_FOLDER :
+        GetChoice(hwndDlg, IDC_FILEMANSTART) == FILEMAN_FOLDER;
+}
+
+static BOOL WasStartFolderChosen(void)
+{
+    return g_settings.fFoldersInExplorer ?
+        g_settings.nExplorerStart == EXPLORER_FOLDER :
+        g_settings.nFileManagerStart == FILEMAN_FOLDER;
 }
 
 static void ShowControl(HWND hwndDlg, int id, BOOL fShow)
@@ -117,7 +126,7 @@ static void FillLists(HWND hwndDlg)
     }
 
     SendDlgItemMessageW(hwndDlg, IDC_STARTFOLDER, EM_LIMITTEXT, MAX_PATH - 1, 0);
-    SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, g_settings.szFileManagerFolder);
+    SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, g_settings.szStartFolder);
     ShowStart(hwndDlg);
 }
 
@@ -133,13 +142,13 @@ static void BrowseForStart(HWND hwndDlg)
 /* A folder that is not there would be found out only by pressing Windows+E. One that was chosen before may be away for now. */
 static BOOL ReadStartFolder(HWND hwndDlg, WCHAR *szFolder)
 {
-    Str_Copy(szFolder, MAX_PATH, g_settings.szFileManagerFolder);
+    Str_Copy(szFolder, MAX_PATH, g_settings.szStartFolder);
     if (!IsStartFolderChosen(hwndDlg))
         return TRUE;
 
     GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder, MAX_PATH);
     PathUnquoteSpacesW(szFolder);
-    if (g_settings.nFileManagerStart == FILEMAN_FOLDER && lstrcmpiW(szFolder, g_settings.szFileManagerFolder) == 0)
+    if (WasStartFolderChosen() && lstrcmpiW(szFolder, g_settings.szStartFolder) == 0)
         return TRUE;
 
     if (PathIsRelativeW(szFolder) || !PathIsDirectoryW(szFolder))
@@ -273,7 +282,7 @@ static BOOL Apply(HWND hwndDlg)
 
     for (i = 0; i < ARRAYSIZE(c_aLists); i++)
         *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
-    Str_Copy(g_settings.szFileManagerFolder, ARRAYSIZE(g_settings.szFileManagerFolder), szStart);
+    Str_Copy(g_settings.szStartFolder, ARRAYSIZE(g_settings.szStartFolder), szStart);
 
     g_settings.nGroupOrder = GROUPS_BYNAME;
     for (i = GROUPS_BYVISITS; i <= GROUPS_BYHAND; i++)
@@ -310,6 +319,7 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
         switch (LOWORD(wParam))
         {
         case IDC_FOLDERS:
+        case IDC_EXPLORERSTART:
         case IDC_FILEMANSTART:
             if (HIWORD(wParam) == CBN_SELCHANGE)
                 ShowStart(hwndDlg);

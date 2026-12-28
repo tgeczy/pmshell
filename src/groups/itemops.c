@@ -178,7 +178,7 @@ static void GetStartArguments(WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szFolder[MAX_PATH];
 
-    Str_Copy(szFolder, ARRAYSIZE(szFolder), g_settings.szFileManagerFolder);
+    Str_Copy(szFolder, ARRAYSIZE(szFolder), g_settings.szStartFolder);
     pszOut[0] = L'\0';
 
     switch (g_settings.nFileManagerStart)
@@ -234,6 +234,9 @@ void Items_OpenFolders(HWND hwndOwner)
     else if (g_settings.nExplorerStart == EXPLORER_USERFOLDER &&
         SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szPath)))
         Items_Launch(hwndOwner, szPath, FALSE);
+    /* It may be on a drive that is away for now. */
+    else if (g_settings.nExplorerStart == EXPLORER_FOLDER && PathIsDirectoryW(g_settings.szStartFolder))
+        Items_Launch(hwndOwner, g_settings.szStartFolder, FALSE);
     else
         Items_Launch(hwndOwner, PLACE_THISPC, FALSE);
 }

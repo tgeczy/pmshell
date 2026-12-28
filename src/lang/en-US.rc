@@ -198,9 +198,9 @@ FONT 8, "MS Shell Dlg"
     EDITTEXT        IDC_MENUGROUPS, 183, 113, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
     LTEXT           "Open &folders with (in place of Explorer only):", -1, 7, 134, 148, 8
     COMBOBOX        IDC_FOLDERS, 157, 131, 56, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "E&xplorer starts at (Windows+E):", IDC_EXPLORERSTARTLABEL, 7, 152, 206, 8
+    LTEXT           "Windows+E sta&rts at:", IDC_EXPLORERSTARTLABEL, 7, 152, 206, 8
     COMBOBOX        IDC_EXPLORERSTART, 7, 162, 206, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "File Manager sta&rts at (Windows+E):", IDC_FILEMANSTARTLABEL, 7, 152, 206, 8
+    LTEXT           "Windows+E sta&rts at:", IDC_FILEMANSTARTLABEL, 7, 152, 206, 8
     COMBOBOX        IDC_FILEMANSTART, 7, 162, 206, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Fo&lder:", IDC_STARTFOLDERLABEL, 7, 184, 30, 8
     EDITTEXT        IDC_STARTFOLDER, 38, 181, 121, 14, ES_AUTOHSCROLL
@@ -379,8 +379,9 @@ STRINGTABLE
     IDS_FMSTART_USERFOLDER "My own folder"
     IDS_FMSTART_FOLDER  "Another folder"
     IDS_NOSTARTFOLDER   "There is no folder %s. Type the whole path of a folder, such as D:\\Music, or choose Browse to look for it."
-    IDS_CHOOSESTARTFOLDER "Where File Manager starts on Windows+E:"
+    IDS_CHOOSESTARTFOLDER "The folder that Windows+E opens:"
     IDS_START_USERFOLDER "My own folder"
+    IDS_START_FOLDER    "Another folder"
     IDS_VOLUME          "Volume"
     IDS_VOLUME_PERCENT  "%u%%"
     IDS_VOLUME_MUTED    "Muted"

@@ -291,15 +291,69 @@ static void file_manager_can_start_in_a_folder_of_ones_own(void)
     CHECK_STR(g_outside.szBrowsedFrom, L"X:\\not there");
     CHECK_STR(s_szTyped, szFolder);
     CHECK_INT(g_settings.nFileManagerStart, FILEMAN_FOLDER);
-    CHECK_STR(g_settings.szFileManagerFolder, szFolder);
+    CHECK_STR(g_settings.szStartFolder, szFolder);
 
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
-    g_settings.szFileManagerFolder[0] = L'\0';
+    g_settings.szStartFolder[0] = L'\0';
     Settings_Load();
     CHECK_INT(g_settings.nFileManagerStart, FILEMAN_FOLDER);
-    CHECK_STR(g_settings.szFileManagerFolder, szFolder);
+    CHECK_STR(g_settings.szStartFolder, szFolder);
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
-    g_settings.szFileManagerFolder[0] = L'\0';
+    g_settings.szStartFolder[0] = L'\0';
+    Settings_SaveOptions();
+}
+
+static BOOL s_fKept;
+
+static void ChooseStartFolderForExplorer(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_EXPLORERSTART);
+    HWND hwndFolder = GetDlgItem(hwndDlg, IDC_STARTFOLDER);
+
+    SetFocus(GetDlgItem(hwndDlg, IDC_FOLDERS));
+    SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, WM_KEYDOWN, VK_END, 0);
+    SetFocus(hwndList);
+    s_fFolderShown[0] = IsWindowVisible(hwndFolder);
+    SendMessageW(hwndList, WM_KEYDOWN, VK_END, 0);
+    s_fFolderShown[1] = IsWindowVisible(hwndFolder);
+    SendMessageW(hwndDlg, WM_COMMAND, IDC_STARTBROWSE, 0);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void LookAtStartFolder(HWND hwndDlg)
+{
+    GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, s_szTyped, MAX_PATH);
+    s_fKept = IsWindowVisible(GetDlgItem(hwndDlg, IDC_STARTFOLDER)) &&
+        SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_GETCURSEL, 0, 0) == EXPLORER_FOLDER;
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* Only File Manager had this. */
+static void explorer_can_start_in_a_folder_of_ones_own_too(void)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    Fixture_Reset();
+    g_settings.fFoldersInExplorer = FALSE;
+    g_settings.nExplorerStart = EXPLORER_THISPC;
+    lstrcpynW(szFolder, Fixture_Path(L"user\\Games"), MAX_PATH);
+    g_outside.pszBrowsedTo = szFolder;
+    PressF3(ChooseStartFolderForExplorer);
+    CHECK(!s_fFolderShown[0] && s_fFolderShown[1]);
+    CHECK_INT(g_settings.nExplorerStart, EXPLORER_FOLDER);
+    CHECK_STR(g_settings.szStartFolder, szFolder);
+
+    g_settings.nExplorerStart = EXPLORER_THISPC;
+    g_settings.szStartFolder[0] = L'\0';
+    Settings_Load();
+    CHECK_INT(g_settings.nExplorerStart, EXPLORER_FOLDER);
+    PressF3(LookAtStartFolder);
+    CHECK(s_fKept);
+    CHECK_STR(s_szTyped, szFolder);
+
+    g_settings.fFoldersInExplorer = FALSE;
+    g_settings.nExplorerStart = EXPLORER_THISPC;
+    g_settings.szStartFolder[0] = L'\0';
     Settings_SaveOptions();
 }
 
@@ -325,23 +379,24 @@ static void a_start_folder_changes_only_with_the_rest(void)
     lstrcpynW(s_szOther, Fixture_Path(L"user\\Games"), MAX_PATH);
     g_outside.nAnswer = IDCANCEL;
     PressF3(ChooseFolderAndShellAndGiveUp);
-    CHECK_STR(g_settings.szFileManagerFolder, L"");
+    CHECK_STR(g_settings.szStartFolder, L"");
     CHECK_INT(g_settings.nFileManagerStart, FILEMAN_DRIVES);
 
     /* One on a drive that is not there today does not stand in the way of another setting. */
     Fixture_Reset();
     g_settings.nFileManagerStart = FILEMAN_FOLDER;
-    lstrcpyW(g_settings.szFileManagerFolder, L"X:\\away");
+    lstrcpyW(g_settings.szStartFolder, L"X:\\away");
     PressF3(JustOK);
     CHECK_INT(g_outside.cMessages, 0);
-    CHECK_STR(g_settings.szFileManagerFolder, L"X:\\away");
+    CHECK_STR(g_settings.szStartFolder, L"X:\\away");
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
-    g_settings.szFileManagerFolder[0] = L'\0';
+    g_settings.szStartFolder[0] = L'\0';
     Settings_SaveOptions();
 }
 
 static WCHAR s_szTwice[64];
 static WCHAR s_szNoName[64];
+static BOOL  s_afStartReached[2];
 
 /* Alt and a letter goes to one thing only, whatever is chosen; and all that can be stepped on has a name. */
 static void LookAtLetters(HWND hwndDlg)
@@ -358,7 +413,24 @@ static void LookAtLetters(HWND hwndDlg)
         ZeroMemory(afSeen, sizeof(afSeen));
         SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL, (WPARAM)aiStart[i], 0);
         SendDlgItemMessageW(hwndDlg, IDC_FILEMANSTART, CB_SETCURSEL, FILEMAN_FOLDER, 0);
+        SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_SETCURSEL, EXPLORER_FOLDER, 0);
         SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(IDC_FOLDERS, CBN_SELCHANGE), (LPARAM)GetDlgItem(hwndDlg, IDC_FOLDERS));
+
+        /* Two lists have the same label; the letter goes to the one that is there. */
+        {
+            HWND hwndStart = GetDlgItem(hwndDlg, i == 0 ? IDC_FILEMANSTART : IDC_EXPLORERSTART);
+            MSG msg;
+
+            SetFocus(GetDlgItem(hwndDlg, IDC_MINONRUN));
+            ZeroMemory(&msg, sizeof(msg));
+            msg.hwnd = GetFocus();
+            msg.message = WM_SYSCHAR;
+            msg.wParam = L'r';
+            msg.lParam = 1 << 29;
+            IsDialogMessageW(hwndDlg, &msg);
+            s_afStartReached[i] = GetFocus() == hwndStart &&
+                lstrcmpW(AccessibleName(hwndStart), L"Windows+E starts at:") == 0;
+        }
 
         for (hwnd = GetWindow(hwndDlg, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
         {
@@ -388,6 +460,7 @@ static void each_letter_of_the_settings_is_there_once(void)
     PressF3(LookAtLetters);
     CHECK_STR(s_szTwice, L"");
     CHECK_STR(s_szNoName, L"");
+    CHECK(s_afStartReached[0] && s_afStartReached[1]);
 }
 
 void Tests_SettingsDlg(void)
@@ -403,6 +476,7 @@ void Tests_SettingsDlg(void)
     RUN(a_setting_and_its_menu_item_agree);
     RUN(what_opens_folders_is_chosen_and_kept);
     RUN(file_manager_can_start_in_a_folder_of_ones_own);
+    RUN(explorer_can_start_in_a_folder_of_ones_own_too);
     RUN(a_start_folder_changes_only_with_the_rest);
     RUN(each_letter_of_the_settings_is_there_once);
 }

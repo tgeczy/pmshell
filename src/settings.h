@@ -21,12 +21,13 @@
 /* Where Explorer starts, in the order of the list on F3. */
 #define EXPLORER_THISPC     0
 #define EXPLORER_USERFOLDER 1
+#define EXPLORER_FOLDER     2   /* szStartFolder */
 
 /* Where File Manager starts on Windows+E, in the order of the list on F3. Ctrl+E is always the folder of last time. */
 #define FILEMAN_DRIVES      0
 #define FILEMAN_LAST        1
 #define FILEMAN_USERFOLDER  2
-#define FILEMAN_FOLDER      3   /* szFileManagerFolder */
+#define FILEMAN_FOLDER      3   /* szStartFolder */
 
 /* What the Windows key by itself does, in the order of the list on F3. */
 #define WINKEY_NOTHING      0
@@ -42,7 +43,7 @@ typedef struct PMSETTINGS {
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */
     int  nExplorerStart;    /* and where it starts on Windows+E: EXPLORER_* */
     int  nFileManagerStart; /* where File Manager starts on Windows+E: FILEMAN_* */
-    WCHAR szFileManagerFolder[MAX_PATH];
+    WCHAR szStartFolder[MAX_PATH]; /* for whichever of the two starts in a folder of the user's choice */
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
     int  nUpdateHours;      /* how often to look for a new version; 0 never does */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */

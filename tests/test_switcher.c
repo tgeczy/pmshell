@@ -255,7 +255,7 @@ static void windows_e_starts_where_it_was_chosen(void)
     CHECK(StrStrW(g_outside.szStarted, szFolder) != NULL);
 
     g_settings.nFileManagerStart = FILEMAN_FOLDER;
-    lstrcpyW(g_settings.szFileManagerFolder, L"D:\\My Music");
+    lstrcpyW(g_settings.szStartFolder, L"D:\\My Music");
     Press(HOTKEY_FILEMANAGER);
     CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /start \"D:\\My Music\"") != NULL);
 
@@ -263,7 +263,7 @@ static void windows_e_starts_where_it_was_chosen(void)
     Key('E', WITH_CTRL);
     CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
-    g_settings.szFileManagerFolder[0] = L'\0';
+    g_settings.szStartFolder[0] = L'\0';
 }
 
 /* With Explorer chosen on F3, Windows+E still went to File Manager. */
@@ -281,6 +281,17 @@ static void windows_e_opens_explorer_if_that_opens_folders(void)
     Press(HOTKEY_FILEMANAGER);
     SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder);
     CHECK_STR(g_outside.szLaunched, szFolder);
+
+    g_settings.nExplorerStart = EXPLORER_FOLDER;
+    lstrcpynW(g_settings.szStartFolder, Fixture_Path(L"user\\Games"), MAX_PATH);
+    Press(HOTKEY_FILEMANAGER);
+    CHECK_STR(g_outside.szLaunched, g_settings.szStartFolder);
+
+    /* One on a drive that is away. */
+    lstrcpyW(g_settings.szStartFolder, L"X:\\away");
+    Press(HOTKEY_FILEMANAGER);
+    CHECK_STR(g_outside.szLaunched, L"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}");
+    g_settings.szStartFolder[0] = L'\0';
 
     /* Ctrl+E has File Manager's name on the menu. */
     Key('E', WITH_CTRL);

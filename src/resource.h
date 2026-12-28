@@ -244,8 +244,6 @@
 #define IDS_PLACE               110
 #define IDS_PLACEFIRST          111
 #define IDS_PLACEFIXED          112
-#define IDS_START_THISPC        113
-#define IDS_START_USERFOLDER    114
 #define IDS_VOLUME              115
 #define IDS_VOLUME_PERCENT      116
 #define IDS_VOLUME_MUTED        117
@@ -319,3 +317,6 @@
 #define IDS_LIST_GROUP          187
 #define IDS_LIST_FOLDER         188
 #define IDS_LIST_RESULTS        189
+#define IDS_START_THISPC        190     /* these follow each other, in the order of EXPLORER_ in settings.h */
+#define IDS_START_USERFOLDER    191
+#define IDS_START_FOLDER        192

@@ -149,13 +149,15 @@ void Settings_Load(void)
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
     g_settings.fFoldersInExplorer = ReadInt(c_szSettings, L"FoldersInExplorer", FALSE);
-    g_settings.nExplorerStart = ReadInt(c_szSettings, L"ExplorerStart", EXPLORER_THISPC) == EXPLORER_USERFOLDER ?
-        EXPLORER_USERFOLDER : EXPLORER_THISPC;
-    GetPrivateProfileStringW(c_szSettings, L"FileManagerFolder", L"", g_settings.szFileManagerFolder,
-        ARRAYSIZE(g_settings.szFileManagerFolder), s_szIniFile);
+    GetPrivateProfileStringW(c_szSettings, L"FileManagerFolder", L"", g_settings.szStartFolder,
+        ARRAYSIZE(g_settings.szStartFolder), s_szIniFile);
+    g_settings.nExplorerStart = ReadInt(c_szSettings, L"ExplorerStart", EXPLORER_THISPC);
+    if (g_settings.nExplorerStart < EXPLORER_THISPC || g_settings.nExplorerStart > EXPLORER_FOLDER ||
+        (g_settings.nExplorerStart == EXPLORER_FOLDER && g_settings.szStartFolder[0] == L'\0'))
+        g_settings.nExplorerStart = EXPLORER_THISPC;
     g_settings.nFileManagerStart = ReadInt(c_szSettings, L"FileManagerStart", FILEMAN_DRIVES);
     if (g_settings.nFileManagerStart < FILEMAN_DRIVES || g_settings.nFileManagerStart > FILEMAN_FOLDER ||
-        (g_settings.nFileManagerStart == FILEMAN_FOLDER && g_settings.szFileManagerFolder[0] == L'\0'))
+        (g_settings.nFileManagerStart == FILEMAN_FOLDER && g_settings.szStartFolder[0] == L'\0'))
         g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
     g_settings.nUpdateHours = max(0, ReadInt(c_szSettings, L"UpdateHours", UPDATEHOURS_DEFAULT));
@@ -185,7 +187,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"FoldersInExplorer", g_settings.fFoldersInExplorer) &&
         WriteInt(c_szSettings, L"ExplorerStart", g_settings.nExplorerStart) &&
         WriteInt(c_szSettings, L"FileManagerStart", g_settings.nFileManagerStart) &&
-        WritePrivateProfileStringW(c_szSettings, L"FileManagerFolder", g_settings.szFileManagerFolder, s_szIniFile) &&
+        WritePrivateProfileStringW(c_szSettings, L"FileManagerFolder", g_settings.szStartFolder, s_szIniFile) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"UpdateHours", g_settings.nUpdateHours) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
