@@ -10,6 +10,7 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wflabels.h"
 #include "lfn.h"
 #include "wfcopy.h"
 #include "wnetcaps.h"              // WNetGetCaps()
@@ -86,6 +87,8 @@ RedoDriveWindows(HWND hwndActive)
          }
       }
    }
+
+   LabelsRead(hwndDriveBar);
 
    //
    // No longer calls updatedrivelist and initdrivebitmaps
@@ -626,6 +629,38 @@ CreateDirWindow(
 
 
 
+//
+// Enter in the tree: into the list of files, which shows this folder
+// already.  Folders are opened and closed with the arrow keys, + and -.
+//
+static VOID
+EnterFolder(HWND hwndTree, HWND hwndDir)
+{
+   INT iError = hwndDir ? (INT)GetWindowLongPtr(hwndDir, GWL_IERROR) : 0;
+
+   if (!hwndDir) {
+      SendMessage(hwndTree, TC_TOGGLELEVEL, FALSE, 0L);
+      return;
+   }
+
+   //
+   // The list does not keep the keyboard when it only says why there is
+   // nothing in it.  Then the reason is told, and the keyboard stays.
+   //
+   if (iError) {
+      WCHAR szFormat[MAXMESSAGELEN];
+      WCHAR szText[MAXMESSAGELEN + MAXPATHLEN];
+
+      LoadString(hAppInstance, iError, szFormat, COUNTOF(szFormat));
+      wsprintf(szText, szFormat, (WCHAR)SendMessage(hwndDir, FS_GETDRIVE, 0, 0L));
+      LoadString(hAppInstance, IDS_WINFILE, szTitle, COUNTOF(szTitle));
+      MessageBox(hwndFrame, szText, szTitle, MB_OK | MB_ICONINFORMATION);
+      return;
+   }
+
+   SetFocus(hwndDir);
+}
+
 VOID
 OpenOrEditSelection(HWND hwndActive, BOOL fEdit)
 {
@@ -711,7 +746,7 @@ OpenOrEditSelection(HWND hwndActive, BOOL fEdit)
          if (GetKeyState(VK_SHIFT) < 0) {
             CreateDirWindow(szPath, FALSE, hwndActive);
          } else {
-            SendMessage(hwndTree, TC_TOGGLELEVEL, FALSE, 0L);
+            EnterFolder(hwndTree, hwndDir);
          }
       }
 

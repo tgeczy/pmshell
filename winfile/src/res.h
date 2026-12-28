@@ -544,6 +544,7 @@
 #define IDS_A11Y_CURRENT      3219
 #define IDS_A11Y_PLACE        3220
 #define IDS_DELETEFOREVER     3221
+#define IDS_A11Y_UNLABELED    3222
 
 #if defined(JAPAN) && defined(i386)
 //

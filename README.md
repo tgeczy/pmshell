@@ -13,6 +13,24 @@ This is an early version. It runs beside Explorer as an ordinary program, or
 in place of Explorer if you choose that; read "In place of Explorer" below
 before you do.
 
+## Accessibility first
+
+There are quite a few shells for Windows that anyone can download, and nearly
+all of them care very little about accessibility. Some care zero. There are
+buttons without a name, lists that say nothing to a screen reader, and places
+that the keyboard never gets to. Who cannot see the screen, or cannot use a
+mouse, is not even an afterthought there: they are not thought of at all.
+
+PMShell was made in part out of the frustration with that. Here a screen reader
+and the keyboard are where the work begins, not something for a later version.
+If something in PMShell cannot be reached or is not read, that is a bug like any
+other, and it gets fixed like one.
+
+It begins with Program Manager for a reason. In Windows 3.1 it was the simplest
+shell that Microsoft ever shipped, the Start screen of Windows 8 aside: groups,
+and the programs in them. Every part of it had a name and a key. That is a
+legacy long forgotten, and it is still a good one to build on.
+
 ## What it does
 
 - Reads the user's Start Menu and the Start Menu shared by all users as one
@@ -28,7 +46,10 @@ before you do.
   asking which. Beside Explorer the menu has a plain Exit there.
 - File Manager shows folders and files, and connects network drives (Disk
   menu). A screen reader gets the name of every folder, file and drive, and
-  whether a folder is open, and which one of how many it is.
+  whether a folder is open, and which one of how many it is. The drives have
+  their labels, on the screen and in what is read.
+- A folder or drive you open in File Manager has the keyboard in its list of files.
+  Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
   others are sorted by name, or as you say with Sort All Folders Like This. It keeps this in `winfile.ini` by a number that
   Windows gives the folder, never by its name.
@@ -36,8 +57,8 @@ before you do.
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
   good, and the title of its dialog says so.
-- The Applications key on a file in File Manager has Open With, and the whole
-  menu Windows has for the file, with 7-Zip and whatever else has added to it.
+- The Applications key on a file in File Manager has Open With, and all that
+  Windows and other programs have for the file: with 7-Zip installed, 7 opens its menu.
 - Your own folder, with your documents, pictures, music and downloads, and the
   Recycle Bin are on the Desktop too. They can be opened, but not moved, renamed
   or deleted. This PC, Network and Control Panel come as well if you have them
@@ -373,8 +394,8 @@ from there; the rest was written anew for this fork.
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
-hands PMShell the files that a Store app opens, `wfmenu.c`, which
-has Open With and the Windows menu of a file, `wfrecycle.c`, which has Delete
+hands PMShell the files that a Store app opens, `wflabels.c`, which reads the
+labels of the drives, `wfmenu.c`, which has Open With and the Windows menu of a file, `wfrecycle.c`, which has Delete
 use the Recycle Bin, `wfsort.c`, which remembers the
 order of each folder, `wfxp.c`, which lets it start on
 Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.

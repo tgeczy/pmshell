@@ -4,9 +4,11 @@
 
    What a screen reader needs from File Manager: see wfa11y.h.
 
-   One object, s_Server, answers every question. The system asks it for
-   a property of a window or of one line in it, and it looks the answer
-   up in the same data the painting code uses.
+   An object of ours answers every question. The system asks it for a
+   property of a window or of one line in it, and it looks the answer up
+   in the same data the painting code uses. Each window has one of its
+   own: when a window is forgotten, the system cuts off the object it
+   had, and with one for all of them every window was silent from then on.
 
    Written for PMShell; not part of Microsoft's File Manager.
 
@@ -20,6 +22,7 @@
 #include "winfile.h"
 #include "treectl.h"
 #include "wfa11y.h"
+#include "wflabels.h"
 
 #include <initguid.h>
 #include <oleacc.h>
@@ -359,10 +362,14 @@ NameOfDriveBar(HWND hwndDrives, LPWSTR pszName)
       Append(pszName, aDriveInfo[drive].szRoot);
    } else {
       WCHAR szFormat[PART_CCH];
+      WCHAR szLabel[MAXPATHLEN];
+      BOOL bKnown = LabelsGet(drive, szLabel, COUNTOF(szLabel));
 
-      if (!LoadString(hAppInstance, IDS_A11Y_DRIVE, szFormat, COUNTOF(szFormat)))
+      if (!LoadString(hAppInstance, bKnown && !szLabel[0] ? IDS_A11Y_UNLABELED : IDS_A11Y_DRIVE,
+         szFormat, COUNTOF(szFormat)))
          return FALSE;
       wsprintf(pszName, szFormat, (WCHAR)DRIVESET_UC(drive));
+      AppendPart(pszName, szLabel);
    }
 
    ids = KindOfDrive(drive);
@@ -518,6 +525,7 @@ static HRESULT STDMETHODCALLTYPE
 Server_QueryInterface(IAccPropServer *pThis, REFIID riid, void **ppv)
 {
    if (IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IAccPropServer)) {
+      IAccPropServer_AddRef(pThis);
       *ppv = pThis;
       return S_OK;
    }
@@ -526,19 +534,25 @@ Server_QueryInterface(IAccPropServer *pThis, REFIID riid, void **ppv)
    return E_NOINTERFACE;
 }
 
-/* There is one, and it lives as long as the program. */
+typedef struct _SERVER {
+   IAccPropServer iface;      /* first: this is what the system has */
+   LONG cRefs;
+} SERVER;
+
 static ULONG STDMETHODCALLTYPE
 Server_AddRef(IAccPropServer *pThis)
 {
-   (void)pThis;
-   return 2;
+   return (ULONG)InterlockedIncrement(&((SERVER *)pThis)->cRefs);
 }
 
 static ULONG STDMETHODCALLTYPE
 Server_Release(IAccPropServer *pThis)
 {
-   (void)pThis;
-   return 1;
+   LONG cRefs = InterlockedDecrement(&((SERVER *)pThis)->cRefs);
+
+   if (cRefs == 0)
+      LocalFree(pThis);
+   return (ULONG)cRefs;
 }
 
 static IAccPropServerVtbl s_ServerVtbl = {
@@ -548,7 +562,18 @@ static IAccPropServerVtbl s_ServerVtbl = {
    Server_GetPropValue
 };
 
-static IAccPropServer s_Server = { &s_ServerVtbl };
+static IAccPropServer *
+CreateServer(VOID)
+{
+   SERVER *pServer = (SERVER *)LocalAlloc(LPTR, sizeof(*pServer));
+
+   if (!pServer)
+      return NULL;
+
+   pServer->iface.lpVtbl = &s_ServerVtbl;
+   pServer->cRefs = 1;
+   return &pServer->iface;
+}
 
 /* ---- For the rest of File Manager ---- */
 
@@ -571,6 +596,7 @@ static VOID
 Describe(HWND hwnd, DESCRIBED what, AnnoScope scope)
 {
    const MSAAPROPID *paidProps;
+   IAccPropServer *pServer;
    INT cProps;
 
    if (!s_pServices &&
@@ -580,9 +606,14 @@ Describe(HWND hwnd, DESCRIBED what, AnnoScope scope)
       return;
    }
 
+   pServer = CreateServer();
+   if (!pServer)
+      return;
+
    paidProps = PropertiesOf(what, &cProps);
    IAccPropServices_SetHwndPropServer(s_pServices, hwnd, (DWORD)OBJID_CLIENT, CHILDID_SELF,
-      paidProps, cProps, &s_Server, scope);
+      paidProps, cProps, pServer, scope);
+   IAccPropServer_Release(pServer);
 }
 
 BOOL

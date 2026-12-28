@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wflabels.h"
 #include "wfmenu.h"
 #include "lfn.h"
 #include "wnetcaps.h"         // WNetGetCaps()
@@ -988,7 +989,7 @@ GetTextStuff(HDC hdc)
    //
    // these are all dependent on the text metrics
    //
-   dxDrive = dxDriveBitmap + tm.tmMaxCharWidth + (4*dyBorderx2);
+   dxDrive = dxDriveBitmap + tm.tmMaxCharWidth + (4*dyBorderx2) + LabelsWidth(hdc);
    dyDrive = max(dyDriveBitmap + (4*dyBorderx2), dyText);
    dyFileName = max(dyText, dyFolder);  //  + dyBorder;
 }
@@ -1085,6 +1086,7 @@ InitFileManager(
    DWORD         dwExStyle = 0L;
    LPWSTR        pszInitialDir = NULL;
    BOOL          bStartAtDrives = FALSE;
+   BOOL bRemember = FALSE;
 
    hThread = GetCurrentThread();
 
@@ -1185,7 +1187,14 @@ JAPANEND
       // Windows asks for a folder, see wfmenu.h.  If it is not there it must
       // not be executed: Windows would ask us for it again, without end.
       //
-      if (lstrcmpi(lpCmdLine, FOLDER_SWITCH) == 0)
+      if (lstrcmpi(lpCmdLine, START_SWITCH) == 0)
+      {
+         lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
+         bRemember = TRUE;
+         if (!WFIsDir(lpCmdLine))
+            lpCmdLine = DRIVES_SWITCH;
+      }
+      else if (lstrcmpi(lpCmdLine, FOLDER_SWITCH) == 0)
       {
          lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
          if (!MenuCheckFolder(lpCmdLine))
@@ -1223,7 +1232,7 @@ JAPANEND
    // If the user specified an initial directory on the command line, that
    // directory will be opened, and save settings is disabled by default.
    //
-   if (pszInitialDir != NULL) {
+   if (pszInitialDir != NULL && !bRemember) {
       bSaveSettings = FALSE;
    }
 

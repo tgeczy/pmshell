@@ -582,7 +582,12 @@ TreeWndProc(
                return -1;
 
             GetTreeWindows(hwnd, &hwndTree, &hwndDir);
-            SetWindowLongPtr(hwnd, GWL_LASTFOCUS, (LPARAM)(hwndTree ? hwndTree : hwndDir));
+            
+            //
+            // Who opens a folder wants what is in it: the keyboard begins
+            // in the list of files, not in the tree.
+            //
+            SetWindowLongPtr(hwnd, GWL_LASTFOCUS, (LPARAM)(hwndDir ? hwndDir : hwndTree));
 
             iNumWindows++;
 

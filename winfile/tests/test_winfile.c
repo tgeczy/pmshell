@@ -10,7 +10,7 @@
  *   inside the folder named on the command line. The user's own files
  *   and settings are never touched.
  *
- *       winfile_tests.exe --exe winfile.exe --work FOLDER [--show]
+ *       winfile_tests.exe --exe winfile.exe --work FOLDER [--show] [--only PART_OF_A_NAME]
  *
  *   --show prints what is said on the way.
  *
@@ -40,6 +40,8 @@ static WCHAR s_szExe[MAX_PATH];
 static PROCESS_INFORMATION s_pi;
 static HWND  s_hwndFrame;
 static BOOL  s_fShow;
+static char  s_szOnly[64];
+static const char *s_pszOnly;
 static int   s_cChecks, s_cFailed;
 static DWORD s_idSecond;    /* the other File Manager of a test */
 
@@ -212,6 +214,16 @@ static void WithShift(void (*pfn)(void))
         AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
 }
 
+/* Tab until the keyboard is there. */
+static void GoTo(HWND hwnd)
+{
+    int i;
+
+    for (i = 0; i < 4 && FocusWindow() != hwnd; i++)
+        Key(VK_TAB);
+    CHECK(FocusWindow() == hwnd);
+}
+
 static void Command(UINT id)
 {
     PostMessageW(s_hwndFrame, WM_COMMAND, id, 0);
@@ -338,6 +350,16 @@ static void ShowAll(const char *pszWhat, HWND hwnd)
 }
 
 /* ---- The tests ---- */
+
+/* The first one: nothing has been pressed yet. Who opens a folder wants what is in it. */
+static void the_keyboard_begins_in_the_list_of_files(void)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+
+    CHECK(FocusWindow() == hwndFiles);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 1);
+    CHECK_STR(FocusedName(hwndFiles), L"Alpha, folder");
+}
 
 static void every_line_of_the_file_list_has_a_name(void)
 {
@@ -525,6 +547,7 @@ static void tab_goes_round_and_every_stop_has_a_name(void)
     WCHAR szClass[64];
     int i;
 
+    GoTo(hwndTree);
     for (i = 0; i < 3; i++)
     {
         ahwndStops[i] = FocusWindow();
@@ -564,7 +587,7 @@ static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
 
     CHECK(hHook != NULL);
     s_hwndWatched = FindList(IDC_FILELIST);
-    CHECK(FocusWindow() == hwndTree);
+    GoTo(hwndTree);
     SendMessageW(s_hwndWatched, LB_SETSEL, FALSE, -1);
 
     KeyWatched(VK_TAB);
@@ -589,17 +612,126 @@ static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
     UnhookWinEvent(hHook);
 }
 
+/* It opened and closed the folder in the tree, which the arrow keys do already. */
+static void enter_in_the_tree_goes_to_the_files_of_the_folder(void)
+{
+    HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_STATECHANGE, NULL, WatchProc,
+        s_pi.dwProcessId, 0, WINEVENT_OUTOFCONTEXT);
+    HWND hwndTree = FindList(IDC_TREELIST);
+    int cLines;
+
+    s_hwndWatched = FindList(IDC_FILELIST);
+    GoTo(hwndTree);
+    cLines = (int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0);
+
+    KeyWatched(VK_RETURN);
+    CHECK(FocusWindow() == s_hwndWatched);
+    CHECK(s_cFocusEvents == 1);
+    CHECK(IsToldAndChosen(s_hwndWatched));
+    CHECK((int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0) == cLines);
+
+    GoTo(hwndTree);
+    UnhookWinEvent(hHook);
+}
+
+/* What the drive bar should say first of the drive with this letter. */
+static void ExpectedDrive(WCHAR chDrive, WCHAR *pszOut)
+{
+    WCHAR szRoot[] = L"A:\\";
+    WCHAR szLabel[MAX_PATH] = L"";
+
+    szRoot[0] = chDrive;
+    if (GetDriveTypeW(szRoot) == DRIVE_REMOTE || chDrive < L'C' ||
+        !GetVolumeInformationW(szRoot, szLabel, MAX_PATH, NULL, NULL, NULL, NULL, 0))
+        wnsprintfW(pszOut, TEXT_CCH, L"Drive %c", chDrive);
+    else if (szLabel[0] == L'\0')
+        wnsprintfW(pszOut, TEXT_CCH, L"Unlabeled drive %c", chDrive);
+    else
+        wnsprintfW(pszOut, TEXT_CCH, L"Drive %c, %s", chDrive, szLabel);
+}
+
+/* "Drive K, removable, 5 of 7" did not say which of the disks it is. */
+static void each_drive_says_its_label(void)
+{
+    WCHAR szLast[TEXT_CCH] = L"";
+    WCHAR szExpected[TEXT_CCH];
+    HWND hwndDrives;
+    int cLabels = 0;
+
+    GoTo(FindList(IDC_TREELIST));
+    Key(VK_TAB);
+    Key(VK_TAB);
+    hwndDrives = FocusWindow();
+    Sleep(1000);
+    Key(VK_HOME);
+    while (lstrcmpW(NameOf(hwndDrives, 0), szLast) != 0)
+    {
+        lstrcpynW(szLast, NameOf(hwndDrives, 0), TEXT_CCH);
+        Key(VK_UP);
+    }
+
+    szLast[0] = L'\0';
+    while (lstrcmpW(NameOf(hwndDrives, 0), szLast) != 0)
+    {
+        const WCHAR *psz;
+
+        lstrcpynW(szLast, NameOf(hwndDrives, 0), TEXT_CCH);
+        psz = StrStrIW(szLast, L"drive ");
+        CHECK(psz != NULL);
+        if (psz == NULL)
+            break;
+        ExpectedDrive(psz[6], szExpected);
+        if (s_fShow)
+            printf("    \"%ls\", expected \"%ls\"\n", szLast, szExpected);
+        CHECK(StrCmpNW(szLast, szExpected, lstrlenW(szExpected)) == 0);
+        cLabels += StrStrW(szExpected, L", ") != NULL || szExpected[0] == L'U';
+        Key(VK_DOWN);
+    }
+    CHECK(cLabels > 0);
+    GoTo(FindList(IDC_TREELIST));
+}
+
+/* It went to the tree of the new window, and the files were a Tab away. */
+static void enter_on_a_drive_goes_to_its_files(void)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST);
+    HWND hwndNew;
+
+    GoTo(FindList(IDC_TREELIST));
+    Key(VK_TAB);
+    Key(VK_TAB);
+    Key(VK_RETURN);
+    Sleep(500);
+    Settle();
+    hwndNew = FocusWindow();
+    CHECK(hwndNew != hwndFiles);
+    CHECK(GetDlgCtrlID(hwndNew) == IDC_FILELIST);
+    CHECK(SendMessageW(hwndNew, LB_GETSELCOUNT, 0, 0) == 1);
+    CHECK(FocusedName(hwndNew)[0] != L'\0');
+
+    /* The list, the window of the list, the window of the drive. */
+    PostMessageW(GetParent(GetParent(hwndNew)), WM_CLOSE, 0, 0);
+    Settle();
+    CHECK(!IsWindow(hwndNew));
+    GoTo(FindList(IDC_TREELIST));
+
+    /* The window that was there before still has its names. */
+    CHECK(NameOf(hwndFiles, 1)[0] != L'\0');
+    CHECK(NameOf(FindList(IDC_TREELIST), 1)[0] != L'\0');
+}
+
 static void the_arrows_on_the_drive_bar_say_each_drive(void)
 {
     WCHAR szBefore[TEXT_CCH];
     WCHAR szLast[TEXT_CCH] = L"";
     HWND hwndDrives;
 
+    GoTo(FindList(IDC_TREELIST));
     Key(VK_TAB);
     Key(VK_TAB);
     hwndDrives = FocusWindow();
     lstrcpynW(szBefore, NameOf(hwndDrives, 0), TEXT_CCH);
-    CHECK(StrCmpNW(szBefore, L"Drive ", 6) == 0);
+    CHECK(StrStrIW(szBefore, L"drive ") != NULL);
     CHECK(StrStrW(szBefore, L"current") != NULL);
     CHECK(RoleOf(hwndDrives, 0) == ROLE_SYSTEM_PUSHBUTTON);
 
@@ -710,9 +842,9 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
     HWND hwndFiles = FindList(IDC_FILELIST);
     int cLines = (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0);
     BOOL fLineBefore = TRUE, fNamed = TRUE;
-    HMENU hMenu, hWindows;
+    int cWindows = 0, cSubmenus = 0, cDeletes = 0;
+    HMENU hMenu;
     HWND hwndMenu;
-    DWORD dwStart;
     int cItems, i;
 
     CHECK_STR(MenuText(GetMenu(s_hwndFrame), IDM_OPENWITH, MF_BYCOMMAND), L"Open &With...");
@@ -728,27 +860,22 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
     CHECK_STR(MenuText(hMenu, IDM_OPENWITH, MF_BYCOMMAND), L"Open Wit&h...");
     CHECK((GetMenuState(hMenu, IDM_OPENWITH, MF_BYCOMMAND) & MF_GRAYED) == 0);
     cItems = GetMenuItemCount(hMenu);
-    CHECK_STR(MenuText(hMenu, (UINT)cItems - 1, MF_BYPOSITION), L"Windows Men&u");
 
-    /* U opens the last entry. It is filled as it opens. */
-    PostMessageW(hwndMenu, WM_CHAR, L'u', 0);
-    hWindows = GetSubMenu(hMenu, cItems - 1);
-    for (dwStart = GetTickCount(); GetMenuItemCount(hWindows) < 3 && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
-        ;
-    Settle();
-    CHECK(GetMenuItemCount(hWindows) >= 3);
-
-    /* Every entry has a name, and no line follows another. */
-    for (i = 0; i < GetMenuItemCount(hWindows); i++)
+    /*
+     * What Windows and the programs have for it is in the same menu, with
+     * their submenus: 7-Zip is one key away. Every entry has a name, and
+     * no line follows another. What File Manager has itself is there once.
+     */
+    for (i = 0; i < cItems; i++)
     {
-        const WCHAR *pszText = MenuText(hWindows, (UINT)i, MF_BYPOSITION);
+        const WCHAR *pszText = MenuText(hMenu, (UINT)i, MF_BYPOSITION);
         MENUITEMINFOW mii;
         BOOL fLine;
 
         ZeroMemory(&mii, sizeof(mii));
         mii.cbSize = sizeof(mii);
         mii.fMask = MIIM_FTYPE;
-        GetMenuItemInfoW(hWindows, (UINT)i, TRUE, &mii);
+        GetMenuItemInfoW(hMenu, (UINT)i, TRUE, &mii);
         fLine = (mii.fType & MFT_SEPARATOR) != 0;
 
         if (s_fShow)
@@ -756,8 +883,14 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
         if (fLine ? fLineBefore : pszText[0] == L'\0' || pszText[0] == L'{')
             fNamed = FALSE;
         fLineBefore = fLine;
+        cWindows += GetMenuItemID(hMenu, i) != (UINT)-1 && GetMenuItemID(hMenu, i) >= 0x5000;
+        cSubmenus += GetSubMenu(hMenu, i) != NULL;
+        cDeletes += StrCmpNIW(pszText, L"&Delete", 7) == 0;
     }
     CHECK(fNamed);
+    CHECK(cWindows > 0);
+    CHECK(cSubmenus > 0);
+    CHECK(cDeletes == 1);
     CloseMenus();
 }
 
@@ -1083,14 +1216,12 @@ static void a_folder_inside_a_hidden_one_opens(void)
     RemoveDirectoryW(InRoot(L"files\\Alpha\\secret"));
 }
 
-/* Windows+E in PMShell: Explorer begins at This PC, and this is what File Manager has for it. */
-static void it_can_start_at_the_drives(void)
+/* Starts another File Manager so, and tells where its keyboard is when the folders have been read. */
+static HWND StartSecond(const WCHAR *pszArguments, PROCESS_INFORMATION *ppi, HWND *phwndFocus)
 {
-    WCHAR szCommand[MAX_PATH + 16];
+    WCHAR szCommand[2 * MAX_PATH + 32];
     WCHAR szDesktop[64];
-    WCHAR szClass[64] = L"";
     STARTUPINFOW si;
-    PROCESS_INFORMATION pi;
     GUITHREADINFO gui;
     HWND hwndFrame = NULL;
     DWORD dwStart = GetTickCount();
@@ -1099,9 +1230,9 @@ static void it_can_start_at_the_drives(void)
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     si.lpDesktop = szDesktop;
-    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /drives", s_szExe);
-    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
-    s_idSecond = pi.dwProcessId;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" %s", s_szExe, pszArguments);
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, ppi));
+    s_idSecond = ppi->dwProcessId;
 
     while (hwndFrame == NULL && GetTickCount() - dwStart < WAIT_MS)
     {
@@ -1110,21 +1241,70 @@ static void it_can_start_at_the_drives(void)
     }
     CHECK(hwndFrame != NULL);
 
-    /* And stays there while the folders are read. */
     Sleep(1000);
     ZeroMemory(&gui, sizeof(gui));
     gui.cbSize = sizeof(gui);
     CHECK(GetGUIThreadInfo(GetWindowThreadProcessId(hwndFrame, NULL), &gui));
-    GetClassNameW(gui.hwndFocus, szClass, ARRAYSIZE(szClass));
-    CHECK(lstrcmpiW(szClass, L"WFS_Drives") == 0);
+    *phwndFocus = gui.hwndFocus;
+    return hwndFrame;
+}
+
+static void StopSecond(HWND hwndFrame, PROCESS_INFORMATION *ppi)
+{
+    PostMessageW(hwndFrame, WM_CLOSE, 0, 0);
+    CHECK(WaitForSingleObject(ppi->hProcess, 5000) == WAIT_OBJECT_0);
+    TerminateProcess(ppi->hProcess, 1);
+    CloseHandle(ppi->hThread);
+    CloseHandle(ppi->hProcess);
+}
+
+static BOOL IsDriveBar(HWND hwnd)
+{
+    WCHAR szClass[64] = L"";
+
+    GetClassNameW(hwnd, szClass, ARRAYSIZE(szClass));
     if (s_fShow)
         printf("    focus on \"%ls\"\n", szClass);
+    return lstrcmpiW(szClass, L"WFS_Drives") == 0;
+}
 
-    PostMessageW(hwndFrame, WM_CLOSE, 0, 0);
-    CHECK(WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0);
-    TerminateProcess(pi.hProcess, 1);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+/* Windows+E in PMShell: Explorer begins at This PC, and this is what File Manager has for it. */
+static void it_can_start_at_the_drives(void)
+{
+    PROCESS_INFORMATION pi;
+    HWND hwndFocus;
+    HWND hwndFrame = StartSecond(L"/drives", &pi, &hwndFocus);
+
+    CHECK(IsDriveBar(hwndFocus));
+    StopSecond(hwndFrame, &pi);
+}
+
+/* The folder that was chosen on F3 for Windows+E. */
+static void it_can_start_in_a_chosen_folder(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    WCHAR szTitle[2 * MAX_PATH] = L"";
+    PROCESS_INFORMATION pi;
+    HWND hwndFocus, hwndFrame;
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Alpha"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
+    CHECK(StrStrIW(szTitle, L"files\\Alpha\\") != NULL);
+    CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
+    StopSecond(hwndFrame, &pi);
+
+    hwndFrame = StartSecond(L"/start \"C:\\\"", &pi, &hwndFocus);
+    SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
+    CHECK(StrStrIW(szTitle, L"C:\\*.*") != NULL);
+    CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
+    StopSecond(hwndFrame, &pi);
+
+    /* It is not there now: no message, and no empty window. */
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"not there"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    CHECK(IsDriveBar(hwndFocus));
+    StopSecond(hwndFrame, &pi);
 }
 
 /* File Manager does not show hidden folders unless told to, nor what is in them. */
@@ -1253,7 +1433,8 @@ static void Stop(void)
         RemoveTree(s_szRoot);
 }
 
-#define RUN(fn) do { int cBefore = s_cFailed; fn(); \
+/* --only NAME runs the tests with this in their name. */
+#define RUN(fn) do { int cBefore = s_cFailed; if (s_pszOnly && !strstr(#fn, s_pszOnly)) break; fn(); \
     printf("%s %s\n", s_cFailed == cBefore ? "ok  " : "FAIL", #fn); } while (0)
 
 int main(void)
@@ -1266,6 +1447,11 @@ int main(void)
     {
         if (lstrcmpW(ppszArgs[i], L"--show") == 0)
             s_fShow = TRUE;
+        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--only") == 0)
+        {
+            WideCharToMultiByte(CP_ACP, 0, ppszArgs[++i], -1, s_szOnly, sizeof(s_szOnly) - 1, NULL, NULL);
+            s_pszOnly = s_szOnly;
+        }
         else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--exe") == 0)
             GetFullPathNameW(ppszArgs[++i], MAX_PATH, s_szExe, NULL);
         else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--work") == 0)
@@ -1295,6 +1481,7 @@ int main(void)
     }
     CoInitialize(NULL);
 
+    RUN(the_keyboard_begins_in_the_list_of_files);
     RUN(every_line_of_the_file_list_has_a_name);
     RUN(every_line_says_how_many_there_are);
     RUN(with_details_the_size_is_told);
@@ -1304,12 +1491,16 @@ int main(void)
     RUN(opening_and_closing_a_folder_is_told_once);
     RUN(tab_goes_round_and_every_stop_has_a_name);
     RUN(the_line_come_to_in_the_list_of_files_is_told_and_chosen);
+    RUN(enter_in_the_tree_goes_to_the_files_of_the_folder);
     RUN(the_arrows_on_the_drive_bar_say_each_drive);
+    RUN(each_drive_says_its_label);
+    RUN(enter_on_a_drive_goes_to_its_files);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
     RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
     RUN(a_folder_inside_a_hidden_one_opens);
     RUN(it_can_start_at_the_drives);
+    RUN(it_can_start_in_a_chosen_folder);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
     RUN(all_folders_can_be_sorted_like_this_one);
     RUN(deleting_for_good_says_so);

@@ -511,7 +511,12 @@ DirWndProc(
       SendMessage(hwndLB, WM_SETREDRAW, TRUE, 0L);
       InvalidateRect(hwndLB, NULL, TRUE);
 
-      SetDirFocus(hwnd);
+      //
+      // Only if the keyboard is here.  The user may have gone to another
+      // window while a slow drive was read.
+      //
+      if (GetFocus() == hwndLB)
+         SetDirFocus(hwnd);
       UpdateStatus(hwndParent);
 
       return (LRESULT)lpStart;

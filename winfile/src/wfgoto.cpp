@@ -641,10 +641,12 @@ SetCurrentPathOfWindow(LPWSTR szPath)
       hwndNew = CreateDirWindow(szFullPath, TRUE, hwndActive);
    }
 
-   HWND hwndTree = HasTreeWindow(hwndNew);
-   if (hwndTree)
+   HWND hwndFiles = hwndNew ? HasDirWindow(hwndNew) : nullptr;
+   if (!hwndFiles && hwndNew)
+      hwndFiles = HasTreeWindow(hwndNew);
+   if (hwndFiles)
    {
-      SetFocus(hwndTree);
+      SetFocus(hwndFiles);
    }
 }
 

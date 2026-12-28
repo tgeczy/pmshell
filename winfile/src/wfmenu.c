@@ -25,13 +25,11 @@ static const WCHAR c_szOwnerClass[] = L"WFS_MenuOwner";
 /* The letter W is taken in the one, H in the other. */
 static const WCHAR c_szOpenWith[] = L"Open &With...";
 static const WCHAR c_szOpenWithShort[] = L"Open Wit&h...";
-static const WCHAR c_szWindowsMenu[] = L"Windows Men&u";
 
 /* While a menu is up. The menus that programs add are drawn and filled through these. */
 static IContextMenu  *s_pMenu;
 static IContextMenu2 *s_pMenu2;
 static IContextMenu3 *s_pMenu3;
-static HMENU          s_hShellMenu;
 
 /* ---- The files ---- */
 
@@ -118,31 +116,79 @@ static VOID TidyLines(HMENU hmenu)
    }
 }
 
-/* Asked for only when the user opens it: some programs take their time to answer. */
-static VOID FillShellMenu(HWND hwnd)
+/* What File Manager has in its own words, above. */
+static BOOL IsOurs(UINT id)
 {
-   UINT uFlags = CMF_NORMAL | (GetKeyState(VK_SHIFT) < 0 ? CMF_EXTENDEDVERBS : 0);
+   static const LPCWSTR apszVerbs[] = {
+      L"open", L"opennew", L"opennewwindow", L"openas", L"cut", L"copy", L"paste", L"delete", L"rename", L"properties"
+   };
+   WCHAR szVerb[64] = L"";
+   UINT i;
 
-   if (s_pMenu != NULL)
-      return;
+   if (id < SHELLCMD_FIRST || id > SHELLCMD_LAST ||
+      FAILED(IContextMenu_GetCommandString(s_pMenu, id - SHELLCMD_FIRST, GCS_VERBW, NULL, (LPSTR)szVerb, COUNTOF(szVerb))))
+      return FALSE;
 
-   DeleteMenu(s_hShellMenu, 0, MF_BYPOSITION);
-   s_pMenu = GetShellMenu(hwnd);
-
-   if (s_pMenu == NULL ||
-      FAILED(IContextMenu_QueryContextMenu(s_pMenu, s_hShellMenu, 0, SHELLCMD_FIRST, SHELLCMD_LAST, uFlags)) ||
-      GetMenuItemCount(s_hShellMenu) < 1)
+   szVerb[COUNTOF(szVerb) - 1] = CHAR_NULL;
+   for (i = 0; i < COUNTOF(apszVerbs); i++)
    {
-      AppendMenu(s_hShellMenu, MF_STRING | MF_GRAYED, 0, L"(empty)");
+      if (lstrcmpi(szVerb, apszVerbs[i]) == 0)
+         return TRUE;
+   }
+   return FALSE;
+}
+
+/* The entry goes over with its submenu and picture, as the program made it. */
+static VOID MoveEntry(HMENU hmenuFrom, HMENU hmenuTo)
+{
+   MENUITEMINFO mii;
+   WCHAR szText[512] = L"";
+
+   ZeroMemory(&mii, sizeof(mii));
+   mii.cbSize = sizeof(mii);
+   mii.fMask = MIIM_FTYPE | MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_DATA | MIIM_CHECKMARKS | MIIM_BITMAP | MIIM_STRING;
+   mii.dwTypeData = szText;
+   mii.cch = COUNTOF(szText);
+
+   if (!GetMenuItemInfo(hmenuFrom, 0, TRUE, &mii) || (!mii.hSubMenu && !(mii.fType & MFT_SEPARATOR) && IsOurs(mii.wID)))
+   {
+      DeleteMenu(hmenuFrom, 0, MF_BYPOSITION);
       return;
    }
 
-   TidyLines(s_hShellMenu);
+   mii.fState &= ~MFS_DEFAULT;
+   RemoveMenu(hmenuFrom, 0, MF_BYPOSITION);
+   InsertMenuItem(hmenuTo, (UINT)GetMenuItemCount(hmenuTo), TRUE, &mii);
+}
+
+/*
+ * All that Windows and other programs have for the files, below what File
+ * Manager has: 7-Zip is one key away, as in Explorer. Programs write into
+ * the registry what they add, and Windows gathers it here.
+ */
+static VOID AddShellMenu(HWND hwnd, HMENU hmenu)
+{
+   UINT uFlags = CMF_NORMAL | (GetKeyState(VK_SHIFT) < 0 ? CMF_EXTENDEDVERBS : 0);
+   HMENU hmenuShell;
+
+   s_pMenu = GetShellMenu(hwnd);
+   if (s_pMenu == NULL)
+      return;
 
    if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu3, (void **)&s_pMenu3)))
       s_pMenu3 = NULL;
    if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu2, (void **)&s_pMenu2)))
       s_pMenu2 = NULL;
+
+   hmenuShell = CreatePopupMenu();
+   if (SUCCEEDED(IContextMenu_QueryContextMenu(s_pMenu, hmenuShell, 0, SHELLCMD_FIRST, SHELLCMD_LAST, uFlags)))
+   {
+      AppendMenu(hmenu, MF_SEPARATOR, 0, NULL);
+      while (GetMenuItemCount(hmenuShell) > 0)
+         MoveEntry(hmenuShell, hmenu);
+      TidyLines(hmenu);
+   }
+   DestroyMenu(hmenuShell);
 }
 
 static VOID ReleaseShellMenu(VOID)
@@ -157,7 +203,6 @@ static VOID ReleaseShellMenu(VOID)
    s_pMenu3 = NULL;
    s_pMenu2 = NULL;
    s_pMenu = NULL;
-   s_hShellMenu = NULL;
 }
 
 static VOID InvokeShellCommand(UINT id, INT x, INT y)
@@ -194,10 +239,6 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
    switch (uMsg)
    {
    case WM_INITMENUPOPUP:
-      if ((HMENU)wParam == s_hShellMenu)
-         FillShellMenu(hwnd);
-      /* fall through */
-
    case WM_DRAWITEM:
    case WM_MEASUREITEM:
    case WM_MENUCHAR:
@@ -294,6 +335,7 @@ VOID MenuOpenWith(HWND hwnd)
 DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
 {
    HWND hwndOwner = CreateOwner(hwnd);
+   HCURSOR hCursor;
    BOOL fFolder = FALSE;
    DWORD id;
 
@@ -302,10 +344,9 @@ DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
    if (fFolder)
       EnableMenuItem(hmenu, IDM_OPENWITH, MF_BYCOMMAND | MF_GRAYED);
 
-   s_hShellMenu = CreatePopupMenu();
-   AppendMenu(s_hShellMenu, MF_STRING | MF_GRAYED, 0, L"");
-   AppendMenu(hmenu, MF_SEPARATOR, 0, NULL);
-   AppendMenu(hmenu, MF_POPUP, (UINT_PTR)s_hShellMenu, c_szWindowsMenu);
+   hCursor = SetCursor(LoadCursor(NULL, IDC_WAIT));
+   AddShellMenu(hwndOwner ? hwndOwner : hwnd, hmenu);
+   SetCursor(hCursor);
 
    id = (DWORD)TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD, x, y, 0,
       hwndOwner ? hwndOwner : hwnd, NULL);

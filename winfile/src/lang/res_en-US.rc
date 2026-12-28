@@ -661,6 +661,7 @@ BEGIN
     IDS_A11Y_COMPRESSED,          "compressed"
     IDS_A11Y_ENCRYPTED,           "encrypted"
     IDS_A11Y_DRIVE,               "Drive %c"
+    IDS_A11Y_UNLABELED,           "Unlabeled drive %c"
     IDS_A11Y_REMOVABLE,           "removable"
     IDS_A11Y_NETWORK,             "network"
     IDS_A11Y_CDROM,               "CD or DVD"

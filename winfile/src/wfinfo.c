@@ -10,6 +10,7 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wflabels.h"
 #include "wnetcaps.h"
 #include <commctrl.h>
 
@@ -1632,6 +1633,9 @@ UpdateDriveListComplete(VOID)
        InvalidateRect(hwndDriveList, NULL, TRUE);
        UpdateWindow(hwndDriveList);
    }
+
+   // The drive bar shows the names of shares too.
+   PostMessage(hwndDriveBar, FS_LABELREAD, 0, 0L);
 }
 
 

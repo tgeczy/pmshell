@@ -24,6 +24,13 @@
 /* PMShell's Windows+E: the keyboard begins on the drives, as in Explorer's This PC. */
 #define DRIVES_SWITCH   L"/drives"
 
+/*
+ * The same with a folder that was chosen in the settings: "/start PATH".
+ * If it is not there now, on a drive that is not connected, it begins at
+ * the drives. Unlike with /folder, where it ends is remembered.
+ */
+#define START_SWITCH    L"/start"
+
 /* TRUE if the folder can be opened; if not, the user has been told why. */
 BOOL MenuCheckFolder(LPCWSTR pszFolder);
 
@@ -42,7 +49,7 @@ VOID MenuAddOpenWith(HMENU hmenu);
 VOID MenuOpenWith(HWND hwnd);
 
 /*
- * Shows the menu with both additions, and does what is chosen from the
- * Windows menu. Returns the command if it was one of File Manager's.
+ * Shows the menu with both additions, "Open With..." and all that Windows
+ * and other programs have for the files, and does what is chosen of these. Returns the command if it was one of File Manager's.
  */
 DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd);

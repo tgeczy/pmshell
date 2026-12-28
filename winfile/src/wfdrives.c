@@ -12,6 +12,7 @@
 #define PUBLIC           // avoid collision with shell.h
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wflabels.h"
 #include "treectl.h"
 #include "lfn.h"
 #include "wfcopy.h"
@@ -22,6 +23,7 @@ VOID RectDrive(INT nDrive, BOOL bFocusOn);
 VOID InvalidateDrive(DRIVEIND driveInd);
 INT  DriveFromPoint(HWND hwnd, POINT pt);
 VOID DrawDrive(HDC hdc, INT x, INT y, DRIVEIND driveInd, BOOL bCurrent, BOOL bFocus);
+VOID RepaintDriveWindow(HWND hwndChild);
 INT  KeyToItem(HWND hWnd, WORD nDriveLetter);
 int GetDragStatusText(int iOperation);
 
@@ -291,6 +293,53 @@ RectDrive(DRIVEIND driveInd, BOOL bDraw)
    }
 }
 
+// The label, in the room that LabelsWidth has added to the drive.
+
+static VOID
+DrawLabel(HDC hdc, PRECT prcDrive, DRIVE drive)
+{
+   WCHAR szLabel[MAXPATHLEN];
+   RECT rc = *prcDrive;
+   INT dx = LabelsWidth(hdc);
+
+   if (!dx || !LabelsGet(drive, szLabel, COUNTOF(szLabel)))
+      return;
+
+   rc.left = rc.right - dx;
+   rc.right -= dyBorderx2;
+   DrawText(hdc, szLabel, -1, &rc, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+}
+
+// A drive has told its label; or, without lParam, the names of the shares were read.
+
+static VOID
+LabelRead(HWND hWnd, LPARAM lParam)
+{
+   HWND hwndActive = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
+   INT dxBefore = dxDrive;
+   INT iFocus = (INT)GetWindowLongPtr(hWnd, GWL_CURDRIVEFOCUS);
+   DRIVE drive = -1;
+   HDC hdc;
+   HANDLE hOld;
+
+   if (lParam && !LabelsStore(lParam, &drive))
+      return;
+
+   hdc = GetDC(hWnd);
+   hOld = SelectObject(hdc, hFont);
+   GetTextStuff(hdc);
+   if (hOld)
+      SelectObject(hdc, hOld);
+   ReleaseDC(hWnd, hdc);
+
+   if (dxDrive != dxBefore && hwndActive)
+      RepaintDriveWindow(hwndActive);
+   InvalidateRect(hWnd, NULL, TRUE);
+
+   if (GetFocus() == hWnd && iFocus >= 0 && iFocus < cDrives && rgiDrive[iFocus] == drive)
+      A11yDriveChanged(hWnd);
+}
+
 //
 // void DrawDrive(HDC hdc, int x, int y, int nDrive, BOOL bCurrent, BOOL bFocus)
 //
@@ -345,6 +394,9 @@ DrawDrive(HDC hdc, INT x, INT y, DRIVEIND driveInd, BOOL bCurrent, BOOL bFocus)
 
    rgb = SetTextColor(hdc, rgb);
    TextOut(hdc, x + dxDriveBitmap+(dyBorder*6), y + (dyDrive - dyText) / 2, szTemp, 1);
+
+   DrawLabel(hdc, &rc, drive);
+
    SetTextColor(hdc, rgb);
 
    BitBlt(hdc, x + 4*dyBorder, y + (dyDrive - dyDriveBitmap) / 2, dxDriveBitmap, dyDriveBitmap,
@@ -844,6 +896,10 @@ DrivesWndProc(HWND hWnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
           break;
 
+      case FS_LABELREAD:
+          LabelRead(hWnd, lParam);
+          break;
+
       case FS_GETDRIVE:
           {
               POINT pt;
@@ -979,6 +1035,7 @@ DrivesWndProc(HWND hWnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
           return TRUE;
 
       case WM_SETFOCUS:
+          LabelsRead(hWnd);
           SetWindowLongPtr(hwndChild, GWL_LASTFOCUS, (LPARAM)hWnd);
           // fall through
 
