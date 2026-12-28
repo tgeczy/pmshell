@@ -144,7 +144,8 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
         PMGROUP *pg = old.ppGroups[i];
 
         pg->nState = GroupWnd_GetState(pg);
-        pg->iChosen = GroupWnd_GetChosen(pg);
+        /* A group that was never open has no item the user was on: it begins with the first. */
+        pg->iChosen = !pg->fPopulated && pg->iChosen == 0 ? -1 : GroupWnd_GetChosen(pg);
         GroupWnd_NotePlace(pg);
         if (pg->hwnd != NULL)
             SendMessageW(g_hwndMDI, WM_MDIDESTROY, (WPARAM)pg->hwnd, 0);
@@ -164,9 +165,9 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     {
         PMGROUP *pg = g_model.ppGroups[i];
         const PMGROUP *pgOld = Model_FindGroup(&old, pg->pszRel);
-        int iWas = pgOld ? pgOld->iChosen : 0;
+        int iWas = pgOld ? pgOld->iChosen : -1;
 
-        if (iWas > 0 && (UINT)iWas < pgOld->cItems)
+        if (iWas >= 0 && (UINT)iWas < pgOld->cItems)
         {
             pg->iChosen = Model_FindItemByPath(pg, pgOld->pItems[iWas].pszPath);
             if (pg->iChosen < 0)

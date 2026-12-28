@@ -651,6 +651,28 @@ static void ExpectedDrive(WCHAR chDrive, WCHAR *pszOut)
 }
 
 /* "Drive K, removable, 5 of 7" did not say which of the disks it is. */
+/* Enter goes to the files; a double click still opens and closes the folder, and the keyboard stays in the tree. */
+static void a_double_click_in_the_tree_opens_and_closes_the_folder(void)
+{
+    HWND hwndTree = FindList(IDC_TREELIST);
+    int cLines, i;
+    RECT rc;
+
+    GoTo(hwndTree);
+    cLines = (int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0);
+    for (i = 0; i < 2; i++)
+    {
+        SendMessageW(hwndTree, LB_GETITEMRECT, SendMessageW(hwndTree, LB_GETCURSEL, 0, 0), (LPARAM)&rc);
+        PostMessageW(hwndTree, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(rc.left + 60, (rc.top + rc.bottom) / 2));
+        PostMessageW(hwndTree, WM_LBUTTONUP, 0, MAKELPARAM(rc.left + 60, (rc.top + rc.bottom) / 2));
+        Sleep(500);
+        if (s_fShow)
+            printf("    %d lines, then %d\n", cLines, (int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0));
+        CHECK(((int)SendMessageW(hwndTree, LB_GETCOUNT, 0, 0) == cLines) == (i == 1));
+        CHECK(FocusWindow() == hwndTree);
+    }
+}
+
 static void each_drive_says_its_label(void)
 {
     WCHAR szLast[TEXT_CCH] = L"";
@@ -1280,6 +1302,30 @@ static void it_can_start_at_the_drives(void)
 }
 
 /* The folder that was chosen on F3 for Windows+E. */
+/* The keyboard begins in the files, so who looks at the drives has not been there. */
+static void the_labels_are_there_from_the_start(void)
+{
+    PROCESS_INFORMATION pi;
+    WCHAR szExpected[TEXT_CCH];
+    const WCHAR *psz;
+    HWND hwndFrame, hwndFocus, hwndDrives;
+
+    hwndFrame = StartSecond(L"", &pi, &hwndFocus);
+    CHECK(!IsDriveBar(hwndFocus));
+    hwndDrives = FindWindowExW(hwndFrame, NULL, L"WFS_Drives", NULL);
+    CHECK(hwndDrives != NULL);
+    if (s_fShow)
+        printf("    \"%ls\"\n", NameOf(hwndDrives, 0));
+    psz = StrStrIW(NameOf(hwndDrives, 0), L"drive ");
+    CHECK(psz != NULL);
+    if (psz != NULL)
+    {
+        ExpectedDrive(psz[6], szExpected);
+        CHECK(StrCmpNW(NameOf(hwndDrives, 0), szExpected, lstrlenW(szExpected)) == 0);
+    }
+    StopSecond(hwndFrame, &pi);
+}
+
 static void it_can_start_in_a_chosen_folder(void)
 {
     WCHAR szArguments[MAX_PATH + 16];
@@ -1501,6 +1547,8 @@ int main(void)
     RUN(a_folder_inside_a_hidden_one_opens);
     RUN(it_can_start_at_the_drives);
     RUN(it_can_start_in_a_chosen_folder);
+    RUN(a_double_click_in_the_tree_opens_and_closes_the_folder);
+    RUN(the_labels_are_there_from_the_start);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
     RUN(all_folders_can_be_sorted_like_this_one);
     RUN(deleting_for_good_says_so);

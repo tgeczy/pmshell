@@ -554,7 +554,9 @@ static BOOL EndIfStuck(HWND hwnd)
     HANDLE hProcess;
     BOOL fEnded;
 
-    if (SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, STUCK_MS, &dwUnused))
+    /* Twice: it may be waiting for a disk that wakes up. */
+    if (SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, STUCK_MS, &dwUnused) ||
+        SendMessageTimeoutW(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, STUCK_MS, &dwUnused))
         return FALSE;
 
     GetWindowThreadProcessId(hwnd, &idProcess);

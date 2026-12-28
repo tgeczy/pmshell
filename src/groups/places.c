@@ -54,8 +54,11 @@ BOOL Places_GetName(const WCHAR *pszPath, WCHAR *pszName, UINT cchName)
     if (!SHGetFileInfoW((const WCHAR *)pidl, 0, &sfi, sizeof(sfi), SHGFI_PIDL | SHGFI_DISPLAYNAME))
         sfi.szDisplayName[0] = L'\0';
     CoTaskMemFree(pidl);
+    if (sfi.szDisplayName[0] == L'\0')
+        return FALSE;
+
     Str_Copy(pszName, cchName, sfi.szDisplayName);
-    return pszName[0] != L'\0';
+    return TRUE;
 }
 
 BOOL Places_Get(UINT iPlace, WCHAR *pszName, UINT cchName, WCHAR *pszPath, UINT cchPath)

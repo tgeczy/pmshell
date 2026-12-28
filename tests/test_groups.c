@@ -1001,6 +1001,26 @@ static void after_a_menu_a_screen_reader_is_told_where_the_keyboard_is(void)
 
 /* ---- Reading the Start Menu again ---- */
 
+/* The user was on the first item of the other group. One that comes before it now does not take its place. */
+static void the_first_item_of_a_group_stays_chosen_too(void)
+{
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    CHECK_STR(SelectedItem(), L"Minesweeper");
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    CHECK(Fixture_MakeFile(L"user\\Games\\Aces.lnk"));
+    Key(VK_F5, 0);
+    Workspace_OpenGroup(Group(L"Games"), -1);
+    CHECK_STR(SelectedItem(), L"Minesweeper");
+
+    /* One that nobody has been in begins with the first. */
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"user\\Tools\\Deep\\Aces.lnk"));
+    Key(VK_F5, 0);
+    Workspace_OpenGroup(Group(L"Tools, Deep"), -1);
+    CHECK_STR(SelectedItem(), L"Aces");
+}
+
 static void f5_picks_up_what_changed_on_disk_and_keeps_the_user_where_they_were(void)
 {
     Fixture_Reset();
@@ -1181,6 +1201,7 @@ void Tests_Groups(void)
     RUN(the_applications_key_on_a_minimized_group_opens_its_menu);
     RUN(after_a_menu_a_screen_reader_is_told_where_the_keyboard_is);
     RUN(f5_picks_up_what_changed_on_disk_and_keeps_the_user_where_they_were);
+    RUN(the_first_item_of_a_group_stays_chosen_too);
     RUN(f5_leaves_every_group_as_it_stood);
     RUN(a_group_that_has_got_a_group_in_it_since_is_not_deleted);
     RUN(the_name_of_a_folder_that_is_no_group_is_taken_too);
