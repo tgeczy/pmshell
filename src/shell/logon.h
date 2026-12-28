@@ -6,7 +6,8 @@
  *   Beside Explorer, PMShell is started by a shortcut in the user's own
  *   Startup group, as any other program is. In its place, it is named as
  *   this user's shell in the registry. Neither needs administrator
- *   rights, and neither touches another account.
+ *   rights, and neither touches another account; for all of them at once
+ *   see allusers.h.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -42,6 +43,12 @@ void Logon_TakeFolders(void);
 
 /* The command line that starts this PMShell, as the shell or not. */
 BOOL Logon_GetCommand(BOOL fShell, WCHAR *pszOut, UINT cchOut);
+
+/* From now on it is the PMShell in this folder that all of this is about, and that starts next; NULL: this one again. */
+void Logon_MoveTo(const WCHAR *pszFolder);
+
+/* That pmshell.exe. */
+BOOL Logon_GetProgram(WCHAR *pszOut, UINT cchOut);
 
 /* FALSE if it could not be done; then everything is as it was. */
 BOOL Logon_SetChoice(LOGONCHOICE choice);

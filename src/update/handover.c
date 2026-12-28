@@ -83,6 +83,11 @@ BOOL Handover_Start(const WCHAR *pszCommand, BOOL fChosen)
     return fUp;
 }
 
+BOOL Handover_IsAwaited(void)
+{
+    return GetEnvironmentVariableW(c_szVariable, NULL, 0) != 0;
+}
+
 BOOL Handover_LookBack(void)
 {
     WCHAR szValue[32];

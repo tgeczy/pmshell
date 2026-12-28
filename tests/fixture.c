@@ -11,6 +11,8 @@
 #include "desktop.h"
 #include "help.h"
 #include "install.h"
+#include "logon.h"
+#include "place.h"
 #include "app.h"
 #include "actions.h"
 #include "clock.h"
@@ -553,6 +555,46 @@ static BOOL StandInStartNewVersion(const WCHAR *pszCommand, BOOL fChosen)
     return !g_outside.fNewFails;
 }
 
+static RIGHTS StandInGetRights(void)
+{
+    return RIGHTS_FULL - g_outside.nRightsLess;
+}
+
+static DWORD StandInRunAsAdmin(const WCHAR *pszArgs)
+{
+    g_outside.cAsAdmin++;
+    Str_Copy(g_outside.szAsAdmin, ARRAYSIZE(g_outside.szAsAdmin), pszArgs);
+    if (g_outside.fAdminRefused)
+        return RIGHTS_REFUSED;
+    if (g_outside.pfnAsAdmin != NULL)
+        g_outside.pfnAsAdmin();
+    return 0;
+}
+
+static BOOL StandInGetShellForAll(WCHAR *pszCommand, UINT cchCommand)
+{
+    Str_Copy(pszCommand, cchCommand, g_outside.szShellForAll);
+    return pszCommand[0] != L'\0';
+}
+
+/* It writes to this account as well, as the real one does. */
+static BOOL StandInSetShellForAll(const WCHAR *pszCommand)
+{
+    Str_Copy(g_outside.szShellForAll, ARRAYSIZE(g_outside.szShellForAll), pszCommand != NULL ? pszCommand : L"");
+    Str_Copy(g_outside.szShell, ARRAYSIZE(g_outside.szShell), pszCommand != NULL ? pszCommand : L"");
+    return TRUE;
+}
+
+static void StandInUpdateAdminStart(void)
+{
+    g_outside.cAdminStarts++;
+}
+
+static void StandInRestart(void)
+{
+    g_outside.cRestarts++;
+}
+
 static HWND StandInFindSettings(void)
 {
     return g_outside.hwndSettings;
@@ -711,6 +753,7 @@ static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
 static VOID CALLBACK DialogTimerProc(HWND hwndUnused, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
 {
     static BOOL s_fInside;
+    BOOL fWasInside;
     HWND hwndDlg = NULL;
 
     (void)hwndUnused;
@@ -718,8 +761,10 @@ static VOID CALLBACK DialogTimerProc(HWND hwndUnused, UINT uMsg, UINT_PTR idTime
     (void)idTimer;
     (void)dwTime;
 
-    if (s_fInside)
+    /* A dialog that comes out of another one, if the test has announced it as well. */
+    if (s_fInside && s_pfnInDialog == NULL)
         return;
+    fWasInside = s_fInside;
 
     EnumThreadWindows(GetCurrentThreadId(), FindDialogProc, (LPARAM)&hwndDlg);
     if (hwndDlg == NULL)
@@ -741,7 +786,7 @@ static VOID CALLBACK DialogTimerProc(HWND hwndUnused, UINT uMsg, UINT_PTR idTime
         Dialog_Press(hwndDlg, IDCANCEL);
     }
 
-    s_fInside = FALSE;
+    s_fInside = fWasInside;
 }
 
 void OnNextDialog(void (*pfnInDialog)(HWND hwndDlg))
@@ -1140,6 +1185,12 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInBrowseForFolder,
         StandInGetFromWeb,
         StandInStartNewVersion,
+        StandInGetRights,
+        StandInRunAsAdmin,
+        StandInGetShellForAll,
+        StandInSetShellForAll,
+        StandInUpdateAdminStart,
+        StandInRestart,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1246,6 +1297,9 @@ void Fixture_Reset(void)
     Clock_Show(FALSE);
     Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
+    g_settings.fAdmin = FALSE;
+    Logon_MoveTo(NULL);
+    Place_SetFolder(L"");
     g_settings.fApps = FALSE;
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.fOwnWindows = TRUE;

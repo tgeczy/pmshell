@@ -181,44 +181,63 @@ FONT 8, "MS Shell Dlg"
     DEFPUSHBUTTON   "Cancel", IDCANCEL, 75, 29, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 440, 232
+DLG_SETTINGS DIALOGEX 0, 0, 440, 252
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
 {
-    AUTOCHECKBOX    "&Minimize PMShell when it starts a program", IDC_MINONRUN, 7, 7, 206, 10
-    AUTOCHECKBOX    "&Save settings on exit", IDC_SAVEONEXIT, 7, 21, 206, 10
-    AUTOCHECKBOX    "&Open each group in its own window", IDC_OWNWINDOWS, 7, 35, 206, 10
-    AUTOCHECKBOX    "Show a Windows Apps group, for the apps of the S&tore", IDC_APPS, 7, 49, 206, 10
-    LTEXT           "The &Windows key by itself (in place of Explorer only):", -1, 7, 66, 206, 8
-    COMBOBOX        IDC_WINKEY, 7, 76, 206, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 7, 98, 172, 8
-    EDITTEXT        IDC_NOTEMINUTES, 183, 95, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    LTEXT           "&Groups in the workspace and on the Window menu:", -1, 7, 116, 172, 8
-    EDITTEXT        IDC_MENUGROUPS, 183, 113, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    LTEXT           "Open &folders with (in place of Explorer only):", -1, 7, 134, 148, 8
-    COMBOBOX        IDC_FOLDERS, 157, 131, 56, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Windows+E sta&rts at:", IDC_EXPLORERSTARTLABEL, 7, 152, 206, 8
-    COMBOBOX        IDC_EXPLORERSTART, 7, 162, 206, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Windows+E sta&rts at:", IDC_FILEMANSTARTLABEL, 7, 152, 206, 8
-    COMBOBOX        IDC_FILEMANSTART, 7, 162, 206, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Fo&lder:", IDC_STARTFOLDERLABEL, 7, 184, 30, 8
-    EDITTEXT        IDC_STARTFOLDER, 38, 181, 121, 14, ES_AUTOHSCROLL
-    PUSHBUTTON      "&Browse...", IDC_STARTBROWSE, 163, 181, 50, 14
-    GROUPBOX        "Order of the groups", -1, 227, 5, 206, 56
-    AUTORADIOBUTTON "By n&ame", IDC_ORDER_NAME, 235, 17, 190, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "By most &visited", IDC_ORDER_VISITS, 235, 31, 190, 10
-    AUTORADIOBUTTON "In m&y own order", IDC_ORDER_OWN, 235, 45, 190, 10
-    GROUPBOX        "When I sign in to Windows, start", -1, 227, 67, 206, 56, WS_GROUP
-    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 235, 79, 190, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 235, 93, 190, 10
-    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 235, 107, 190, 10
-    GROUPBOX        "New versions of PMShell", -1, 227, 129, 206, 50, WS_GROUP
-    LTEXT           "Look every so many &hours (0 never does):", -1, 235, 144, 158, 8
-    EDITTEXT        IDC_UPDATEHOURS, 395, 141, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    PUSHBUTTON      "&Check for a new version now...", IDC_UPDATENOW, 235, 159, 190, 14
-    DEFPUSHBUTTON   "OK", IDOK, 329, 211, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 383, 211, 50, 14
+    GROUPBOX        "General", -1, 7, 5, 208, 42
+    AUTOCHECKBOX    "&Minimize PMShell when it starts a program", IDC_MINONRUN, 14, 17, 194, 10
+    AUTOCHECKBOX    "&Save settings on exit", IDC_SAVEONEXIT, 14, 31, 194, 10
+    GROUPBOX        "Program groups", -1, 7, 53, 208, 75, WS_GROUP
+    LTEXT           "&Groups in the workspace and Window menu:", -1, 14, 67, 163, 8
+    EDITTEXT        IDC_MENUGROUPS, 178, 64, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT           "Sort groups b&y:", -1, 14, 84, 70, 8
+    COMBOBOX        IDC_GROUPORDER, 88, 81, 120, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "&Open each group in its own window", IDC_OWNWINDOWS, 14, 98, 194, 10
+    AUTOCHECKBOX    "Show a Windows Apps group, for S&tore apps", IDC_APPS, 14, 112, 194, 10
+    GROUPBOX        "File management", -1, 7, 134, 208, 82, WS_GROUP
+    LTEXT           "Open &folders with (as the shell):", -1, 14, 148, 134, 8
+    COMBOBOX        IDC_FOLDERS, 150, 145, 58, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Windows+E sta&rts at:", IDC_EXPLORERSTARTLABEL, 14, 163, 194, 8
+    COMBOBOX        IDC_EXPLORERSTART, 14, 173, 194, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Windows+E sta&rts at:", IDC_FILEMANSTARTLABEL, 14, 163, 194, 8
+    COMBOBOX        IDC_FILEMANSTART, 14, 173, 194, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Fo&lder:", IDC_STARTFOLDERLABEL, 14, 196, 28, 8
+    EDITTEXT        IDC_STARTFOLDER, 44, 193, 110, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Browse...", IDC_STARTBROWSE, 158, 193, 50, 14
+    GROUPBOX        "Shell and startup", -1, 225, 5, 208, 104, WS_GROUP
+    LTEXT           "When I sign in to Windows, start:", -1, 232, 17, 194, 8
+    AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 232, 29, 194, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Explorer, then &PMShell (after logon)", IDC_LOGON_PMSHELL, 232, 43, 194, 10
+    AUTORADIOBUTTON "PMShell &in place of Explorer (integrated)", IDC_LOGON_SHELL, 232, 57, 194, 10
+    AUTOCHECKBOX    "For all &users of this computer", IDC_FORALL, 244, 71, 182, 10, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX    "&Always run PMShell as administrator", IDC_ADMIN, 232, 91, 194, 10, WS_GROUP | WS_TABSTOP
+    GROUPBOX        "Keys and notifications", -1, 225, 115, 208, 56, WS_GROUP
+    LTEXT           "The &Windows key by itself (in place of Explorer only):", -1, 232, 127, 194, 8
+    COMBOBOX        IDC_WINKEY, 232, 137, 194, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 232, 156, 163, 8
+    EDITTEXT        IDC_NOTEMINUTES, 396, 153, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    GROUPBOX        "Updates", -1, 225, 177, 208, 49, WS_GROUP
+    LTEXT           "Look for one every so many &hours (0 never does):", -1, 232, 191, 163, 8
+    EDITTEXT        IDC_UPDATEHOURS, 396, 188, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    PUSHBUTTON      "&Check for a new version now...", IDC_UPDATENOW, 232, 206, 194, 14
+    DEFPUSHBUTTON   "OK", IDOK, 329, 232, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 383, 232, 50, 14
+}
+
+/* For all accounts, but in a folder of the user's own. */
+DLG_PLACE DIALOGEX 0, 0, 260, 106
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "A Folder for Everybody"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "This PMShell cannot start for all users: you have put it in a folder of your own, and nobody else gets in there. It can move out, though. Choose a folder that everybody can open; PMShell is copied there and starts again from it.", -1, 7, 7, 246, 34
+    LTEXT           "&Folder for PMShell:", -1, 7, 47, 246, 8
+    EDITTEXT        IDC_PLACEFOLDER, 7, 58, 190, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Browse...", IDC_PLACEBROWSE, 203, 58, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 149, 85, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 203, 85, 50, 14
 }
 
 DLG_TRAY DIALOGEX 0, 0, 260, 156
@@ -430,6 +449,16 @@ STRINGTABLE
     IDS_STATUS_PLUGGEDIN "plugged in"
     IDS_STATUS_LEFT     "%u hours %u minutes left"
     IDS_ATTENTION       "%s, wants attention"
+    IDS_ORDER_NAME      "Name"
+    IDS_ORDER_VISITS    "How often you visit them"
+    IDS_ORDER_OWN       "Your own order"
+    IDS_FORALLFAIL      "Not every account could be changed. Try again after the others have signed out."
+    IDS_PLACEFAIL       "PMShell could not be copied to that folder. If a PMShell runs from there, close it, or choose another folder. Nothing has been changed."
+    IDS_PLACENOTFORALL  "Not everybody can open this folder:\n\n%s\n\nChoose one outside your own user folder, on a drive inside this computer, such as C:\\PMShell."
+    IDS_CHOOSEPLACE     "Choose where PMShell goes. It gets a folder of its own there."
+    IDS_SHELLCONFIRMALL "From the next sign-in on, PMShell starts in place of Explorer for every account on this computer, and for new ones. There will be no taskbar and no Start button; what is on the desktop is in the window Desktop, on Windows+D. Anybody can choose Explorer again for their own account.\n\nWindows+R runs a command, Ctrl+E opens File Manager, and Exit Windows is on the File menu. To give Explorer back to everybody, choose it here with the box for all users checked.\n\nShould you ever be left without a shell, press Ctrl+Shift+Esc for Task Manager and run explorer.exe from there."
+    IDS_NOTADMIN        "PMShell could not start as administrator this time. To set it up again, press F3 and check Always run PMShell as administrator."
+    IDS_ADMINFAIL       "Windows did not let PMShell set up a start as administrator. The Task Scheduler of Windows is needed for it; it may be turned off."
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
     IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, Ctrl+Up and Ctrl+Down move it, and the Sort button changes the order; OK or Apply keeps the new order, Cancel does not\nCtrl+F2: give the group you are in another name\nTab: from the group to the Manage groups button, to the actions, to the Find box, and back\nOn the actions, arrow keys go from button to button and Enter presses: tray icons, notifications, the Desktop, back to the Main group\nCtrl+Tab, Ctrl+Shift+Tab: between the open windows\nCtrl+F6: next group, open or not\nShift+F6: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another one of those shown\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+F4: minimize the group, back to the window before\nAlt+W: the Window menu, with the groups the workspace shows at its end; F3 says how many, and in what order\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter starts it, Ctrl+Shift+Enter as administrator, Tab or Down Arrow goes to all results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager, in the folder you were in last\nF3: settings\nF5: read everything again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\nIn every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nWindows+Tab, Ctrl+Esc, Ctrl+Alt+Tab: the list of open windows, which stays until Enter or Escape; Delete closes a window\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu; the last lines are the volume, the network, the battery and the clock, and before them a drive that can be unplugged\nWindows+N: the last notifications; Enter does what a click would have done\nWindows+R: run a command\nWindows+E: File Manager, at the drives or where you chose on F3, or Explorer if you chose that\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+X: the menu of Windows tools, such as Device Manager, Terminal and Task Manager, and shut down\nWindows+D: the Desktop; once more, back to where you were\nWindows+P: which screens to use, with a projector or a second one; once more goes to the next choice\nWindows+S, Windows+F, Windows+Q: to the Find box\nWindows+Pause: about this computer\nWindows+Period: emoji, in the program you are in\nWindows+V: the last things copied, if Windows keeps them\nWindows+H: dictate; once more to stop\nWindows+Space: the next keyboard language\nWindows+M: to PMShell\nVolume Up, Volume Down, Mute: the volume of the computer; the new level is shown and told\nPlay, Next, Previous, Stop: for the program that plays something\nThe key of a shortcut, such as Ctrl+Alt+N for NVDA: starts it\nThe Windows key by itself: what you have chosen in the settings; nothing, the group you opened last, or the Find box"

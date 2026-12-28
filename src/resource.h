@@ -91,6 +91,7 @@
 #define DLG_TRAY                205
 #define DLG_SCREENS             206
 #define DLG_UPDATE              207
+#define DLG_PLACE               208
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -123,9 +124,7 @@
 #define IDC_OWNWINDOWS          1027
 #define IDC_MOVEUP              1028
 #define IDC_MOVEDOWN            1029
-#define IDC_ORDER_NAME          1030    /* these follow each other, in the order of GROUPS_ in grouporder.h */
-#define IDC_ORDER_VISITS        1031
-#define IDC_ORDER_OWN           1032
+#define IDC_GROUPORDER          1030
 #define IDC_PLACE               1033
 #define IDC_APPLY               1045
 #define IDC_SCREENS             1036
@@ -137,6 +136,10 @@
 #define IDC_UPDATEHOURS         1042
 #define IDC_UPDATENOW           1043
 #define IDC_UPDATETEXT          1044
+#define IDC_FORALL              1046
+#define IDC_ADMIN               1047
+#define IDC_PLACEFOLDER         1048
+#define IDC_PLACEBROWSE         1049
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -320,3 +323,13 @@
 #define IDS_START_THISPC        190     /* these follow each other, in the order of EXPLORER_ in settings.h */
 #define IDS_START_USERFOLDER    191
 #define IDS_START_FOLDER        192
+#define IDS_ORDER_NAME          193     /* these follow each other, in the order of GROUPS_ in grouporder.h */
+#define IDS_ORDER_VISITS        194
+#define IDS_ORDER_OWN           195
+#define IDS_FORALLFAIL          196
+#define IDS_PLACEFAIL           197
+#define IDS_PLACENOTFORALL      198
+#define IDS_CHOOSEPLACE         199
+#define IDS_SHELLCONFIRMALL     200
+#define IDS_NOTADMIN            201
+#define IDS_ADMINFAIL           202

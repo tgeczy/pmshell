@@ -23,7 +23,11 @@ UINT Install_Swap(WCHAR *pszAbout);
 /* The new files are not wanted after all. */
 void Install_TakeAway(void);
 
-/* TRUE if this PMShell has just put another in its place. */
+/* TRUE if only an administrator may write in the folder. */
+BOOL Install_NeedsAdmin(void);
+
+/* TRUE if this PMShell has just put another in its place, or had it done by one with the rights for it. */
+void Install_SetDone(void);
 BOOL Install_IsDone(void);
 
 /* TRUE while the files from before an update are kept; brings them back; and lets them go. */

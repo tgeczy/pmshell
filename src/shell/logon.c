@@ -26,9 +26,20 @@ static BOOL GetStartupShortcut(WCHAR *pszOut, UINT cchOut)
     return TRUE;
 }
 
-static BOOL GetOwnFile(WCHAR *pszOut, UINT cchOut)
+static WCHAR s_szMovedTo[MAX_PATH];
+
+void Logon_MoveTo(const WCHAR *pszFolder)
 {
-    DWORD cch = GetModuleFileNameW(NULL, pszOut, cchOut);
+    Str_Copy(s_szMovedTo, ARRAYSIZE(s_szMovedTo), pszFolder != NULL ? pszFolder : L"");
+}
+
+BOOL Logon_GetProgram(WCHAR *pszOut, UINT cchOut)
+{
+    DWORD cch;
+
+    if (s_szMovedTo[0] != L'\0')
+        return Path_Join(pszOut, cchOut, s_szMovedTo, L"pmshell.exe");
+    cch = GetModuleFileNameW(NULL, pszOut, cchOut);
 
     return cch != 0 && cch < cchOut;
 }
@@ -37,7 +48,7 @@ BOOL Logon_GetCommand(BOOL fShell, WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szFile[MAX_PATH];
 
-    if (!GetOwnFile(szFile, ARRAYSIZE(szFile) - 2))
+    if (!Logon_GetProgram(szFile, ARRAYSIZE(szFile) - 2))
         return FALSE;
 
     PathQuoteSpacesW(szFile);
@@ -52,7 +63,7 @@ static void TakeRunName(void)
 {
     WCHAR szFile[MAX_PATH];
 
-    if (GetOwnFile(szFile, ARRAYSIZE(szFile)))
+    if (Logon_GetProgram(szFile, ARRAYSIZE(szFile)))
         g_sysint.SetRunName(szFile);
 }
 

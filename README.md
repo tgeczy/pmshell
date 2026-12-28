@@ -81,9 +81,11 @@ legacy long forgotten, and it is still a good one to build on.
 - PMShell looks for a new version once a day, tells you in a balloon, and installs
   it when you say yes: Check for a New Version on the Help menu. F3 says how
   often it looks; 0 never does. See below.
+- PMShell can always run as administrator, and be the shell of everybody who uses
+  the computer: two boxes on F3. See below for what that opens up.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
   registry is written to only for what Windows itself has to know, and only for
-  your account: that PMShell is the shell, that folders open in File Manager
+  your account unless you choose PMShell for all users: that PMShell is the shell, that folders open in File Manager
   while it is, and what the name `pmshell` stands for in the Run dialog. All of
   it goes when you choose Explorer again. In place of Explorer it also leaves
   the mark that Explorer leaves when the startup programs have been started, so
@@ -99,7 +101,12 @@ F3 has three choices for what starts when you sign in:
 - **PMShell in place of Explorer (integrated)**: PMShell is the shell. There is
   no taskbar and no Start button. What is on your desktop is in a window.
 
-The third is for your account only and needs no administrator rights.
+The third is for your account and needs no administrator rights. If you are an
+administrator, check **For all users of this computer** below it, and every
+account gets PMShell at its next sign-in, new accounts too. Each of them can choose
+Explorer again for themselves on F3, and you can give it back to all of them.
+PMShell has to be in a folder that everybody can open. If it is in one of yours,
+it tells you so and offers to copy itself to `C:\PMShell`, or where you like.
 
 As the shell, PMShell starts the programs that start with Windows, has Exit
 Windows on the File menu and on Alt+F4, and does these things that Explorer
@@ -181,6 +188,36 @@ that shortcuts have of their own. Or press Windows+R and type `nvda`.
 **What has been tried.** PMShell has been the shell of a real Windows 11, and
 of Windows 7 and Windows XP. On Windows 8 and 10 it uses the same setting, but
 nobody has signed in with it there yet. Get to know it beside Explorer first.
+
+## As administrator
+
+Windows holds back a lot from ordinary programs, even when your account is an
+administrator's. Check **Always run PMShell as administrator** on F3, and those
+doors open. Windows asks you once, right there. From then on the Task Scheduler of
+Windows starts PMShell so at every sign-in, and no question comes up before your
+screen reader is there. If that ever fails, PMShell starts without the rights and
+tells you. What you gain:
+
+- **No more questions.** What you start from PMShell has the rights too, and
+  Windows does not ask each time.
+- **File Manager gets in everywhere you may**: `C:\Windows`, `C:\Program Files`,
+  or right on drive C.
+- **PMShell can be anywhere**, `C:\Windows\PMShell` for example, and new versions
+  install there by themselves.
+- **Your keys reach further.** Windows hides your keys from ordinary programs
+  while one that runs as administrator is in front. The Windows key by itself works
+  there as well then, and PMShell can close and minimize such programs.
+- **Installers can finish.** Some leave a last step for the next sign-in that
+  only an administrator can do. In place of Explorer, PMShell runs it then.
+
+The other side of it: everything you start from PMShell is an administrator, your web
+browser included, and a few programs do not like that. And keep PMShell in a folder
+that only administrators can write to, or somebody could put something else in its
+place. If User Account Control is off, or on Windows XP, an administrator has
+all of this already.
+
+Without it PMShell works as before. When one thing needs the rights, such as an
+update in `C:\Windows`, Windows asks you for that one thing.
 
 ## New versions
 
@@ -370,6 +407,7 @@ thing:
 |---|---|
 | `dialogs.c` | The small dialogs |
 | `settingsdlg.c` | The Settings dialog |
+| `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `screensdlg.c` | The list on Windows+P |
 | `rundlg.c` | The Run dialog of Windows |
@@ -423,6 +461,12 @@ thing:
 |---|---|
 | `shell.c` | PMShell in place of Explorer |
 | `shellplace.c` | Windows XP: keeps Explorer from becoming the shell beside PMShell |
+| `rights.c` | What this account may do on the computer, and starting PMShell with the rights of an administrator |
+| `adminstart.c` | Always running as administrator |
+| `admintask.c` | The task of Windows that starts PMShell so without a question |
+| `adminjob.c` | The few things that take those rights: an update, going back from one, and the shell for all users |
+| `allusers.c` | What the registry holds about the shell of the other accounts |
+| `place.c` | The folder PMShell is in, and copying it to one that everybody can open |
 | `logon.c` | What starts when the user signs in |
 | `logonreg.c` | What the registry holds about signing in |
 | `startup.c` | Starting the programs that start with Windows |

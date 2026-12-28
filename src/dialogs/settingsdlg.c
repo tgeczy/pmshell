@@ -8,12 +8,15 @@
 
 #include "pmshell.h"
 #include "settingsdlg.h"
+#include "adminjob.h"
 #include "apps.h"
 #include "crash.h"
 #include "frame.h"
 #include "grouporder.h"
 #include "hotkeys.h"
 #include "logon.h"
+#include "place.h"
+#include "placedlg.h"
 #include "places.h"
 #include "settings.h"
 #include "sysint.h"
@@ -30,6 +33,7 @@ static const struct {
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
     { IDC_APPS,       &g_settings.fApps },
     { IDC_OWNWINDOWS, &g_settings.fOwnWindows },
+    { IDC_ADMIN,      &g_settings.fAdmin },
 };
 
 /* The boxes a number is typed in. */
@@ -50,6 +54,7 @@ static const struct {
     UINT ids;
     UINT cEntries;
 } c_aLists[] = {
+    { IDC_GROUPORDER,    &g_settings.nGroupOrder,       IDS_ORDER_NAME,     GROUPS_BYHAND + 1 },
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
     { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
@@ -59,8 +64,12 @@ static const struct {
 /* The Windows Apps group was not there before, and is to be opened when the dialog has closed. */
 static BOOL s_fNewApps;
 
-/* A new version has been put in the place of this one. */
+/* A new version has been put in the place of this one, or PMShell has moved, or is to have other rights. */
 #define RESULT_RESTART  2
+static BOOL s_fRestart;
+
+/* PMShell was the shell of all accounts, and of this one too, when the dialog opened. */
+static BOOL s_fWasForAll;
 
 static int GetChoice(HWND hwndDlg, int idList)
 {
@@ -175,6 +184,22 @@ static LOGONCHOICE ReadLogonChoice(HWND hwndDlg)
     return (LOGONCHOICE)(id - IDC_LOGON_FIRST);
 }
 
+static BOOL IsShellForAll(void)
+{
+    WCHAR szCommand[MAX_PATH + 16];
+
+    return g_sysint.GetShellForAll(szCommand, ARRAYSIZE(szCommand));
+}
+
+/* "For all users" goes with PMShell in place of Explorer, and with Explorer if it takes that back. */
+static void ShowForAll(HWND hwndDlg)
+{
+    LOGONCHOICE choice = ReadLogonChoice(hwndDlg);
+
+    EnableWindow(GetDlgItem(hwndDlg, IDC_FORALL), g_sysint.GetRights() != RIGHTS_NONE &&
+        (choice == LOGON_SHELL || (choice == LOGON_EXPLORER && IsShellForAll())));
+}
+
 static void Fill(HWND hwndDlg)
 {
     UINT i;
@@ -190,9 +215,18 @@ static void Fill(HWND hwndDlg)
 
     FillLists(hwndDlg);
 
-    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_OWN, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
     EnableWindow(GetDlgItem(hwndDlg, IDC_LOGON_SHELL), Logon_CanBeShell());
+
+    /* The rights of another account would come with its settings and its Start Menu. */
+    EnableWindow(GetDlgItem(hwndDlg, IDC_ADMIN), g_sysint.GetRights() != RIGHTS_NONE);
+
+    /* It did not work at the last start, and is set up again by checking it. */
+    if (g_sysint.GetRights() == RIGHTS_ONREQUEST)
+        CheckDlgButton(hwndDlg, IDC_ADMIN, BST_UNCHECKED);
+    s_fWasForAll = IsShellForAll() && Logon_GetChoice() == LOGON_SHELL;
+    CheckDlgButton(hwndDlg, IDC_FORALL, s_fWasForAll ? BST_CHECKED : BST_UNCHECKED);
+    ShowForAll(hwndDlg);
 
     /* Older versions of Windows have no apps. The box keeps its value, hidden or not. */
     if (!Apps_CanOpen())
@@ -233,6 +267,75 @@ static BOOL SetLogonChoice(HWND hwndDlg, LOGONCHOICE choice)
     return FALSE;
 }
 
+enum { FORALL_ASITIS, FORALL_PMSHELL, FORALL_EXPLORER };
+
+static int GetChangeForAll(HWND hwndDlg, LOGONCHOICE choice)
+{
+    BOOL fChecked = IsWindowEnabled(GetDlgItem(hwndDlg, IDC_FORALL)) &&
+        IsDlgButtonChecked(hwndDlg, IDC_FORALL) == BST_CHECKED;
+
+    if (choice == LOGON_SHELL && fChecked != s_fWasForAll)
+        return fChecked ? FORALL_PMSHELL : FORALL_EXPLORER;
+    if (choice == LOGON_EXPLORER && fChecked)
+        return FORALL_EXPLORER;
+    return FORALL_ASITIS;
+}
+
+/* The other accounts first: what is chosen for this one is written last. */
+static BOOL SetForAll(HWND hwndDlg, int nChange, LOGONCHOICE choice)
+{
+    WCHAR szOwn[MAX_PATH], szFolder[MAX_PATH];
+    DWORD dwResult;
+
+    szFolder[0] = L'\0';
+    if (nChange == FORALL_PMSHELL)
+    {
+        Place_Get(szOwn, ARRAYSIZE(szOwn));
+        Str_Copy(szFolder, ARRAYSIZE(szFolder), szOwn);
+        if (!Place_IsForAll(szFolder) && !PlaceDlg_Ask(hwndDlg, szFolder))
+            return FALSE;
+        if (Msg_Show(hwndDlg, IDS_SHELLCONFIRMALL, NULL, NULL, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+            return FALSE;
+    }
+
+    dwResult = AdminJob_Do(nChange == FORALL_PMSHELL ? ADMINJOB_FORALL : ADMINJOB_NOTFORALL, szFolder);
+
+    /* The user has just said no to Windows. */
+    if (dwResult == RIGHTS_REFUSED)
+        return FALSE;
+    if (dwResult != 0)
+    {
+        Msg_Show(hwndDlg, LOWORD(dwResult), NULL, NULL, MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
+    }
+
+    if (nChange == FORALL_PMSHELL && lstrcmpiW(szFolder, szOwn) != 0)
+    {
+        Logon_MoveTo(szFolder);
+        s_fRestart = TRUE;
+    }
+    s_fWasForAll = nChange == FORALL_PMSHELL;
+    if (Logon_SetChoice(choice))
+        return TRUE;
+
+    Msg_Show(hwndDlg, IDS_LOGONFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
+    return FALSE;
+}
+
+/* Windows asks now, once, and not at each sign-in. PMShell starts again with the rights then. */
+static BOOL SetAlwaysAdmin(HWND hwndDlg)
+{
+    DWORD dwResult = AdminJob_Do(ADMINJOB_ALWAYS, L"");
+
+    if (dwResult == 0)
+        s_fRestart = TRUE;
+    else if (dwResult != RIGHTS_REFUSED)
+        Msg_Show(hwndDlg, LOWORD(dwResult), NULL, NULL, MB_OK | MB_ICONEXCLAMATION);
+    if (dwResult != 0)
+        CheckDlgButton(hwndDlg, IDC_ADMIN, BST_UNCHECKED);
+    return dwResult == 0;
+}
+
 /* The Windows key serves one program. If another has it, says which, and leaves the key alone. */
 static BOOL MayTakeWinKey(HWND hwndDlg)
 {
@@ -254,16 +357,19 @@ static BOOL Apply(HWND hwndDlg)
     LOGONCHOICE choice = ReadLogonChoice(hwndDlg);
     BOOL fHadApps = g_settings.fApps;
     BOOL fHadExplorer = g_settings.fFoldersInExplorer;
+    BOOL fWasAdmin = g_settings.fAdmin;
     BOOL fReload = FALSE;
     WCHAR szStart[MAX_PATH];
+    int nForAll;
     UINT i;
 
     if (!MayTakeWinKey(hwndDlg) || !ReadStartFolder(hwndDlg, szStart))
         return FALSE;
 
-    if (choice != Logon_GetChoice())
+    nForAll = GetChangeForAll(hwndDlg, choice);
+    if (nForAll != FORALL_ASITIS || choice != Logon_GetChoice())
     {
-        if (!SetLogonChoice(hwndDlg, choice))
+        if (!(nForAll != FORALL_ASITIS ? SetForAll(hwndDlg, nForAll, choice) : SetLogonChoice(hwndDlg, choice)))
             return FALSE;
         Crash_SetChosen(Logon_GetChoice() == LOGON_SHELL);
 
@@ -274,6 +380,10 @@ static BOOL Apply(HWND hwndDlg)
         fReload = TRUE;
     }
 
+    if (g_sysint.GetRights() == RIGHTS_ONREQUEST && IsDlgButtonChecked(hwndDlg, IDC_ADMIN) == BST_CHECKED &&
+        !SetAlwaysAdmin(hwndDlg))
+        return FALSE;
+
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)
         *c_aChecks[i].pfSetting = IsDlgButtonChecked(hwndDlg, c_aChecks[i].idControl) == BST_CHECKED;
 
@@ -283,13 +393,6 @@ static BOOL Apply(HWND hwndDlg)
     for (i = 0; i < ARRAYSIZE(c_aLists); i++)
         *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
     Str_Copy(g_settings.szStartFolder, ARRAYSIZE(g_settings.szStartFolder), szStart);
-
-    g_settings.nGroupOrder = GROUPS_BYNAME;
-    for (i = GROUPS_BYVISITS; i <= GROUPS_BYHAND; i++)
-    {
-        if (IsDlgButtonChecked(hwndDlg, IDC_ORDER_NAME + (int)i) == BST_CHECKED)
-            g_settings.nGroupOrder = (int)i;
-    }
 
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
@@ -302,6 +405,10 @@ static BOOL Apply(HWND hwndDlg)
     HotKeys_UpdateWinKey();
     if (!Settings_SaveOptions())
         Settings_TellNotSaved(hwndDlg);
+
+    /* To give the rights up it takes the next sign-in. */
+    if (g_settings.fAdmin != fWasAdmin)
+        g_sysint.UpdateAdminStart();
     return TRUE;
 }
 
@@ -325,6 +432,12 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
                 ShowStart(hwndDlg);
             break;
 
+        case IDC_LOGON_EXPLORER:
+        case IDC_LOGON_PMSHELL:
+        case IDC_LOGON_SHELL:
+            ShowForAll(hwndDlg);
+            break;
+
         case IDC_STARTBROWSE:
             BrowseForStart(hwndDlg);
             return TRUE;
@@ -337,7 +450,7 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
 
         case IDOK:
             if (Apply(hwndDlg))
-                EndDialog(hwndDlg, TRUE);
+                EndDialog(hwndDlg, s_fRestart ? RESULT_RESTART : TRUE);
             return TRUE;
 
         case IDCANCEL:
@@ -368,10 +481,11 @@ BOOL SettingsDlg_Show(HWND hwndOwner)
     BOOL fApplied;
 
     s_fNewApps = FALSE;
+    s_fRestart = FALSE;
     nResult = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_SETTINGS), hwndOwner, SettingsDlgProc, 0);
     fApplied = nResult == TRUE;
     if (nResult == RESULT_RESTART)
-        Frame_Restart();
+        g_sysint.Restart();
     if (fApplied && s_fNewApps)
         ShowNewApps();
     return fApplied;

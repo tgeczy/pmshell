@@ -649,6 +649,7 @@ BOOL Frame_Create(void)
             prc->right - prc->left, prc->bottom - prc->top, SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    Window_LetEveryoneIn(g_hwndFrame);
     GetClientRect(g_hwndFrame, &rcClient);
     OnSize(rcClient.right, rcClient.bottom);
     return TRUE;

@@ -34,6 +34,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The notification area"><param name="Local" value="notifications.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Shut down, restart or sign out"><param name="Local" value="leave.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Go back to Explorer"><param name="Local" value="way_back.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell as administrator"><param name="Local" value="admin.htm"></OBJECT>
 </UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Settings"><param name="Local" value="settings.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="New versions of PMShell"><param name="Local" value="update.htm"></OBJECT>

@@ -10,7 +10,10 @@
 
 #include "pmshell.h"
 #include "sysint.h"
+#include "frame.h"
 #include "hotkeys.h"
+#include "adminstart.h"
+#include "allusers.h"
 #include "appfiles.h"
 #include "appwait.h"
 #include "apphost.h"
@@ -149,30 +152,6 @@ static FARPROC GetPowerProc(const char *pszName)
     return s_hPowrProf ? GetProcAddress(s_hPowrProf, pszName) : NULL;
 }
 
-/* Turning the computer off is a right that has to be switched on first. */
-static BOOL EnableShutdownPrivilege(void)
-{
-    TOKEN_PRIVILEGES tp;
-    HANDLE hToken;
-    BOOL fEnabled = FALSE;
-
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hToken))
-        return FALSE;
-
-    if (LookupPrivilegeValueW(NULL, SE_SHUTDOWN_NAME, &tp.Privileges[0].Luid))
-    {
-        tp.PrivilegeCount = 1;
-        tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
-
-        /* It reports success even when the account does not have the right. */
-        fEnabled = AdjustTokenPrivileges(hToken, FALSE, &tp, 0, NULL, NULL) &&
-            GetLastError() == ERROR_SUCCESS;
-    }
-
-    CloseHandle(hToken);
-    return fEnabled;
-}
-
 /*
  * Whoever is the shell owns the shell window, so Windows itself is asked.
  * The registry only tells who will be the shell after the next sign-in,
@@ -208,7 +187,7 @@ static BOOL RealSuspend(BOOLEAN fHibernate)
     SETSUSPENDSTATEPROC pfnSetSuspendState =
         (SETSUSPENDSTATEPROC)(void *)GetPowerProc("SetSuspendState");
 
-    return pfnSetSuspendState != NULL && EnableShutdownPrivilege() &&
+    return pfnSetSuspendState != NULL && Rights_Enable(SE_SHUTDOWN_NAME) &&
         pfnSetSuspendState(fHibernate, FALSE, FALSE);
 }
 
@@ -220,10 +199,10 @@ static BOOL RealLeaveWindows(int nHow)
     switch (nHow)
     {
     case EXITWIN_SHUTDOWN:
-        return EnableShutdownPrivilege() && ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF, dwReason);
+        return Rights_Enable(SE_SHUTDOWN_NAME) && ExitWindowsEx(EWX_SHUTDOWN | EWX_POWEROFF, dwReason);
 
     case EXITWIN_RESTART:
-        return EnableShutdownPrivilege() && ExitWindowsEx(EWX_REBOOT, dwReason);
+        return Rights_Enable(SE_SHUTDOWN_NAME) && ExitWindowsEx(EWX_REBOOT, dwReason);
 
     case EXITWIN_SIGNOUT:
         return ExitWindowsEx(EWX_LOGOFF, dwReason);
@@ -555,4 +534,10 @@ SYSINT g_sysint = {
     RealBrowseForFolder,
     Web_Get,
     Handover_Start,
+    Rights_Get,
+    Rights_RunAsAdmin,
+    AllUsers_GetShell,
+    AllUsers_SetShell,
+    AdminStart_Update,
+    Frame_Restart,
 };

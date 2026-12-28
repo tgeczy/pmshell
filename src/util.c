@@ -150,6 +150,19 @@ void Window_GetProgram(HWND hwnd, WCHAR *pszOut, UINT cchOut)
     CloseHandle(hSnapshot);
 }
 
+typedef BOOL (WINAPI *CHANGEFILTERPROC)(HWND hwnd, UINT uMsg, DWORD dwAction, void *pv);
+
+#define ALLOW_MESSAGE   1       /* MSGFLT_ALLOW */
+
+void Window_LetEveryoneIn(HWND hwnd)
+{
+    CHANGEFILTERPROC pfnChangeFilter = (CHANGEFILTERPROC)(void *)GetProcAddress(
+        GetModuleHandleW(L"user32.dll"), "ChangeWindowMessageFilterEx");
+
+    if (pfnChangeFilter != NULL)
+        pfnChangeFilter(hwnd, WM_COPYDATA, ALLOW_MESSAGE, NULL);
+}
+
 int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags)
 {
     static WCHAR s_szText[STR_BUFFER_CCH + 2 * MAX_PATH];

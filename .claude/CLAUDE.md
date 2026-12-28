@@ -55,8 +55,13 @@ machine without a sound device.
   Windows has to know, for this user only: the `Shell` value, the marks that the
   startup programs have run, and what is taken out of the RunOnce keys as it runs (`src/shell/logonreg.c`), and what opens folders, the name
   `pmshell` and, on Windows XP, whether Explorer opens its windows in a program
-  of their own (`src/shell/openreg.c`). No other file touches the registry. All of it is undone
+  of their own (`src/shell/openreg.c`). If an administrator chooses PMShell for all users, the
+  `Shell` value goes to every account, with a note of it in `HKLM\SOFTWARE\PMShell` (`src/shell/allusers.c`);
+  the `Shell` value of the computer itself stays Explorer, or Explorer comes up without a taskbar for whoever goes back to it.
+  No other file touches the registry. All of it is undone
   when Explorer is chosen again, but for the marks, which Windows drops at sign-out.
+- **What takes the rights of an administrator** goes through `AdminJob_Do` in `src/shell/adminjob.c`, which
+  gets them for that one thing if PMShell does not have them. Never only fail for want of rights.
 - **Keys that work in every program** are taken through `g_sysint.TakeHotKey`, never
   directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C

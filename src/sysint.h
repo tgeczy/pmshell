@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "rights.h"
+
 /* The file operations PMShell asks of the shell. Delete is to the Recycle Bin, destroy is for good. */
 enum { FILEOP_MOVE, FILEOP_COPY, FILEOP_DELETE, FILEOP_DESTROY, FILEOP_RENAME };
 
@@ -212,6 +214,16 @@ typedef struct SYSINT {
     /* A file from the web, see web.h; and the start of a new version, see handover.h. */
     DWORD (*GetFromWeb)(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb);
     BOOL (*StartNewVersion)(const WCHAR *pszCommand, BOOL fChosen);
+
+    /* What takes the rights of an administrator; see rights.h, allusers.h and adminstart.h. */
+    RIGHTS (*GetRights)(void);
+    DWORD (*RunAsAdmin)(const WCHAR *pszArgs);
+    BOOL (*GetShellForAll)(WCHAR *pszCommand, UINT cchCommand);
+    BOOL (*SetShellForAll)(const WCHAR *pszCommand);
+    void (*UpdateAdminStart)(void);
+
+    /* This PMShell ends and another takes its place. */
+    void (*Restart)(void);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

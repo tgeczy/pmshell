@@ -10,6 +10,7 @@
 #include "test.h"
 #include "fixture.h"
 #include "logon.h"
+#include "place.h"
 #include "settings.h"
 
 static const WCHAR c_szShortcut[] = L"user\\Startup\\PMShell.lnk";
@@ -394,6 +395,186 @@ static void a_start_folder_changes_only_with_the_rest(void)
     Settings_SaveOptions();
 }
 
+/* ---- The rights of an administrator ---- */
+
+static BOOL s_fForAllThere, s_fForAll, s_fAdminThere;
+
+static void Choose(HWND hwndDlg, int idRadio)
+{
+    CheckRadioButton(hwndDlg, IDC_LOGON_EXPLORER, IDC_LOGON_SHELL, idRadio);
+    SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(idRadio, BN_CLICKED), (LPARAM)GetDlgItem(hwndDlg, idRadio));
+}
+
+static void LookAtRights(HWND hwndDlg)
+{
+    s_fForAllThere = IsWindowEnabled(GetDlgItem(hwndDlg, IDC_FORALL));
+    s_fForAll = IsDlgButtonChecked(hwndDlg, IDC_FORALL) == BST_CHECKED;
+    s_fAdminThere = IsWindowEnabled(GetDlgItem(hwndDlg, IDC_ADMIN));
+}
+
+static void LookAtShellForAll(HWND hwndDlg)
+{
+    Choose(hwndDlg, IDC_LOGON_SHELL);
+    LookAtRights(hwndDlg);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void GiveMyFolder(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_PLACEFOLDER, L"C:\\Everybody\\PMShell");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void ChooseShellForAll(HWND hwndDlg)
+{
+    LookAtRights(hwndDlg);
+    CHECK(!s_fForAllThere);
+    Choose(hwndDlg, IDC_LOGON_SHELL);
+    LookAtRights(hwndDlg);
+    CHECK(s_fForAllThere && !s_fForAll);
+    CheckDlgButton(hwndDlg, IDC_FORALL, BST_CHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void ChooseShellForAllFromMyFolder(HWND hwndDlg)
+{
+    OnNextDialog(GiveMyFolder);
+    ChooseShellForAll(hwndDlg);
+}
+
+static void ChooseShellForAllAndGiveUp(HWND hwndDlg)
+{
+    ChooseShellForAll(hwndDlg);
+    CHECK(IsWindow(hwndDlg));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void UntickForAll(HWND hwndDlg)
+{
+    LookAtRights(hwndDlg);
+    CheckDlgButton(hwndDlg, IDC_FORALL, BST_UNCHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void ChooseExplorerForAll(HWND hwndDlg)
+{
+    Choose(hwndDlg, IDC_LOGON_EXPLORER);
+    LookAtRights(hwndDlg);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void pmshell_is_the_shell_of_everybody_and_explorer_can_be_again(void)
+{
+    Fixture_Reset();
+    CHECK(!Place_IsForAll(L"\\\\server\\share\\PMShell"));
+    Place_SetFolder(L"C:\\Windows\\PMShell");
+
+    /* Its folder is one for everybody, and it has the rights: nothing to ask but the one question. */
+    PressF3(ChooseShellForAll);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"every account") != NULL);
+    CHECK_INT(g_outside.cAsAdmin, 0);
+    CHECK_STR(g_outside.szShellForAll, L"C:\\Windows\\PMShell\\pmshell.exe /shell");
+    CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
+
+    /* Only for the others not any more. */
+    PressF3(UntickForAll);
+    CHECK(s_fForAll);
+    CHECK_STR(g_outside.szShellForAll, L"");
+    CHECK_INT(Logon_GetChoice(), LOGON_SHELL);
+
+    /* And for nobody. */
+    PressF3(ChooseExplorer);
+    PressF3(ChooseShellForAll);
+    PressF3(ChooseExplorerForAll);
+    CHECK(s_fForAllThere && s_fForAll);
+    CHECK_STR(g_outside.szShellForAll, L"");
+    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
+}
+
+static void a_pmshell_in_ones_own_folder_moves_out_for_everybody(void)
+{
+    WCHAR szOwn[MAX_PATH], szCommand[MAX_PATH + 16];
+
+    Fixture_Reset();
+    SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szOwn);
+    PathAppendW(szOwn, L"PMShell");
+    Place_SetFolder(szOwn);
+    g_outside.nRightsLess = 1;
+    PressF3(ChooseShellForAllFromMyFolder);
+    CHECK_INT(g_outside.cAsAdmin, 1);
+    CHECK_STR(g_outside.szAsAdmin, L"/forall \"C:\\Everybody\\PMShell\"");
+
+    /* From now on that one is the shell, and the one that starts next. */
+    CHECK_STR(g_outside.szShell, L"C:\\Everybody\\PMShell\\pmshell.exe /shell");
+    CHECK_INT(g_outside.cRestarts, 1);
+    CHECK(Logon_GetCommand(FALSE, szCommand, ARRAYSIZE(szCommand)));
+    CHECK_STR(szCommand, L"C:\\Everybody\\PMShell\\pmshell.exe");
+}
+
+static void who_says_no_to_windows_changes_nothing_for_anybody(void)
+{
+    Fixture_Reset();
+    Place_SetFolder(L"C:\\Windows\\PMShell");
+    g_outside.nRightsLess = 1;
+    g_outside.fAdminRefused = TRUE;
+    PressF3(ChooseShellForAllAndGiveUp);
+    CHECK_INT(g_outside.cAsAdmin, 1);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK_INT(Logon_GetChoice(), LOGON_EXPLORER);
+
+    /* An account without the rights is not offered any of it. */
+    g_outside.nRightsLess = 2;
+    PressF3(LookAtShellForAll);
+    CHECK(!s_fForAllThere && !s_fAdminThere);
+}
+
+static void TickAdmin(HWND hwndDlg)
+{
+    LookAtRights(hwndDlg);
+    CheckDlgButton(hwndDlg, IDC_ADMIN, BST_CHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void TickAdminAndGiveUp(HWND hwndDlg)
+{
+    TickAdmin(hwndDlg);
+    CHECK(IsWindow(hwndDlg) && IsDlgButtonChecked(hwndDlg, IDC_ADMIN) != BST_CHECKED);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void UntickAdmin(HWND hwndDlg)
+{
+    CheckDlgButton(hwndDlg, IDC_ADMIN, BST_UNCHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void always_as_administrator_starts_again_only_for_who_has_not_the_rights_yet(void)
+{
+    Fixture_Reset();
+    PressF3(TickAdmin);
+    CHECK(s_fAdminThere);
+    CHECK(g_settings.fAdmin);
+    CHECK_INT(g_outside.cAdminStarts, 1);
+    CHECK_INT(g_outside.cRestarts, 0);
+    PressF3(UntickAdmin);
+    CHECK(!g_settings.fAdmin);
+    CHECK_INT(g_outside.cAdminStarts, 2);
+
+    /* Windows asks while the user can hear it, and not at the next sign-in. */
+    g_outside.nRightsLess = 1;
+    g_outside.fAdminRefused = TRUE;
+    PressF3(TickAdminAndGiveUp);
+    CHECK_STR(g_outside.szAsAdmin, L"/always");
+    CHECK(!g_settings.fAdmin);
+    CHECK_INT(g_outside.cRestarts, 0);
+    g_outside.fAdminRefused = FALSE;
+    PressF3(TickAdmin);
+    CHECK(g_settings.fAdmin);
+    CHECK_INT(g_outside.cAsAdmin, 2);
+    CHECK_INT(g_outside.cRestarts, 1);
+}
+
 static WCHAR s_szTwice[64];
 static WCHAR s_szNoName[64];
 static BOOL  s_afStartReached[2];
@@ -478,5 +659,9 @@ void Tests_SettingsDlg(void)
     RUN(file_manager_can_start_in_a_folder_of_ones_own);
     RUN(explorer_can_start_in_a_folder_of_ones_own_too);
     RUN(a_start_folder_changes_only_with_the_rest);
+    RUN(pmshell_is_the_shell_of_everybody_and_explorer_can_be_again);
+    RUN(a_pmshell_in_ones_own_folder_moves_out_for_everybody);
+    RUN(who_says_no_to_windows_changes_nothing_for_anybody);
+    RUN(always_as_administrator_starts_again_only_for_who_has_not_the_rights_yet);
     RUN(each_letter_of_the_settings_is_there_once);
 }

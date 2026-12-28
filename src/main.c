@@ -7,12 +7,15 @@
  */
 
 #include "pmshell.h"
+#include "adminjob.h"
+#include "adminstart.h"
 #include "app.h"
 #include "crash.h"
 #include "frame.h"
 #include "handover.h"
 #include "install.h"
 #include "logon.h"
+#include "settings.h"
 #include "shell.h"
 #include "sysint.h"
 #include "update.h"
@@ -32,7 +35,7 @@ static BOOL StartOther(BOOL fShell)
  */
 static BOOL GoBack(void)
 {
-    if (!Install_GoBack())
+    if (!Update_GoBack())
         return FALSE;
 
     g_hInst = GetModuleHandleW(NULL);
@@ -48,14 +51,26 @@ static BOOL GoBack(void)
 
 static int Run(void)
 {
-    int nCrash = Crash_LookBack();
-    BOOL fShell = Shell_WasAsked();
+    int nCrash;
+    BOOL fShell;
     BOOL fNew;
+    DWORD dwDone;
     MSG msg;
+
+    if (AdminJob_WasAsked(GetCommandLineW(), &dwDone))
+        return (int)dwDone;
+
+    nCrash = Crash_LookBack();
+    fShell = Shell_WasAsked();
+    AdminStart_TellThere();
 
     /* One PMShell is enough: a second start brings the first forward. */
     if (Frame_ActivatePrevious())
         return 0;
+
+    Settings_Load();
+    if (nCrash == CRASH_NONE && AdminStart_Switch(fShell))
+        return 1;
 
     /* An update was cut off in the middle. */
     if (Install_Recover() && StartOther(fShell))
@@ -101,6 +116,9 @@ static int Run(void)
     }
     Handover_TellReady();
     Update_Start();
+    if (g_settings.fAdmin)
+        AdminStart_Update();
+    AdminStart_Tell();
 
     while (GetMessageW(&msg, NULL, 0, 0) > 0)
         App_ProcessMessage(&msg);

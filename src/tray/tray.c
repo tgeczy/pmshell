@@ -30,8 +30,6 @@
 #define BALLOON_CLICK   (WM_USER + 5)
 #define ICON_SELECT     (WM_USER + 0)
 
-#define ALLOW_MESSAGE   1       /* MSGFLT_ALLOW */
-
 /*
  * The request as it is sent, the same from 32-bit and 64-bit programs:
  * handles are 32 bits wide. Programs built for older versions of Windows
@@ -62,8 +60,6 @@ typedef struct WIREDATA {
 
 /* Windows 95's request ends after 64 characters of tip. */
 #define WIREICON_CB_OLDEST  (offsetof(WIREICON, szTip) + 64 * sizeof(WCHAR))
-
-typedef BOOL (WINAPI *CHANGEFILTERPROC)(HWND hwnd, UINT uMsg, DWORD dwAction, void *pv);
 
 static const WCHAR c_szTrayClass[] = L"Shell_TrayWnd";
 
@@ -232,16 +228,6 @@ static LRESULT CALLBACK TrayWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM 
 
 /* ---- For the rest of the program ---- */
 
-/* Programs with fewer rights than ours may send their icons as well. */
-static void LetEveryoneIn(HWND hwnd)
-{
-    CHANGEFILTERPROC pfnChangeFilter = (CHANGEFILTERPROC)(void *)GetProcAddress(
-        GetModuleHandleW(L"user32.dll"), "ChangeWindowMessageFilterEx");
-
-    if (pfnChangeFilter != NULL)
-        pfnChangeFilter(hwnd, WM_COPYDATA, ALLOW_MESSAGE, NULL);
-}
-
 BOOL Tray_Start(void)
 {
     static BOOL s_fRegistered;
@@ -265,7 +251,7 @@ BOOL Tray_Start(void)
     if (s_hwndTray == NULL)
         return FALSE;
 
-    LetEveryoneIn(s_hwndTray);
+    Window_LetEveryoneIn(s_hwndTray);
     g_sysint.HideMinimized(s_hwndTray);
     g_sysint.WatchToasts(TRUE);
     SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);

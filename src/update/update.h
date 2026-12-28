@@ -22,3 +22,13 @@ BOOL Update_OnTimer(UINT_PTR idTimer);
  * tells the user itself why not.
  */
 BOOL Update_Ask(HWND hwndOwner, BOOL (*pfnMay)(HWND hwndOwner));
+
+/*
+ * The newest version in the place of this one, without a word and without
+ * PMShell starting again: in a program of its own that has the rights for
+ * it, see adminjob.h, which also says what is returned.
+ */
+DWORD Update_InstallNow(void);
+
+/* A version that has just been installed is no good: the one before comes back. FALSE if there is none. */
+BOOL Update_GoBack(void);

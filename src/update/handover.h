@@ -22,6 +22,9 @@
  */
 BOOL Handover_Start(const WCHAR *pszCommand, BOOL fChosen);
 
+/* TRUE until the next one is called: this PMShell has been started by an old one. */
+BOOL Handover_IsAwaited(void);
+
 /* In the new one, before anything else: TRUE if an old one waits. */
 BOOL Handover_LookBack(void);
 BOOL Handover_WasChosen(void);

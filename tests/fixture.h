@@ -198,6 +198,15 @@ typedef struct OUTSIDE {
     BOOL  fChosenMeanwhile;         /* and the registry says so while it starts */
     BOOL  fNewChosen;               /* it is told that PMShell is the shell of the next sign-in */
 
+    int   nRightsLess;              /* RIGHTS_FULL less this: 1 if Windows would ask first, 2 for a plain account */
+    BOOL  fAdminRefused;            /* the user says no to that */
+    int   cAsAdmin;                 /* things done by one with the rights */
+    WCHAR szAsAdmin[MAX_PATH + 32]; /* the last one */
+    void (*pfnAsAdmin)(void);       /* what it does */
+    WCHAR szShellForAll[MAX_PATH + 16];
+    int   cRestarts;                /* times PMShell would have started again */
+    int   cAdminStarts;             /* times the setting to start so was carried out */
+
     int   cProperties;              /* property sheets shown */
     WCHAR szProperties[MAX_PATH];
 

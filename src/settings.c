@@ -28,6 +28,7 @@ static const WCHAR c_szVisits[]   = L"Visits";
 static const WCHAR c_szSeparateIsOurs[] = L"SeparateProcessIsOurs";
 static const WCHAR c_szLastLook[] = L"UpdateLastLook";
 static const WCHAR c_szInstalled[] = L"UpdateInstalled";
+static const WCHAR c_szStands[] = L"UpdateStands";
 static const WCHAR c_szPlaces[]   = L"Places";
 static const WCHAR c_szWindows[] = L"GroupWindows";
 
@@ -148,6 +149,7 @@ void Settings_Load(void)
         g_settings.nWinKey = WINKEY_NOTHING;
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
+    g_settings.fAdmin = ReadInt(c_szSettings, L"AlwaysAdministrator", FALSE);
     g_settings.fFoldersInExplorer = ReadInt(c_szSettings, L"FoldersInExplorer", FALSE);
     GetPrivateProfileStringW(c_szSettings, L"FileManagerFolder", L"", g_settings.szStartFolder,
         ARRAYSIZE(g_settings.szStartFolder), s_szIniFile);
@@ -184,6 +186,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"WindowsKey", g_settings.nWinKey) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
+        WriteInt(c_szSettings, L"AlwaysAdministrator", g_settings.fAdmin) &&
         WriteInt(c_szSettings, L"FoldersInExplorer", g_settings.fFoldersInExplorer) &&
         WriteInt(c_szSettings, L"ExplorerStart", g_settings.nExplorerStart) &&
         WriteInt(c_szSettings, L"FileManagerStart", g_settings.nFileManagerStart) &&
@@ -379,6 +382,20 @@ void Settings_GetInstalled(const WCHAR *pszVersion, WCHAR *pszDigest, UINT cchDi
     Str_Copy(pszDigest, cchDigest, psz != NULL && lstrcmpiW(szValue, pszVersion) == 0 ? psz : L"");
 }
 
+BOOL Settings_GetStands(const WCHAR *pszVersion)
+{
+    WCHAR szValue[32];
+
+    GetPrivateProfileStringW(c_szSettings, c_szStands, L"", szValue, ARRAYSIZE(szValue), s_szIniFile);
+    return lstrcmpiW(szValue, pszVersion) == 0;
+}
+
+void Settings_SetStands(const WCHAR *pszVersion)
+{
+    if (s_szIniFile[0] != L'\0')
+        WritePrivateProfileStringW(c_szSettings, c_szStands, pszVersion, s_szIniFile);
+}
+
 void Settings_SetInstalled(const WCHAR *pszVersion, const WCHAR *pszDigest)
 {
     WCHAR szValue[128];
@@ -386,6 +403,9 @@ void Settings_SetInstalled(const WCHAR *pszVersion, const WCHAR *pszDigest)
     wnsprintfW(szValue, ARRAYSIZE(szValue), L"%s %s", pszVersion, pszDigest);
     if (s_szIniFile[0] != L'\0')
         WritePrivateProfileStringW(c_szSettings, c_szInstalled, szValue, s_szIniFile);
+
+    /* It may have the same number as this one. */
+    Settings_SetStands(NULL);
 }
 
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)

@@ -8,9 +8,11 @@
 
 #include "pmshell.h"
 #include "update.h"
+#include "adminjob.h"
 #include "install.h"
 #include "logon.h"
 #include "notify.h"
+#include "place.h"
 #include "release.h"
 #include "settings.h"
 #include "sysint.h"
@@ -42,7 +44,10 @@ typedef struct JOB {
     BOOL    fInstall;
     BOOL    fLaid;
     RELEASE release;                /* the one to get, or the one that was found */
+    BOOL    fAsAdmin;               /* it is done by one with the rights for it */
+    BOOL    fRefused;               /* and the user has not given them */
     UINT    idsWrong;               /* 0 if it went well */
+    DWORD   dwWebError;
     BOOL    fTooOld;                /* this Windows cannot reach GitHub at all */
     WCHAR   szAbout[MAX_PATH];
 } JOB;
@@ -60,6 +65,7 @@ static DWORD GetOwnVersion(void)
 
 static UINT GetWebError(JOB *pjob, DWORD dwError)
 {
+    pjob->dwWebError = dwError;
     pjob->fTooOld = Web_IsTooOld(dwError);
     wnsprintfW(pjob->szAbout, ARRAYSIZE(pjob->szAbout), L"%u", dwError);
     return pjob->fTooOld ? IDS_UPDATE_TOOOLD : IDS_UPDATE_NOTREACHED;
@@ -113,6 +119,22 @@ static void Get(JOB *pjob)
     Mem_Free(pb);
 }
 
+/* Another PMShell does it from the beginning, and says how it went. It takes nothing from this one, which anybody could have started. */
+static void HaveItDone(JOB *pjob)
+{
+    DWORD dwResult = AdminJob_Do(ADMINJOB_UPDATE, L"");
+
+    if (dwResult == RIGHTS_REFUSED)
+        pjob->fRefused = TRUE;
+    else if (HIWORD(dwResult) != 0)
+        pjob->idsWrong = GetWebError(pjob, HIWORD(dwResult));
+    else
+    {
+        pjob->idsWrong = LOWORD(dwResult);
+        Place_Get(pjob->szAbout, ARRAYSIZE(pjob->szAbout));
+    }
+}
+
 static void FreeJob(JOB *pjob)
 {
     if (pjob->fLaid)
@@ -138,7 +160,9 @@ static DWORD WINAPI JobThread(LPVOID pv)
 {
     JOB *pjob = pv;
 
-    if (pjob->fInstall)
+    if (pjob->fAsAdmin)
+        HaveItDone(pjob);
+    else if (pjob->fInstall)
         Get(pjob);
     else
         Look(pjob);
@@ -149,7 +173,7 @@ static DWORD WINAPI JobThread(LPVOID pv)
 }
 
 /* pr: the release to install, or NULL to look for one. NULL if there is no thread for it. */
-static JOB *Begin(const RELEASE *pr)
+static JOB *Begin(const RELEASE *pr, BOOL fAsAdmin)
 {
     JOB *pjob = Mem_Alloc(sizeof(JOB));
     HANDLE hThread;
@@ -160,6 +184,7 @@ static JOB *Begin(const RELEASE *pr)
     if (pr != NULL)
     {
         pjob->fInstall = TRUE;
+        pjob->fAsAdmin = fAsAdmin;
         pjob->release = *pr;
     }
 
@@ -202,11 +227,26 @@ static BOOL IsTime(void)
     return g_settings.nUpdateHours > 0 && (nLast > nNow || nNow - nLast >= g_settings.nUpdateHours);
 }
 
+/* The files from before may still be there long after, see Settings_SetStands. */
+static BOOL IsJustInstalled(void)
+{
+    return Install_HasPrevious() && !Settings_GetStands(TEXT(VER_STRING));
+}
+
+BOOL Update_GoBack(void)
+{
+    if (!IsJustInstalled())
+        return FALSE;
+    if (g_sysint.GetRights() == RIGHTS_FULL || !Install_NeedsAdmin())
+        return Install_GoBack();
+    return AdminJob_Do(ADMINJOB_GOBACK, L"") == 0;
+}
+
 void Update_Start(void)
 {
     WCHAR szText[128];
 
-    if (Install_HasPrevious())
+    if (IsJustInstalled())
     {
         wnsprintfW(szText, ARRAYSIZE(szText), Str_Load(IDS_UPDATE_DONE), TEXT(VER_STRING));
         Notify_Show(0, Str_Load(IDS_APPTITLE), szText, NIIF_INFO);
@@ -257,12 +297,14 @@ BOOL Update_OnTimer(UINT_PTR idTimer)
     if (!s_fSettled && !Install_IsDone() && InterlockedCompareExchange(&s_cInFolder, 1, 0) == 0)
     {
         Install_ForgetPrevious();
-        s_fSettled = !Install_HasPrevious();
+        s_fSettled = TRUE;
+        if (Install_HasPrevious())
+            Settings_SetStands(TEXT(VER_STRING));
         InterlockedExchange(&s_cInFolder, 0);
     }
 
     if (IsTime())
-        s_pjobOwn = Begin(NULL);
+        s_pjobOwn = Begin(NULL, FALSE);
     SetTimer(g_hwndFrame, IDT_UPDATE, s_pjobOwn != NULL ? POLL_MS : AGAIN_MS, NULL);
     return TRUE;
 }
@@ -290,6 +332,10 @@ static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         SetDlgItemTextW(hwndDlg, IDC_UPDATETEXT, szText);
         if (!SetTimer(hwndDlg, IDT_UPDATE, WAIT_MS, NULL))
             EndDialog(hwndDlg, IDCANCEL);
+
+        /* What another program does cannot be called back. */
+        if (pw->pjob->fAsAdmin)
+            ShowWindow(GetDlgItem(hwndDlg, IDCANCEL), SW_HIDE);
         return TRUE;
 
     case WM_TIMER:
@@ -298,7 +344,7 @@ static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         return TRUE;
 
     case WM_COMMAND:
-        if (LOWORD(wParam) == IDCANCEL)
+        if (LOWORD(wParam) == IDCANCEL && !pw->pjob->fAsAdmin)
         {
             EndDialog(hwndDlg, IDCANCEL);
             return TRUE;
@@ -309,13 +355,13 @@ static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
 }
 
 /* Shows what is going on until it is done. NULL if it was cancelled, or went wrong and the user has been told. */
-static JOB *Wait(HWND hwndOwner, const RELEASE *pr)
+static JOB *Wait(HWND hwndOwner, const RELEASE *pr, BOOL fAsAdmin)
 {
     WCHAR szError[16];
     WAITING w;
 
     w.pr = pr;
-    w.pjob = Begin(pr);
+    w.pjob = Begin(pr, fAsAdmin);
     if (w.pjob == NULL)
     {
         wnsprintfW(szError, ARRAYSIZE(szError), L"%u", (UINT)ERROR_NOT_ENOUGH_MEMORY);
@@ -326,6 +372,13 @@ static JOB *Wait(HWND hwndOwner, const RELEASE *pr)
     if (DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_UPDATE), hwndOwner, WaitDlgProc, (LPARAM)&w) != IDOK)
     {
         GiveUp(w.pjob);
+        return NULL;
+    }
+
+    /* The user has just said so to Windows, and need not be told. */
+    if (w.pjob->fRefused)
+    {
+        FreeJob(w.pjob);
         return NULL;
     }
 
@@ -341,7 +394,7 @@ static JOB *Wait(HWND hwndOwner, const RELEASE *pr)
 /* Between finding a release and having it, the user is asked. */
 static BOOL FindNews(HWND hwndOwner, RELEASE *pr)
 {
-    JOB *pjob = Wait(hwndOwner, NULL);
+    JOB *pjob = Wait(hwndOwner, NULL, FALSE);
 
     if (pjob == NULL)
         return FALSE;
@@ -360,13 +413,61 @@ static BOOL FindNews(HWND hwndOwner, RELEASE *pr)
         MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
 }
 
-BOOL Update_Ask(HWND hwndOwner, BOOL (*pfnMay)(HWND hwndOwner))
+/*
+ * For the moment there may be no pmshell.exe, and the power could fail: until
+ * it is there again the next sign-in is Explorer's. Returns what it was.
+ */
+static BOOL LeaveShell(void)
+{
+    BOOL fChosen = Logon_GetChoice() == LOGON_SHELL;
+
+    if (fChosen)
+        g_sysint.SetShell(NULL);
+    return fChosen;
+}
+
+/* The job, with the new files in their place. NULL if it did not come to that; the user knows why. */
+static JOB *Install(HWND hwndOwner, const RELEASE *pr, BOOL (*pfnMay)(HWND hwndOwner))
 {
     WCHAR szAbout[MAX_PATH];
+    UINT idsWrong;
+    BOOL fChosen;
+    JOB *pjob;
+
+    if (g_sysint.GetRights() != RIGHTS_FULL && Install_NeedsAdmin())
+    {
+        if (pfnMay != NULL && !pfnMay(hwndOwner))
+            return NULL;
+        fChosen = LeaveShell();
+        pjob = Wait(hwndOwner, pr, TRUE);
+        if (fChosen)
+            Logon_SetShell();
+        if (pjob != NULL)
+            Install_SetDone();
+        return pjob;
+    }
+
+    pjob = Wait(hwndOwner, pr, FALSE);
+    if (pjob == NULL)
+        return NULL;
+    if (pfnMay == NULL || pfnMay(hwndOwner))
+    {
+        fChosen = LeaveShell();
+        idsWrong = Install_Swap(szAbout);
+        if (fChosen)
+            Logon_SetShell();
+        if (idsWrong == 0)
+            return pjob;
+        Msg_Show(hwndOwner, idsWrong, szAbout, NULL, MB_OK | MB_ICONEXCLAMATION);
+    }
+    FreeJob(pjob);
+    return NULL;
+}
+
+BOOL Update_Ask(HWND hwndOwner, BOOL (*pfnMay)(HWND hwndOwner))
+{
     RELEASE release;
     JOB *pjob;
-    UINT idsWrong;
-    BOOL fDone = FALSE;
 
     /* From the balloon, while a dialog of PMShell is open. */
     if (!IsWindowEnabled(hwndOwner))
@@ -377,26 +478,31 @@ BOOL Update_Ask(HWND hwndOwner, BOOL (*pfnMay)(HWND hwndOwner))
 
     if (!FindNews(hwndOwner, &release))
         return FALSE;
-    pjob = Wait(hwndOwner, &release);
+    pjob = Install(hwndOwner, &release, pfnMay);
     if (pjob == NULL)
         return FALSE;
-
-    if (pfnMay == NULL || pfnMay(hwndOwner))
-    {
-        /* For the moment there may be no pmshell.exe, and the power could fail. */
-        BOOL fChosen = Logon_GetChoice() == LOGON_SHELL;
-
-        if (fChosen)
-            g_sysint.SetShell(NULL);
-        idsWrong = Install_Swap(szAbout);
-        if (fChosen)
-            Logon_SetShell();
-        fDone = idsWrong == 0;
-        if (fDone)
-            Settings_SetInstalled(pjob->release.szVersion, pjob->release.szDigest);
-        else
-            Msg_Show(hwndOwner, idsWrong, szAbout, NULL, MB_OK | MB_ICONEXCLAMATION);
-    }
+    Settings_SetInstalled(pjob->release.szVersion, pjob->release.szDigest);
     FreeJob(pjob);
-    return fDone;
+    return TRUE;
+}
+
+/* ---- As administrator, for another PMShell ---- */
+
+DWORD Update_InstallNow(void)
+{
+    JOB *pjob = Mem_Alloc(sizeof(JOB));
+    DWORD dwResult;
+
+    if (pjob == NULL)
+        return IDS_UPDATE_NOTWRITTEN;
+    Look(pjob);
+    if (pjob->idsWrong == 0 && pjob->release.dwVersion < GetOwnVersion())
+        pjob->idsWrong = IDS_UPDATE_DAMAGED;
+    if (pjob->idsWrong == 0)
+        Get(pjob);
+    if (pjob->idsWrong == 0)
+        pjob->idsWrong = Install_Swap(pjob->szAbout);
+    dwResult = MAKELONG(pjob->idsWrong, pjob->dwWebError);
+    FreeJob(pjob);
+    return dwResult;
 }

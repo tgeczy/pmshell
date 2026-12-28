@@ -159,6 +159,25 @@ static BOOL Write(const WCHAR *pszSub, const WCHAR *pszName, const void *pv, DWO
     return CloseHandle(hFile) && fDone;
 }
 
+BOOL Install_NeedsAdmin(void)
+{
+    BOOL fMay = Make(c_szNew) && Write(c_szNew, c_szProgram, "", 0);
+    DWORD dwError = fMay ? 0 : GetLastError();
+
+    Remove(c_szNew);
+    return dwError == ERROR_ACCESS_DENIED;
+}
+
+/* Beside the folder, for the user to tell somebody. */
+static UINT NotWritten(WCHAR *pszAbout)
+{
+    WCHAR szError[16];
+
+    wnsprintfW(szError, ARRAYSIZE(szError), L" (%u)", GetLastError());
+    Str_Cat(pszAbout, MAX_PATH, szError);
+    return IDS_UPDATE_NOTWRITTEN;
+}
+
 /* ---- Changing places ---- */
 
 static BOOL IsList(const WCHAR *pszName)
@@ -316,7 +335,7 @@ UINT Install_Lay(const BYTE *pbZip, DWORD cbZip, DWORD dwVersion, WCHAR *pszAbou
     if (IsThere(c_szPrevious, c_szUnderWay) && !PutBack())
         return IDS_UPDATE_HALFWAY;
     if (!Make(c_szNew))
-        return IDS_UPDATE_NOTWRITTEN;
+        return NotWritten(pszAbout);
 
     for (i = 0; idsWrong == 0 && Unzip_GetEntry(pbZip, cbZip, i, &entry); i++)
     {
@@ -341,7 +360,7 @@ UINT Install_Lay(const BYTE *pbZip, DWORD cbZip, DWORD dwVersion, WCHAR *pszAbou
         }
 
         if (idsWrong == 0 && !Write(c_szNew, pszName, pb, entry.cb))
-            idsWrong = IDS_UPDATE_NOTWRITTEN;
+            idsWrong = NotWritten(pszAbout);
         Mem_Free(pb);
     }
 
@@ -418,6 +437,11 @@ UINT Install_Swap(WCHAR *pszAbout)
 void Install_TakeAway(void)
 {
     Remove(c_szNew);
+}
+
+void Install_SetDone(void)
+{
+    s_fDone = TRUE;
 }
 
 BOOL Install_IsDone(void)

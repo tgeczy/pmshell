@@ -20,6 +20,7 @@
 #include "startup.h"
 #include "sysint.h"
 #include "tray.h"
+#include "update.h"
 #include "util.h"
 
 static const WCHAR c_szExplorer[] = L"explorer.exe";
@@ -144,7 +145,7 @@ static BOOL StartNewVersion(const WCHAR *pszCommand, BOOL fShell)
         return TRUE;
     }
 
-    if (!Install_GoBack())
+    if (!Update_GoBack())
         return FALSE;
     if (fChosen)
         Logon_SetShell();

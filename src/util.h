@@ -43,6 +43,9 @@ const WCHAR *Path_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT 
 /* The file name of the program a window belongs to, without its folder; "" if it is gone. */
 void   Window_GetProgram(HWND hwnd, WCHAR *pszOut, UINT cchOut);
 
+/* Programs with fewer rights than this one may send it WM_COPYDATA as well. */
+void   Window_LetEveryoneIn(HWND hwnd);
+
 /*
  * A message box with the program's title. The string resource may hold
  * one or two %s; pszArg1 and pszArg2 fill them.

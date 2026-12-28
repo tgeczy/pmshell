@@ -48,6 +48,7 @@ typedef struct PMSETTINGS {
     int  nUpdateHours;      /* how often to look for a new version; 0 never does */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
     int  nMenuGroups;       /* how many the workspace and the Window menu show */
+    BOOL fAdmin;            /* always run as administrator, see adminstart.h */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
 } PMSETTINGS;
@@ -81,6 +82,13 @@ void Settings_SetLastLook(int nHour);
 /* The digest of the zip this version was installed from, or "" if it did not come by an update. */
 void Settings_GetInstalled(const WCHAR *pszVersion, WCHAR *pszDigest, UINT cchDigest);
 void Settings_SetInstalled(const WCHAR *pszVersion, const WCHAR *pszDigest);
+
+/*
+ * This version has stood its test after the update. The files from before
+ * are gone by then, but not where only an administrator could remove them.
+ */
+BOOL Settings_GetStands(const WCHAR *pszVersion);
+void Settings_SetStands(const WCHAR *pszVersion);
 
 const WCHAR *Settings_GetFile(void);
 

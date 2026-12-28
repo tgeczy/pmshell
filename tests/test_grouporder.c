@@ -200,9 +200,9 @@ static void the_menu_shows_as_many_groups_as_the_user_wants(void)
 
 static void ChooseInSettings(HWND hwndDlg)
 {
-    CHECK(IsDlgButtonChecked(hwndDlg, IDC_ORDER_NAME));
+    CHECK_INT(SendDlgItemMessageW(hwndDlg, IDC_GROUPORDER, CB_GETCURSEL, 0, 0), GROUPS_BYNAME);
     CHECK_INT(GetDlgItemInt(hwndDlg, IDC_MENUGROUPS, NULL, FALSE), 9);
-    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_VISITS);
+    SendDlgItemMessageW(hwndDlg, IDC_GROUPORDER, CB_SETCURSEL, GROUPS_BYVISITS, 0);
     Dialog_SetText(hwndDlg, IDC_MENUGROUPS, L"3");
     Dialog_Press(hwndDlg, IDOK);
 }
@@ -426,7 +426,7 @@ static void the_own_order_knows_new_renamed_and_deleted_groups(void)
 
 static void ChooseOwnOrder(HWND hwndDlg)
 {
-    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_OWN, IDC_ORDER_OWN);
+    SendDlgItemMessageW(hwndDlg, IDC_GROUPORDER, CB_SETCURSEL, GROUPS_BYHAND, 0);
     Dialog_Press(hwndDlg, IDOK);
 }
 
@@ -587,7 +587,7 @@ static void a_group_put_away_is_shown_until_the_user_goes_on(void)
 
 static void ShowTwoByVisits(HWND hwndDlg)
 {
-    CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_VISITS, IDC_ORDER_VISITS);
+    SendDlgItemMessageW(hwndDlg, IDC_GROUPORDER, CB_SETCURSEL, GROUPS_BYVISITS, 0);
     Dialog_SetText(hwndDlg, IDC_MENUGROUPS, L"2");
     Dialog_Press(hwndDlg, IDOK);
 }

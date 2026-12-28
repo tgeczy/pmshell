@@ -24,6 +24,8 @@
 #include "version.h"
 #include "util.h"
 
+#include <sddl.h>
+
 /* ---- The list of releases ---- */
 
 #define DIGEST_A    "37e8ca0538caefce39d6eae58ba9434a6af80b9e216c973a8d403ec17ccc3d67"
@@ -531,6 +533,17 @@ static void Prepare(void)
     SayReleased(NEW_VERSION);
 }
 
+/* Nothing may be made, changed or removed in it, as in C:\\Windows without the rights. */
+static void LockOwnFolder(BOOL fLock)
+{
+    PSECURITY_DESCRIPTOR psd = NULL;
+
+    CHECK(ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        fLock ? L"D:P(D;OICI;DCLCSDDT;;;WD)(A;OICI;FA;;;WD)" : L"D:P(A;OICI;FA;;;WD)", SDDL_REVISION_1, &psd, NULL));
+    CHECK(SetFileSecurityW(Fixture_Path(L"program"), DACL_SECURITY_INFORMATION, psd));
+    LocalFree(psd);
+}
+
 static BOOL IsAsBefore(void)
 {
     return Holds(L"program\\pmshell.exe", "old") && Holds(L"program\\winfile.exe", "old") &&
@@ -569,6 +582,51 @@ static void who_says_yes_gets_the_new_version(void)
     CHECK(Install_HasPrevious());
     Install_ForgetPrevious();
     CHECK(!IsThere(L"program\\pmshell-previous"));
+}
+
+/* What the one with the rights does, in a program of its own. */
+static void InstallAsAdmin(void)
+{
+    LockOwnFolder(FALSE);
+    CHECK_INT(Update_InstallNow(), 0);
+    LockOwnFolder(TRUE);
+}
+
+static void GoBackAsAdmin(void)
+{
+    LockOwnFolder(FALSE);
+    CHECK(Install_GoBack());
+}
+
+static void where_only_an_administrator_may_write_windows_is_asked(void)
+{
+    Prepare();
+    LockOwnFolder(TRUE);
+    CHECK(Install_NeedsAdmin());
+    g_outside.nRightsLess = 1;
+    g_outside.nAnswer = IDYES;
+
+    /* No is no, and needs no word. */
+    g_outside.fAdminRefused = TRUE;
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(IsAsBefore());
+
+    g_outside.fAdminRefused = FALSE;
+    g_outside.nAnswer = IDYES;
+    g_outside.pfnAsAdmin = InstallAsAdmin;
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    CHECK_STR(g_outside.szAsAdmin, L"/update");
+    CHECK_INT(g_outside.cMessages, 2);
+    CHECK(IsNew());
+    CHECK(Install_IsDone());
+
+    /* The new one is no good, and the way back takes the same rights. */
+    g_outside.pfnAsAdmin = GoBackAsAdmin;
+    CHECK(Update_GoBack());
+    CHECK_STR(g_outside.szAsAdmin, L"/goback");
+    CHECK(IsAsBefore());
+    LockOwnFolder(FALSE);
 }
 
 static void who_says_no_keeps_what_they_have(void)
@@ -960,6 +1018,7 @@ void Tests_Update(void)
     RUN(every_kind_of_file_comes_out_of_a_zip);
     RUN(a_damaged_zip_gives_no_wrong_file);
     RUN(who_says_yes_gets_the_new_version);
+    RUN(where_only_an_administrator_may_write_windows_is_asked);
     RUN(who_says_no_keeps_what_they_have);
     RUN(who_has_the_newest_is_told_so);
     RUN(a_zip_that_is_not_right_changes_nothing);
