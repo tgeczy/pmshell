@@ -19,6 +19,8 @@
 #include "sysint.h"
 #include "workspace.h"
 
+#include <sddl.h>
+
 /* ---- Minimized groups ---- */
 
 /*
@@ -307,6 +309,37 @@ static void f6_lists_every_group_with_how_it_stands_and_opens_the_one_picked(voi
     CHECK_STR(Focus(), L"list of Games");
 }
 
+static int s_cMainHeard;
+
+static void CALLBACK OnMainFocused(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject,
+    LONG idChild, DWORD idThread, DWORD dwTime)
+{
+    (void)hHook; (void)dwEvent; (void)idObject; (void)idChild; (void)idThread; (void)dwTime;
+    if (Group(L"Main") != NULL && hwnd == Group(L"Main")->hwndList)
+        s_cMainHeard++;
+}
+
+/* The dialog closed, and a screen reader began with the group that was open before. */
+static void after_f6_only_the_group_picked_gets_the_keyboard(void)
+{
+    HWINEVENTHOOK hHook;
+
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Accessories"), -1);
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, OnMainFocused,
+        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+    Pump();
+    s_cMainHeard = 0;
+    OnNextDialog(LookAtAllGroupsAndPickGames);
+    Key(VK_F6, 0);
+    CHECK(DialogCameUp());
+    Pump();
+    CHECK_STR(Focus(), L"list of Games");
+    CHECK_INT(s_cMainHeard, 0);
+    UnhookWinEvent(hHook);
+}
+
 static void CancelTheDialog(HWND hwndDlg)
 {
     Dialog_Press(hwndDlg, IDCANCEL);
@@ -521,6 +554,8 @@ static void a_group_window_stays_where_the_user_put_it(void)
 }
 
 /* Takes the chosen item by the mouse and lets it go in the middle of the other window. */
+static void (*s_pfnOnTheWay)(void);     /* what happens while the button is down */
+
 static void DragTo(HWND hwndTo)
 {
     PMGROUP *pg = Workspace_GetActive();
@@ -542,9 +577,16 @@ static void DragTo(HWND hwndTo)
     CHECK(WindowFromPoint(pt) != NULL);
     ScreenToClient(pg->hwnd, &pt);
     SendMessageW(pg->hwnd, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(pt.x, pt.y));
+    if (s_pfnOnTheWay != NULL)
+        s_pfnOnTheWay();
     SendMessageW(pg->hwnd, WM_LBUTTONUP, 0, MAKELPARAM(pt.x, pt.y));
     Pump();
     CHECK(!Drag_IsOn());
+}
+
+static void ChooseTheLast(void)
+{
+    GroupWnd_Select(Group(L"Main"), ListCount(Group(L"Main")) - 1);
 }
 
 static void the_mouse_drags_an_item_to_another_group(void)
@@ -570,6 +612,15 @@ static void the_mouse_drags_an_item_to_another_group(void)
     CHECK(!Fixture_Exists(L"user\\Notepad.lnk"));
     CHECK(Fixture_Exists(L"user\\Accessories\\Notepad.lnk"));
     CHECK_STR(ActiveGroup(), L"Main");
+
+    /* A key or a refresh in the middle chooses another: what was taken is what goes. */
+    CHECK_STR(ListItem(Group(L"Main"), 0), L"Calculator");
+    GroupWnd_Select(Group(L"Main"), 0);
+    s_pfnOnTheWay = ChooseTheLast;
+    DragTo(pgTo->hwnd);
+    s_pfnOnTheWay = NULL;
+    CHECK(Fixture_Exists(L"user\\Paint.lnk"));
+    CHECK(Fixture_Exists(L"user\\Accessories\\Calculator.lnk"));
 }
 
 static void an_empty_group_says_so_until_it_has_something(void)
@@ -653,6 +704,31 @@ static void f2_on_a_minimized_group_renames_it(void)
     Key(VK_F2, 0);
     CHECK(DialogCameUp());
     CHECK_STR(AccessibleName(g_hwndMDI), L"Play, minimized group");
+}
+
+/* Everybody may do everything with the folder, but nobody may see what is in it. */
+static BOOL HideContents(const WCHAR *pszFolder, BOOL fHide)
+{
+    PSECURITY_DESCRIPTOR psd = NULL;
+    BOOL fDone = ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        fHide ? L"D:(D;;0x1;;;WD)(A;OICI;FA;;;WD)" : L"D:(A;OICI;FA;;;WD)", SDDL_REVISION_1, &psd, NULL) &&
+        SetFileSecurityW(pszFolder, DACL_SECURITY_INFORMATION, psd);
+
+    LocalFree(psd);
+    return fDone;
+}
+
+/* It was taken for an empty one, and its folder deleted with all there may be in it. */
+static void a_group_whose_folder_cannot_be_read_is_not_deleted(void)
+{
+    Fixture_Reset();
+    GoToMinimized(L"Games");
+    CHECK(HideContents(Fixture_Path(L"user\\Games"), TRUE));
+    Key(VK_DELETE, WITH_SHIFT);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"Games") != NULL);
+    CHECK(HideContents(Fixture_Path(L"user\\Games"), FALSE));
+    CHECK(Fixture_Exists(L"user\\Games\\Solitaire.lnk"));
 }
 
 static void shift_delete_on_a_minimized_group_deletes_it_for_good(void)
@@ -1076,6 +1152,7 @@ void Tests_Groups(void)
     RUN(from_a_minimized_group_no_key_falls_into_an_open_one);
     RUN(ctrl_f4_minimizes_the_group_and_stays_on_it);
     RUN(f6_lists_every_group_with_how_it_stands_and_opens_the_one_picked);
+    RUN(after_f6_only_the_group_picked_gets_the_keyboard);
     RUN(escape_from_the_list_of_groups_changes_nothing);
     RUN(ctrl_shift_n_makes_a_new_group_and_opens_it);
     RUN(a_group_name_that_cannot_be_a_folder_is_refused);
@@ -1096,6 +1173,7 @@ void Tests_Groups(void)
     RUN(ctrl_f2_renames_the_group_one_is_in);
     RUN(f2_on_a_minimized_group_renames_it);
     RUN(shift_delete_on_a_minimized_group_deletes_it_for_good);
+    RUN(a_group_whose_folder_cannot_be_read_is_not_deleted);
     RUN(the_file_menu_deletes_the_group_one_is_in);
     RUN(f2_in_the_list_of_groups_renames_the_one_chosen);
     RUN(delete_in_the_list_of_groups_deletes_the_one_chosen);

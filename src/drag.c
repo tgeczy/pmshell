@@ -13,9 +13,12 @@
 #include "itemops.h"
 #include "model.h"
 #include "search.h"
+#include "util.h"
+#include "workspace.h"
 
 static HWND    s_hwndFrom;      /* the group window that has the mouse, or NULL */
 static HCURSOR s_hcurItem;
+static WCHAR   s_szItem[MAX_PATH];  /* the path of what is dragged */
 
 static HCURSOR MakeCursor(HWND hwndList, int iItem)
 {
@@ -45,6 +48,11 @@ static HCURSOR MakeCursor(HWND hwndList, int iItem)
 
 void Drag_Begin(HWND hwndGroup, HWND hwndList, int iItem)
 {
+    PMGROUP *pg = GroupWnd_FromWindow(hwndGroup);
+
+    s_szItem[0] = L'\0';
+    if (pg != NULL && iItem >= 0 && (UINT)iItem < pg->cItems)
+        Str_Copy(s_szItem, ARRAYSIZE(s_szItem), pg->pItems[iItem].pszPath);
     s_hcurItem = MakeCursor(hwndList, iItem);
     s_hwndFrom = hwndGroup;
     SetCapture(hwndGroup);
@@ -93,7 +101,9 @@ static PMGROUP *FindTarget(POINT pt)
 BOOL Drag_OnMessage(HWND hwndGroup, UINT uMsg, LPARAM lParam)
 {
     PMGROUP *pgTarget;
+    PMGROUP *pg;
     POINT pt;
+    int iItem;
 
     if (s_hwndFrom == NULL || hwndGroup != s_hwndFrom)
         return FALSE;
@@ -117,7 +127,15 @@ BOOL Drag_OnMessage(HWND hwndGroup, UINT uMsg, LPARAM lParam)
     }
 
     End();
-    if (pgTarget != NULL)
+
+    /* The item that was taken, whatever is chosen by now. If it is gone, so is the reason to move anything. */
+    pg = GroupWnd_FromWindow(hwndGroup);
+    iItem = pg != NULL ? Model_FindItemByPath(pg, s_szItem) : -1;
+    if (pgTarget == NULL || iItem < 0)
+        return TRUE;
+    if (iItem != GroupWnd_GetSelection(pg))
+        GroupWnd_Select(pg, iItem);
+    if (pg == Workspace_GetActive())
         Items_MoveOrCopyTo(g_hwndFrame, pgTarget, GetKeyState(VK_CONTROL) >= 0);
     return TRUE;
 }

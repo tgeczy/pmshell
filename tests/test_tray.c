@@ -201,6 +201,22 @@ static void AskForMenu(HWND hwndDlg)
     SendMessageW(hwndList, WM_CONTEXTMENU, (WPARAM)hwndList, -1);
 }
 
+static void CALLBACK GiveUp(HWND hwndDlg, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
+{
+    (void)uMsg; (void)idTimer; (void)dwTime;
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* The key itself, down and up. If nothing comes of it, the dialog closes all the same. */
+static void PressMenuKey(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    PostMessageW(hwndList, WM_KEYDOWN, VK_APPS, 0x015D0001);
+    PostMessageW(hwndList, WM_KEYUP, VK_APPS, (LPARAM)0xC15D0001);
+    SetTimer(hwndDlg, 77, 500, GiveUp);
+}
+
 static void Open(int idHotKey, void (*pfnInDialog)(HWND hwndDlg))
 {
     OnNextDialog(pfnInDialog);
@@ -232,6 +248,11 @@ static void the_applications_key_asks_for_the_icons_menu(void)
     Begin();
     CHECK(Ask(NIM_ADD, 1, L"Mail"));
     Open(HOTKEY_TRAYICONS, AskForMenu);
+    CHECK_INT(s_cTold, 2);
+    CHECK(Told(WM_RBUTTONUP));
+
+    s_cTold = 0;
+    Open(HOTKEY_TRAYICONS, PressMenuKey);
     CHECK_INT(s_cTold, 2);
     CHECK(Told(WM_RBUTTONUP));
 

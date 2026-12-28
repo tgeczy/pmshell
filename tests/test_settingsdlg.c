@@ -303,6 +303,43 @@ static void file_manager_can_start_in_a_folder_of_ones_own(void)
     Settings_SaveOptions();
 }
 
+static WCHAR s_szOther[MAX_PATH];
+
+static void ChooseFolderAndShellAndGiveUp(HWND hwndDlg)
+{
+    SendDlgItemMessageW(hwndDlg, IDC_FILEMANSTART, CB_SETCURSEL, FILEMAN_FOLDER, 0);
+    SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, s_szOther);
+    CheckRadioButton(hwndDlg, IDC_LOGON_EXPLORER, IDC_LOGON_SHELL, IDC_LOGON_SHELL);
+    SendMessageW(hwndDlg, WM_COMMAND, IDOK, 0);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void JustOK(HWND hwndDlg)
+{
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void a_start_folder_changes_only_with_the_rest(void)
+{
+    Fixture_Reset();
+    lstrcpynW(s_szOther, Fixture_Path(L"user\\Games"), MAX_PATH);
+    g_outside.nAnswer = IDCANCEL;
+    PressF3(ChooseFolderAndShellAndGiveUp);
+    CHECK_STR(g_settings.szFileManagerFolder, L"");
+    CHECK_INT(g_settings.nFileManagerStart, FILEMAN_DRIVES);
+
+    /* One on a drive that is not there today does not stand in the way of another setting. */
+    Fixture_Reset();
+    g_settings.nFileManagerStart = FILEMAN_FOLDER;
+    lstrcpyW(g_settings.szFileManagerFolder, L"X:\\away");
+    PressF3(JustOK);
+    CHECK_INT(g_outside.cMessages, 0);
+    CHECK_STR(g_settings.szFileManagerFolder, L"X:\\away");
+    g_settings.nFileManagerStart = FILEMAN_DRIVES;
+    g_settings.szFileManagerFolder[0] = L'\0';
+    Settings_SaveOptions();
+}
+
 static WCHAR s_szTwice[64];
 static WCHAR s_szNoName[64];
 
@@ -366,5 +403,6 @@ void Tests_SettingsDlg(void)
     RUN(a_setting_and_its_menu_item_agree);
     RUN(what_opens_folders_is_chosen_and_kept);
     RUN(file_manager_can_start_in_a_folder_of_ones_own);
+    RUN(a_start_folder_changes_only_with_the_rest);
     RUN(each_letter_of_the_settings_is_there_once);
 }

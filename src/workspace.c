@@ -21,6 +21,9 @@
 #include "startmenu.h"
 #include "util.h"
 
+/* The folder of the group of programs that was current last; a group itself does not outlive a reload. */
+static WCHAR s_szPrograms[MAX_PATH];
+
 /* The group to make current: the named one, else the first open one. */
 static PMGROUP *ChooseActive(const WCHAR *pszRel)
 {
@@ -96,6 +99,7 @@ void Workspace_Load(void)
     }
 
     CreateWindows(NULL, FALSE);
+    s_szPrograms[0] = L'\0';
 }
 
 void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
@@ -104,6 +108,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
     PMGROUP *pgActive;
     WCHAR szActiveRel[MAX_PATH];
     WCHAR szChosen[MAX_PATH] = L"";
+    WCHAR szPrograms[MAX_PATH];
     int iItem;
     /* From within a dialog the keyboard stays in the dialog. */
     BOOL fHadFocus = (GetFocus() != NULL && IsWindowEnabled(g_hwndFrame));
@@ -147,6 +152,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
     /* No group is current now; nothing of the old ones may be remembered. */
     Workspace_DescribeActive();
+    Str_Copy(szPrograms, ARRAYSIZE(szPrograms), s_szPrograms);
 
     g_model.ppGroups = NULL;
     g_model.cGroups = 0;
@@ -182,6 +188,9 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
     Model_Free(&old);
     CreateWindows((pszActiveRel != NULL || pgActive != NULL) ? szActiveRel : NULL, fOpen);
+
+    /* Each window was current for a moment as it was made. */
+    Str_Copy(s_szPrograms, ARRAYSIZE(s_szPrograms), szPrograms);
 
     pgActive = Workspace_GetActive();
     if (pgActive != NULL && Model_FindItemByPath(pgActive, szChosen) >= 0)
@@ -222,9 +231,6 @@ PMGROUP *Workspace_GetActive(void)
 
     return hwnd ? (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA) : NULL;
 }
-
-/* The folder of the group of programs that was current last; a group itself does not outlive a reload. */
-static WCHAR s_szPrograms[MAX_PATH];
 
 static void NotePrograms(const PMGROUP *pg)
 {

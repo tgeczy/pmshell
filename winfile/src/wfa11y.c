@@ -163,8 +163,9 @@ NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName)
       return TRUE;
    }
 
+   /* The folder is slow, and still being read. */
    if (!lpxdta)
-      return FALSE;
+      return LoadString(hAppInstance, IDS_READING, pszName, NAME_CCH / 2) != 0;
 
    if (lpxdta->byBitmap == BM_IND_DIRUP) {
       AppendWord(pszName, IDS_A11Y_UP);

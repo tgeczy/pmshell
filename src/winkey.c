@@ -96,7 +96,7 @@ static LRESULT CALLBACK OnKeyboard(int nCode, WPARAM wParam, LPARAM lParam)
 
         /* The state of the keys is still the one before this key. */
         if (WinKey_IsTap(pkey->vkCode, fDown, IsDown((int)pkey->vkCode),
-            IsDown(VK_CONTROL) || IsDown(VK_MENU) || IsDown(VK_SHIFT)))
+            IsDown(pkey->vkCode == VK_LWIN ? VK_RWIN : VK_LWIN) || IsDown(VK_CONTROL) || IsDown(VK_MENU) || IsDown(VK_SHIFT)))
         {
             PressNobodysKey();
             PostThreadMessageW(GetCurrentThreadId(), TM_TAPPED, 0, 0);

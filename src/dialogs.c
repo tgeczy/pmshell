@@ -236,11 +236,11 @@ static void FormatGroupEntry(const PMGROUP *pg, const PICKGROUPDATA *pData, WCHA
     wnsprintfW(pszEntry, (int)cchEntry, Str_Load(idsState), pg->pszName);
 }
 
-/* Lists the groups anew, on pgSelect. */
-static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGROUP *pgSelect)
+/* Lists the groups anew, on pgSelect, or without it on the line iElse or the last one. */
+static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGROUP *pgSelect, LRESULT iElse)
 {
     PMGROUP **ppGroups = GroupOrder_Make();
-    LRESULT iCurrent = 0;
+    LRESULT iCurrent = -1;
     UINT i;
 
     SendMessageW(hwndList, LB_RESETCONTENT, 0, 0);
@@ -268,6 +268,8 @@ static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGRO
 
     Mem_Free(ppGroups);
 
+    if (iCurrent < 0)
+        iCurrent = min(iElse, SendMessageW(hwndList, LB_GETCOUNT, 0, 0) - 1);
     SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iCurrent, 0);
 }
 
@@ -299,7 +301,7 @@ static void Sort(HWND hwndDlg, const PICKGROUPDATA *pData, int nOrder)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
 
     g_settings.nGroupOrder = nOrder;
-    FillGroupList(hwndList, pData, GetSelectedGroup(hwndList));
+    FillGroupList(hwndList, pData, GetSelectedGroup(hwndList), 0);
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 
     if (!Settings_SaveOptions())
@@ -388,10 +390,7 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
             pg = Model_FindGroup(&g_model, szRel);
 
         pData->pgCurrent = Workspace_GetActive();
-        FillGroupList(hwndList, pData, pg);
-        if (pg == NULL)
-            SendMessageW(hwndList, LB_SETCURSEL,
-                (WPARAM)min(iEntry, SendMessageW(hwndList, LB_GETCOUNT, 0, 0) - 1), 0);
+        FillGroupList(hwndList, pData, pg, iEntry);
     }
 
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
@@ -456,7 +455,7 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
             SetDlgItemTextW(hwndDlg, IDC_GROUPSLABEL, Str_Load(pData->idsLabel));
         if (!pData->fShowState)
             HideGroupButtons(hwndDlg);
-        FillGroupList(hwndList, pData, pData->pgCurrent);
+        FillGroupList(hwndList, pData, pData->pgCurrent, 0);
         return TRUE;
 
     case WM_VKEYTOITEM:

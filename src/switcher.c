@@ -452,10 +452,10 @@ void Switcher_Step(int nStep, BOOL fStays)
 
     if (s_hwnd != NULL)
     {
-        /* A second Tab: this is no quick tap any more. */
+        /* A second Tab: this is no quick tap any more. Chosen first, or the one before is told too. */
+        Move(nStep);
         if (!s_fShown)
             Show();
-        Move(nStep);
         return;
     }
 

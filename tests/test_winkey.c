@@ -118,6 +118,15 @@ static void from_the_desktop_it_goes_to_the_programs_open_before(void)
     CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
     CHECK_STR(ActiveGroup(), L"Games");
 
+    /* Reading everything again makes each window current for a moment. */
+    Workspace_VisitGroup(Group(L"Accessories"));
+    Workspace_VisitGroup(Group(L"Games"));
+    Workspace_VisitGroup(Group(L"Desktop"));
+    Key(VK_F5, 0);
+    CHECK_STR(ActiveGroup(), L"Desktop");
+    PressWinKey();
+    CHECK_STR(Focus(), L"list of Games");
+
     /* Also when groups take each other's place, and so Games was put away. */
     g_outside.fBehind = FALSE;
     g_settings.fOwnWindows = FALSE;

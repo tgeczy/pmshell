@@ -204,11 +204,32 @@ static void GetNeighbour(const PMGROUP *pg, WCHAR *pszRel, UINT cchRel)
     Mem_Free(ppGroups);
 }
 
+/* A group is deleted with its folder, and so with all that is in there. Says why if it cannot be. */
+static BOOL HoldsNoGroup(HWND hwndOwner, const PMGROUP *pg)
+{
+    WCHAR szInside[2 * MAX_PATH];
+
+    switch (StartMenu_LookInside(pg, szInside, ARRAYSIZE(szInside)))
+    {
+    case INSIDE_NOTHING:
+        return TRUE;
+
+    case INSIDE_GROUP:
+        Msg_Show(hwndOwner, IDS_GROUPHOLDS, pg->pszName, szInside, MB_OK | MB_ICONINFORMATION);
+        break;
+
+    default:
+        Msg_Show(hwndOwner, IDS_GROUPUNREAD, pg->pszName, NULL, MB_OK | MB_ICONEXCLAMATION);
+        break;
+    }
+
+    return FALSE;
+}
+
 void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
 {
     WCHAR szFolder[2][MAX_PATH];
     WCHAR szNextRel[MAX_PATH];
-    WCHAR szInside[2 * MAX_PATH];
     BOOL fShared, fDone = TRUE;
     BOOL fCurrent = (pg == Workspace_GetActive());
     UINT idsQuestion;
@@ -218,11 +239,8 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
         return;
 
     /* The disk is asked, not the model: an installer may have been there since. */
-    if (StartMenu_FindInside(pg, szInside, ARRAYSIZE(szInside)))
-    {
-        Msg_Show(hwndOwner, IDS_GROUPHOLDS, pg->pszName, szInside, MB_OK | MB_ICONINFORMATION);
+    if (!HoldsNoGroup(hwndOwner, pg))
         return;
-    }
 
     for (fCommon = 0; fCommon < 2; fCommon++)
     {
@@ -241,11 +259,8 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
         return;
 
     /* Once more: the question may have been open for a while. */
-    if (StartMenu_FindInside(pg, szInside, ARRAYSIZE(szInside)))
-    {
-        Msg_Show(hwndOwner, IDS_GROUPHOLDS, pg->pszName, szInside, MB_OK | MB_ICONINFORMATION);
+    if (!HoldsNoGroup(hwndOwner, pg))
         return;
-    }
 
     /* If they were on it, the user goes on from the group beside it. */
     GetNeighbour(pg, szNextRel, ARRAYSIZE(szNextRel));

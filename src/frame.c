@@ -59,6 +59,9 @@ static const WCHAR c_szFrameClass[] = L"PMShellFrame";
 /* Where the keyboard was when the frame last stopped being the active window. */
 static HWND s_hwndLastFocus;
 
+/* A dialog is open that may lead to another group: the keyboard waits for what is chosen, and nobody hears of the group before. */
+static BOOL s_fHoldFocus;
+
 /* ---- Settings ---- */
 
 static void UpdateOptionChecks(HWND hwnd)
@@ -112,15 +115,29 @@ static void OnWindowMenuChoice(UINT id)
         Workspace_VisitGroup(pg);
 }
 
+static void RestoreFocus(HWND hwnd);
+
+/* After such a dialog: if nothing else has the keyboard now, back to where it was. */
+static void LetFocusGo(HWND hwnd)
+{
+    s_fHoldFocus = FALSE;
+    if (GetFocus() == hwnd)
+        RestoreFocus(hwnd);
+}
+
 /* F6: the list of all groups, and on to the one the user chooses. */
 static void ShowGroupList(HWND hwnd)
 {
-    PMGROUP *pg = Dlg_ChooseGroup(hwnd, Workspace_GetActive());
+    PMGROUP *pg;
+
+    s_fHoldFocus = TRUE;
+    pg = Dlg_ChooseGroup(hwnd, Workspace_GetActive());
 
     /* The Sort button is there too. */
     Icons_Update();
     if (pg != NULL)
         Workspace_VisitGroup(pg);
+    LetFocusGo(hwnd);
 }
 
 /* The little house. Main is always there, see startmenu.h. */
@@ -143,7 +160,12 @@ static void GoToDesktop(void)
 /* F3. The same settings are on the Options menu, whose marks must follow. */
 static void ShowSettings(HWND hwnd)
 {
-    if (!SettingsDlg_Show(hwnd))
+    BOOL fChanged;
+
+    s_fHoldFocus = TRUE;
+    fChanged = SettingsDlg_Show(hwnd);
+    LetFocusGo(hwnd);
+    if (!fChanged)
         return;
 
     UpdateOptionChecks(hwnd);
@@ -286,6 +308,8 @@ static void RestoreFocus(HWND hwnd)
     HWND hwndLast = s_hwndLastFocus;
     PMGROUP *pg = Workspace_GetActive();
 
+    if (s_fHoldFocus)
+        return;
     s_hwndLastFocus = NULL;
 
     /* The list of the current group has a way of its own to take the keyboard. */

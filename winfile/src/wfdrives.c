@@ -336,7 +336,8 @@ LabelRead(HWND hWnd, LPARAM lParam)
       RepaintDriveWindow(hwndActive);
    InvalidateRect(hWnd, NULL, TRUE);
 
-   if (GetFocus() == hWnd && iFocus >= 0 && iFocus < cDrives && rgiDrive[iFocus] == drive)
+   // A screen reader says it only if the name is another one now
+   if (GetFocus() == hWnd && (!lParam || (iFocus >= 0 && iFocus < cDrives && rgiDrive[iFocus] == drive)))
       A11yDriveChanged(hWnd);
 }
 

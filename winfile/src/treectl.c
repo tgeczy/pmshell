@@ -2717,6 +2717,13 @@ TreeControlWndProc(
       }
 
       case LBN_DBLCLK:
+         //
+         // Enter goes to the files; the mouse opens and closes the folder
+         //
+         if (GetKeyState(VK_SHIFT) >= 0) {
+            SendMessage(hwnd, TC_TOGGLELEVEL, FALSE, 0L);
+            break;
+         }
          SendMessage(hwndFrame, WM_COMMAND, GET_WM_COMMAND_MPS(IDM_OPEN, 0, 0));
          break;
 

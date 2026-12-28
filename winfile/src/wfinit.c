@@ -1624,6 +1624,7 @@ JAPANEND
       // Update the drive bar
       //
       InvalidateRect(hwndDriveBar, NULL, TRUE);
+      LabelsRead(hwndDriveBar);
    }
    UpdateWindow(hwndFrame);
 

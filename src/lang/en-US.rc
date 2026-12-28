@@ -275,6 +275,7 @@ STRINGTABLE
     IDS_ITEMNAMELABEL   "&Name:"
     IDS_GROUPFIXED      "The group %s belongs to Windows. It cannot be renamed or deleted."
     IDS_GROUPNAMED      "Windows itself names the group %s. It cannot be renamed."
+    IDS_GROUPUNREAD     "Windows does not let PMShell see what is in the folder of the group %s, so it is not deleted."
     IDS_GROUPHOLDS      "The group %s holds another group, %s. Delete that one first."
     IDS_APPSFIXED       "The group %s holds the apps of the Microsoft Store. They can be opened here, but nothing can be added, moved, copied, deleted or changed."
     IDS_APPFAIL         "Windows did not open the app. It may still be getting ready: try again in a moment.\n\nWindows gave the number %s."

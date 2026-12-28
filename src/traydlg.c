@@ -25,6 +25,7 @@ static BOOL s_fNotes;       /* it lists the notifications, not the icons */
 static BOOL s_fAgain;       /* another list was asked for while one was open: */
 static BOOL s_fNextNotes;   /* which, */
 static HWND s_hwndNext;     /* and for whom */
+static WNDPROC s_pfnList;
 
 /* id: the icon's or the notification's; 0 for neither. */
 static void AddEntry(HWND hwndList, const WCHAR *pszText, DWORD id)
@@ -109,9 +110,27 @@ static void Refill(HWND hwndList)
     ListBox_SetCurSel(hwndList, i);
 }
 
+/*
+ * Shift+F10 asks for the menu wherever it comes from. For the Applications
+ * key Windows itself puts the question into the queue, and not every time
+ * on every computer: a user had icons whose menu came on Shift+F10 only.
+ */
+static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (uMsg == WM_KEYUP && wParam == VK_APPS && !s_fNotes)
+    {
+        SendMessageW(GetParent(hwnd), WM_CONTEXTMENU, (WPARAM)hwnd, -1);
+        return 0;
+    }
+
+    return CallWindowProcW(s_pfnList, hwnd, uMsg, wParam, lParam);
+}
+
 static void OnInit(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    s_pfnList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)ListProc);
 
     if (s_fNotes)
     {

@@ -303,7 +303,7 @@ BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT
     return Path_Join(pszOut, cchOut, pszRoot, pszRel) && PathIsDirectoryW(pszOut);
 }
 
-BOOL StartMenu_FindInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
+int StartMenu_LookInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szPath[MAX_PATH];
     WCHAR szPattern[MAX_PATH];
@@ -311,23 +311,31 @@ BOOL StartMenu_FindInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
     WIN32_FIND_DATAW fd;
     HANDLE hFind;
     BOOL fFound = FALSE;
+    BOOL fAll;
     int fCommon;
+
+    pszOut[0] = L'\0';
 
     for (fCommon = 0; fCommon < 2 && !fFound; fCommon++)
     {
-        if (!StartMenu_FindFolder(pg->pszRel, fCommon, szPath, ARRAYSIZE(szPath)) ||
-            !Path_Join(szPattern, ARRAYSIZE(szPattern), szPath, L"*"))
+        if (!StartMenu_FindFolder(pg->pszRel, fCommon, szPath, ARRAYSIZE(szPath)))
             continue;
 
+        /* What cannot be read is not empty: it may be about to be deleted for good. */
+        if (!Path_Join(szPattern, ARRAYSIZE(szPattern), szPath, L"*"))
+            return INSIDE_UNKNOWN;
         hFind = FindFirstFileW(szPattern, &fd);
         if (hFind == INVALID_HANDLE_VALUE)
-            continue;
+            return INSIDE_UNKNOWN;
 
         do
             fFound = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && !IsDots(fd.cFileName);
         while (!fFound && FindNextFileW(hFind, &fd));
 
+        fAll = fFound || GetLastError() == ERROR_NO_MORE_FILES;
         FindClose(hFind);
+        if (!fAll)
+            return INSIDE_UNKNOWN;
     }
 
     if (fFound)
@@ -337,7 +345,7 @@ BOOL StartMenu_FindInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
         wnsprintfW(pszOut, (int)cchOut, L"%s, %s", pg->pszName, szShown);
     }
 
-    return fFound;
+    return fFound ? INSIDE_GROUP : INSIDE_NOTHING;
 }
 
 BOOL StartMenu_IsFixed(const WCHAR *pszRel)

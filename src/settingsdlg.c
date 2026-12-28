@@ -123,16 +123,18 @@ static void BrowseForStart(HWND hwndDlg)
         SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder);
 }
 
-/* A folder that is not there now would be found out only by pressing Windows+E. */
-static BOOL TakeStartFolder(HWND hwndDlg)
+/* A folder that is not there would be found out only by pressing Windows+E. One that was chosen before may be away for now. */
+static BOOL ReadStartFolder(HWND hwndDlg, WCHAR *szFolder)
 {
-    WCHAR szFolder[MAX_PATH];
-
+    Str_Copy(szFolder, MAX_PATH, g_settings.szFileManagerFolder);
     if (!IsStartFolderChosen(hwndDlg))
         return TRUE;
 
-    GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder, ARRAYSIZE(szFolder));
+    GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder, MAX_PATH);
     PathUnquoteSpacesW(szFolder);
+    if (g_settings.nFileManagerStart == FILEMAN_FOLDER && lstrcmpiW(szFolder, g_settings.szFileManagerFolder) == 0)
+        return TRUE;
+
     if (PathIsRelativeW(szFolder) || !PathIsDirectoryW(szFolder))
     {
         Msg_Show(hwndDlg, IDS_NOSTARTFOLDER, szFolder, NULL, MB_OK | MB_ICONEXCLAMATION);
@@ -140,7 +142,6 @@ static BOOL TakeStartFolder(HWND hwndDlg)
         return FALSE;
     }
 
-    Str_Copy(g_settings.szFileManagerFolder, ARRAYSIZE(g_settings.szFileManagerFolder), szFolder);
     return TRUE;
 }
 
@@ -238,15 +239,19 @@ static BOOL Apply(HWND hwndDlg)
     BOOL fHadApps = g_settings.fApps;
     BOOL fHadExplorer = g_settings.fFoldersInExplorer;
     BOOL fReload = FALSE;
+    WCHAR szStart[MAX_PATH];
     UINT i;
 
-    if (!MayTakeWinKey(hwndDlg) || !TakeStartFolder(hwndDlg))
+    if (!MayTakeWinKey(hwndDlg) || !ReadStartFolder(hwndDlg, szStart))
         return FALSE;
 
     if (choice != Logon_GetChoice())
     {
         if (!SetLogonChoice(hwndDlg, choice))
             return FALSE;
+
+        /* It may be the one that needs less. */
+        choice = Logon_GetChoice();
 
         /* The Startup group has gained or lost an item. */
         fReload = TRUE;
@@ -260,6 +265,7 @@ static BOOL Apply(HWND hwndDlg)
 
     for (i = 0; i < ARRAYSIZE(c_aLists); i++)
         *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
+    Str_Copy(g_settings.szFileManagerFolder, ARRAYSIZE(g_settings.szFileManagerFolder), szStart);
 
     g_settings.nGroupOrder = GROUPS_BYNAME;
     for (i = GROUPS_BYVISITS; i <= GROUPS_BYHAND; i++)

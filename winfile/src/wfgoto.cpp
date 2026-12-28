@@ -644,7 +644,7 @@ SetCurrentPathOfWindow(LPWSTR szPath)
    HWND hwndFiles = hwndNew ? HasDirWindow(hwndNew) : nullptr;
    if (!hwndFiles && hwndNew)
       hwndFiles = HasTreeWindow(hwndNew);
-   if (hwndFiles)
+   if (hwndFiles && hwndFiles != GetFocus() && !IsChild(hwndFiles, GetFocus()))
    {
       SetFocus(hwndFiles);
    }
