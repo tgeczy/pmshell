@@ -16,6 +16,7 @@
 #include "settings.h"
 #include "search.h"
 #include "shortcut.h"
+#include "status.h"
 #include "sysint.h"
 #include "util.h"
 
@@ -28,6 +29,7 @@
 enum {
     DO_START,           /* the shortcut itself */
     DO_SETTINGS,        /* a page of Settings */
+    DO_NETWORK,         /* what the user has chosen for it, as on Windows+B */
     DO_TERMINAL,
     DO_RUN,
     DO_FIND,
@@ -70,7 +72,7 @@ static const struct {
     { L"AppsAndFeatures.lnk",       L'F', DO_SETTINGS,    L"ms-settings:appsfeatures",   IDS_WINX_APPS,     L'P' },
     { L"PowerAndSleep.lnk",         L'O', DO_SETTINGS,    L"ms-settings:powersleep",     0,                 L'O' },
     { L"SystemAbout.lnk",           L'Y', DO_SETTINGS,    L"ms-settings:about",          0,                 L'Y' },
-    { L"NetworkStatus.lnk",         L'W', DO_SETTINGS,    L"ms-settings:network-status", 0,                 L'W' },
+    { L"NetworkStatus.lnk",         L'W', DO_NETWORK,     NULL, 0, L'W' },
     { L"Control Panel.lnk",         L'P', DO_SETTINGS,    APP_SETTINGS,                  IDS_WINX_SETTINGS, L'N' },
     { L"Programs and Features.lnk", L'F', DO_START,       NULL, 0, L'F' },
     { c_szMobility,                 L'B', DO_START,       NULL, 0, L'B' },
@@ -78,7 +80,7 @@ static const struct {
     { L"Event Viewer.lnk",          L'V', DO_START,       NULL, 0, L'V' },
     { L"System.lnk",                L'Y', DO_START,       NULL, 0, L'Y' },
     { L"Device Manager.lnk",        L'M', DO_START,       NULL, 0, L'M' },
-    { L"Network Connections.lnk",   L'W', DO_START,       NULL, 0, L'W' },
+    { L"Network Connections.lnk",   L'W', DO_NETWORK,     NULL, 0, L'W' },
     { L"Disk Management.lnk",       L'K', DO_START,       NULL, 0, L'K' },
     { L"Computer Management.lnk",   L'G', DO_START,       NULL, 0, L'G' },
     { c_szPrompt,                   L'C', DO_START,       NULL, 0, L'C' },
@@ -437,6 +439,7 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
         break;
 
     case DO_SETTINGS:    AppWatch_Open(pe->pszPage);                       break;
+    case DO_NETWORK:     Status_Open(STATUS_NETWORK, FALSE);                break;
     case DO_RUN:         g_sysint.ShowRunDialog(NULL);                        break;
     case DO_FILEMANAGER: Items_OpenFolders(g_hwndFrame);                      break;
     case DO_DESKTOP:

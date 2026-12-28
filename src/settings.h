@@ -34,10 +34,13 @@
 #define WINKEY_PROGRAMS     1   /* the program group that was open last */
 #define WINKEY_FIND         2   /* the Find box */
 
+enum { NETWORKOPENS_LIST, NETWORKOPENS_CONNECTIONS, NETWORKOPENS_MENU };
+
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
     int  nWinKey;           /* the Windows key by itself: WINKEY_* */
+    int  nNetworkOpens;     /* the network on Windows+B and Windows+X: NETWORKOPENS_* */
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
     BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */

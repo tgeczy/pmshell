@@ -253,6 +253,8 @@ typedef struct OUTSIDE {
     int   cDropped;                 /* times a new one was forgotten because it refused */
     int   cLeft;
     WCHAR szForgotten[64];
+    int   cMenuItems;               /* in the last menu PMShell asked with */
+    int   iMenuChoice;              /* the line to choose there, from 1; 0 is Escape */
     BOOL  fHasAppHost;              /* a Windows that can run apps without Explorer */
     BOOL  fHasApps;                 /* a Windows that knows of apps */
     WCHAR szApp[MAX_PATH];          /* the last app opened, or what an app opens */

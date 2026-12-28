@@ -354,6 +354,19 @@ static BOOL RealIsKeyDown(UINT vkKey)
 
 typedef LONG (WINAPI *RTLGETVERSIONPROC)(OSVERSIONINFOW *posvi);
 
+static UINT RealAskMenu(HMENU hMenu, HWND hwndOwner)
+{
+    HWND hwndFocus = GetFocus();
+    RECT rc;
+
+    GetWindowRect(hwndFocus != NULL ? hwndFocus : hwndOwner, &rc);
+
+    /* The first line is chosen when the menu opens; without this none is, and Enter would do nothing. */
+    PostMessageW(hwndOwner, WM_KEYDOWN, VK_DOWN, 0);
+    return (UINT)TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, rc.left + 20, rc.top + 20, 0,
+        hwndOwner, NULL);
+}
+
 static BOOL RealHasSwitcher(void)
 {
     RTLGETVERSIONPROC pfnGetVersion = (RTLGETVERSIONPROC)(void *)GetProcAddress(
@@ -497,6 +510,7 @@ SYSINT g_sysint = {
     ToastAct_Get,
     ToastAct_Tell,
     { Wifi_IsThere, Wifi_Begin, Wifi_End, Wifi_Look, Wifi_List, Wifi_Join, Wifi_DropNew, Wifi_Leave, Wifi_Forget },
+    RealAskMenu,
     AppHost_IsThere,
     Apps_AreThere,
     Apps_List,

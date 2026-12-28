@@ -133,6 +133,9 @@ typedef struct SYSINT {
 
     WIFICALLS wifi;
 
+    /* A menu at the control with the keyboard; returns what was chosen, or 0. */
+    UINT (*AskMenu)(HMENU hMenu, HWND hwndOwner);
+
     /* TRUE if this Windows can give apps their windows without Explorer; see apphost.h. */
     BOOL (*HasAppHost)(void);
 

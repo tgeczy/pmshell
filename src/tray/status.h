@@ -17,7 +17,7 @@ enum { STATUS_TOUCH, STATUS_DRIVES, STATUS_VOLUME, STATUS_NETWORK, STATUS_BATTER
 BOOL Status_GetText(int nWhat, WCHAR *pszOut, UINT cchOut);
 
 /* Opens what Windows has for it. With fMore the other one: the settings of the sound rather than the volume, say. */
-void Status_Open(int nWhat, BOOL fMore);
+BOOL Status_Open(int nWhat, BOOL fMore);
 
 /* The time of day without the seconds, as the user has Windows write it. */
 void Status_GetTime(WCHAR *pszOut, UINT cchOut);

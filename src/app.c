@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "startmenu.h"
 #include "switcher.h"
+#include "tabs.h"
 #include "toolbar.h"
 #include "tray.h"
 #include "workspace.h"
@@ -46,6 +47,9 @@ static LRESULT CALLBACK OnDialogMessage(int nCode, WPARAM wParam, LPARAM lParam)
         return TRUE;
     }
 
+    if (nCode == MSGF_DIALOGBOX && Tabs_ProcessMessage(pmsg))
+        return TRUE;
+
     return CallNextHookEx(s_hHook, nCode, wParam, lParam);
 }
 
@@ -56,7 +60,7 @@ BOOL App_Init(void)
     g_hInst = GetModuleHandleW(NULL);
 
     icc.dwSize = sizeof(icc);
-    icc.dwICC = ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES;
+    icc.dwICC = ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_TAB_CLASSES | ICC_STANDARD_CLASSES;
     InitCommonControlsEx(&icc);
 
     if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)))

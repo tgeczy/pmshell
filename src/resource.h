@@ -154,6 +154,12 @@
 #define IDC_WIFISTATUS          1064
 #define IDC_WIFIFORGET          1065
 #define IDC_WIFILOOK            1066
+#define IDC_SETTINGSTABS        1070
+#define IDC_GROUPSFIRST         1071    /* the first control of each tab, where it has no other number */
+#define IDC_FILESFIRST          1072
+#define IDC_SHELLFIRST          1073
+#define IDC_LOGONFIRST          1074
+#define IDC_NETWORK             1075
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -374,3 +380,14 @@
 #define IDS_WIFI_FAILED         228
 #define IDS_WIFI_FORGOTTEN      229
 #define IDS_WIFI_SHORT          230
+#define IDS_TAB_GENERAL         231
+#define IDS_TAB_GROUPS          232
+#define IDS_TAB_FILES           233
+#define IDS_TAB_SHELL           234
+#define IDS_TAB_STARTUP         235
+#define IDS_NETWORK_LIST        236
+#define IDS_NETWORK_CONNECTIONS 237
+#define IDS_NETWORK_MENU        238
+#define IDS_NETMENU_LIST        239
+#define IDS_NETMENU_SETTINGS    240
+#define IDS_NETMENU_CONNECTIONS 241

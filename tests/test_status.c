@@ -17,6 +17,7 @@
 #include "hotkeys.h"
 #include "network.h"
 #include "notify.h"
+#include "settings.h"
 #include "status.h"
 #include "sysint.h"
 #include "volumebox.h"
@@ -188,6 +189,33 @@ static void the_network_opens_settings_where_it_can(void)
     CHECK_STR(g_outside.szApp, L"ms-settings:network-status");
 }
 
+static void the_user_says_what_the_network_opens(void)
+{
+    Fixture_Reset();
+    g_outside.fHasAppHost = TRUE;
+    g_outside.fHasWifi = TRUE;
+    g_settings.nNetworkOpens = NETWORKOPENS_CONNECTIONS;
+    Status_Open(STATUS_NETWORK, FALSE);
+    CHECK_STR(g_outside.szStarted, L"control.exe ncpa.cpl");
+
+    /* Escape in the menu leaves the list as it was. */
+    g_settings.nNetworkOpens = NETWORKOPENS_MENU;
+    CHECK(!Status_Open(STATUS_NETWORK, FALSE));
+    CHECK_INT(g_outside.cMenuItems, 3);
+    CHECK_INT(g_outside.cStarted, 1);
+    g_outside.iMenuChoice = 2;
+    CHECK(Status_Open(STATUS_NETWORK, FALSE));
+    CHECK_STR(g_outside.szApp, L"ms-settings:network-status");
+
+    /* Without a wireless card there is no list to open. */
+    g_outside.fHasWifi = FALSE;
+    g_outside.iMenuChoice = 2;
+    CHECK(Status_Open(STATUS_NETWORK, FALSE));
+    CHECK_INT(g_outside.cMenuItems, 2);
+    CHECK_INT(g_outside.cStarted, 2);
+    g_settings.nNetworkOpens = NETWORKOPENS_LIST;
+}
+
 static HWND FindClock(void)
 {
     WCHAR szTime[64], szText[64];
@@ -284,6 +312,7 @@ void Tests_Status(void)
     RUN(the_clock_is_at_the_end_of_windows_b);
     RUN(the_menu_of_the_volume_is_the_sound_settings);
     RUN(the_network_opens_settings_where_it_can);
+    RUN(the_user_says_what_the_network_opens);
     RUN(the_bar_has_a_clock_in_place_of_explorer);
     RUN(windows_b_again_reads_the_list_again_and_stays_on_its_line);
     RUN(a_changed_variable_reaches_the_programs_started_from_now_on);

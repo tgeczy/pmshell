@@ -20,6 +20,7 @@
 #include "places.h"
 #include "settings.h"
 #include "sysint.h"
+#include "tabs.h"
 #include "update.h"
 #include "util.h"
 #include "workspace.h"
@@ -56,10 +57,15 @@ static const struct {
 } c_aLists[] = {
     { IDC_GROUPORDER,    &g_settings.nGroupOrder,       IDS_ORDER_NAME,     GROUPS_BYHAND + 1 },
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
+    { IDC_NETWORK,       &g_settings.nNetworkOpens,     IDS_NETWORK_LIST,   NETWORKOPENS_MENU + 1 },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
     { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
     { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },
 };
+
+/* The first control of each tab, and the first after them. */
+static const int c_aidFirst[] =
+    { IDC_MINONRUN, IDC_GROUPSFIRST, IDC_FILESFIRST, IDC_SHELLFIRST, IDC_LOGONFIRST, IDOK };
 
 /* The Windows Apps group was not there before, and is to be opened when the dialog has closed. */
 static BOOL s_fNewApps;
@@ -100,7 +106,7 @@ static BOOL WasStartFolderChosen(void)
 
 static void ShowControl(HWND hwndDlg, int id, BOOL fShow)
 {
-    ShowWindow(GetDlgItem(hwndDlg, id), fShow ? SW_SHOWNA : SW_HIDE);
+    ShowWindow(GetDlgItem(hwndDlg, id), fShow && Tabs_IsUp(id) ? SW_SHOWNA : SW_HIDE);
 }
 
 /* Windows+E: where the one starts that opens the folders, and which folder if one is chosen. */
@@ -116,6 +122,15 @@ static void ShowStart(HWND hwndDlg)
     ShowControl(hwndDlg, IDC_FILEMANSTART, !fExplorer);
     for (i = 0; i < ARRAYSIZE(s_aidFolder); i++)
         ShowControl(hwndDlg, s_aidFolder[i], IsStartFolderChosen(hwndDlg));
+}
+
+/* On each tab: what there is not always. */
+static void OnTabShown(HWND hwndDlg)
+{
+    ShowStart(hwndDlg);
+
+    /* Older versions of Windows have no apps. The box keeps its value, hidden or not. */
+    ShowControl(hwndDlg, IDC_APPS, Apps_CanOpen());
 }
 
 static void FillLists(HWND hwndDlg)
@@ -139,7 +154,6 @@ static void FillLists(HWND hwndDlg)
 
     SendDlgItemMessageW(hwndDlg, IDC_STARTFOLDER, EM_LIMITTEXT, MAX_PATH - 1, 0);
     SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, g_settings.szStartFolder);
-    ShowStart(hwndDlg);
 }
 
 static void BrowseForStart(HWND hwndDlg)
@@ -166,7 +180,7 @@ static BOOL ReadStartFolder(HWND hwndDlg, WCHAR *szFolder)
     if (PathIsRelativeW(szFolder) || !PathIsDirectoryW(szFolder))
     {
         Msg_Show(hwndDlg, IDS_NOSTARTFOLDER, szFolder, NULL, MB_OK | MB_ICONEXCLAMATION);
-        SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_STARTFOLDER), TRUE);
+        Tabs_GoTo(IDC_STARTFOLDER);
         return FALSE;
     }
 
@@ -253,13 +267,9 @@ static void Fill(HWND hwndDlg)
     s_fWasForAll = IsShellForAll() && Logon_GetChoice() == LOGON_SHELL;
     CheckDlgButton(hwndDlg, IDC_FORALL, s_fWasForAll ? BST_CHECKED : BST_UNCHECKED);
     ShowForAll(hwndDlg);
+    EnableWindow(GetDlgItem(hwndDlg, IDC_APPS), Apps_CanOpen());
 
-    /* Older versions of Windows have no apps. The box keeps its value, hidden or not. */
-    if (!Apps_CanOpen())
-    {
-        EnableWindow(GetDlgItem(hwndDlg, IDC_APPS), FALSE);
-        ShowWindow(GetDlgItem(hwndDlg, IDC_APPS), SW_HIDE);
-    }
+    Tabs_Begin(hwndDlg, IDC_SETTINGSTABS, c_aidFirst, ARRAYSIZE(c_aidFirst) - 1, IDS_TAB_GENERAL, OnTabShown);
 }
 
 /* PMShell in place of Explorer: says what will happen, and how to get back. */
@@ -375,7 +385,7 @@ static BOOL MayTakeWinKey(HWND hwndDlg)
 
     Msg_Show(hwndDlg, IDS_WINKEYHELD, szHolder, NULL, MB_OK | MB_ICONEXCLAMATION);
     SendDlgItemMessageW(hwndDlg, IDC_WINKEY, CB_SETCURSEL, WINKEY_NOTHING, 0);
-    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_WINKEY), TRUE);
+    Tabs_GoTo(IDC_WINKEY);
     return FALSE;
 }
 
@@ -442,14 +452,19 @@ static BOOL Apply(HWND hwndDlg)
 
 static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    (void)lParam;
-
     switch (uMsg)
     {
     case WM_INITDIALOG:
         s_fMayForAll = FALSE;
         Fill(hwndDlg);
         return TRUE;
+
+    case WM_DESTROY:
+        Tabs_End();
+        break;
+
+    case WM_NOTIFY:
+        return Tabs_OnNotify((const NMHDR *)lParam);
 
     case WM_COMMAND:
         switch (LOWORD(wParam))

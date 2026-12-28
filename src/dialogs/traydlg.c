@@ -188,7 +188,11 @@ static void Choose(HWND hwndDlg, int nAction)
     if (id != 0 && s_fNotes)
         Notify_Click(id);
     else if (id >= ID_STATUS)
-        Status_Open((int)(id - ID_STATUS), nAction == TRAY_MENU);
+    {
+        /* It may ask what to open, and the user may say nothing: then they are still here. */
+        if (!Status_Open((int)(id - ID_STATUS), nAction == TRAY_MENU))
+            return;
+    }
     else if (id != 0)
         Tray_Tell(id, nAction);
 

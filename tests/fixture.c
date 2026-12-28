@@ -444,6 +444,13 @@ static BOOL StandInForgetWifi(const WIFINET *pn)
     return TRUE;
 }
 
+static UINT StandInAskMenu(HMENU hMenu, HWND hwndOwner)
+{
+    (void)hwndOwner;
+    g_outside.cMenuItems = GetMenuItemCount(hMenu);
+    return g_outside.iMenuChoice > 0 ? GetMenuItemID(hMenu, g_outside.iMenuChoice - 1) : 0;
+}
+
 static BOOL StandInHasAppHost(void)
 {
     return g_outside.fHasAppHost;
@@ -1218,6 +1225,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInTellToast,
         { StandInHasWifi, StandInBeginWifi, StandInEndWifi, StandInEndWifi, StandInListWifi, StandInJoinWifi,
             StandInDropWifi, StandInLeaveWifi, StandInForgetWifi },
+        StandInAskMenu,
         StandInHasAppHost,
         StandInHasApps,
         StandInListApps,

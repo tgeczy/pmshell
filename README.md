@@ -149,6 +149,12 @@ Windows itself goes on answering Windows+L, which locks the computer, and
 Ctrl+Shift+Esc for Task Manager. On our Windows 11, Windows+A still opens Quick
 Settings as well, with volume, network and battery.
 
+**Wireless networks** have a list of their own: press Enter on the network in the
+list on Windows+B. It says how strong each one is and whether it takes a password;
+Enter joins one or leaves it, and the Forget button removes a password that Windows has kept. If you would rather
+have Network Connections, or a menu with both, choose so on the Shell tab of F3.
+The network on Windows+X opens the same.
+
 **Settings and the apps of the Microsoft Store** cannot open their windows by
 themselves: Explorer does it for them. In its place PMShell uses a program of
 Microsoft's, `ShellAppRuntime.exe`. Every Windows 11 has it, and so do Windows
@@ -306,7 +312,7 @@ Everywhere:
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |
 | Ctrl+E | File Manager, in the folder you were in last |
-| F3 | Settings, and what starts when you sign in |
+| F3 | Settings, and what starts when you sign in. Ctrl+Tab goes to the next tab, Ctrl+Shift+Tab to the one before |
 | F5 | Read everything again. Changes in the Start Menu and on the Desktop come by themselves; this is for the rest, such as a new app of the Microsoft Store |
 | F1 | Help topics |
 | Shift+F1 | The list of keys |
@@ -426,10 +432,12 @@ thing:
 |---|---|
 | `dialogs.c` | The small dialogs |
 | `settingsdlg.c` | The Settings dialog |
+| `tabs.c` | A row of tabs in a dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |
+| `wifidlg.c` | The list of wireless networks |
 | `rundlg.c` | The Run dialog of Windows |
 | `exitwin.c` | The Exit Windows dialog |
 | `help.c` | The help file on F1, and the list of keys |
@@ -459,6 +467,7 @@ thing:
 | `toastdb.c` | Reads the toasts from the database Windows keeps them in |
 | `toastxml.c` | What is in a toast: its text, its buttons, a box to type in |
 | `toastact.c` | Tells a program that its toast, or a button on it, was clicked |
+| `wifi.c` | Finding, joining and leaving wireless networks |
 | `status.c` | The volume, the network, the battery and the clock, in words |
 | `network.c` | Whether there is a network, and its name |
 | `drives.c` | Drives that are plugged in and out: the notification, and safe removal |
@@ -521,9 +530,7 @@ thing:
 ## Not done yet
 
 - In place of Explorer: the pictures of toasts, more than one desktop,
-  and some of Explorer's Windows key combinations. To join a new Wi-Fi network,
-  Windows+B and Enter on the network opens Settings on Windows 11 version 24H2 and later;
-  older versions open the list of connections, which cannot do that without Explorer.
+  and some of Explorer's Windows key combinations.
 - Installers from the time of Windows 3.1 that ask Program Manager itself for a
   group (DDE) get no answer.
 - "Show in folder" in some programs calls Explorer by name and still gets it.

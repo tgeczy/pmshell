@@ -8,39 +8,38 @@
 <body>
 <h1>Settings</h1>
 <p>Press F3, or choose Settings on the Options menu.</p>
+<p>There are five tabs. Left Arrow and Right Arrow go between them when you are on their names, and Tab goes into the one that is up. Ctrl+Tab goes to the next from anywhere, and Ctrl+Shift+Tab to the one before. OK keeps what you have changed on all of them.</p>
 <h2>General</h2>
 <ul>
 <li><b>Minimize PMShell when it starts a program</b> gets PMShell out of the way.</li>
 <li><b>Save settings on exit</b> remembers the window and the open groups.</li>
+<li><b>Look for a new version every so many hours</b> says how often PMShell looks for a <a href="update.htm">new version</a>; 0 never looks. The button looks now.</li>
 </ul>
-<h2>Program groups</h2>
+<h2>Groups</h2>
 <ul>
 <li><b>Groups in the workspace and Window menu</b> is nine to begin with. All of them are always in the list on F6.</li>
 <li><b>Sort groups by</b> name, how often you visit them, or your own order, which you make in the list on F6. It is the same everywhere: in the workspace, on the Window menu, in the list on F6 and for Ctrl+F6.</li>
 <li><b>Open each group in its own window</b> keeps the groups you open side by side, and Ctrl+Tab goes between them. Without it, one group takes the place of the other, and Ctrl+Tab goes to the next group.</li>
 <li><b>Show a Windows Apps group</b> adds a group with the <a href="windows_apps.htm">apps of the Microsoft Store</a>, and opens it. This box is there only if your version of Windows can open them.</li>
 </ul>
-<h2>File management</h2>
+<h2>Files</h2>
 <ul>
 <li><b>Open folders with</b> is File Manager or Explorer. It is for Windows+E, a folder on your desktop or typed in the Run dialog, and one that another program opens. It works only in place of Explorer. Ctrl+E is always File Manager.</li>
 <li><b>Windows+E starts at</b> goes with that choice. File Manager starts at the drives, in the folder you were in last, in your own folder, or in another folder, which you type or look for with Browse. Ctrl+E always goes to the folder you were in last.</li>
 <li>With Explorer, <b>Windows+E starts at</b> This PC, with your drives, in your own folder, with your documents, music and downloads, or in another folder, as for File Manager. If that folder is away, on a drive that is not plugged in, This PC opens.</li>
 </ul>
-<h2>Shell and startup</h2>
+<h2>Shell</h2>
+<ul>
+<li><b>The Windows key by itself</b> is what that key does in any program, when you press it alone. It can do nothing; it can go to the programs of the group you opened last, also when the Desktop is open now; or it can go to the Find box, and from there to the programs if you press it once more. This works only in place of Explorer. Windows+M goes to PMShell without this setting. If another program has the key, such as Open-Shell, PMShell tells you, and that program must be removed first.</li>
+<li><b>The network on Windows+B and Windows+X opens</b> the list of wireless networks, where you join one; Network Connections, with all the network cards of the computer; or a menu, from which you choose each time. On a computer without Wi-Fi, the first choice opens the network page of Settings, or Network Connections if Settings cannot open.</li>
+<li><b>Clear notifications after minutes</b> is for the list on Windows+N. With 0 it keeps the last twenty until PMShell closes.</li>
+</ul>
+<h2>Startup</h2>
 <ul>
 <li><b>When I sign in to Windows, start</b> has three choices: Explorer; Explorer and then PMShell; or <a href="shell.htm">PMShell in place of Explorer</a>.</li>
 <li><b>For all users of this computer</b> goes with PMShell in place of Explorer. Everybody who has an account here gets it, and new accounts too. Each of them can still choose Explorer for themselves on F3. Uncheck it, and the others get Explorer back while you keep PMShell; choose Explorer with the box checked, and everybody gets it back.</li>
 <li><b>Always run PMShell as administrator</b> opens <a href="admin.htm">many doors that Windows keeps shut</a>. It is not required, and meant for power users.</li>
 <li>When you check one of these two boxes, PMShell tells you first what it does. Cancel leaves it unchecked.</li>
-</ul>
-<h2>Keys and notifications</h2>
-<ul>
-<li><b>The Windows key by itself</b> is what that key does in any program, when you press it alone. It can do nothing; it can go to the programs of the group you opened last, also when the Desktop is open now; or it can go to the Find box, and from there to the programs if you press it once more. This works only in place of Explorer. Windows+M goes to PMShell without this setting. If another program has the key, such as Open-Shell, PMShell tells you, and that program must be removed first.</li>
-<li><b>Clear notifications after minutes</b> is for the list on Windows+N. With 0 it keeps the last twenty until PMShell closes.</li>
-</ul>
-<h2>Updates</h2>
-<ul>
-<li><b>Look for one every so many hours</b> says how often PMShell looks for a <a href="update.htm">new version</a>; 0 never looks. The button looks now.</li>
 </ul>
 <p>The settings are kept in the file <kbd>pmshell.ini</kbd>, in the folder <kbd>%APPDATA%\PMShell</kbd>.</p>
 <h2>See also</h2>

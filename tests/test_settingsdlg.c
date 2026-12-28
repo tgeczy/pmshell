@@ -16,6 +16,20 @@
 static const WCHAR c_szShortcut[] = L"user\\Startup\\PMShell.lnk";
 
 static BOOL s_fMinOnRun, s_fExplorer, s_fPMShell;
+
+enum { TAB_GENERAL, TAB_GROUPS, TAB_FILES, TAB_SHELL, TAB_STARTUP, TABS };
+
+/* As an arrow key on the row of tabs does. */
+static void ChooseTab(HWND hwndDlg, int iTab)
+{
+    NMHDR nm;
+
+    nm.hwndFrom = GetDlgItem(hwndDlg, IDC_SETTINGSTABS);
+    nm.idFrom = IDC_SETTINGSTABS;
+    nm.code = TCN_SELCHANGE;
+    TabCtrl_SetCurSel(nm.hwndFrom, iTab);
+    SendMessageW(hwndDlg, WM_NOTIFY, nm.idFrom, (LPARAM)&nm);
+}
 static int  s_idFocus;
 
 static void Look(HWND hwndDlg)
@@ -89,7 +103,7 @@ static void f3_shows_the_settings_as_they_are(void)
 
     CHECK(!s_fMinOnRun);
     CHECK(s_fExplorer && !s_fPMShell);
-    CHECK_INT(s_idFocus, IDC_MINONRUN);
+    CHECK_INT(s_idFocus, IDC_SETTINGSTABS);
 
     /* OK with nothing changed changes nothing. */
     CHECK(!Fixture_Exists(c_szShortcut));
@@ -213,6 +227,7 @@ static void ChooseExplorerForFolders(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_FOLDERS);
 
+    ChooseTab(hwndDlg, TAB_FILES);
     s_iFolders = (int)SendMessageW(hwndList, CB_GETCURSEL, 0, 0);
     SendMessageW(hwndList, CB_GETLBTEXT, 0, (LPARAM)s_aszFolders[0]);
     SendMessageW(hwndList, CB_GETLBTEXT, 1, (LPARAM)s_aszFolders[1]);
@@ -263,15 +278,18 @@ static void ChooseStartFolder(HWND hwndDlg)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_FILEMANSTART);
     HWND hwndFolder = GetDlgItem(hwndDlg, IDC_STARTFOLDER);
 
+    ChooseTab(hwndDlg, TAB_FILES);
     SetFocus(hwndList);
     s_fFolderShown[0] = IsWindowVisible(hwndFolder);
     SendMessageW(hwndList, WM_KEYDOWN, VK_END, 0);
     s_fFolderShown[1] = IsWindowVisible(hwndFolder);
 
-    /* A name that does not exist is told, and the keyboard is where it can be put right. */
+    /* A name that does not exist is told, and the keyboard is where it can be put right, on whichever tab one was. */
     SetWindowTextW(hwndFolder, L"X:\\not there");
+    ChooseTab(hwndDlg, TAB_GROUPS);
+    CHECK(!IsWindowVisible(hwndFolder));
     SendMessageW(hwndDlg, WM_COMMAND, IDOK, 0);
-    s_fBackInFolder = GetFocus() == hwndFolder;
+    s_fBackInFolder = GetFocus() == hwndFolder && IsWindowVisible(hwndFolder);
 
     SendMessageW(hwndDlg, WM_COMMAND, IDC_STARTBROWSE, 0);
     GetWindowTextW(hwndFolder, s_szTyped, MAX_PATH);
@@ -311,6 +329,7 @@ static void ChooseStartFolderForExplorer(HWND hwndDlg)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_EXPLORERSTART);
     HWND hwndFolder = GetDlgItem(hwndDlg, IDC_STARTFOLDER);
 
+    ChooseTab(hwndDlg, TAB_FILES);
     SetFocus(GetDlgItem(hwndDlg, IDC_FOLDERS));
     SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, WM_KEYDOWN, VK_END, 0);
     SetFocus(hwndList);
@@ -323,6 +342,7 @@ static void ChooseStartFolderForExplorer(HWND hwndDlg)
 
 static void LookAtStartFolder(HWND hwndDlg)
 {
+    ChooseTab(hwndDlg, TAB_FILES);
     GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, s_szTyped, MAX_PATH);
     s_fKept = IsWindowVisible(GetDlgItem(hwndDlg, IDC_STARTFOLDER)) &&
         SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_GETCURSEL, 0, 0) == EXPLORER_FOLDER;
@@ -617,59 +637,74 @@ static void each_box_that_reaches_far_says_what_it_does_before_it_is_checked(voi
 static WCHAR s_szTwice[64];
 static WCHAR s_szNoName[64];
 static BOOL  s_afStartReached[2];
+static int   s_cSeen;
 
-/* Alt and a letter goes to one thing only, whatever is chosen; and all that can be stepped on has a name. */
+/* Alt and a letter goes to one thing only on each tab; and all that can be stepped on has a name. */
+static void LookAtLettersOfTab(HWND hwndDlg)
+{
+    BOOL afSeen[256];
+    HWND hwnd;
+
+    ZeroMemory(afSeen, sizeof(afSeen));
+    for (hwnd = GetWindow(hwndDlg, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+    {
+        WCHAR szText[128];
+        const WCHAR *psz;
+
+        if (!(GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE))
+            continue;
+        s_cSeen++;
+
+        /* Each tab has its own name, the row has none. */
+        if ((GetWindowLongW(hwnd, GWL_STYLE) & WS_TABSTOP) && GetDlgCtrlID(hwnd) != IDC_SETTINGSTABS &&
+            AccessibleName(hwnd)[0] == L'\0')
+            wsprintfW(s_szNoName, L"%d", GetDlgCtrlID(hwnd));
+
+        GetWindowTextW(hwnd, szText, ARRAYSIZE(szText));
+        psz = StrChrW(szText, L'&');
+        if (psz == NULL)
+            continue;
+        if (afSeen[LOBYTE((DWORD_PTR)CharLowerW((WCHAR *)(DWORD_PTR)psz[1]))])
+            lstrcpynW(s_szTwice, szText, ARRAYSIZE(s_szTwice));
+        afSeen[LOBYTE((DWORD_PTR)CharLowerW((WCHAR *)(DWORD_PTR)psz[1]))] = TRUE;
+    }
+}
+
 static void LookAtLetters(HWND hwndDlg)
 {
-    int aiStart[] = { 0, 1 };
+    int iTab;
     UINT i;
 
     s_szTwice[0] = s_szNoName[0] = L'\0';
-    for (i = 0; i < ARRAYSIZE(aiStart); i++)
+    s_cSeen = 0;
+    for (iTab = 0; iTab < TABS; iTab++)
     {
-        BOOL afSeen[256];
-        HWND hwnd;
+        ChooseTab(hwndDlg, iTab);
+        LookAtLettersOfTab(hwndDlg);
+    }
 
-        ZeroMemory(afSeen, sizeof(afSeen));
-        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL, (WPARAM)aiStart[i], 0);
+    /* Two lists have the same label; the letter goes to the one that is there. */
+    ChooseTab(hwndDlg, TAB_FILES);
+    for (i = 0; i < 2; i++)
+    {
+        HWND hwndStart = GetDlgItem(hwndDlg, i == 0 ? IDC_FILEMANSTART : IDC_EXPLORERSTART);
+        MSG msg;
+
+        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL, i, 0);
         SendDlgItemMessageW(hwndDlg, IDC_FILEMANSTART, CB_SETCURSEL, FILEMAN_FOLDER, 0);
         SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_SETCURSEL, EXPLORER_FOLDER, 0);
         SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(IDC_FOLDERS, CBN_SELCHANGE), (LPARAM)GetDlgItem(hwndDlg, IDC_FOLDERS));
+        LookAtLettersOfTab(hwndDlg);
 
-        /* Two lists have the same label; the letter goes to the one that is there. */
-        {
-            HWND hwndStart = GetDlgItem(hwndDlg, i == 0 ? IDC_FILEMANSTART : IDC_EXPLORERSTART);
-            MSG msg;
-
-            SetFocus(GetDlgItem(hwndDlg, IDC_MINONRUN));
-            ZeroMemory(&msg, sizeof(msg));
-            msg.hwnd = GetFocus();
-            msg.message = WM_SYSCHAR;
-            msg.wParam = L'r';
-            msg.lParam = 1 << 29;
-            IsDialogMessageW(hwndDlg, &msg);
-            s_afStartReached[i] = GetFocus() == hwndStart &&
-                lstrcmpW(AccessibleName(hwndStart), L"Windows+E starts at:") == 0;
-        }
-
-        for (hwnd = GetWindow(hwndDlg, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
-        {
-            WCHAR szText[128];
-            const WCHAR *psz;
-
-            if (!(GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE))
-                continue;
-            if ((GetWindowLongW(hwnd, GWL_STYLE) & WS_TABSTOP) && AccessibleName(hwnd)[0] == L'\0')
-                wsprintfW(s_szNoName, L"%d", GetDlgCtrlID(hwnd));
-
-            GetWindowTextW(hwnd, szText, ARRAYSIZE(szText));
-            psz = StrChrW(szText, L'&');
-            if (psz == NULL)
-                continue;
-            if (afSeen[LOBYTE((DWORD_PTR)CharLowerW((WCHAR *)(DWORD_PTR)psz[1]))])
-                lstrcpynW(s_szTwice, szText, ARRAYSIZE(s_szTwice));
-            afSeen[LOBYTE((DWORD_PTR)CharLowerW((WCHAR *)(DWORD_PTR)psz[1]))] = TRUE;
-        }
+        SetFocus(GetDlgItem(hwndDlg, IDC_FOLDERS));
+        ZeroMemory(&msg, sizeof(msg));
+        msg.hwnd = GetFocus();
+        msg.message = WM_SYSCHAR;
+        msg.wParam = L'r';
+        msg.lParam = 1 << 29;
+        IsDialogMessageW(hwndDlg, &msg);
+        s_afStartReached[i] = GetFocus() == hwndStart &&
+            lstrcmpW(AccessibleName(hwndStart), L"Windows+E starts at:") == 0;
     }
     Dialog_Press(hwndDlg, IDCANCEL);
 }
@@ -681,6 +716,7 @@ static void each_letter_of_the_settings_is_there_once(void)
     CHECK_STR(s_szTwice, L"");
     CHECK_STR(s_szNoName, L"");
     CHECK(s_afStartReached[0] && s_afStartReached[1]);
+    CHECK(s_cSeen > 40);
 }
 
 void Tests_SettingsDlg(void)

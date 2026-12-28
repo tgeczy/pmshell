@@ -12,6 +12,7 @@
 #include "drives.h"
 #include "inputpanel.h"
 #include "network.h"
+#include "settings.h"
 #include "sysint.h"
 #include "util.h"
 #include "wifidlg.h"
@@ -149,28 +150,79 @@ static const struct {
     { L"control.exe timedate.cpl",  NULL,                   L"control.exe timedate.cpl" },
 };
 
-void Status_Open(int nWhat, BOOL fMore)
+static void StartOrOpen(int nWhat)
+{
+    if (c_aOpens[nWhat].pszPage != NULL && g_sysint.HasAppHost())
+        AppWatch_Open(c_aOpens[nWhat].pszPage);
+    else
+        g_sysint.StartCommand(c_aOpens[nWhat].pszCommand);
+}
+
+enum { NETMENU_LIST = 1, NETMENU_SETTINGS, NETMENU_CONNECTIONS };
+
+/* FALSE if nothing was chosen. */
+static BOOL OpenFromMenu(BOOL fWifi)
+{
+    HMENU hMenu = CreatePopupMenu();
+    UINT nChoice;
+
+    if (hMenu == NULL)
+        return FALSE;
+
+    if (fWifi)
+        AppendMenuW(hMenu, MF_STRING, NETMENU_LIST, Str_Load(IDS_NETMENU_LIST));
+    if (g_sysint.HasAppHost())
+        AppendMenuW(hMenu, MF_STRING, NETMENU_SETTINGS, Str_Load(IDS_NETMENU_SETTINGS));
+    AppendMenuW(hMenu, MF_STRING, NETMENU_CONNECTIONS, Str_Load(IDS_NETMENU_CONNECTIONS));
+
+    nChoice = g_sysint.AskMenu(hMenu, GetActiveWindow());
+    DestroyMenu(hMenu);
+
+    if (nChoice == NETMENU_LIST)
+        PostMessageW(g_hwndFrame, WM_OPENWIFI, 0, 0);
+    else if (nChoice == NETMENU_SETTINGS)
+        StartOrOpen(STATUS_NETWORK);
+    else if (nChoice == NETMENU_CONNECTIONS)
+        g_sysint.StartCommand(c_aOpens[STATUS_NETWORK].pszMore);
+    return nChoice != 0;
+}
+
+static BOOL OpenNetwork(void)
+{
+    BOOL fWifi = g_settings.nNetworkOpens != NETWORKOPENS_CONNECTIONS && g_sysint.wifi.IsThere();
+
+    if (g_settings.nNetworkOpens == NETWORKOPENS_MENU)
+        return OpenFromMenu(fWifi);
+
+    if (g_settings.nNetworkOpens == NETWORKOPENS_CONNECTIONS)
+        g_sysint.StartCommand(c_aOpens[STATUS_NETWORK].pszMore);
+    else if (fWifi)
+        PostMessageW(g_hwndFrame, WM_OPENWIFI, 0, 0);
+    else
+        StartOrOpen(STATUS_NETWORK);
+    return TRUE;
+}
+
+BOOL Status_Open(int nWhat, BOOL fMore)
 {
     VOLUME volume;
 
     if (nWhat < 0 || nWhat >= STATUS_COUNT)
-        return;
+        return TRUE;
 
     /* No device, no mixer. */
     if (nWhat == STATUS_VOLUME && !g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
         fMore = TRUE;
 
-    /* Wireless networks have a list of ours; the page of Windows is one more key away. */
-    if (nWhat == STATUS_NETWORK && !fMore && g_sysint.wifi.IsThere())
-        PostMessageW(g_hwndFrame, WM_OPENWIFI, 0, 0);
-    else if (nWhat == STATUS_TOUCH && !fMore)
-        g_sysint.OpenInputPanel(INPUTPANEL_KEYBOARD);
-    else if (fMore)
+    if (fMore)
         g_sysint.StartCommand(c_aOpens[nWhat].pszMore);
-    else if (c_aOpens[nWhat].pszPage != NULL && g_sysint.HasAppHost())
-        AppWatch_Open(c_aOpens[nWhat].pszPage);
+    else if (nWhat == STATUS_NETWORK)
+        return OpenNetwork();
+    else if (nWhat == STATUS_TOUCH)
+        g_sysint.OpenInputPanel(INPUTPANEL_KEYBOARD);
     else if (nWhat == STATUS_VOLUME && !Windows_IsAtLeast(6, 0))
         g_sysint.StartCommand(L"sndvol32.exe");
     else
-        g_sysint.StartCommand(c_aOpens[nWhat].pszCommand);
+        StartOrOpen(nWhat);
+    return TRUE;
 }

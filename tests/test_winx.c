@@ -233,6 +233,10 @@ static void settings_open_at_the_page(void)
     CHECK_STR(g_outside.szApp, L"ms-settings:appsfeatures");
     Press("w");
     CHECK_STR(g_outside.szApp, L"ms-settings:network-status");
+    g_settings.nNetworkOpens = NETWORKOPENS_CONNECTIONS;
+    Press("w");
+    CHECK_STR(g_outside.szStarted, L"control.exe ncpa.cpl");
+    g_settings.nNetworkOpens = NETWORKOPENS_LIST;
     End();
 }
 

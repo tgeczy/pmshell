@@ -147,6 +147,9 @@ void Settings_Load(void)
     g_settings.nWinKey = ReadInt(c_szSettings, L"WindowsKey", WINKEY_NOTHING);
     if (g_settings.nWinKey < WINKEY_NOTHING || g_settings.nWinKey > WINKEY_FIND)
         g_settings.nWinKey = WINKEY_NOTHING;
+    g_settings.nNetworkOpens = ReadInt(c_szSettings, L"NetworkOpens", NETWORKOPENS_LIST);
+    if (g_settings.nNetworkOpens < NETWORKOPENS_LIST || g_settings.nNetworkOpens > NETWORKOPENS_MENU)
+        g_settings.nNetworkOpens = NETWORKOPENS_LIST;
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
     g_settings.fAdmin = ReadInt(c_szSettings, L"AlwaysAdministrator", FALSE);
@@ -184,6 +187,7 @@ BOOL Settings_SaveOptions(void)
     return WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun) &&
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
         WriteInt(c_szSettings, L"WindowsKey", g_settings.nWinKey) &&
+        WriteInt(c_szSettings, L"NetworkOpens", g_settings.nNetworkOpens) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
         WriteInt(c_szSettings, L"AlwaysAdministrator", g_settings.fAdmin) &&
