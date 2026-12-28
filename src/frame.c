@@ -450,8 +450,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_WINKEY:
         /* It may be watched for no other reason than to keep Start shut. */
-        if (g_settings.fWinKey)
-            WinKey_On();
+        WinKey_OnTap();
         return 0;
 
     case WM_DEVICECHANGE:

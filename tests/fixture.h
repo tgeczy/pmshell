@@ -277,6 +277,8 @@ typedef struct OUTSIDE {
     BOOL  fShiftDown;
     int   cMediaTold;
     int   nMediaTold;               /* the last one, by MEDIA_* */
+    WCHAR szBrowsedFrom[MAX_PATH];  /* where the dialog for a folder began */
+    const WCHAR *pszBrowsedTo;      /* and what is chosen there; NULL for Cancel */
 
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
 } OUTSIDE;

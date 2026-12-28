@@ -511,6 +511,17 @@ static BOOL StandInIsAppHostInFront(void)
     return g_outside.fHostInFront;
 }
 
+static BOOL StandInBrowseForFolder(HWND hwndOwner, const WCHAR *pszWords, WCHAR *pszFolder)
+{
+    (void)hwndOwner; (void)pszWords;
+
+    lstrcpynW(g_outside.szBrowsedFrom, pszFolder, MAX_PATH);
+    if (g_outside.pszBrowsedTo == NULL)
+        return FALSE;
+    lstrcpynW(pszFolder, g_outside.pszBrowsedTo, MAX_PATH);
+    return TRUE;
+}
+
 static HWND StandInFindSettings(void)
 {
     return g_outside.hwndSettings;
@@ -1095,6 +1106,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsAppHostInFront,
         StandInIsAppComing,
         StandInFindSettings,
+        StandInBrowseForFolder,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1201,6 +1213,7 @@ void Fixture_Reset(void)
     Actions_ShowTray(FALSE);
     g_settings.fMinOnRun = FALSE;
     g_settings.fApps = FALSE;
+    g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.fOwnWindows = TRUE;
     g_settings.fFoldersInExplorer = FALSE;
     g_settings.nNoteMinutes = 0;

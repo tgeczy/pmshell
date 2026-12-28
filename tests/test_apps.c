@@ -73,10 +73,16 @@ static void there_is_no_such_group_until_the_user_wants_it(void)
 
     PressF3(Tick);
     CHECK(Group(L"Windows Apps") != NULL);
-    CHECK_STR(ActiveGroup(), L"Main");
+
+    /* Whoever ticked the box looked for it among the first groups, where it is not. It opens; but only this once. */
+    CHECK_STR(Focus(), L"list of Windows Apps");
     CHECK_INT(GetPrivateProfileIntW(L"Settings", L"WindowsApps", 0, Fixture_Path(L"pmshell.ini")), 1);
     PressF3(Look);
     CHECK(s_fTicked);
+
+    Workspace_OpenGroup(Group(L"Main"), 0);
+    PressF3(Tick);
+    CHECK_STR(Focus(), L"list of Main");
     End();
 }
 

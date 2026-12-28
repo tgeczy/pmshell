@@ -20,14 +20,27 @@
 #define EXPLORER_THISPC     0
 #define EXPLORER_USERFOLDER 1
 
+/* Where File Manager starts on Windows+E, in the order of the list on F3. Ctrl+E is always the folder of last time. */
+#define FILEMAN_DRIVES      0
+#define FILEMAN_LAST        1
+#define FILEMAN_USERFOLDER  2
+#define FILEMAN_FOLDER      3   /* szFileManagerFolder */
+
+/* What the Windows key by itself does, in the order of the list on F3. */
+#define WINKEY_NOTHING      0
+#define WINKEY_PROGRAMS     1   /* the program group that was open last */
+#define WINKEY_FIND         2   /* the Find box */
+
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
-    BOOL fWinKey;           /* the Windows key by itself goes to PMShell */
+    int  nWinKey;           /* the Windows key by itself: WINKEY_* */
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
     BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */
     int  nExplorerStart;    /* and where it starts on Windows+E: EXPLORER_* */
+    int  nFileManagerStart; /* where File Manager starts on Windows+E: FILEMAN_* */
+    WCHAR szFileManagerFolder[MAX_PATH];
     int  nNoteMinutes;      /* notifications are cleared after this long; 0 keeps them */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
     int  nMenuGroups;       /* how many the workspace and the Window menu show */

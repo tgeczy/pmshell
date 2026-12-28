@@ -223,6 +223,24 @@ PMGROUP *Workspace_GetActive(void)
     return hwnd ? (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA) : NULL;
 }
 
+/* The folder of the group of programs that was current last; a group itself does not outlive a reload. */
+static WCHAR s_szPrograms[MAX_PATH];
+
+static void NotePrograms(const PMGROUP *pg)
+{
+    if (pg != NULL && !pg->fDesktop && !pg->fResults && pg->hwnd != NULL && !IsIconic(pg->hwnd))
+        Str_Copy(s_szPrograms, ARRAYSIZE(s_szPrograms), pg->pszRel);
+}
+
+PMGROUP *Workspace_GetPrograms(void)
+{
+    PMGROUP *pg;
+
+    NotePrograms(Workspace_GetActive());
+    pg = Model_FindGroup(&g_model, s_szPrograms);
+    return pg != NULL ? pg : Model_FindGroup(&g_model, L"");
+}
+
 static void PutOthersAway(const PMGROUP *pgKeep)
 {
     UINT i;
@@ -427,6 +445,7 @@ void Workspace_DescribeActive(void)
     const PMGROUP *pg = Workspace_GetActive();
     WCHAR szName[MAX_PATH + 64];
 
+    NotePrograms(pg);
     if (pg != NULL && (pg->hwnd == NULL || !IsIconic(pg->hwnd)))
         pg = NULL;
 

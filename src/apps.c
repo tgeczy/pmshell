@@ -18,7 +18,6 @@ static const WCHAR c_szFolder[] = L"shell:AppsFolder";
 static const WCHAR c_szPrefix[] = L"shell:AppsFolder\\";
 
 /* No folder can have this name, so no group of the Start Menu is ever taken for this one. */
-static const WCHAR c_szRel[] = L"?Apps";
 
 BOOL Apps_CanOpen(void)
 {
@@ -37,7 +36,7 @@ void Apps_AddGroup(PMMODEL *pm)
     g_sysint.ListApps(&apps);
     Model_SortItems(&apps, 0);
 
-    pg = apps.cItems > 0 ? Model_AddGroup(pm, c_szRel, Str_Load(IDS_APPSGROUP)) : NULL;
+    pg = apps.cItems > 0 ? Model_AddGroup(pm, APPS_REL, Str_Load(IDS_APPSGROUP)) : NULL;
     if (pg == NULL)
     {
         Model_ClearItems(&apps);

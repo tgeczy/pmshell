@@ -253,6 +253,106 @@ static void what_opens_folders_is_chosen_and_kept(void)
     CHECK_INT(s_iFolders, 1);
 }
 
+static BOOL  s_fFolderShown[2];
+static WCHAR s_szTyped[MAX_PATH];
+static BOOL  s_fBackInFolder;
+
+static void ChooseStartFolder(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_FILEMANSTART);
+    HWND hwndFolder = GetDlgItem(hwndDlg, IDC_STARTFOLDER);
+
+    SetFocus(hwndList);
+    s_fFolderShown[0] = IsWindowVisible(hwndFolder);
+    SendMessageW(hwndList, WM_KEYDOWN, VK_END, 0);
+    s_fFolderShown[1] = IsWindowVisible(hwndFolder);
+
+    /* A name that does not exist is told, and the keyboard is where it can be put right. */
+    SetWindowTextW(hwndFolder, L"X:\\not there");
+    SendMessageW(hwndDlg, WM_COMMAND, IDOK, 0);
+    s_fBackInFolder = GetFocus() == hwndFolder;
+
+    SendMessageW(hwndDlg, WM_COMMAND, IDC_STARTBROWSE, 0);
+    GetWindowTextW(hwndFolder, s_szTyped, MAX_PATH);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void file_manager_can_start_in_a_folder_of_ones_own(void)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    Fixture_Reset();
+    lstrcpynW(szFolder, Fixture_Path(L"user\\Games"), MAX_PATH);
+    g_outside.pszBrowsedTo = szFolder;
+    PressF3(ChooseStartFolder);
+    CHECK(!s_fFolderShown[0] && s_fFolderShown[1]);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(s_fBackInFolder);
+    CHECK_STR(g_outside.szBrowsedFrom, L"X:\\not there");
+    CHECK_STR(s_szTyped, szFolder);
+    CHECK_INT(g_settings.nFileManagerStart, FILEMAN_FOLDER);
+    CHECK_STR(g_settings.szFileManagerFolder, szFolder);
+
+    g_settings.nFileManagerStart = FILEMAN_DRIVES;
+    g_settings.szFileManagerFolder[0] = L'\0';
+    Settings_Load();
+    CHECK_INT(g_settings.nFileManagerStart, FILEMAN_FOLDER);
+    CHECK_STR(g_settings.szFileManagerFolder, szFolder);
+    g_settings.nFileManagerStart = FILEMAN_DRIVES;
+    g_settings.szFileManagerFolder[0] = L'\0';
+    Settings_SaveOptions();
+}
+
+static WCHAR s_szTwice[64];
+static WCHAR s_szNoName[64];
+
+/* Alt and a letter goes to one thing only, whatever is chosen; and all that can be stepped on has a name. */
+static void LookAtLetters(HWND hwndDlg)
+{
+    int aiStart[] = { 0, 1 };
+    UINT i;
+
+    s_szTwice[0] = s_szNoName[0] = L'\0';
+    for (i = 0; i < ARRAYSIZE(aiStart); i++)
+    {
+        BOOL afSeen[256];
+        HWND hwnd;
+
+        ZeroMemory(afSeen, sizeof(afSeen));
+        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL, (WPARAM)aiStart[i], 0);
+        SendDlgItemMessageW(hwndDlg, IDC_FILEMANSTART, CB_SETCURSEL, FILEMAN_FOLDER, 0);
+        SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(IDC_FOLDERS, CBN_SELCHANGE), (LPARAM)GetDlgItem(hwndDlg, IDC_FOLDERS));
+
+        for (hwnd = GetWindow(hwndDlg, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+        {
+            WCHAR szText[128];
+            const WCHAR *psz;
+
+            if (!(GetWindowLongW(hwnd, GWL_STYLE) & WS_VISIBLE))
+                continue;
+            if ((GetWindowLongW(hwnd, GWL_STYLE) & WS_TABSTOP) && AccessibleName(hwnd)[0] == L'\0')
+                wsprintfW(s_szNoName, L"%d", GetDlgCtrlID(hwnd));
+
+            GetWindowTextW(hwnd, szText, ARRAYSIZE(szText));
+            psz = StrChrW(szText, L'&');
+            if (psz == NULL)
+                continue;
+            if (afSeen[LOBYTE((DWORD_PTR)CharLowerW((WCHAR *)(DWORD_PTR)psz[1]))])
+                lstrcpynW(s_szTwice, szText, ARRAYSIZE(s_szTwice));
+            afSeen[LOBYTE((DWORD_PTR)CharLowerW((WCHAR *)(DWORD_PTR)psz[1]))] = TRUE;
+        }
+    }
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void each_letter_of_the_settings_is_there_once(void)
+{
+    Fixture_Reset();
+    PressF3(LookAtLetters);
+    CHECK_STR(s_szTwice, L"");
+    CHECK_STR(s_szNoName, L"");
+}
+
 void Tests_SettingsDlg(void)
 {
     RUN(the_minutes_for_notifications_are_typed_and_kept);
@@ -265,4 +365,6 @@ void Tests_SettingsDlg(void)
     RUN(cancel_in_the_settings_changes_nothing);
     RUN(a_setting_and_its_menu_item_agree);
     RUN(what_opens_folders_is_chosen_and_kept);
+    RUN(file_manager_can_start_in_a_folder_of_ones_own);
+    RUN(each_letter_of_the_settings_is_there_once);
 }

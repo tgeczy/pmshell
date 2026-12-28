@@ -130,7 +130,8 @@ void HotKeys_Take(BOOL fTake)
     if (szHeld[0] != L'\0')
         TellHeld(szHeld);
 
-    g_sysint.WatchWinKey(fTake && (g_settings.fWinKey || g_sysint.HasAppHost()));
+    g_sysint.WatchWinKey(fTake && (g_settings.nWinKey != WINKEY_NOTHING ||
+        g_sysint.HasAppHost()));
 }
 
 void HotKeys_Retry(void)
@@ -147,7 +148,8 @@ void HotKeys_Retry(void)
 void HotKeys_UpdateWinKey(void)
 {
     /* With apps comes Microsoft's Start menu, which the key must not open; see apphost.h. */
-    g_sysint.WatchWinKey(g_sysint.IsShell() && (g_settings.fWinKey || g_sysint.HasAppHost()));
+    g_sysint.WatchWinKey(g_sysint.IsShell() && (g_settings.nWinKey != WINKEY_NOTHING ||
+        g_sysint.HasAppHost()));
 }
 
 /* What Windows+Pause shows: the name and the version of Windows, the processor and the memory. */

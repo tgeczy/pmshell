@@ -141,12 +141,20 @@ void Settings_Load(void)
 
     g_settings.fMinOnRun = ReadInt(c_szSettings, L"MinimizeOnUse", FALSE);
     g_settings.fSaveOnExit = ReadInt(c_szSettings, L"SaveOnExit", TRUE);
-    g_settings.fWinKey = ReadInt(c_szSettings, L"WindowsKey", FALSE);
+    g_settings.nWinKey = ReadInt(c_szSettings, L"WindowsKey", WINKEY_NOTHING);
+    if (g_settings.nWinKey < WINKEY_NOTHING || g_settings.nWinKey > WINKEY_FIND)
+        g_settings.nWinKey = WINKEY_NOTHING;
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
     g_settings.fFoldersInExplorer = ReadInt(c_szSettings, L"FoldersInExplorer", FALSE);
     g_settings.nExplorerStart = ReadInt(c_szSettings, L"ExplorerStart", EXPLORER_THISPC) == EXPLORER_USERFOLDER ?
         EXPLORER_USERFOLDER : EXPLORER_THISPC;
+    GetPrivateProfileStringW(c_szSettings, L"FileManagerFolder", L"", g_settings.szFileManagerFolder,
+        ARRAYSIZE(g_settings.szFileManagerFolder), s_szIniFile);
+    g_settings.nFileManagerStart = ReadInt(c_szSettings, L"FileManagerStart", FILEMAN_DRIVES);
+    if (g_settings.nFileManagerStart < FILEMAN_DRIVES || g_settings.nFileManagerStart > FILEMAN_FOLDER ||
+        (g_settings.nFileManagerStart == FILEMAN_FOLDER && g_settings.szFileManagerFolder[0] == L'\0'))
+        g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.nNoteMinutes = max(0, ReadInt(c_szSettings, L"NotificationMinutes", 0));
     g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME);
     if (g_settings.nGroupOrder != GROUPS_BYVISITS && g_settings.nGroupOrder != GROUPS_BYHAND)
@@ -168,11 +176,13 @@ BOOL Settings_SaveOptions(void)
 {
     return WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun) &&
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
-        WriteInt(c_szSettings, L"WindowsKey", g_settings.fWinKey) &&
+        WriteInt(c_szSettings, L"WindowsKey", g_settings.nWinKey) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
         WriteInt(c_szSettings, L"FoldersInExplorer", g_settings.fFoldersInExplorer) &&
         WriteInt(c_szSettings, L"ExplorerStart", g_settings.nExplorerStart) &&
+        WriteInt(c_szSettings, L"FileManagerStart", g_settings.nFileManagerStart) &&
+        WritePrivateProfileStringW(c_szSettings, L"FileManagerFolder", g_settings.szFileManagerFolder, s_szIniFile) &&
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
         WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups);

@@ -12,6 +12,9 @@
 
 #include "pmshell.h"
 #include "winkey.h"
+#include "frame.h"
+#include "search.h"
+#include "settings.h"
 #include "sysint.h"
 #include "util.h"
 #include "workspace.h"
@@ -213,9 +216,14 @@ BOOL WinKey_GetHolder(WCHAR *pszOut, UINT cchOut)
 
 /* ---- What it does ---- */
 
+static BOOL IsHere(void)
+{
+    return GetActiveWindow() == g_hwndFrame && g_sysint.IsInFront();
+}
+
 void WinKey_On(void)
 {
-    if (GetActiveWindow() != g_hwndFrame || !g_sysint.IsInFront())
+    if (!IsHere())
     {
         g_sysint.SwitchTo(g_hwndFrame);
         return;
@@ -224,4 +232,50 @@ void WinKey_On(void)
     /* There already. An open menu closes, and the keyboard goes to the group. */
     EndMenu();
     Workspace_FocusActive();
+}
+
+/* The programs of the group that was open last, also if the Desktop is open now. */
+static void GoToPrograms(void)
+{
+    PMGROUP *pg = Workspace_GetPrograms();
+    BOOL fHere = IsHere();
+
+    /* Behind a dialog of ours nothing can be opened. */
+    if (pg == NULL || !IsWindowEnabled(g_hwndFrame))
+    {
+        WinKey_On();
+        return;
+    }
+
+    if (fHere)
+        EndMenu();
+
+    /* Opened before PMShell comes forward, or a screen reader would hear of the last window on the way. */
+    Workspace_OpenGroup(pg, -1);
+    if (!fHere)
+    {
+        Frame_ForgetFocus();
+        g_sysint.SwitchTo(g_hwndFrame);
+    }
+}
+
+void WinKey_OnTap(void)
+{
+    switch (g_settings.nWinKey)
+    {
+    case WINKEY_PROGRAMS:
+        GoToPrograms();
+        break;
+
+    case WINKEY_FIND:
+        /* In the box already: then on to the programs, so that the key always does something. */
+        if (IsHere() && Search_HasFocus())
+            GoToPrograms();
+        else
+        {
+            EndMenu();
+            Search_Show();
+        }
+        break;
+    }
 }

@@ -126,6 +126,11 @@
 #define IDC_ORDER_OWN           1032
 #define IDC_PLACE               1033
 #define IDC_SCREENS             1036
+#define IDC_FILEMANSTART        1037    /* as IDC_EXPLORERSTART, for File Manager */
+#define IDC_FILEMANSTARTLABEL   1038
+#define IDC_STARTFOLDER         1039    /* these are there when a folder is to be chosen */
+#define IDC_STARTFOLDERLABEL    1040
+#define IDC_STARTBROWSE         1041
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -280,3 +285,12 @@
 #define IDS_CLIPBOARD_NOSERVICE 159
 #define IDS_PANEL_FAILED        160
 #define IDS_DICT_MICROPHONEOFF  161
+#define IDS_WINKEY_NOTHING      162
+#define IDS_WINKEY_PROGRAMS     163
+#define IDS_WINKEY_FIND         164
+#define IDS_FMSTART_DRIVES      165
+#define IDS_FMSTART_LAST        166
+#define IDS_FMSTART_USERFOLDER  167
+#define IDS_FMSTART_FOLDER      168
+#define IDS_NOSTARTFOLDER       169
+#define IDS_CHOOSESTARTFOLDER   170

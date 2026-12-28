@@ -173,18 +173,49 @@ void Items_OpenFileManager(HWND hwndOwner)
         Launch(hwndOwner, szPath, FALSE);
 }
 
-/* DRIVES_SWITCH in winfile/src/wfmenu.h. */
-static BOOL OpenDrives(void)
+/* Where Windows+E is to begin; the words are in winfile/src/wfmenu.h. */
+static void GetStartArguments(WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    Str_Copy(szFolder, ARRAYSIZE(szFolder), g_settings.szFileManagerFolder);
+    pszOut[0] = L'\0';
+
+    switch (g_settings.nFileManagerStart)
+    {
+    case FILEMAN_LAST:
+        return;
+
+    case FILEMAN_USERFOLDER:
+        if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder)))
+            break;
+        /* fall through */
+
+    case FILEMAN_FOLDER:
+        Str_Copy(pszOut, cchOut, L" /start \"");
+        Str_Cat(pszOut, cchOut, szFolder);
+        Str_Cat(pszOut, cchOut, L"\"");
+        return;
+    }
+
+    Str_Copy(pszOut, cchOut, L" /drives");
+}
+
+static BOOL OpenAtStart(void)
 {
     WCHAR szPath[MAX_PATH];
-    WCHAR szCommand[MAX_PATH + 16];
+    WCHAR szArguments[MAX_PATH + 16];
+    WCHAR szCommand[2 * MAX_PATH + 32];
 
     if (!Items_GetFileManager(szPath, ARRAYSIZE(szPath)))
         return FALSE;
 
+    GetStartArguments(szArguments, ARRAYSIZE(szArguments));
+
     Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
     Str_Cat(szCommand, ARRAYSIZE(szCommand), szPath);
-    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" /drives");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), szArguments);
     return g_sysint.StartCommand(szCommand);
 }
 
@@ -195,7 +226,7 @@ void Items_OpenFolders(HWND hwndOwner)
     if (!g_settings.fFoldersInExplorer)
     {
         /* If it does not start, the other way says why. */
-        if (!OpenDrives())
+        if (!OpenAtStart())
             Items_OpenFileManager(hwndOwner);
         else if (g_settings.fMinOnRun)
             ShowWindow(g_hwndFrame, SW_MINIMIZE);

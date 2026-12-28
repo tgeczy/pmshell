@@ -226,7 +226,7 @@ Everywhere:
 | Ctrl+N | New program item |
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |
-| Ctrl+E | File Manager |
+| Ctrl+E | File Manager, in the folder you were in last |
 | F3 | Settings, and what starts when you sign in |
 | F5 | Read everything again. Changes in the Start Menu and on the Desktop come by themselves; this is for the rest, such as a new app of the Microsoft Store |
 | F1 | Help topics |
@@ -242,7 +242,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
 | Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
 | Windows+R | Run a command |
-| Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. Explorer if you chose it on F3 |
+| Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
 | Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
 | Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
@@ -258,7 +258,7 @@ In every program, when PMShell is in place of Explorer:
 | Play, Next, Previous, Stop | For the program that plays something. From Windows 10 1809 on PMShell passes these on; before that the players listen for them by themselves |
 | Browser, Mail, Music, My Computer, Calculator, Search | On keyboards that have such keys: the program you use for it, File Manager, or the Find box |
 | The key of a shortcut | The one its properties show, such as Ctrl+Alt+N for NVDA: for every shortcut in the Start Menu and on the Desktop |
-| The Windows key by itself | The same as Windows+M. Off until you choose it in the settings (F3), which tell you if another program, such as Open-Shell, has the key |
+| The Windows key by itself | What you choose in the settings (F3): nothing, as it is at first; the programs of the group you opened last, also when the Desktop is open now; or the Find box, and once more to the programs. The settings tell you if another program, such as Open-Shell, has the key |
 
 ## Building
 

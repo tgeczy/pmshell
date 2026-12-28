@@ -25,7 +25,6 @@ static const struct {
 } c_aChecks[] = {
     { IDC_MINONRUN,   &g_settings.fMinOnRun },
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
-    { IDC_WINKEY,     &g_settings.fWinKey },
     { IDC_APPS,       &g_settings.fApps },
     { IDC_OWNWINDOWS, &g_settings.fOwnWindows },
 };
@@ -40,34 +39,109 @@ static const struct {
     { IDC_MENUGROUPS,  &g_settings.nMenuGroups,  3 },   /* MENUGROUPS_MAX */
 };
 
-/* What opens folders, in the order of the list and of the strings from IDS_FOLDERS_FILEMANAGER on. */
-#define FOLDERS_FILEMANAGER 0
-#define FOLDERS_EXPLORER    1
+/* The lists; each has its strings from ids on, in the order of the values. */
+static const struct {
+    int  idControl;
+    int *pnSetting;
+    UINT ids;
+    UINT cEntries;
+} c_aLists[] = {
+    { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
+    { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
+    { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_USERFOLDER + 1 },
+    { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },
+};
+
+/* The Windows Apps group was not there before, and is to be opened when the dialog has closed. */
+static BOOL s_fNewApps;
+
+static int GetChoice(HWND hwndDlg, int idList)
+{
+    return (int)SendDlgItemMessageW(hwndDlg, idList, CB_GETCURSEL, 0, 0);
+}
 
 static BOOL IsExplorerChosen(HWND hwndDlg)
 {
-    return SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_GETCURSEL, 0, 0) == FOLDERS_EXPLORER;
+    return GetChoice(hwndDlg, IDC_FOLDERS) == 1;
 }
 
-/* Where Explorer starts matters only if it opens the folders. */
-static void ShowExplorerStart(HWND hwndDlg)
+static BOOL IsStartFolderChosen(HWND hwndDlg)
 {
-    int nShow = IsExplorerChosen(hwndDlg) ? SW_SHOWNA : SW_HIDE;
-
-    ShowWindow(GetDlgItem(hwndDlg, IDC_EXPLORERSTARTLABEL), nShow);
-    ShowWindow(GetDlgItem(hwndDlg, IDC_EXPLORERSTART), nShow);
+    return !IsExplorerChosen(hwndDlg) && GetChoice(hwndDlg, IDC_FILEMANSTART) == FILEMAN_FOLDER;
 }
 
-/* In the order of EXPLORER_. The first is called what this Windows calls it. */
-static void FillExplorerStart(HWND hwndDlg)
+static void ShowControl(HWND hwndDlg, int id, BOOL fShow)
+{
+    ShowWindow(GetDlgItem(hwndDlg, id), fShow ? SW_SHOWNA : SW_HIDE);
+}
+
+/* Windows+E: where the one starts that opens the folders, and which folder if one is chosen. */
+static void ShowStart(HWND hwndDlg)
+{
+    static const int s_aidFolder[] = { IDC_STARTFOLDERLABEL, IDC_STARTFOLDER, IDC_STARTBROWSE };
+    BOOL fExplorer = IsExplorerChosen(hwndDlg);
+    UINT i;
+
+    ShowControl(hwndDlg, IDC_EXPLORERSTARTLABEL, fExplorer);
+    ShowControl(hwndDlg, IDC_EXPLORERSTART, fExplorer);
+    ShowControl(hwndDlg, IDC_FILEMANSTARTLABEL, !fExplorer);
+    ShowControl(hwndDlg, IDC_FILEMANSTART, !fExplorer);
+    for (i = 0; i < ARRAYSIZE(s_aidFolder); i++)
+        ShowControl(hwndDlg, s_aidFolder[i], IsStartFolderChosen(hwndDlg));
+}
+
+static void FillLists(HWND hwndDlg)
 {
     WCHAR szName[MAX_PATH];
+    UINT i, iEntry;
 
-    if (!Places_GetName(PLACE_THISPC, szName, ARRAYSIZE(szName)))
-        Str_Copy(szName, ARRAYSIZE(szName), Str_Load(IDS_START_THISPC));
-    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_ADDSTRING, 0, (LPARAM)szName);
-    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_ADDSTRING, 0, (LPARAM)Str_Load(IDS_START_USERFOLDER));
-    SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_SETCURSEL, (WPARAM)g_settings.nExplorerStart, 0);
+    for (i = 0; i < ARRAYSIZE(c_aLists); i++)
+    {
+        for (iEntry = 0; iEntry < c_aLists[i].cEntries; iEntry++)
+        {
+            Str_Copy(szName, ARRAYSIZE(szName), Str_Load(c_aLists[i].ids + iEntry));
+
+            /* It is called what this Windows calls it. */
+            if (c_aLists[i].ids + iEntry == IDS_START_THISPC)
+                Places_GetName(PLACE_THISPC, szName, ARRAYSIZE(szName));
+            SendDlgItemMessageW(hwndDlg, c_aLists[i].idControl, CB_ADDSTRING, 0, (LPARAM)szName);
+        }
+        SendDlgItemMessageW(hwndDlg, c_aLists[i].idControl, CB_SETCURSEL, (WPARAM)*c_aLists[i].pnSetting, 0);
+    }
+
+    SendDlgItemMessageW(hwndDlg, IDC_STARTFOLDER, EM_LIMITTEXT, MAX_PATH - 1, 0);
+    SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, g_settings.szFileManagerFolder);
+    ShowStart(hwndDlg);
+}
+
+static void BrowseForStart(HWND hwndDlg)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder, ARRAYSIZE(szFolder));
+    if (g_sysint.BrowseForFolder(hwndDlg, Str_Load(IDS_CHOOSESTARTFOLDER), szFolder))
+        SetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder);
+}
+
+/* A folder that is not there now would be found out only by pressing Windows+E. */
+static BOOL TakeStartFolder(HWND hwndDlg)
+{
+    WCHAR szFolder[MAX_PATH];
+
+    if (!IsStartFolderChosen(hwndDlg))
+        return TRUE;
+
+    GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder, ARRAYSIZE(szFolder));
+    PathUnquoteSpacesW(szFolder);
+    if (PathIsRelativeW(szFolder) || !PathIsDirectoryW(szFolder))
+    {
+        Msg_Show(hwndDlg, IDS_NOSTARTFOLDER, szFolder, NULL, MB_OK | MB_ICONEXCLAMATION);
+        SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_STARTFOLDER), TRUE);
+        return FALSE;
+    }
+
+    Str_Copy(g_settings.szFileManagerFolder, ARRAYSIZE(g_settings.szFileManagerFolder), szFolder);
+    return TRUE;
 }
 
 /* The radio buttons, in the order of LOGONCHOICE. */
@@ -97,12 +171,7 @@ static void Fill(HWND hwndDlg)
         SetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, (UINT)*c_aNumbers[i].pnSetting, FALSE);
     }
 
-    for (i = FOLDERS_FILEMANAGER; i <= FOLDERS_EXPLORER; i++)
-        SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_ADDSTRING, 0, (LPARAM)Str_Load(IDS_FOLDERS_FILEMANAGER + i));
-    SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, CB_SETCURSEL,
-        g_settings.fFoldersInExplorer ? FOLDERS_EXPLORER : FOLDERS_FILEMANAGER, 0);
-    FillExplorerStart(hwndDlg);
-    ShowExplorerStart(hwndDlg);
+    FillLists(hwndDlg);
 
     CheckRadioButton(hwndDlg, IDC_ORDER_NAME, IDC_ORDER_OWN, IDC_ORDER_NAME + g_settings.nGroupOrder);
     CheckRadioButton(hwndDlg, IDC_LOGON_FIRST, IDC_LOGON_LAST, IDC_LOGON_FIRST + (int)Logon_GetChoice());
@@ -147,17 +216,17 @@ static BOOL SetLogonChoice(HWND hwndDlg, LOGONCHOICE choice)
     return FALSE;
 }
 
-/* The Windows key serves one program. If another has it, says which, and unticks the box. */
+/* The Windows key serves one program. If another has it, says which, and leaves the key alone. */
 static BOOL MayTakeWinKey(HWND hwndDlg)
 {
     WCHAR szHolder[64];
 
-    if (g_settings.fWinKey || IsDlgButtonChecked(hwndDlg, IDC_WINKEY) != BST_CHECKED ||
+    if (g_settings.nWinKey != WINKEY_NOTHING || GetChoice(hwndDlg, IDC_WINKEY) == WINKEY_NOTHING ||
         !g_sysint.GetWinKeyHolder(szHolder, ARRAYSIZE(szHolder)))
         return TRUE;
 
     Msg_Show(hwndDlg, IDS_WINKEYHELD, szHolder, NULL, MB_OK | MB_ICONEXCLAMATION);
-    CheckDlgButton(hwndDlg, IDC_WINKEY, BST_UNCHECKED);
+    SendDlgItemMessageW(hwndDlg, IDC_WINKEY, CB_SETCURSEL, WINKEY_NOTHING, 0);
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_WINKEY), TRUE);
     return FALSE;
 }
@@ -171,7 +240,7 @@ static BOOL Apply(HWND hwndDlg)
     BOOL fReload = FALSE;
     UINT i;
 
-    if (!MayTakeWinKey(hwndDlg))
+    if (!MayTakeWinKey(hwndDlg) || !TakeStartFolder(hwndDlg))
         return FALSE;
 
     if (choice != Logon_GetChoice())
@@ -189,8 +258,9 @@ static BOOL Apply(HWND hwndDlg)
     for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
         *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
 
-    g_settings.fFoldersInExplorer = IsExplorerChosen(hwndDlg);
-    g_settings.nExplorerStart = (int)SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_GETCURSEL, 0, 0);
+    for (i = 0; i < ARRAYSIZE(c_aLists); i++)
+        *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
+
     g_settings.nGroupOrder = GROUPS_BYNAME;
     for (i = GROUPS_BYVISITS; i <= GROUPS_BYHAND; i++)
     {
@@ -200,6 +270,7 @@ static BOOL Apply(HWND hwndDlg)
 
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
+    s_fNewApps = g_settings.fApps && !fHadApps;
 
     /* A new choice for the sign-in has given the folders back. */
     if ((fReload || g_settings.fFoldersInExplorer != fHadExplorer) && g_sysint.IsShell() && choice == LOGON_SHELL)
@@ -225,9 +296,14 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
         switch (LOWORD(wParam))
         {
         case IDC_FOLDERS:
+        case IDC_FILEMANSTART:
             if (HIWORD(wParam) == CBN_SELCHANGE)
-                ShowExplorerStart(hwndDlg);
+                ShowStart(hwndDlg);
             break;
+
+        case IDC_STARTBROWSE:
+            BrowseForStart(hwndDlg);
+            return TRUE;
 
         case IDOK:
             if (Apply(hwndDlg))
@@ -244,7 +320,25 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
     return FALSE;
 }
 
+/*
+ * It comes late in the alphabet, and the workspace shows the first groups
+ * only: whoever ticked the box looked for it in vain. So it opens.
+ */
+static void ShowNewApps(void)
+{
+    PMGROUP *pg = Model_FindGroup(&g_model, APPS_REL);
+
+    if (pg != NULL)
+        Workspace_VisitGroup(pg);
+}
+
 BOOL SettingsDlg_Show(HWND hwndOwner)
 {
-    return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_SETTINGS), hwndOwner, SettingsDlgProc, 0) == TRUE;
+    BOOL fApplied;
+
+    s_fNewApps = FALSE;
+    fApplied = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_SETTINGS), hwndOwner, SettingsDlgProc, 0) == TRUE;
+    if (fApplied && s_fNewApps)
+        ShowNewApps();
+    return fApplied;
 }

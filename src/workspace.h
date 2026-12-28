@@ -27,6 +27,9 @@ void Workspace_SaveStates(void);
 /* The current group, or NULL if there is none. */
 PMGROUP *Workspace_GetActive(void);
 
+/* The group of programs that was open last: not the Desktop, not the search results. Main if there was none. */
+PMGROUP *Workspace_GetPrograms(void);
+
 /* Opens a group, makes it current and, if iItem is not -1, selects an item. */
 void Workspace_OpenGroup(PMGROUP *pg, int iItem);
 

@@ -237,6 +237,35 @@ static void windows_e_opens_file_manager(void)
     CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
 }
 
+/* Not everybody wants the drives. */
+static void windows_e_starts_where_it_was_chosen(void)
+{
+    WCHAR szFolder[MAX_PATH + 16];
+
+    Fixture_Reset();
+    g_settings.nFileManagerStart = FILEMAN_LAST;
+    Press(HOTKEY_FILEMANAGER);
+    CHECK_STR(PathFindFileNameW(g_outside.szStarted), L"winfile.exe\"");
+
+    g_settings.nFileManagerStart = FILEMAN_USERFOLDER;
+    Press(HOTKEY_FILEMANAGER);
+    lstrcpyW(szFolder, L"\" /start \"");
+    SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder + lstrlenW(szFolder));
+    lstrcatW(szFolder, L"\"");
+    CHECK(StrStrW(g_outside.szStarted, szFolder) != NULL);
+
+    g_settings.nFileManagerStart = FILEMAN_FOLDER;
+    lstrcpyW(g_settings.szFileManagerFolder, L"D:\\My Music");
+    Press(HOTKEY_FILEMANAGER);
+    CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /start \"D:\\My Music\"") != NULL);
+
+    /* Ctrl+E is always the folder of last time. */
+    Key('E', WITH_CTRL);
+    CHECK_STR(PathFindFileNameW(g_outside.szLaunched), L"winfile.exe");
+    g_settings.nFileManagerStart = FILEMAN_DRIVES;
+    g_settings.szFileManagerFolder[0] = L'\0';
+}
+
 /* With Explorer chosen on F3, Windows+E still went to File Manager. */
 static void windows_e_opens_explorer_if_that_opens_folders(void)
 {
@@ -401,6 +430,7 @@ void Tests_Switcher(void)
     RUN(with_ctrl_the_list_waits_for_enter);
     RUN(what_is_no_program_is_not_listed);
     RUN(windows_e_opens_file_manager);
+    RUN(windows_e_starts_where_it_was_chosen);
     RUN(windows_e_opens_explorer_if_that_opens_folders);
     RUN(the_keys_are_taken_and_given_back);
     RUN(a_list_that_windows_has_itself_is_left_alone);

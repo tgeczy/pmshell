@@ -449,6 +449,40 @@ static void RealSwitchTo(HWND hwnd)
     SwitchToThisWindow(hwnd, TRUE);
 }
 
+static int CALLBACK OnBrowse(HWND hwnd, UINT uMsg, LPARAM lParam, LPARAM lpFolder)
+{
+    (void)lParam;
+
+    if (uMsg == BFFM_INITIALIZED && ((const WCHAR *)lpFolder)[0] != L'\0')
+        SendMessageW(hwnd, BFFM_SETSELECTIONW, TRUE, lpFolder);
+    return 0;
+}
+
+static BOOL RealBrowseForFolder(HWND hwndOwner, const WCHAR *pszWords, WCHAR *pszFolder)
+{
+    WCHAR szFolder[MAX_PATH] = L"";
+    BROWSEINFOW bi;
+    LPITEMIDLIST pidl;
+    BOOL fChosen;
+
+    ZeroMemory(&bi, sizeof(bi));
+    bi.hwndOwner = hwndOwner;
+    bi.lpszTitle = pszWords;
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    bi.lpfn = OnBrowse;
+    bi.lParam = (LPARAM)pszFolder;
+
+    pidl = SHBrowseForFolderW(&bi);
+    if (pidl == NULL)
+        return FALSE;
+
+    fChosen = SHGetPathFromIDListW(pidl, szFolder) && szFolder[0] != L'\0';
+    if (fChosen)
+        Str_Copy(pszFolder, MAX_PATH, szFolder);
+    CoTaskMemFree(pidl);
+    return fChosen;
+}
+
 SYSINT g_sysint = {
     RealShowMessage,
     RealLaunch,
@@ -516,4 +550,5 @@ SYSINT g_sysint = {
     AppHost_IsInFront,
     AppHost_IsAppComing,
     Tasks_FindSettings,
+    RealBrowseForFolder,
 };

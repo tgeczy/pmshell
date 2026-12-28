@@ -22,6 +22,9 @@ BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fRepeat, BOOL fModifiers);
 /* Brings PMShell to the front; there already, goes to the current group. */
 void WinKey_On(void);
 
+/* The Windows key was pressed by itself: does what was chosen on F3. */
+void WinKey_OnTap(void);
+
 /* These two are for the table in sysint.c. */
 
 /* Starts or stops watching the keyboard for the Windows key. */

@@ -13,6 +13,7 @@
 #include "hotkeys.h"
 #include "settings.h"
 #include "winkey.h"
+#include "workspace.h"
 
 static BOOL Down(UINT vkKey)   { return WinKey_IsTap(vkKey, TRUE, FALSE, FALSE); }
 static BOOL Repeat(UINT vkKey) { return WinKey_IsTap(vkKey, TRUE, TRUE, FALSE); }
@@ -70,7 +71,7 @@ static void it_brings_pmshell_forward(void)
     HWND hwndOther;
 
     Fixture_Reset();
-    g_settings.fWinKey = TRUE;
+    g_settings.nWinKey = WINKEY_PROGRAMS;
     hwndOther = CreateWindowW(L"STATIC", L"Other", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
     SetActiveWindow(hwndOther);
     PressWinKey();
@@ -82,12 +83,68 @@ static void it_brings_pmshell_forward(void)
 static void in_pmshell_it_goes_to_the_current_group(void)
 {
     Fixture_Reset();
-    g_settings.fWinKey = TRUE;
+    g_settings.nWinKey = WINKEY_PROGRAMS;
     Key('F', WITH_CTRL);
     CHECK_STR(Focus(), L"find box");
     PressWinKey();
     CHECK_STR(Focus(), L"list of Main");
     CHECK_INT(g_outside.cSwitches, 0);
+}
+
+/* The Desktop is where files are; whoever presses the key wants to start something. */
+static void from_the_desktop_it_goes_to_the_programs_open_before(void)
+{
+    SHCreateDirectoryExW(NULL, Fixture_Path(L"desktop"), NULL);
+    CHECK(Fixture_MakeFile(L"desktop\\Report.doc"));
+    Fixture_Reset();
+    if (Group(L"Desktop") == NULL)
+    {
+        CHECK(!"there is no Desktop");
+        return;
+    }
+
+    g_settings.nWinKey = WINKEY_PROGRAMS;
+    Workspace_VisitGroup(Group(L"Games"));
+    Workspace_VisitGroup(Group(L"Desktop"));
+    CHECK_STR(Focus(), L"list of Desktop");
+    PressWinKey();
+    CHECK_STR(Focus(), L"list of Games");
+
+    /* From another program: Games is current before PMShell comes to the front. */
+    Workspace_VisitGroup(Group(L"Desktop"));
+    g_outside.fBehind = TRUE;
+    PressWinKey();
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+    CHECK_STR(ActiveGroup(), L"Games");
+
+    /* Also when groups take each other's place, and so Games was put away. */
+    g_outside.fBehind = FALSE;
+    g_settings.fOwnWindows = FALSE;
+    Workspace_VisitGroup(Group(L"Desktop"));
+    PressWinKey();
+    CHECK_STR(Focus(), L"list of Games");
+
+    DeleteFileW(Fixture_Path(L"desktop\\Report.doc"));
+    RemoveDirectoryW(Fixture_Path(L"desktop"));
+    Fixture_Reset();
+    CHECK(Group(L"Desktop") == NULL);
+    g_settings.nWinKey = WINKEY_NOTHING;
+}
+
+static void it_can_go_to_the_find_box(void)
+{
+    Fixture_Reset();
+    g_settings.nWinKey = WINKEY_FIND;
+    PressWinKey();
+    CHECK_STR(Focus(), L"find box");
+
+    /* Once more, and it is not a dead key. */
+    PressWinKey();
+    CHECK_STR(Focus(), L"list of Main");
+    PressWinKey();
+    CHECK_STR(Focus(), L"find box");
+    g_settings.nWinKey = WINKEY_NOTHING;
 }
 
 /* For who leaves the setting off. In Explorer it cleared the way to the desktop. */
@@ -107,7 +164,7 @@ static void windows_m_brings_pmshell_forward_without_a_setting(void)
     HWND hwndOther;
 
     Fixture_Reset();
-    g_settings.fWinKey = FALSE;
+    g_settings.nWinKey = WINKEY_NOTHING;
     HotKeys_Take(TRUE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_PMSHELL], MOD_WIN);
     CHECK(!g_outside.fWinKeyWatched);
@@ -136,7 +193,7 @@ static void where_apps_can_run_the_key_never_opens_microsofts_start(void)
     g_outside.fIsShell = TRUE;
     g_outside.fHasAppHost = TRUE;
     HotKeys_Take(TRUE);
-    CHECK(!g_settings.fWinKey);
+    CHECK_INT(g_settings.nWinKey, WINKEY_NOTHING);
     CHECK(g_outside.fWinKeyWatched);
 
     hwndOther = CreateWindowW(L"STATIC", L"Other", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
@@ -160,13 +217,13 @@ static void windows_i_opens_settings(void)
 
 static void Tick(HWND hwndDlg)
 {
-    CheckDlgButton(hwndDlg, IDC_WINKEY, BST_CHECKED);
+    SendDlgItemMessageW(hwndDlg, IDC_WINKEY, CB_SETCURSEL, WINKEY_PROGRAMS, 0);
     Dialog_Press(hwndDlg, IDOK);
 }
 
 static void Untick(HWND hwndDlg)
 {
-    CheckDlgButton(hwndDlg, IDC_WINKEY, BST_UNCHECKED);
+    SendDlgItemMessageW(hwndDlg, IDC_WINKEY, CB_SETCURSEL, WINKEY_NOTHING, 0);
     Dialog_Press(hwndDlg, IDOK);
 }
 
@@ -181,15 +238,15 @@ static void it_is_a_setting_that_works_at_once(void)
 {
     Fixture_Reset();
     g_outside.fIsShell = TRUE;
-    CHECK(!g_settings.fWinKey);
+    CHECK_INT(g_settings.nWinKey, WINKEY_NOTHING);
 
     PressF3(Tick);
-    CHECK(g_settings.fWinKey);
+    CHECK_INT(g_settings.nWinKey, WINKEY_PROGRAMS);
     CHECK(g_outside.fWinKeyWatched);
     CHECK_INT(g_outside.cMessages, 0);
 
     PressF3(Untick);
-    CHECK(!g_settings.fWinKey);
+    CHECK_INT(g_settings.nWinKey, WINKEY_NOTHING);
     CHECK(!g_outside.fWinKeyWatched);
 }
 
@@ -198,7 +255,7 @@ static void beside_explorer_the_key_is_left_alone(void)
 {
     Fixture_Reset();
     PressF3(Tick);
-    CHECK(g_settings.fWinKey);
+    CHECK_INT(g_settings.nWinKey, WINKEY_PROGRAMS);
     CHECK(!g_outside.fWinKeyWatched);
 
     HotKeys_Take(TRUE);
@@ -206,7 +263,7 @@ static void beside_explorer_the_key_is_left_alone(void)
     HotKeys_Take(FALSE);
     CHECK(!g_outside.fWinKeyWatched);
 
-    g_settings.fWinKey = FALSE;
+    g_settings.nWinKey = WINKEY_NOTHING;
     HotKeys_Take(TRUE);
     CHECK(!g_outside.fWinKeyWatched);
     HotKeys_Take(FALSE);
@@ -218,9 +275,9 @@ static BOOL s_fStillOpen;
 
 static void TickAndLook(HWND hwndDlg)
 {
-    CheckDlgButton(hwndDlg, IDC_WINKEY, BST_CHECKED);
+    SendDlgItemMessageW(hwndDlg, IDC_WINKEY, CB_SETCURSEL, WINKEY_PROGRAMS, 0);
     SendMessageW(hwndDlg, WM_COMMAND, IDOK, 0);
-    s_fTickedAfter = IsDlgButtonChecked(hwndDlg, IDC_WINKEY) == BST_CHECKED;
+    s_fTickedAfter = SendDlgItemMessageW(hwndDlg, IDC_WINKEY, CB_GETCURSEL, 0, 0) != WINKEY_NOTHING;
     s_fStillOpen = GetFocus() == GetDlgItem(hwndDlg, IDC_WINKEY);
     Dialog_Press(hwndDlg, IDCANCEL);
 }
@@ -236,7 +293,7 @@ static void a_program_that_has_the_key_is_named(void)
     CHECK(StrStrW(g_outside.szMessage, L"Open-Shell is holding the Windows key") != NULL);
     CHECK(!s_fTickedAfter);
     CHECK(s_fStillOpen);
-    CHECK(!g_settings.fWinKey);
+    CHECK_INT(g_settings.nWinKey, WINKEY_NOTHING);
     CHECK(!g_outside.fWinKeyWatched);
 }
 
@@ -247,6 +304,8 @@ void Tests_WinKey(void)
     RUN(a_release_that_was_missed_does_no_harm);
     RUN(it_brings_pmshell_forward);
     RUN(in_pmshell_it_goes_to_the_current_group);
+    RUN(from_the_desktop_it_goes_to_the_programs_open_before);
+    RUN(it_can_go_to_the_find_box);
     RUN(windows_m_brings_pmshell_forward_without_a_setting);
     RUN(windows_m_works_right_after_a_start_behind_another_program);
     RUN(where_apps_can_run_the_key_never_opens_microsofts_start);

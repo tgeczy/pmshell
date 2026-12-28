@@ -205,6 +205,9 @@ typedef struct SYSINT {
 
     /* The window of Settings, if it is open; see tasks.h. */
     HWND (*FindSettings)(void);
+
+    /* The system's dialog for choosing a folder. It begins at the one in pszFolder, and puts the new one there. */
+    BOOL (*BrowseForFolder)(HWND hwndOwner, const WCHAR *pszWords, WCHAR *pszFolder);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

@@ -23,6 +23,9 @@ BOOL Apps_CanOpen(void);
 /* Adds the group to a model that has just been read, if the user wants it and there are apps. */
 void Apps_AddGroup(PMMODEL *pm);
 
+/* What stands for its folder, which it does not have; for Model_FindGroup. */
+#define APPS_REL    L"?Apps"
+
 /* TRUE for the path of an item that is an app and not a file. */
 BOOL Apps_IsApp(const WCHAR *pszPath);
 
