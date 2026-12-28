@@ -463,9 +463,10 @@ static LONG s_iToldLast;
 static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
     DWORD idThread, DWORD dwTime)
 {
-    (void)hHook; (void)idObject; (void)idThread;
+    (void)hHook; (void)idThread;
 
-    if (hwnd != s_hwndWatched)
+    /* A longer tree gets a scroll bar, whose arrows tell of themselves. */
+    if (hwnd != s_hwndWatched || idObject != OBJID_CLIENT)
         return;
     if (s_fShow)
         printf("    event 0x%lX line %ld at %lu\n", dwEvent, idChild, dwTime);
