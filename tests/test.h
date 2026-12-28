@@ -67,3 +67,4 @@ void Tests_Switcher(void);
 void Tests_Tray(void);
 void Tests_OpenReg(void);
 void Tests_FolderTalk(void);
+void Tests_Update(void);

@@ -1,0 +1,45 @@
+/*
+ * RELEASE.H
+ *   Which release of PMShell is the newest one for this computer, and
+ *   whether it is worth telling. It is judged by the names of its files:
+ *   a tag can be moved, and says nothing about 32 or 64 bits.
+ *
+ *   The address, the names of the zips and what is in them can never
+ *   change again: every PMShell from 0.5 on looks for these.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+#include "sha256.h"
+
+#define RELEASE_HOST        L"api.github.com"
+#define RELEASE_PATH        L"/repos/tgeczy/pmshell/releases?per_page=10"
+#define RELEASE_DOWNLOADS   L"https://github.com/tgeczy/pmshell/releases/download/"
+
+typedef struct RELEASE {
+    DWORD dwVersion;                /* see Release_ParseVersion */
+    DWORD cbZip;
+    WCHAR szVersion[16];            /* "0.5.0" */
+    WCHAR szUrl[256];               /* of the zip */
+    WCHAR szDigest[SHA256_CCH];     /* of the zip, or "" if GitHub does not say */
+} RELEASE;
+
+/* "0.5.0" as a number that is larger for a later one; 0 if it is no version. pszEnd: what follows it. */
+DWORD Release_ParseVersion(const WCHAR *psz, const WCHAR *pszEnd);
+
+/*
+ * The newest release that has a zip for so many bits, 32 or 64, from
+ * the list GitHub gives. FALSE if there is none, or it is not such a list.
+ */
+BOOL  Release_FindNewest(const char *pchJson, DWORD cbJson, int cBits, RELEASE *pr);
+
+/*
+ * TRUE if it should be offered to who has this version. pszDigest is that
+ * of the zip it came from: one that was replaced within the same release
+ * is offered too. "" for a PMShell that was not installed by an update,
+ * of which nobody can tell.
+ */
+BOOL  Release_IsNews(const RELEASE *pr, DWORD dwVersion, const WCHAR *pszDigest);
