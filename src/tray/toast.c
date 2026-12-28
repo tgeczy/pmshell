@@ -7,6 +7,10 @@
  *   with every change. Reading that costs next to nothing, so it is looked
  *   at twice a second, and the toasts are asked for only when it moved.
  *
+ *   But asking makes Windows write as well, on some computers tens of
+ *   megabytes for one answer. So the counter is taken when that is over, or
+ *   each answer would be the reason for the next question, day and night.
+ *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
  */
@@ -19,6 +23,8 @@
 
 #define LOOK_EVERY          500     /* milliseconds */
 #define READ_EVERY          5000    /* where the counter cannot be read */
+#define REST_MOST           30000   /* between two readings, if there is nothing new again and again */
+#define SETTLE_TIMES        20      /* looks, until it is taken for something else that writes */
 #define ANSWER_WITHIN       5000
 #define STOP_WITHIN         2000
 
@@ -148,6 +154,7 @@ typedef struct SEEN {
     UINT *puIds;
     UINT  cIds;
     BOOL  fPrimed;
+    BOOL  fNew;         /* the last reading had something that was not there before */
 } SEEN;
 
 static BOOL WasSeen(const SEEN *ps, UINT uId)
@@ -182,6 +189,7 @@ static BOOL Read(void *pvListener, SEEN *ps, HANDLE hStop)
     if (pvVector == NULL)
         return FALSE;
 
+    ps->fNew = FALSE;
     cToasts = min(WinRT_GetNumber(pvVector, VECTOR_SIZE), TOASTS_MAX);
     puIds = Mem_Alloc((cToasts + 1) * sizeof(*puIds));
     if (puIds != NULL)
@@ -190,6 +198,7 @@ static BOOL Read(void *pvListener, SEEN *ps, HANDLE hStop)
         {
             pvUserNote = WinRT_GetByNumber(pvVector, VECTOR_GETAT, i);
             uId = WinRT_GetNumber(pvUserNote, USERNOTE_ID);
+            ps->fNew |= !WasSeen(ps, uId);
 
             /* One that could not be sent is new the next time too. */
             if (ps->fPrimed && pvUserNote != NULL && !WasSeen(ps, uId) && !Send(pvUserNote))
@@ -231,25 +240,51 @@ static BOOL GetCounter(DWORD *pdwCounter)
     return fRead;
 }
 
+/* Waits until Windows is done with what the reading made it write. FALSE if the counter cannot be read. */
+static BOOL Settle(HANDLE hStop, DWORD *pdwCounter)
+{
+    DWORD dwBefore;
+    UINT i;
+
+    if (!GetCounter(pdwCounter))
+        return FALSE;
+
+    for (i = 0; i < SETTLE_TIMES; i++)
+    {
+        dwBefore = *pdwCounter;
+        if (WaitForSingleObject(hStop, LOOK_EVERY) != WAIT_TIMEOUT || !GetCounter(pdwCounter))
+            return FALSE;
+        if (*pdwCounter == dwBefore)
+            break;
+    }
+
+    return TRUE;
+}
+
 static void ReadUntilStopped(void *pvListener, HANDLE hStop)
 {
     DWORD dwCounter = 0;
     DWORD dwLast = 0;
     DWORD dwRead = 0;
+    DWORD dwRest = 0;
+    DWORD dwSince;
     BOOL fRead = FALSE;
+    BOOL fAgain = FALSE;    /* once more: one may have come while the last ones were read */
+    BOOL fMoved;
     SEEN seen;
 
     ZeroMemory(&seen, sizeof(seen));
     do
     {
-        /* Before the reading: what comes meanwhile moves it again. */
-        BOOL fCounter = GetCounter(&dwCounter);
-
-        if (!seen.fPrimed || (fCounter && fRead ? dwCounter != dwLast : GetTickCount() - dwRead >= READ_EVERY))
+        dwSince = GetTickCount() - dwRead;
+        fMoved = fRead && GetCounter(&dwCounter) && dwCounter != dwLast;
+        if (!seen.fPrimed || (fMoved && dwSince >= dwRest) ||
+            ((fAgain || !fRead) && dwSince >= max(dwRest, READ_EVERY)))
         {
-            fRead = Read(pvListener, &seen, hStop);
+            fAgain = fMoved;
+            fRead = Read(pvListener, &seen, hStop) && Settle(hStop, &dwLast);
             dwRead = GetTickCount();
-            dwLast = dwCounter;
+            dwRest = seen.fNew ? 0 : min(max(dwRest * 2, LOOK_EVERY), REST_MOST);
         }
     } while (WaitForSingleObject(hStop, LOOK_EVERY) == WAIT_TIMEOUT);
 
