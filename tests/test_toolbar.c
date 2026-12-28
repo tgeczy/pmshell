@@ -191,6 +191,59 @@ static void beside_explorer_there_is_only_the_house(void)
     CHECK_STR(Focus(), L"list of Main");
 }
 
+static WCHAR s_szOrder[256];
+
+static void CALLBACK NoteOrder(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject,
+    LONG idChild, DWORD idThread, DWORD dwTime)
+{
+    PMGROUP *pg = Workspace_GetActive();
+
+    (void)hHook;
+    (void)dwEvent;
+    (void)idObject;
+    (void)idThread;
+    (void)dwTime;
+
+    if (pg != NULL && hwnd == pg->hwnd)
+        lstrcatW(s_szOrder, L"window ");
+    else if (pg != NULL && hwnd == pg->hwndList)
+        lstrcatW(s_szOrder, idChild == CHILDID_SELF ? L"list " : L"item ");
+}
+
+/*
+ * Found by ear: Shift+Tab from the button to the list, and the item was read
+ * twice. A list tells of the keyboard for itself and then for its item. NVDA
+ * woke up at the first, and made the item of both. With the group's window
+ * before them it wakes up at that, and finds the two together.
+ */
+static void the_group_window_has_the_keyboard_before_its_list(void)
+{
+    HWINEVENTHOOK hHook;
+
+    Fixture_Reset();
+    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, NoteOrder,
+        GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
+
+    Key(VK_TAB, 0);
+    Pump();
+    s_szOrder[0] = L'\0';
+    Key(VK_TAB, WITH_SHIFT);
+    Pump();
+    CHECK_STR(Focus(), L"list of Main");
+    CHECK_STR(s_szOrder, L"window list item ");
+
+    /* As after a dialog, or another program. */
+    SetFocus(NULL);
+    SendMessageW(g_hwndFrame, WM_ACTIVATE, WA_INACTIVE, 0);
+    Pump();
+    s_szOrder[0] = L'\0';
+    SetFocus(g_hwndFrame);
+    Pump();
+    CHECK_STR(Focus(), L"list of Main");
+    CHECK_STR(s_szOrder, L"window list item ");
+    UnhookWinEvent(hHook);
+}
+
 /* ---- Tab ---- */
 
 /* The frame is not a dialog, so Windows gives it no Tab key; PMShell does. */
@@ -349,6 +402,7 @@ void Tests_Toolbar(void)
     RUN(the_mouse_presses_the_actions_too);
     RUN(no_button_is_marked_once_the_keyboard_has_left);
     RUN(beside_explorer_there_is_only_the_house);
+    RUN(the_group_window_has_the_keyboard_before_its_list);
     RUN(tab_goes_from_the_list_to_the_button_to_the_find_box_and_back);
     RUN(shift_tab_goes_the_other_way_round);
     RUN(tab_works_from_a_minimized_group_too);

@@ -284,10 +284,12 @@ static BOOL OnCreate(HWND hwnd)
 static void RestoreFocus(HWND hwnd)
 {
     HWND hwndLast = s_hwndLastFocus;
+    PMGROUP *pg = Workspace_GetActive();
 
     s_hwndLastFocus = NULL;
 
-    if (hwndLast != NULL && IsWindow(hwndLast) && IsChild(hwnd, hwndLast) &&
+    /* The list of the current group has a way of its own to take the keyboard. */
+    if (hwndLast != NULL && (pg == NULL || hwndLast != pg->hwndList) && IsWindow(hwndLast) && IsChild(hwnd, hwndLast) &&
         IsWindowVisible(hwndLast) && IsWindowEnabled(hwndLast))
         SetFocus(hwndLast);
     else

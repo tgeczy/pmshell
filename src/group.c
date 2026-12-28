@@ -24,6 +24,7 @@
 #include "util.h"
 #include "workspace.h"
 
+#define WAKE_MS     10      /* for a screen reader to wake up in; see GroupWnd_TakeFocus */
 #define EMPTY_TOP   16      /* pixels above the text of an empty group */
 
 static const WCHAR c_szGroupClass[] = L"PMShellGroup";
@@ -162,7 +163,7 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
 
     /* Opened from its icon: the keyboard moves from the MDI client to the list. */
     if (GetFocus() == g_hwndMDI && Workspace_GetActive() == pg)
-        SetFocus(pg->hwndList);
+        GroupWnd_TakeFocus(pg);
     Workspace_DescribeActive();
     Icons_UpdateSoon();
 }
@@ -473,5 +474,22 @@ void GroupWnd_TakeFocus(PMGROUP *pg)
         return;
 
     A11y_EnsureListSelection(pg->hwndList);
+
+    if (GetFocus() == pg->hwndList)
+        return;
+
+    /*
+     * A list tells of the keyboard twice, for itself and a moment later for
+     * its item. A screen reader that wakes up at the first of the two reads
+     * the item twice. So the group's window has the keyboard first, as when
+     * Windows brings it to the front: what wakes up at that finds both.
+     */
+    if (GetFocus() != pg->hwnd)
+    {
+        SetFocus(pg->hwnd);     /* its WM_SETFOCUS comes back here */
+        return;
+    }
+
+    Sleep(WAKE_MS);
     SetFocus(pg->hwndList);
 }
