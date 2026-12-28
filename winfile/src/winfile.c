@@ -11,6 +11,7 @@
 #include "winfile.h"
 #include "lfn.h"
 #include "wfa11y.h"
+#include "wfcolumns.h"
 #include <commctrl.h>
 #include <shlobj.h>
 
@@ -464,6 +465,7 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
       EnableMenuItem(hMenu, IDM_BYDATE, uMenuFlags);
       EnableMenuItem(hMenu, IDM_BYFDATE, uMenuFlags);
       EnableMenuItem(hMenu, IDM_SORTALL, uMenuFlags);
+      ColumnsMenu(hMenu, hwndActive);
 
       if (IsIconic(hwndActive))
          uMenuFlags = MF_BYCOMMAND | MF_GRAYED;

@@ -18,6 +18,7 @@
 #include "wfmenu.h"
 #include "wfrecycle.h"
 #include "wfsort.h"
+#include "wfcolumns.h"
 #include "wfbook.h"
 #include "wfgotoset.h"
 #include "wfsplit.h"
@@ -1017,10 +1018,14 @@ AppCommandProc(DWORD id)
       }
 
    case IDM_ESCAPE:
+      ColumnsEnd();
       bCancelTree = TRUE;
       break;
 
    case IDM_OPEN:
+
+      if (ColumnsEnd())
+         break;
 
       if (GetFocus() == hwndDriveList)
          break;  /* user hit Enter in drive list */
@@ -1999,6 +2004,14 @@ ChangeDisplay:
     case IDM_SORTALL:
        if (HasDirWindow(hwndActive))
           SortAll(hwndActive);
+       break;
+
+    case IDM_COLUMNSARRANGE:
+       ColumnsArrange(hwndActive);
+       break;
+
+    case IDM_COLUMNSUSUAL:
+       ColumnsUsual();
        break;
 
     case IDM_VINCLUDE:

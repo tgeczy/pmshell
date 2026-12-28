@@ -23,6 +23,7 @@
 #include "treectl.h"
 #include "wfa11y.h"
 #include "wflabels.h"
+#include "wfcolumns.h"
 
 #include <initguid.h>
 #include <oleacc.h>
@@ -98,9 +99,9 @@ KindOfFile(DWORD dwAttrs)
    return (dwAttrs & ATTR_DIR) ? IDS_A11Y_FOLDER : 0;
 }
 
-/* The columns that are shown, in the order they are shown. */
+/* What one column has for a file. Nothing for the size of a folder, or a file without attributes. */
 static VOID
-AppendDetails(LPWSTR pszName, LPXDTA lpxdta, DWORD dwView)
+AppendColumn(LPWSTR pszName, LPXDTA lpxdta, DWORD dwColumn)
 {
    static const struct { DWORD dwAttr; UINT ids; } aAttributes[] = {
       { ATTR_READONLY,   IDS_A11Y_READONLY },
@@ -111,48 +112,162 @@ AppendDetails(LPWSTR pszName, LPXDTA lpxdta, DWORD dwView)
       { ATTR_ENCRYPTED,  IDS_A11Y_ENCRYPTED },
    };
    WCHAR szPart[MAXFILENAMELEN];
+   WCHAR szFormat[PART_CCH];
+   WCHAR szSizeText[MAXFILENAMELEN + PART_CCH];
    UINT i;
 
-   if (dwView & VIEW_DOSNAMES)
+   if (lpxdta->byBitmap == BM_IND_DIRUP)
+      return;
+
+   switch (dwColumn) {
+   case VIEW_DOSNAMES:
       AppendPart(pszName, MemGetAlternateFileName(lpxdta));
+      break;
 
-   if ((dwView & VIEW_SIZE) && !(lpxdta->dwAttrs & (ATTR_DIR | ATTR_SYMBOLIC))) {
-      WCHAR szFormat[PART_CCH];
-      WCHAR szSizeText[MAXFILENAMELEN + PART_CCH];
-
+   case VIEW_SIZE:
+      if (lpxdta->dwAttrs & (ATTR_DIR | ATTR_SYMBOLIC))
+         break;
       PutSize(&lpxdta->qFileSize, szPart);
       if (LoadString(hAppInstance, IDS_A11Y_BYTES, szFormat, COUNTOF(szFormat))) {
          wsprintf(szSizeText, szFormat, szPart);
          AppendPart(pszName, szSizeText);
       }
-   }
+      break;
 
-   if (dwView & VIEW_DATE) {
+   case VIEW_DATE:
       PutDate(&lpxdta->ftLastWriteTime, szPart);
       AppendPart(pszName, szPart);
-   }
+      break;
 
-   if (dwView & VIEW_TIME) {
+   case VIEW_TIME:
       PutTime(&lpxdta->ftLastWriteTime, szPart);
       AppendPart(pszName, szPart);
-   }
+      break;
 
-   if (dwView & VIEW_FLAGS) {
+   case VIEW_FLAGS:
       for (i = 0; i < COUNTOF(aAttributes); i++) {
          if (lpxdta->dwAttrs & aAttributes[i].dwAttr)
             AppendWord(pszName, aAttributes[i].ids);
       }
+      break;
    }
 }
 
+/* The name, and in the case of a folder that it is one. */
+static VOID
+AppendFile(LPWSTR pszName, LPXDTA lpxdta)
+{
+   if (lpxdta->byBitmap == BM_IND_DIRUP) {
+      AppendWord(pszName, IDS_A11Y_UP);
+      return;
+   }
+
+   AppendPart(pszName, MemGetFileName(lpxdta));
+   if (KindOfFile(lpxdta->dwAttrs))
+      AppendWord(pszName, KindOfFile(lpxdta->dwAttrs));
+}
+
+/* "Size, 20,480 bytes": the column that Left or Right went to. */
+static VOID
+AppendCell(LPWSTR pszName, LPXDTA lpxdta, DWORD dwColumn)
+{
+   WCHAR szWord[PART_CCH];
+   INT cch;
+
+   ColumnsWord(dwColumn, szWord, COUNTOF(szWord));
+   AppendPart(pszName, szWord);
+
+   cch = lstrlen(pszName);
+   if (dwColumn == COLUMN_NAME)
+      AppendFile(pszName, lpxdta);
+   else
+      AppendColumn(pszName, lpxdta, dwColumn);
+
+   /* A folder has no size, but it is not nothing. */
+   if (pszName[cch] == CHAR_NULL)
+      AppendWord(pszName, dwColumn == VIEW_SIZE && KindOfFile(lpxdta->dwAttrs) && lpxdta->byBitmap != BM_IND_DIRUP ?
+         KindOfFile(lpxdta->dwAttrs) : IDS_A11Y_NOTHING);
+}
+
+/* "Size, column 2 of 5". */
+static VOID
+AppendColumnPlace(LPWSTR pszName, DWORD dwColumn, DWORD dwView)
+{
+   DWORD adwColumns[COLUMNS_MAX];
+   INT cColumns = ColumnsShown(dwView, adwColumns);
+   WCHAR szFormat[PART_CCH];
+   WCHAR szWord[PART_CCH];
+   WCHAR szPlace[2 * PART_CCH + 32];
+   INT i;
+
+   for (i = 0; i < cColumns - 1 && adwColumns[i] != dwColumn; i++)
+      ;
+   ColumnsWord(dwColumn, szWord, COUNTOF(szWord));
+   if (LoadString(hAppInstance, IDS_A11Y_COLUMNPLACE, szFormat, COUNTOF(szFormat))) {
+      wsprintf(szPlace, szFormat, szWord, i + 1, cColumns);
+      AppendPart(pszName, szPlace);
+   }
+}
+
+/*
+ * The line as the keyboard goes through its columns. FALSE if it is to be
+ * told whole: that is so for all lines until Right Arrow is pressed.
+ */
 static BOOL
-NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName)
+NameByColumn(HWND hwndLB, INT iItem, LPXDTA lpxdta, DWORD dwView, LPWSTR pszName, BOOL *pbPlace)
+{
+   DWORD dwColumn;
+   COLUMNTELL tell = ColumnsTell(hwndLB, iItem, &dwColumn);
+
+   *pbPlace = tell == TELL_LINE || tell == TELL_DOWN;
+   switch (tell) {
+   case TELL_LINE:
+      return FALSE;
+
+   case TELL_DOWN:
+      AppendColumn(pszName, lpxdta, dwColumn);
+      AppendFile(pszName, lpxdta);
+      return TRUE;
+
+   case TELL_CELL:
+   case TELL_EDGE:
+      AppendCell(pszName, lpxdta, dwColumn);
+      if (tell == TELL_EDGE)
+         AppendWord(pszName, dwColumn == COLUMN_NAME ? IDS_A11Y_FIRSTCOLUMN : IDS_A11Y_LASTCOLUMN);
+      return TRUE;
+
+   case TELL_BEGIN:
+      AppendWord(pszName, IDS_A11Y_ARRANGING);
+      /* fall through */
+   case TELL_PLACE:
+      AppendColumnPlace(pszName, dwColumn, dwView);
+      return TRUE;
+
+   case TELL_NAMEFIRST:
+      ColumnsWord(dwColumn, pszName, PART_CCH);
+      AppendWord(pszName, IDS_A11Y_NAMEFIRST);
+      return TRUE;
+
+   case TELL_DONE:
+      AppendWord(pszName, IDS_A11Y_ARRANGED);
+      AppendCell(pszName, lpxdta, dwColumn);
+      return TRUE;
+   }
+   return FALSE;
+}
+
+static BOOL
+NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName, BOOL *pbPlace)
 {
    HWND hwndDir = GetParent(hwndLB);
    HWND hwndListParms = (HWND)GetWindowLongPtr(hwndDir, GWL_LISTPARMS);
    INT iError = (INT)GetWindowLongPtr(hwndDir, GWL_IERROR);
    LPXDTA lpxdta = NULL;
-   UINT ids;
+   DWORD adwColumns[COLUMNS_MAX];
+   DWORD dwView;
+   INT cColumns, i;
+
+   *pbPlace = TRUE;
 
    if (SendMessage(hwndLB, LB_GETTEXT, iItem, (LPARAM)&lpxdta) == LB_ERR)
       return FALSE;
@@ -172,18 +287,14 @@ NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName)
    if (!lpxdta)
       return LoadString(hAppInstance, IDS_READING, pszName, NAME_CCH / 2) != 0;
 
-   if (lpxdta->byBitmap == BM_IND_DIRUP) {
-      AppendWord(pszName, IDS_A11Y_UP);
+   dwView = (DWORD)GetWindowLongPtr(hwndListParms, GWL_VIEW);
+   if (NameByColumn(hwndLB, iItem, lpxdta, dwView, pszName, pbPlace))
       return TRUE;
-   }
 
-   Append(pszName, MemGetFileName(lpxdta));
-
-   ids = KindOfFile(lpxdta->dwAttrs);
-   if (ids)
-      AppendWord(pszName, ids);
-
-   AppendDetails(pszName, lpxdta, (DWORD)GetWindowLongPtr(hwndListParms, GWL_VIEW));
+   AppendFile(pszName, lpxdta);
+   cColumns = ColumnsShown(dwView, adwColumns);
+   for (i = 1; i < cColumns; i++)
+      AppendColumn(pszName, lpxdta, adwColumns[i]);
    return TRUE;
 }
 
@@ -410,6 +521,8 @@ WhatIs(HWND hwnd)
 static BOOL
 NameOf(HWND hwnd, DWORD idChild, LPWSTR pszName)
 {
+   BOOL bPlace;
+
    pszName[0] = CHAR_NULL;
 
    switch (WhatIs(hwnd)) {
@@ -421,9 +534,10 @@ NameOf(HWND hwnd, DWORD idChild, LPWSTR pszName)
 
    case DESCRIBED_FILES:
       if (idChild != CHILDID_SELF) {
-         if (!NameOfFileLine(hwnd, (INT)idChild - 1, pszName))
+         if (!NameOfFileLine(hwnd, (INT)idChild - 1, pszName, &bPlace))
             return FALSE;
-         AppendPlace(pszName, (INT)idChild, (INT)SendMessage(hwnd, LB_GETCOUNT, 0, 0L));
+         if (bPlace)
+            AppendPlace(pszName, (INT)idChild, (INT)SendMessage(hwnd, LB_GETCOUNT, 0, 0L));
          return TRUE;
       }
       AppendWord(pszName, GetParent(hwnd) == hwndSearch ? IDS_A11Y_RESULTS : IDS_A11Y_FILES);
@@ -693,6 +807,12 @@ A11yChooseLine(HWND hwndLB, BOOL bComing)
    if (iItem < 0 || SendMessage(hwndLB, LB_GETSELCOUNT, 0, 0L) != 0)
       return;
    A11ySelectQuietly(hwndLB, iItem);
+}
+
+VOID
+A11yLineChanged(HWND hwndLB, INT iItem)
+{
+   NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwndLB, OBJID_CLIENT, iItem + 1);
 }
 
 VOID

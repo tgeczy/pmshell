@@ -101,13 +101,13 @@ exit /b 0
 :winfile
 rem File Manager is Microsoft's own, with the C runtime linked in. Its code
 rem is taken as it is, warnings and all; ours, the files named in WF_OURS, is not.
-set WF_OURS=wfa11y wfapps wfbook wfgotoset wflabels wfmenu wfrecycle wfsort wfsplit
+set WF_OURS=wfa11y wfapps wfbook wfcolumns wfgotoset wfheads wflabels wfmenu wfrecycle wfsort wfsplit
 set WF=%ROOT%winfile\src
 set WFDEF=/DUNICODE /D_UNICODE /DLFN /DFASTMOVE /DUSELASTDOT /DMEMDOUBLE /DSTRSAFE_NO_DEPRECATE /DWINVER=0x0601 /D_WIN32_WINNT=0x0601
 set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib
 set WF_SRC=
-set WF_OUR_SRC="%ROOT%src\dialogs\viewer.c"
-set WF_OUR_OBJ=viewer.obj
+set WF_OUR_SRC="%ROOT%src\dialogs\viewer.c" "%ROOT%src\apps\frontpass.c"
+set WF_OUR_OBJ=viewer.obj frontpass.obj
 for %%n in (%WF_OURS%) do call set WF_OUR_SRC=%%WF_OUR_SRC%% "%WF%\%%n.c"&& call set WF_OUR_OBJ=%%WF_OUR_OBJ%% %%n.obj
 for %%f in ("%WF%\*.c" "%WF%\*.cpp") do echo  %WF_OURS% | findstr /i /c:" %%~nf " >nul || call set WF_SRC=%%WF_SRC%% "%%f"
 

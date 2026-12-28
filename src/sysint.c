@@ -28,6 +28,7 @@
 #include "drives.h"
 #include "environ.h"
 #include "inputpanel.h"
+#include "frontpass.h"
 #include "handover.h"
 #include "language.h"
 #include "network.h"
@@ -61,6 +62,7 @@ static BOOL Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator, U
     sei.lpFile = pszPath;
     sei.nShow = SW_SHOWNORMAL;
 
+    FrontPass_Give();
     return ShellExecuteExW(&sei);
 }
 

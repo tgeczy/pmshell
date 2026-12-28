@@ -12,6 +12,7 @@
 #include "winfile.h"
 #include "lfn.h"
 #include "wfapps.h"
+#include "../../src/apps/frontpass.h"
 #include "wfbook.h"
 #include <commctrl.h>
 #include <stdlib.h>
@@ -1468,6 +1469,8 @@ ExecProgram(LPTSTR lpPath, LPTSTR lpParms, LPTSTR lpDir, BOOL bLoadIt, BOOL bRun
      lpszTitle++;
 
   SetErrorMode(0);
+  if (!bLoadIt)
+     FrontPass_Give();
   if (!bRunAs && AppsOpen(lpPath, lpParms, lpDir))
      ret = 33;      // opened: any number above 32
   else

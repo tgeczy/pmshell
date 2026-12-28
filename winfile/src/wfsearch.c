@@ -81,6 +81,8 @@
 
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wfcolumns.h"
+#include "wfheads.h"
 #include "lfn.h"
 
 #include <commctrl.h>
@@ -759,7 +761,11 @@ SearchWndProc(
       wParam &= ~CD_DONTSTEAL;
 
       if (wParam == CD_VIEW || wParam == CD_SEARCHFONT) {
+         RECT rc;
+
          dwNewView = (DWORD)GetWindowLongPtr(hwnd, GWL_VIEW);
+         GetClientRect(hwnd, &rc);
+         HeadsPlace(hwnd, rc.right, rc.bottom, 1);
 
          //
          // in case font changed, update maxExt
@@ -861,9 +867,15 @@ SearchWndProc(
                      GET_WM_COMMAND_MPS(IDM_OPEN, 0, 0));
          break;
 
+      case LBN_KILLFOCUS:
+         ColumnsForget(hwndLB);
+         break;
+
       case LBN_SELCHANGE:
       {
          INT i;
+
+         ColumnsNewLine();
 
          ExtSelItemsInvalidate();
 
@@ -925,6 +937,7 @@ SearchWndProc(
 
       SetWindowLongPtr(hwnd, GWL_LISTPARMS, (LPARAM)hwnd);
       SetWindowLongPtr(hwnd, GWL_IERROR, 0);
+      HeadsPlace(hwnd, rc.right, rc.bottom, 1);
 
       //
       // Fill the listbox
@@ -1035,6 +1048,14 @@ SearchWndProc(
       DSRectItem(hwndLB, iSel, TRUE, TRUE);
       break;
 
+   case WM_VKEYTOITEM:
+      if (ColumnsKey(hwndLB, GET_WM_VKEYTOITEM_CODE(wParam, lParam)))
+         return -2L;
+      return DefMDIChildProc(hwnd, uMsg, wParam, lParam);
+
+   case WM_NOTIFY:
+      return HeadsNotify(hwnd, lParam);
+
    case WM_DRAWITEM:
    {
       LPDRAWITEMSTRUCT lpLBItem;
@@ -1046,6 +1067,8 @@ SearchWndProc(
 
       if (iSel < 0)
          break;
+
+      HeadsFollow(hwnd, lpLBItem->rcItem.left);
 
       if (maxExt > maxExtLast) {
 
@@ -1118,11 +1141,7 @@ SearchWndProc(
 
    case WM_SIZE:
       if (wParam != SIZEICONIC) {
-         MoveWindow(GetDlgItem(hwnd, IDCW_LISTBOX),
-                    -1, -1,
-                    LOWORD(lParam)+2,
-                    HIWORD(lParam)+2,
-                    TRUE);
+         HeadsPlace(hwnd, LOWORD(lParam), HIWORD(lParam), 1);
       }
 
       /*** FALL THROUGH ***/

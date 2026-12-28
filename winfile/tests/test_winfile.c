@@ -32,6 +32,7 @@
 
 #define IDC_TREELIST    3           /* IDCW_TREELISTBOX in winfile.h */
 #define IDC_FILELIST    6           /* IDCW_LISTBOX in winfile.h */
+#define IDC_HEADS       7           /* IDCW_HEADS in winfile.h */
 #define WAIT_MS         10000
 #define TEXT_CCH        1024
 #define TEXT_BUFFERS    8
@@ -1395,8 +1396,149 @@ static void ctrl_i_sorts_by_size_and_tab_does_not(void)
     CtrlKey('I');
     CHECK(IsSortedBy(IDM_BYSIZE));
     CHECK(StrStrW(MenuText(GetMenu(s_hwndFrame), IDM_BYSIZE, MF_BYCOMMAND), L"\tCtrl+I") != NULL);
+    CtrlKey('T');
+    CHECK(IsSortedBy(IDM_BYTYPE));
+    CtrlKey('R');
+    CHECK(IsSortedBy(IDM_BYFDATE));
     CtrlKey('N');
     CHECK(IsSortedBy(IDM_BYNAME));
+}
+
+/* ---- The columns ---- */
+
+static const WCHAR *ColumnOrder(void)
+{
+    WCHAR *psz = NextBuffer();
+
+    WritePrivateProfileStringW(NULL, NULL, NULL, IniFile());
+    GetPrivateProfileStringW(L"Settings", L"ColumnOrder", L"usual", psz, TEXT_CCH, IniFile());
+    return psz;
+}
+
+static BOOL BeginsWith(const WCHAR *pszText, const WCHAR *pszStart)
+{
+    return StrCmpNW(pszText, pszStart, lstrlenW(pszStart)) == 0;
+}
+
+static const WCHAR *LineName(HWND hwndFiles)
+{
+    const WCHAR *pszName = NameOf(hwndFiles, FocusedLine(hwndFiles));
+
+    if (s_fShow)
+        printf("    \"%ls\"\n", pszName);
+    return pszName;
+}
+
+static void PressRight(void)
+{
+    PostMessageW(FocusWindow(), WM_KEYDOWN, VK_RIGHT, 1);
+    Settle();
+}
+
+/* The mouse on a heading: from the middle of this one to the middle of that one, both counted from 1. */
+static void DragHeading(HWND hwndHeads, int iFrom, int iTo)
+{
+    IAccessible *pacc = Accessible(hwndHeads);
+    POINT apt[2];
+    int i;
+
+    CHECK(pacc != NULL);
+    if (pacc == NULL)
+        return;
+
+    for (i = 0; i < 2; i++)
+    {
+        VARIANT var;
+        long x = 0, y = 0, cx = 0, cy = 0;
+
+        var.vt = VT_I4;
+        var.lVal = i ? iTo : iFrom;
+        CHECK(IAccessible_accLocation(pacc, &x, &y, &cx, &cy, var) == S_OK);
+        apt[i].x = x + cx / 2 + (iTo > iFrom ? i * cx / 4 : -i * cx / 4);
+        apt[i].y = y + cy / 2;
+        ScreenToClient(hwndHeads, &apt[i]);
+    }
+    IAccessible_Release(pacc);
+
+    PostMessageW(hwndHeads, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(apt[0].x, apt[0].y));
+    if (iFrom != iTo)
+    {
+        PostMessageW(hwndHeads, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM((apt[0].x + apt[1].x) / 2, apt[0].y));
+        PostMessageW(hwndHeads, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(apt[1].x, apt[1].y));
+    }
+    PostMessageW(hwndHeads, WM_LBUTTONUP, 0, MAKELPARAM(apt[1].x, apt[1].y));
+    Settle();
+}
+
+/*
+ * A line is told whole until Right Arrow is pressed; then the columns are gone
+ * through one by one, and up and down stays in the column. Their order changes
+ * only while it is asked for, with the keys and with the mouse.
+ */
+static void the_columns_are_gone_through_and_arranged_only_on_purpose(void)
+{
+    HWND hwndFiles, hwndHeads;
+    int i;
+
+    Command(IDM_VDETAILS);
+    hwndFiles = FindList(IDC_FILELIST);
+    hwndHeads = GetDlgItem(GetParent(hwndFiles), IDC_HEADS);
+    CHECK(IsWindowVisible(hwndHeads));
+    CHECK(SendMessageW(hwndHeads, HDM_GETITEMCOUNT, 0, 0) == 5);
+    CHECK(ChooseLine(hwndFiles, 3));
+    CHECK(BeginsWith(LineName(hwndFiles), L"hello.txt, 11 bytes, "));
+    CHECK(StrStrW(LineName(hwndFiles), L", 4 of 5") != NULL);
+
+    Key(VK_RIGHT);
+    CHECK_STR(LineName(hwndFiles), L"Size, 11 bytes");
+    Key(VK_DOWN);
+    CHECK_STR(LineName(hwndFiles), L"0 bytes, second.txt, 5 of 5");
+    Key(VK_UP);
+    CHECK_STR(LineName(hwndFiles), L"11 bytes, hello.txt, 4 of 5");
+    WithShift(PressRight);
+    CHECK_STR(ColumnOrder(), L"usual");
+    CHECK(ChooseLine(hwndFiles, 3));
+    Key(VK_LEFT);
+    CHECK_STR(LineName(hwndFiles), L"Name, hello.txt");
+    Key(VK_LEFT);
+    CHECK_STR(LineName(hwndFiles), L"Name, hello.txt, first column");
+    Key(VK_DOWN);
+    CHECK(BeginsWith(LineName(hwndFiles), L"second.txt, 0 bytes, "));
+
+    /* The keyboard never comes to the headings. */
+    for (i = 0; i < 4; i++)
+    {
+        Key(VK_TAB);
+        CHECK(FocusWindow() != hwndHeads);
+    }
+    GoTo(hwndFiles);
+    CHECK(ChooseLine(hwndFiles, 3));
+
+    DragHeading(hwndHeads, 2, 3);
+    CHECK_STR(ColumnOrder(), L"usual");
+    DragHeading(hwndHeads, 2, 2);
+    CHECK(IsSortedBy(IDM_BYSIZE));
+    CtrlKey('N');
+    CHECK(ChooseLine(hwndFiles, 3));
+
+    Command(IDM_COLUMNSARRANGE);
+    CHECK(StrStrW(LineName(hwndFiles), L"Size, column 2 of 5") != NULL);
+    WithShift(PressRight);
+    CHECK_STR(LineName(hwndFiles), L"Size, column 3 of 5");
+    CHECK_STR(ColumnOrder(), L"DSTA");
+    DragHeading(hwndHeads, 4, 2);
+    CHECK_STR(ColumnOrder(), L"TDSA");
+    DragHeading(hwndHeads, 1, 3);
+    CHECK_STR(ColumnOrder(), L"TDSA");
+
+    Command(IDM_ESCAPE);
+    CHECK(BeginsWith(LineName(hwndFiles), L"Columns set, Time, "));
+    WithShift(PressRight);
+    CHECK_STR(ColumnOrder(), L"TDSA");
+    Command(IDM_COLUMNSUSUAL);
+    CHECK_STR(ColumnOrder(), L"usual");
+    CHECK(BeginsWith(LineName(hwndFiles), L"hello.txt, 11 bytes, "));
+    Command(IDM_VNAME);
 }
 
 /* The section of winfile.ini with the order of the folders, as one line. */
@@ -1961,6 +2103,7 @@ int main(void)
     RUN(every_line_of_the_file_list_has_a_name);
     RUN(every_line_says_how_many_there_are);
     RUN(with_details_the_size_is_told);
+    RUN(the_columns_are_gone_through_and_arranged_only_on_purpose);
     RUN(every_line_of_the_tree_has_a_name_and_is_a_tree_item);
     RUN(right_arrow_opens_a_folder_and_left_arrow_closes_it);
     RUN(a_closed_folder_says_that_it_can_be_opened);

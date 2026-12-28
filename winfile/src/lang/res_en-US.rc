@@ -78,11 +78,14 @@ BEGIN
     MENUITEM    "&Partial Details...",  IDM_VOTHER
     MENUITEM    SEPARATOR
     MENUITEM "&Sort by Name\tCtrl+N",   IDM_BYNAME
-    MENUITEM "Sort &by Type",   IDM_BYTYPE
+    MENUITEM "Sort &by Type\tCtrl+T",   IDM_BYTYPE
     MENUITEM "Sort by Si&ze\tCtrl+I",   IDM_BYSIZE
     MENUITEM "Sort by &Date\tCtrl+D",   IDM_BYDATE
-    MENUITEM "Sort &forward Date",   IDM_BYFDATE
+    MENUITEM "Sort &forward Date\tCtrl+R",   IDM_BYFDATE
     MENUITEM "Sort All Folders Like T&his",   IDM_SORTALL
+    MENUITEM    SEPARATOR
+    MENUITEM    "Arran&ge Columns",     IDM_COLUMNSARRANGE
+    MENUITEM    "&Usual Column Order",  IDM_COLUMNSUSUAL
     MENUITEM    SEPARATOR
     MENUITEM    "By File &Type...",     IDM_VINCLUDE
     END
@@ -594,6 +597,8 @@ BEGIN
     MH_MYITEMS+IDM_BYDATE,      "Sorts files by date"
     MH_MYITEMS+IDM_BYFDATE,     "Sorts files by forward date"
     MH_MYITEMS+IDM_SORTALL,     "Sorts every folder the way this one is sorted"
+    MH_MYITEMS+IDM_COLUMNSARRANGE, "Lets you put the size, date, time and attributes in another order"
+    MH_MYITEMS+IDM_COLUMNSUSUAL, "Puts the columns back: name, size, date, time, attributes"
     MH_MYITEMS+IDM_VINCLUDE,    "Shows files of a specified type"
 
     MH_MYITEMS+IDM_CONFIRM,     "Controls confirmation messages"
@@ -669,6 +674,26 @@ BEGIN
     IDS_DELETEFOREVER,            "Delete for Good"
 END
 
+// The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c
+
+STRINGTABLE
+BEGIN
+    IDS_COLUMN_NAME,              "Name"
+    IDS_COLUMN_DOSNAME,           "Short name"
+    IDS_COLUMN_SIZE,              "Size"
+    IDS_COLUMN_DATE,              "Date"
+    IDS_COLUMN_TIME,              "Time"
+    IDS_COLUMN_ATTRIBUTES,        "Attributes"
+    IDS_COLUMNS_HOW,              "Drag the headings, or press Shift+Left or Shift+Right Arrow. Escape when done."
+    IDS_A11Y_NOTHING,             "none"
+    IDS_A11Y_LASTCOLUMN,          "last column"
+    IDS_A11Y_FIRSTCOLUMN,         "first column"
+    IDS_A11Y_COLUMNPLACE,         "%s, column %d of %d"
+    IDS_A11Y_ARRANGING,           "Arranging columns: Left and Right choose, Shift+Left and Shift+Right move, Escape ends"
+    IDS_A11Y_NAMEFIRST,           "always the first column"
+    IDS_A11Y_ARRANGED,            "Columns set"
+END
+
 // Go To, wfgoto.cpp, and the list of keys, wfbook.c
 
 STRINGTABLE
@@ -679,7 +704,7 @@ BEGIN
     IDS_GOTO_MORE,                "(more folders: type more of the name)"
     IDS_GOTO_READY,               "Ready"
     IDS_KEYSTITLE,                "Keyboard Shortcuts"
-    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
 END
 
 #include "winfile_en-US.dlg"

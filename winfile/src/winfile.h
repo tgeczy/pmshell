@@ -937,6 +937,7 @@ BOOL  RectTreeItem(HWND hwndLB, INT iItem, BOOL bFocusOn);
 #define IDCW_TREELISTBOX    3   // list in tree control
 #define IDCW_TREECONTROL    5
 #define IDCW_LISTBOX        6   // list in directory and search
+#define IDCW_HEADS          7   // ours: the headings above it, see wfheads.h
 
 
 #define HasDirWindow(hwnd)      GetDlgItem(hwnd, IDCW_DIR)

@@ -15,12 +15,12 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/wfgoto.o $(OBJ)/res.o
-HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/viewer.h
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/frontpass.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/apps/frontpass.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfapps wfbook wfgotoset wflabels wfmenu wfrecycle wfsort wfsplit wfxp
-SHARED    = ../src/dialogs
+OUR_FILES = wfa11y wfapps wfbook wfcolumns wfgotoset wfheads wflabels wfmenu wfrecycle wfsort wfsplit wfxp
+SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
           -DSTRSAFE_NO_DEPRECATE -DWINVER=0x0600 -D_WIN32_WINNT=0x0600
@@ -43,7 +43,10 @@ $(EXE): $(OBJECTS)
 $(addprefix $(OBJ)/,$(OUR_FILES:=.o)): $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
-$(OBJ)/viewer.o: $(SHARED)/viewer.c $(SHARED)/viewer.h | $(OBJ)
+$(OBJ)/viewer.o: $(SHARED)/dialogs/viewer.c $(SHARED)/dialogs/viewer.h | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/frontpass.o: $(SHARED)/apps/frontpass.c $(SHARED)/apps/frontpass.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)

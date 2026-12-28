@@ -146,6 +146,8 @@
 #define IDM_BOTH            413
 #define IDM_SPLIT           414
 #define IDM_SORTALL         415    // ours, see wfsort.h
+#define IDM_COLUMNSARRANGE  416    // ours, see wfcolumns.h
+#define IDM_COLUMNSUSUAL    417
 
 #define IDM_ESCAPE          420
 
@@ -551,6 +553,20 @@
 #define IDS_GOTO_READY        3227
 #define IDS_KEYSTITLE         3228
 #define IDS_MOREKEYS          3229
+#define IDS_COLUMN_NAME       3230
+#define IDS_COLUMN_DOSNAME    3231
+#define IDS_COLUMN_SIZE       3232
+#define IDS_COLUMN_DATE       3233
+#define IDS_COLUMN_TIME       3234
+#define IDS_COLUMN_ATTRIBUTES 3235
+#define IDS_COLUMNS_HOW       3236
+#define IDS_A11Y_NOTHING      3237
+#define IDS_A11Y_LASTCOLUMN   3238
+#define IDS_A11Y_FIRSTCOLUMN  3239
+#define IDS_A11Y_COLUMNPLACE  3240
+#define IDS_A11Y_ARRANGING    3241
+#define IDS_A11Y_NAMEFIRST    3242
+#define IDS_A11Y_ARRANGED     3243
 
 #if defined(JAPAN) && defined(i386)
 //

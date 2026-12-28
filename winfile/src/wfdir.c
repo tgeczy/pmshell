@@ -12,6 +12,8 @@
 #include "winfile.h"
 #include "wfa11y.h"
 #include "wfsort.h"
+#include "wfcolumns.h"
+#include "wfheads.h"
 #include "lfn.h"
 #include "wfcopy.h"
 #include "numfmt.h"
@@ -163,7 +165,7 @@ DrawItem(
       return;
    }
 
-   if (lpLBItem->itemAction == ODA_FOCUS) {
+   if (lpLBItem->itemAction == ODA_FOCUS && !ColumnsHasFrame(hwndLB)) {
       goto FocusOnly;
    }
 
@@ -275,6 +277,8 @@ DrawItem(
 
    if (lpLBItem->itemState & ODS_FOCUS) {
 
+      ColumnsDrawFrame(hwnd, lpLBItem);
+
 FocusOnly:
 
       //
@@ -337,7 +341,8 @@ VOID
 CreateLBLine(DWORD dwLineFormat, LPXDTA lpxdta, LPWSTR szBuffer)
 {
    LPWSTR pch;
-   DWORD dwAttr;
+   DWORD dwAttr, dwColumn;
+   INT iPlace;
 
    pch = szBuffer;
 
@@ -376,10 +381,14 @@ CreateLBLine(DWORD dwLineFormat, LPXDTA lpxdta, LPWSTR szBuffer)
       pch += lstrlen(pch);
    }
 
+   for (iPlace = 0; iPlace < COLUMNS_MOVABLE; iPlace++) {
+
+   dwColumn = dwLineFormat & ColumnsAt(iPlace);
+
    //
    // Should we show the size?
    //
-   if (dwLineFormat & VIEW_SIZE) {
+   if (dwColumn & VIEW_SIZE) {
       *pch++ = CHAR_TAB;
       if (dwAttr & ATTR_DIR)
       {
@@ -408,7 +417,7 @@ CreateLBLine(DWORD dwLineFormat, LPXDTA lpxdta, LPWSTR szBuffer)
    //
    // Should we show the date?
    //
-   if (dwLineFormat & VIEW_DATE) {
+   if (dwColumn & VIEW_DATE) {
       *pch++ = CHAR_TAB;
       pch += PutDate(&lpxdta->ftLastWriteTime, pch);
    }
@@ -416,7 +425,7 @@ CreateLBLine(DWORD dwLineFormat, LPXDTA lpxdta, LPWSTR szBuffer)
    //
    // Should we show the time?
    //
-   if (dwLineFormat & VIEW_TIME) {
+   if (dwColumn & VIEW_TIME) {
       *pch++ = CHAR_TAB;
       pch += PutTime(&lpxdta->ftLastWriteTime, pch);
    }
@@ -424,9 +433,11 @@ CreateLBLine(DWORD dwLineFormat, LPXDTA lpxdta, LPWSTR szBuffer)
    //
    // Should we show the attributes?
    //
-   if (dwLineFormat & VIEW_FLAGS) {
+   if (dwColumn & VIEW_FLAGS) {
       *pch++ = CHAR_TAB;
       pch += PutAttributes(dwAttr, pch);
+   }
+
    }
 
    *pch = CHAR_NULL;
@@ -789,8 +800,12 @@ DirWndProc(
          break;
       }
 
+   case WM_NOTIFY:
+      return HeadsNotify(hwnd, lParam);
+
    case WM_DRAWITEM:
 
+      HeadsFollow(hwnd, ((LPDRAWITEMSTRUCT)lParam)->rcItem.left);
       DrawItem(hwnd,
                (DWORD)GetWindowLongPtr(hwndParent, GWL_VIEW),
                (LPDRAWITEMSTRUCT)lParam,
@@ -881,6 +896,7 @@ DirWndProc(
 
       case LBN_SELCHANGE:
 
+         ColumnsNewLine();
          ExtSelItemsInvalidate();
 
          for (i = 0; i < iNumExtensions; i++) {
@@ -907,6 +923,7 @@ DirWndProc(
          break;
 
       case LBN_KILLFOCUS:
+         ColumnsForget(hwndLB);
          SetWindowLongPtr(hwndParent, GWL_LASTFOCUS, 0L);
          UpdateSelection(GET_WM_COMMAND_HWND(wParam, lParam));
          SetWindowLongPtr(hwndParent,
@@ -921,6 +938,11 @@ DirWndProc(
          break;
 
    case WM_VKEYTOITEM:
+      if (ColumnsKey(hwndLB, GET_WM_VKEYTOITEM_CODE(wParam, lParam))) {
+         TypeAheadString('\0', NULL);
+         return -2L;
+      }
+
       switch (GET_WM_VKEYTOITEM_CODE(wParam, lParam)) {
       case VK_ESCAPE:
          bCancelTree = TRUE;
@@ -984,7 +1006,7 @@ DirWndProc(
       if (!IsIconic(hwndParent)) {
          INT iMax;
 
-         MoveWindow(hwndLB, 0, 0, LOWORD(lParam), HIWORD(lParam), TRUE);
+         HeadsPlace(hwnd, LOWORD(lParam), HIWORD(lParam), 0);
 
 
          iMax = (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L);
@@ -1135,6 +1157,7 @@ ChangeDisplay(
          DirGetAnchorFocus(hwndLB, lpStart, pSelInfo);
 
          SetWindowLongPtr(hwndListParms, GWL_SORT, LOWORD(lParam));
+         HeadsFill(hwndLB);
          SendMessage(hwndLB, LB_RESETCONTENT, 0, 0L);
 
          SendMessage(hwndLB, WM_SETREDRAW, FALSE, 0L);
@@ -1201,6 +1224,7 @@ ChangeDisplay(
          bDirFocus = (HWND)GetWindowLongPtr(hwndListParms,
                                          GWL_LASTFOCUS) == hwndLB;
 
+         ColumnsForget(hwndLB);
          A11yForget(hwndLB);
          DestroyWindow(hwndLB);
 
@@ -1283,6 +1307,7 @@ ChangeDisplay(
             lstrcpy(szPath, (LPTSTR)lParam);
 
             pSelInfo->iLastSel = -1;          // invalidate the last selection
+            ColumnsForget(hwndLB);
 
             //
             // We are changing selections,
@@ -1460,6 +1485,8 @@ CreateLB:
          SetWindowLongPtr(hwndListParms, GWL_SORT, dwNewSort);
          SetWindowLongPtr(hwndListParms, GWL_ATTRIBS, dwNewAttribs);
       }
+
+      HeadsPlace(hwnd, rc.right, rc.bottom, 0);
 
       //
       // restore the last focus stuff if we are recreating here
@@ -2201,7 +2228,8 @@ FixTabsAndThings(
    INT iMaxWidthNTFSFileName,
    DWORD dwViewOpts)
 {
-   INT i;
+   INT i, iPlace;
+   DWORD dwColumn;
    HDC hdc;
    HFONT hOld;
    TCHAR szBuf[30];
@@ -2226,6 +2254,8 @@ FixTabsAndThings(
    if (pwTabs == NULL)
       return i;
 
+   pwTabs[TAB_NAMEWIDTH] = (WORD)i;
+
    hdc = GetDC(NULL);
    hOld = SelectObject(hdc, hFont);
 
@@ -2243,17 +2273,21 @@ FixTabsAndThings(
       *pwTabs++ = (WORD)i;  // Size
    }
 
+   for (iPlace = 0; iPlace < COLUMNS_MOVABLE; iPlace++) {
+
+   dwColumn = dwViewOpts & ColumnsAt(iPlace);
+
    //
    // max size digits field  (allow for large integer - 2 dwords)
    //
-   if (dwViewOpts & VIEW_SIZE)
+   if (dwColumn & VIEW_SIZE)
    {
       GetTextExtentPoint32(hdc, TEXT("999,999,999,999"), 15, &size);
       i += size.cx + dxText;
       *pwTabs++ = (WORD)i;  // Size
    }
 
-   if (dwViewOpts & VIEW_DATE) {
+   if (dwColumn & VIEW_DATE) {
 
       //
       // Bypass UTC by using Create Date!
@@ -2272,7 +2306,7 @@ FixTabsAndThings(
    //
    // max time digits
    //
-   if (dwViewOpts & VIEW_TIME) {
+   if (dwColumn & VIEW_TIME) {
 
       CreateTime(&st, szBuf);
 
@@ -2284,11 +2318,14 @@ FixTabsAndThings(
    //
    // max attribute digits
    //
-   if (dwViewOpts & VIEW_FLAGS) {
+   if (dwColumn & VIEW_FLAGS) {
       PutAttributes(ATTR_ALL, szBuf);
       GetTextExtentPoint32(hdc, szBuf, lstrlen(szBuf), &size);
+      size.cx = max(size.cx, HeadsWidth(hdc, VIEW_FLAGS));
       i += size.cx + dxText;
       *pwTabs++ = (WORD)i;  // Attributes
+   }
+
    }
 
    if (hOld)
@@ -2300,6 +2337,8 @@ FixTabsAndThings(
                LB_SETHORIZONTALEXTENT,
                i + dxFolder + 4 * dyBorderx2,
                0L);
+   HeadsFill(hwndLB);
+
    //
    // total extent
    //

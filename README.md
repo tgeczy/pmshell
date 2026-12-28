@@ -56,9 +56,15 @@ legacy long forgotten, and it is still a good one to build on.
 - A folder or drive you open in File Manager has the keyboard in its list of files.
   Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
-  others are sorted by name, or as you say with Sort All Folders Like This. Ctrl+N, Ctrl+I and Ctrl+D
-  sort by name, size and date. It keeps this in `winfile.ini` by a number that
+  others are sorted by name, or as you say with Sort All Folders Like This. Ctrl+N, Ctrl+T, Ctrl+I and Ctrl+D
+  sort by name, type, size and date, the newest first; Ctrl+R has the oldest first. It keeps this in `winfile.ini` by a number that
   Windows gives the folder, never by its name.
+- With its details shown, a file is read as a whole line. Right Arrow goes to its size alone, then its
+  date, time and attributes; Up and Down stay in that column, and a thin frame shows where you are.
+  Left Arrow back past the name reads whole lines again.
+- The details have headings, and a click on one sorts by it. Tab never stops on them, and their
+  order cannot change by accident: only while Arrange Columns on the View menu is on, by dragging a heading or
+  with Shift+Left and Shift+Right. The name stays first. Usual Column Order puts them back.
 - Ctrl+G in File Manager goes to a folder by a part of its name and says the best match
   as you type. It reads the names of the folders when you first need them;
   Additional Preferences on the Options menu says on which drives.
@@ -459,6 +465,7 @@ thing:
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `appfiles.c` | Which files and addresses such an app opens |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
+| `frontpass.c` | Lets what is being opened come to the front, also if a key is pressed meanwhile; File Manager uses it too |
 | `appwait.c` | Finds apps that another program has opened and that wait for a window |
 | `appwatch.c` | Starts that program for them, and ends it when no app is open any more |
 | `winrt.c` | Calling the Windows Runtime, the newer part of Windows, from plain C |
@@ -523,7 +530,8 @@ File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
 hands PMShell the files that a Store app opens, `wfbook.c`, which shows the help and the
-keys, `wfgotoset.c`, which has the drives for Go To, `wflabels.c`, which reads the
+keys, `wfcolumns.c`, which has the columns of the details and their order, `wfgotoset.c`, which has the
+drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`, which reads the
 labels of the drives, `wfmenu.c`, which has Open With and the Windows menu of a file, `wfrecycle.c`, which has Delete
 use the Recycle Bin, `wfsort.c`, which remembers the
 order of each folder, `wfsplit.c`, the slider for the width of the tree, `wfxp.c`, which lets it start on
@@ -550,6 +558,8 @@ code was lifted from any of them:
 - [wexplorer-rs](https://github.com/sha3shaboon/wexplorer-rs) and
   [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
   with no Explorer at all.
+- [Arke](https://github.com/Koimsurai/Arke): a file manager for Windows 11; going through
+  the details of a file column by column.
 - [rustyfiles](https://github.com/gelenmedya/rustyfiles): a file manager that can
   be the shell; much about Store apps without Explorer, about the volume keys, and
   how to ask for the emoji and the clipboard panel.

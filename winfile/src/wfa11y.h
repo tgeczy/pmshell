@@ -62,6 +62,9 @@ VOID A11yChooseLine(HWND hwndLB, BOOL bComing);
 /* Has a screen reader read out a text on the way, such as a result, while the keyboard is elsewhere. */
 VOID A11yTell(HWND hwndText);
 
+/* Says that a line of the file list has another name now: the keyboard went to another column of it. */
+VOID A11yLineChanged(HWND hwndLB, INT iItem);
+
 /* Says that the arrow keys went to another drive on the drive bar. */
 VOID A11yDriveChanged(HWND hwndDrives);
 

@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfmenu.h"
+#include "../../src/apps/frontpass.h"
 
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -227,6 +228,7 @@ static VOID InvokeShellCommand(UINT id, INT x, INT y)
    ici.nShow = SW_SHOWNORMAL;
    ici.ptInvoke.x = x;
    ici.ptInvoke.y = y;
+   FrontPass_Give();
    IContextMenu_InvokeCommand(s_pMenu, (LPCMINVOKECOMMANDINFO)&ici);
 }
 
@@ -326,6 +328,7 @@ VOID MenuOpenWith(HWND hwnd)
       sei.lpVerb = L"openas";
       sei.lpFile = szFile;
       sei.nShow = SW_SHOWNORMAL;
+      FrontPass_Give();
       ShellExecuteEx(&sei);
    }
 
