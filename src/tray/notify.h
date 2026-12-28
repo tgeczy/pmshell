@@ -26,6 +26,8 @@ typedef struct NOTE {
     WCHAR szTitle[64];
     WCHAR szText[512];
     WCHAR szApp[130];       /* of a toast: the app, by Windows' name for it, or "" */
+    UINT  idToast;          /* Windows' number for it, see toastdb.h; 0 if it is not known */
+    UINT  cButtons;         /* it has */
     UINT  idCommand;        /* of one of ours: the command of the frame it stands for, or 0 */
     WCHAR szOpen[8];        /* of one of ours: the drive to open, or "" */
 } NOTE;
@@ -41,6 +43,18 @@ void Notify_ShowToast(const NOTE *pn);
 
 /* What a click on the balloon does: its program is told, or the app of a toast is opened. */
 void Notify_Click(DWORD idNote);
+
+/*
+ * A button of it is pressed; the toast has what was typed and chosen. TRUE
+ * if a program comes to the front. If not, the notification is seen to, and
+ * gone from the list.
+ */
+struct TOAST;
+struct TOASTACTION;
+BOOL Notify_Press(DWORD idNote, const struct TOAST *pt, const struct TOASTACTION *pa);
+
+/* Only opens the app; pszApp is Windows' name for it. */
+void Notify_OpenApp(const WCHAR *pszApp);
 
 /* Takes the balloon away, and shows none of those that wait. */
 void Notify_Stop(void);

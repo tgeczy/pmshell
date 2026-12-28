@@ -140,6 +140,10 @@ did:
   name of the app that sent them, and are in the same list. This is for Windows
   10 version 1607 and later, where a program may read them. Windows 8 and 8.1
   show them to nobody but Explorer; Windows 7 and XP have only balloons.
+- **The buttons of a toast** are under the list on Windows+N, such as Like or
+  Snooze, with a box to type a reply in. The line in the list says how many
+  buttons there are, and Tab goes to them. Some apps of the Microsoft Store take
+  a click only from Explorer: theirs have no buttons here, and Enter opens the app.
 
 Windows itself goes on answering Windows+L, which locks the computer, and
 Ctrl+Shift+Esc for Task Manager. On our Windows 11, Windows+A still opens Quick
@@ -315,7 +319,7 @@ In every program, when PMShell is in place of Explorer:
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
 | Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name |
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
-| Windows+N | The last notifications. Enter does what a click on the balloon would have done, or opens the app a toast is from |
+| Windows+N | The last notifications. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
 | Windows+R | Run a command |
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
@@ -384,6 +388,7 @@ thing:
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
 | `a11y.c` | What a screen reader needs from a plain list |
 | `util.c` | Memory, strings, paths, windows, message boxes |
+| `xml.c` | Reads XML with the reader of Windows |
 | `nocrt.c` | The few routines a compiler needs when there is no C runtime |
 | `lang\en-US.rc` | Every word the program shows |
 
@@ -423,6 +428,7 @@ thing:
 | `settingsdlg.c` | The Settings dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
+| `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |
 | `rundlg.c` | The Run dialog of Windows |
 | `exitwin.c` | The Exit Windows dialog |
@@ -449,7 +455,10 @@ thing:
 |---|---|
 | `tray.c` | The notification area: where programs send their icons |
 | `notify.c` | Balloons, and the last ones there were |
-| `toast.c` | Reads toasts, the newer kind of notification |
+| `toast.c` | Finds out when a toast has come, the newer kind of notification |
+| `toastdb.c` | Reads the toasts from the database Windows keeps them in |
+| `toastxml.c` | What is in a toast: its text, its buttons, a box to type in |
+| `toastact.c` | Tells a program that its toast, or a button on it, was clicked |
 | `status.c` | The volume, the network, the battery and the clock, in words |
 | `network.c` | Whether there is a network, and its name |
 | `drives.c` | Drives that are plugged in and out: the notification, and safe removal |
@@ -464,6 +473,8 @@ thing:
 |---|---|
 | `apps.c` | The Windows Apps group: the apps of the Microsoft Store |
 | `appfiles.c` | Which files and addresses such an app opens |
+| `appprops.c` | What Windows knows of a program: its name, and who is told of a click on its toasts |
+| `manifest.c` | The same, from the manifest of a packaged app |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `frontpass.c` | Lets what is being opened come to the front, also if a key is pressed meanwhile; File Manager uses it too |
 | `appwait.c` | Finds apps that another program has opened and that wait for a window |
@@ -509,7 +520,7 @@ thing:
 
 ## Not done yet
 
-- In place of Explorer: the buttons and pictures of toasts, more than one desktop,
+- In place of Explorer: the pictures of toasts, more than one desktop,
   and some of Explorer's Windows key combinations. To join a new Wi-Fi network,
   Windows+B and Enter on the network opens Settings on Windows 11 version 24H2 and later;
   older versions open the list of connections, which cannot do that without Explorer.

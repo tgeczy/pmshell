@@ -1,17 +1,20 @@
 /*
  * TOAST.C
- *   Reads the toasts Windows keeps, with its UserNotificationListener.
+ *   Finds out that a new toast has come, and reads it.
  *
  *   Windows does not tell a program like ours when a new one comes. But it
  *   keeps them in a database whose index file has a counter that goes up
  *   with every change. Reading that costs next to nothing, so it is looked
- *   at twice a second, and the toasts are asked for only when it moved.
+ *   at twice a second, and the toasts are read only when it moved, from the
+ *   database itself, see toastdb.h.
  *
- *   But asking makes Windows write as well, on some computers tens of
- *   megabytes for one answer. So the counter is taken when that is over, or
- *   each answer would be the reason for the next question, day and night.
- *   It writes the same amount each time, though. If it was more, something
- *   may have come while the others were read, and they are read again.
+ *   Where that cannot be read Windows is asked, with its
+ *   UserNotificationListener. But asking makes it write as well, on some
+ *   computers tens of megabytes for one answer. So the counter is taken when
+ *   that is over, or each answer would be the reason for the next question,
+ *   day and night. It writes the same amount each time, though. If it was
+ *   more, something may have come while the others were read, and they are
+ *   read again.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -19,7 +22,10 @@
 
 #include "pmshell.h"
 #include "toast.h"
+#include "appprops.h"
 #include "notify.h"
+#include "toastact.h"
+#include "toastdb.h"
 #include "util.h"
 #include "winrt.h"
 
@@ -34,6 +40,7 @@
 
 #define COUNTER_AT          8       /* in the index file, see SQLite's walformat.html */
 #define TOASTS_MAX          1000    /* that are looked at; Windows keeps far fewer */
+#define FAILURES_MOST       10      /* readings of the database, until Windows is asked instead */
 
 /* The functions we use, by their place; see winrt.h. */
 enum {
@@ -41,6 +48,7 @@ enum {
     LISTENER_REQUESTACCESS      = 6,
     LISTENER_GETACCESS          = 7,
     LISTENER_GETNOTIFICATIONS   = 10,
+    LISTENER_REMOVE             = 13,
     USERNOTE_NOTIFICATION       = 6,
     USERNOTE_APPINFO            = 7,
     USERNOTE_ID                 = 8,
@@ -132,25 +140,75 @@ static void GetNote(void *pvUserNote, NOTE *pn)
     WinRT_Release(pvAppInfo);
 }
 
-/* FALSE if it could not be sent. */
-static BOOL Send(void *pvUserNote)
+/* One without a word is nothing to show. FALSE if it could not be sent. */
+static BOOL Post(NOTE *pn)
 {
-    NOTE *pn = Mem_Alloc(sizeof(*pn));
+    BOOL fNothing = pn->szText[0] == L'\0';
 
-    BOOL fNothing;
-
-    if (pn == NULL)
-        return FALSE;
-
-    ZeroMemory(pn, sizeof(*pn));
-    GetNote(pvUserNote, pn);
-
-    fNothing = pn->szText[0] == L'\0';
     if (!fNothing && PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn))
         return TRUE;
 
     Mem_Free(pn);
     return fNothing;
+}
+
+/* What was read: the rows of the database, or what Windows answered. */
+typedef struct TOASTLIST {
+    TOASTROW *pRows;
+    void     *pvVector;
+    UINT      cToasts;
+} TOASTLIST;
+
+static UINT GetId(const TOASTLIST *pl, UINT i)
+{
+    void *pvUserNote;
+    UINT uId;
+
+    if (pl->pRows != NULL)
+        return pl->pRows[i].uId;
+
+    pvUserNote = WinRT_GetByNumber(pl->pvVector, VECTOR_GETAT, i);
+    uId = WinRT_GetNumber(pvUserNote, USERNOTE_ID);
+    WinRT_Release(pvUserNote);
+    return uId;
+}
+
+static void GetFromDb(const TOASTROW *pRow, NOTE *pn)
+{
+    TOAST *pt = Mem_Alloc(sizeof(*pt));
+
+    Str_Copy(pn->szApp, ARRAYSIZE(pn->szApp), pRow->szApp);
+    AppProps_GetName(pRow->szApp, pn->szTitle, ARRAYSIZE(pn->szTitle));
+    if (pt != NULL && ToastAct_Get(pRow->szApp, pRow->uId, pt))
+    {
+        Str_Copy(pn->szText, ARRAYSIZE(pn->szText), pt->szText);
+        pn->cButtons = pt->cButtons;
+        pn->idToast = pRow->uId;
+    }
+    Mem_Free(pt);
+}
+
+static BOOL Send(const TOASTLIST *pl, UINT i)
+{
+    NOTE *pn = Mem_Alloc(sizeof(*pn));
+    void *pvUserNote;
+
+    if (pn == NULL)
+        return FALSE;
+
+    ZeroMemory(pn, sizeof(*pn));
+    if (pl->pRows != NULL)
+    {
+        GetFromDb(&pl->pRows[i], pn);
+    }
+    else
+    {
+        pvUserNote = WinRT_GetByNumber(pl->pvVector, VECTOR_GETAT, i);
+        GetNote(pvUserNote, pn);
+        WinRT_Release(pvUserNote);
+    }
+
+    return Post(pn);
 }
 
 /* The toasts there were the last time, by Windows' number for them. */
@@ -175,52 +233,76 @@ static BOOL WasSeen(const SEEN *ps, UINT uId)
 }
 
 /* Sends what was not there the last time. The first time that is nothing. FALSE if it has to be done again. */
-static BOOL Read(void *pvListener, SEEN *ps, HANDLE hStop)
+static BOOL SendNew(SEEN *ps, const TOASTLIST *pl)
 {
-    void *pvOperation;
-    void *pvVector;
-    void *pvUserNote;
-    UINT *puIds;
-    UINT cToasts;
-    UINT cKept = 0;
-    UINT i;
+    UINT *puIds = Mem_Alloc((pl->cToasts + 1) * sizeof(*puIds));
     BOOL fAll = TRUE;
+    UINT cKept = 0;
     UINT uId;
+    UINT i;
 
-    pvOperation = WinRT_GetByNumber(pvListener, LISTENER_GETNOTIFICATIONS, KIND_TOAST);
-    pvVector = WinRT_GetAnswer(pvOperation, ANSWER_WITHIN, hStop);
-    WinRT_Release(pvOperation);
-    if (pvVector == NULL)
+    if (puIds == NULL)
         return FALSE;
 
     ps->fNew = FALSE;
-    cToasts = min(WinRT_GetNumber(pvVector, VECTOR_SIZE), TOASTS_MAX);
-    puIds = Mem_Alloc((cToasts + 1) * sizeof(*puIds));
-    if (puIds != NULL)
+    for (i = 0; i < pl->cToasts; i++)
     {
-        for (i = 0; i < cToasts; i++)
+        uId = GetId(pl, i);
+
+        /* One that could not be sent is new the next time too. */
+        if (!WasSeen(ps, uId))
         {
-            pvUserNote = WinRT_GetByNumber(pvVector, VECTOR_GETAT, i);
-            uId = WinRT_GetNumber(pvUserNote, USERNOTE_ID);
-            ps->fNew |= !WasSeen(ps, uId);
-
-            /* One that could not be sent is new the next time too. */
-            if (ps->fPrimed && pvUserNote != NULL && !WasSeen(ps, uId) && !Send(pvUserNote))
+            ps->fNew = TRUE;
+            if (ps->fPrimed && uId != 0 && !Send(pl, i))
+            {
                 fAll = FALSE;
-            else
-                puIds[cKept++] = uId;
-            WinRT_Release(pvUserNote);
+                continue;
+            }
         }
-
-        if (ps->puIds != NULL)
-            Mem_Free(ps->puIds);
-        ps->puIds = puIds;
-        ps->cIds = cKept;
-        ps->fPrimed = TRUE;
+        puIds[cKept++] = uId;
     }
 
-    WinRT_Release(pvVector);
-    return puIds != NULL && fAll;
+    if (ps->puIds != NULL)
+        Mem_Free(ps->puIds);
+    ps->puIds = puIds;
+    ps->cIds = cKept;
+    ps->fPrimed = TRUE;
+    return fAll;
+}
+
+static BOOL AskForAll(void *pvListener, SEEN *ps, HANDLE hStop)
+{
+    void *pvOperation = WinRT_GetByNumber(pvListener, LISTENER_GETNOTIFICATIONS, KIND_TOAST);
+    TOASTLIST list;
+    BOOL fAll;
+
+    ZeroMemory(&list, sizeof(list));
+    list.pvVector = WinRT_GetAnswer(pvOperation, ANSWER_WITHIN, hStop);
+    WinRT_Release(pvOperation);
+    if (list.pvVector == NULL)
+        return FALSE;
+
+    list.cToasts = min(WinRT_GetNumber(list.pvVector, VECTOR_SIZE), TOASTS_MAX);
+    fAll = SendNew(ps, &list);
+    WinRT_Release(list.pvVector);
+    return fAll;
+}
+
+/* *pfRead: whether the database could be read at all. */
+static BOOL ReadAll(SEEN *ps, BOOL *pfRead)
+{
+    TOASTLIST list;
+    BOOL fAll;
+
+    ZeroMemory(&list, sizeof(list));
+    list.pRows = ToastDb_List(&list.cToasts);
+    *pfRead = list.pRows != NULL;
+    if (!*pfRead)
+        return FALSE;
+
+    fAll = SendNew(ps, &list);
+    Mem_Free(list.pRows);
+    return fAll;
 }
 
 /* The counter of the database; FALSE if it cannot be read. */
@@ -261,7 +343,39 @@ static BOOL Settle(HANDLE hStop, DWORD *pdwCounter)
     return i > 0;
 }
 
-static void ReadUntilStopped(void *pvListener, HANDLE hStop)
+/* FALSE if the database cannot be read; what was seen until then is kept. */
+static BOOL ReadUntilStopped(SEEN *ps, HANDLE hStop)
+{
+    DWORD dwCounter = 0;
+    DWORD dwLast = 0;
+    DWORD dwRead = 0;
+    UINT cFailures = 0;
+    BOOL fCounter;
+    BOOL fAll = FALSE;
+    BOOL fRead;
+
+    do
+    {
+        /* Before the reading: what comes meanwhile moves it again. */
+        fCounter = GetCounter(&dwCounter);
+
+        if (!fAll || (fCounter ? dwCounter != dwLast : GetTickCount() - dwRead >= READ_EVERY))
+        {
+            fAll = ReadAll(ps, &fRead);
+            dwRead = GetTickCount();
+            dwLast = dwCounter;
+
+            /* Where it was never read it will not be; else Windows may only be busy with it. */
+            cFailures = fRead ? 0 : cFailures + 1;
+            if (!fRead && (!ps->fPrimed || cFailures >= FAILURES_MOST))
+                return FALSE;
+        }
+    } while (WaitForSingleObject(hStop, LOOK_EVERY) == WAIT_TIMEOUT);
+
+    return TRUE;
+}
+
+static void AskUntilStopped(void *pvListener, SEEN *ps, HANDLE hStop)
 {
     DWORD dwCounter = 0;
     DWORD dwLast = 0;       /* the counter after the last reading */
@@ -273,25 +387,23 @@ static void ReadUntilStopped(void *pvListener, HANDLE hStop)
     BOOL fCounter;
     BOOL fRead = FALSE;
     BOOL fAgain = FALSE;    /* one may have come during the last reading */
-    SEEN seen;
 
-    ZeroMemory(&seen, sizeof(seen));
     do
     {
         fCounter = GetCounter(&dwCounter);
         dwSince = GetTickCount() - dwRead;
-        if (!seen.fPrimed || (fCounter && fRead && dwCounter != dwLast && dwSince >= dwRest) ||
+        if (!ps->fPrimed || (fCounter && fRead && dwCounter != dwLast && dwSince >= dwRest) ||
             (fAgain && dwSince >= max(dwRest, AGAIN_AFTER)) ||
             (!(fCounter && fRead) && dwSince >= max(dwRest, READ_EVERY)))
         {
-            fRead = Read(pvListener, &seen, hStop) && fCounter && GetCounter(&dwLast);
+            fRead = AskForAll(pvListener, ps, hStop) && fCounter && GetCounter(&dwLast);
             fAgain = fRead && dwLast - dwCounter != dwWrote;
             dwWrote = dwLast - dwCounter;
             fAgain |= fRead && Settle(hStop, &dwLast);
 
-            cAgain = seen.fNew ? 0 : cAgain + 1;
-            fAgain = seen.fNew || (fAgain && cAgain < AGAIN_MOST);
-            dwRest = seen.fNew ? 0 : min(max(dwRest * 2, LOOK_EVERY), REST_MOST);
+            cAgain = ps->fNew ? 0 : cAgain + 1;
+            fAgain = ps->fNew || (fAgain && cAgain < AGAIN_MOST);
+            dwRest = ps->fNew ? 0 : min(max(dwRest * 2, LOOK_EVERY), REST_MOST);
             dwRead = GetTickCount();
         }
         else if (dwSince >= REST_MOST)
@@ -300,21 +412,24 @@ static void ReadUntilStopped(void *pvListener, HANDLE hStop)
             dwRest = 0;
         }
     } while (WaitForSingleObject(hStop, LOOK_EVERY) == WAIT_TIMEOUT);
-
-    if (seen.puIds != NULL)
-        Mem_Free(seen.puIds);
 }
 
 static void Watch(HANDLE hStop)
 {
     void *pvListener;
+    SEEN seen;
 
     if (!WinRT_Begin(WINRT_ANYTHREAD))
         return;
 
     pvListener = Connect(hStop);
     if (pvListener != NULL && WinRT_GetNumber(pvListener, LISTENER_GETACCESS) == ACCESS_ALLOWED)
-        ReadUntilStopped(pvListener, hStop);
+    {
+        ZeroMemory(&seen, sizeof(seen));
+        if (!ReadUntilStopped(&seen, hStop))
+            AskUntilStopped(pvListener, &seen, hStop);
+        Mem_Free(seen.puIds);
+    }
 
     WinRT_Release(pvListener);
     WinRT_End();

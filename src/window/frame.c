@@ -40,6 +40,7 @@
 #include "startup.h"
 #include "sysint.h"
 #include "toast.h"
+#include "toastact.h"
 #include "toolbar.h"
 #include "traydlg.h"
 #include "update.h"
@@ -497,6 +498,11 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_TOAST:
         Notify_ShowToast((const NOTE *)lParam);
+        Mem_Free((void *)lParam);
+        return 0;
+
+    case WM_TOASTFAILED:
+        Notify_OpenApp((const WCHAR *)lParam);
         Mem_Free((void *)lParam);
         return 0;
 

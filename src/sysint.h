@@ -36,6 +36,9 @@ enum {
 struct PMGROUP;
 struct VOLUME;
 
+struct TOAST;
+struct TOASTACTION;
+
 typedef struct SYSINT {
     /* A message box; returns the button, IDOK and so on. */
     int  (*ShowMessage)(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags);
@@ -108,6 +111,10 @@ typedef struct SYSINT {
 
     /* Has the newer notifications sent to the frame; see toast.h. */
     BOOL (*WatchToasts)(BOOL fWatch);
+
+    /* What is in one, and tells its program that it was clicked; see toastact.h. */
+    BOOL (*GetToast)(const WCHAR *pszApp, UINT uId, struct TOAST *pt);
+    BOOL (*TellToast)(const WCHAR *pszApp, const struct TOASTACTION *pa, const struct TOAST *pt);
 
     /* TRUE if this Windows can give apps their windows without Explorer; see apphost.h. */
     BOOL (*HasAppHost)(void);

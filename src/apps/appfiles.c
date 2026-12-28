@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "appfiles.h"
+#include "appprops.h"
 #include "util.h"
 
 /* Newer than the headers of a program made for Windows XP; older versions of Windows refuse them. */
@@ -16,40 +17,6 @@
 
 /* What Windows has open the files and addresses of every packaged app. */
 static const WCHAR c_szPackagedOpener[] = L"{4ED3A719-CEA8-4BD9-910D-E252F997AFC2}";
-
-/* System.AppUserModel.HostEnvironment: 1 for apps that need the host, 2 for desktop programs in a package. */
-static const PROPERTYKEY c_keyEnvironment =
-    { { 0x9F4C2855, 0x9F79, 0x4B39, { 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3 } }, 14 };
-#define ENVIRONMENT_DESKTOP 2
-
-typedef HRESULT (WINAPI *GETSTOREPROC)(PCWSTR, IBindCtx *, GETPROPERTYSTOREFLAGS, REFIID, void **);
-
-/* An app of which Windows says nothing is taken for one that needs the host. */
-static BOOL IsDesktopProgram(const WCHAR *pszAppId)
-{
-    GETSTOREPROC pfnGetStore = (GETSTOREPROC)(void *)GetProcAddress(GetModuleHandleW(L"shell32.dll"),
-        "SHGetPropertyStoreFromParsingName");
-    WCHAR szPath[2 * MAX_PATH];
-    IPropertyStore *pStore;
-    PROPVARIANT pv;
-    BOOL fDesktop = FALSE;
-
-    Str_Copy(szPath, ARRAYSIZE(szPath), L"shell:AppsFolder\\");
-    Str_Cat(szPath, ARRAYSIZE(szPath), pszAppId);
-
-    if (pfnGetStore == NULL ||
-        FAILED(pfnGetStore(szPath, NULL, GPS_DEFAULT, &IID_IPropertyStore, (void **)&pStore)))
-        return FALSE;
-
-    ZeroMemory(&pv, sizeof(pv));
-    if (SUCCEEDED(IPropertyStore_GetValue(pStore, &c_keyEnvironment, &pv)))
-    {
-        fDesktop = pv.vt == VT_UI4 && pv.ulVal == ENVIRONMENT_DESKTOP;
-        PropVariantClear(&pv);
-    }
-    IPropertyStore_Release(pStore);
-    return fDesktop;
-}
 
 /* What Windows goes by: "ms-settings" of an address, ".mp3" of a file. NULL if there is neither. */
 static const WCHAR *GetKind(const WCHAR *pszWhat, WCHAR *pszOut, UINT cchOut)
@@ -135,7 +102,7 @@ BOOL AppFiles_NeedHost(const WCHAR *pszWhat)
     {
         ReadLink(pszWhat, szTarget, ARRAYSIZE(szTarget), szAppId, ARRAYSIZE(szAppId));
         if (szAppId[0] != L'\0')
-            return !IsDesktopProgram(szAppId);
+            return AppProps_GetEnvironment(szAppId) != APP_ENVIRONMENT_DESKTOP;
         pszKind = GetKind(szTarget, szKind, ARRAYSIZE(szKind));
     }
     else if (lstrcmpiW(pszKind, L".url") == 0)
@@ -150,5 +117,5 @@ BOOL AppFiles_NeedHost(const WCHAR *pszWhat)
         return FALSE;
 
     cch = ARRAYSIZE(szAppId);
-    return FAILED(AssocQueryStringW(0, ASSOC_APPID, pszKind, NULL, szAppId, &cch)) || !IsDesktopProgram(szAppId);
+    return FAILED(AssocQueryStringW(0, ASSOC_APPID, pszKind, NULL, szAppId, &cch)) || AppProps_GetEnvironment(szAppId) != APP_ENVIRONMENT_DESKTOP;
 }

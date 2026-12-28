@@ -92,6 +92,7 @@
 #define DLG_SCREENS             206
 #define DLG_UPDATE              207
 #define DLG_PLACE               208
+#define DLG_NOTES               209
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -140,6 +141,11 @@
 #define IDC_ADMIN               1047
 #define IDC_PLACEFOLDER         1048
 #define IDC_PLACEBROWSE         1049
+#define IDC_NOTETYPELABEL       1050
+#define IDC_NOTETYPE            1051
+#define IDC_NOTECHOOSELABEL     1052
+#define IDC_NOTECHOOSE          1053
+#define IDC_NOTEBUTTON          1054    /* and the four after it */
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -334,3 +340,9 @@
 #define IDS_NOTADMIN            201
 #define IDS_ADMINFAIL           202
 #define IDS_ADMINCONFIRM        203
+#define IDS_TOAST_SNOOZE        204
+#define IDS_TOAST_DISMISS       205
+#define IDS_NOTE_TYPE           206
+#define IDS_NOTE_CHOOSE         207
+#define IDS_NOTE_BUTTON         208
+#define IDS_NOTE_BUTTONS        209

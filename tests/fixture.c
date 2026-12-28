@@ -23,6 +23,7 @@
 #include "startmenu.h"
 #include "shortcutkeys.h"
 #include "sysint.h"
+#include "toastxml.h"
 #include "util.h"
 #include "winx.h"
 #include "workspace.h"
@@ -368,6 +369,27 @@ static BOOL StandInGetWinKeyHolder(WCHAR *pszOut, UINT cchOut)
 static BOOL StandInWatchToasts(BOOL fWatch)
 {
     g_outside.fToastsWatched = fWatch;
+    return TRUE;
+}
+
+static BOOL StandInGetToast(const WCHAR *pszApp, UINT uId, TOAST *pt)
+{
+    (void)pszApp;
+    (void)uId;
+    return g_outside.pszToast != NULL &&
+        ToastXml_Read(g_outside.pszToast, (UINT)lstrlenA(g_outside.pszToast), pt, NULL, NULL);
+}
+
+static BOOL StandInTellToast(const WCHAR *pszApp, const TOASTACTION *pa, const TOAST *pt)
+{
+    (void)pszApp;
+    if (g_outside.fCannotTell)
+        return FALSE;
+
+    g_outside.cTold++;
+    Str_Copy(g_outside.szTold, ARRAYSIZE(g_outside.szTold), pa->szArgs);
+    Str_Copy(g_outside.szTyped, ARRAYSIZE(g_outside.szTyped), pt->type.szValue);
+    Str_Copy(g_outside.szChosen, ARRAYSIZE(g_outside.szChosen), pt->choose.szValue);
     return TRUE;
 }
 
@@ -1141,6 +1163,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInWatchWinKey,
         StandInGetWinKeyHolder,
         StandInWatchToasts,
+        StandInGetToast,
+        StandInTellToast,
         StandInHasAppHost,
         StandInHasApps,
         StandInListApps,

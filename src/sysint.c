@@ -40,6 +40,7 @@
 #include "startsound.h"
 #include "tasks.h"
 #include "toast.h"
+#include "toastact.h"
 #include "util.h"
 #include "volume.h"
 #include "web.h"
@@ -492,6 +493,8 @@ SYSINT g_sysint = {
     WinKey_Watch,
     WinKey_GetHolder,
     Toast_Watch,
+    ToastAct_Get,
+    ToastAct_Tell,
     AppHost_IsThere,
     Apps_AreThere,
     Apps_List,

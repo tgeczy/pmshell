@@ -237,6 +237,12 @@ typedef struct OUTSIDE {
     BOOL  fWinKeyWatched;           /* the Windows key by itself is watched for */
     const WCHAR *pszWinKeyHolder;   /* the program that has it, or NULL */
     BOOL  fToastsWatched;           /* the newer notifications are asked for */
+    const char *pszToast;           /* what Windows has for one, in XML, or NULL */
+    int   cTold;                    /* times a program was told of a click on one */
+    WCHAR szTold[128];              /* the last time: what it was, */
+    WCHAR szTyped[64];              /* what was typed, */
+    WCHAR szChosen[64];             /* and what was chosen */
+    BOOL  fCannotTell;              /* the program has no class for that */
     BOOL  fHasAppHost;              /* a Windows that can run apps without Explorer */
     BOOL  fHasApps;                 /* a Windows that knows of apps */
     WCHAR szApp[MAX_PATH];          /* the last app opened, or what an app opens */

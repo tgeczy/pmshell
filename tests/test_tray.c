@@ -15,6 +15,7 @@
 #include "notify.h"
 #include "settings.h"
 #include "toast.h"
+#include "toastxml.h"
 #include "util.h"
 #include "tray.h"
 #include "traydlg.h"
@@ -508,6 +509,178 @@ static void the_two_lists_have_names_of_their_own(void)
     End();
 }
 
+/* ---- The buttons of a toast ---- */
+
+static const char c_szChat[] =
+    "<?xml version=\"1.0\"?><toast launch='open=5'><visual>"
+    "<binding template='ToastText02'><text id='1'>Old way</text></binding>"
+    "<binding template='ToastGeneric'><text>Anna</text><image src='a.png'/><text>Tea &amp; cake?</text></binding></visual>"
+    "<actions><input id='words' type='text' placeHolderContent='Write a reply'/>"
+    "<input id='when' type='selection' title='Later' defaultInput='30'>"
+    "<selection id='15' content='A quarter'/><selection id='30' content='Half an hour'/></input>"
+    "<action content='Like' arguments='like=5' activationType='background'/>"
+    "<action content='Reply' arguments='reply=5' activationType='background' hint-inputId='words'/>"
+    "<action content='Call &amp; talk' arguments='call=5'/>"
+    "<action content='Web' arguments='https://example.org/5' activationType='protocol'/>"
+    "<action content='' arguments='snooze' activationType='system' hint-inputId='when'/></actions></toast>";
+
+static void ToastWithButtons(const char *pszXml, UINT cButtons)
+{
+    g_outside.pszToast = pszXml;
+    Toast(L"Chat_123!App", L"Chat", L"Anna\nTea?");
+    ((NOTE *)Notify_Get(0))->idToast = 5;
+    ((NOTE *)Notify_Get(0))->cButtons = cButtons;
+}
+
+static WCHAR s_szButtons[256];      /* those that can be pressed, and what else can be reached */
+static int s_nToPress;
+static HWND s_hwndOnAfter;
+static int s_cGone;                 /* entries that left the list with it */
+
+static void LookAtButtons(HWND hwndDlg)
+{
+    WCHAR szName[64];
+    HWND hwnd;
+    int i;
+
+    Look(hwndDlg);
+    s_szButtons[0] = L'\0';
+    for (i = IDC_NOTETYPELABEL; i < IDC_NOTEBUTTON + TOAST_BUTTONS; i++)
+    {
+        hwnd = GetDlgItem(hwndDlg, i);
+        if (!IsWindowEnabled(hwnd))
+            continue;
+        if (i == IDC_NOTECHOOSE)
+            ComboBox_GetText(hwnd, szName, ARRAYSIZE(szName));
+        else
+            GetWindowTextW(hwnd, szName, ARRAYSIZE(szName));
+        Str_Cat(s_szButtons, ARRAYSIZE(s_szButtons), szName);
+        Str_Cat(s_szButtons, ARRAYSIZE(s_szButtons), L"|");
+    }
+}
+
+static void PressButton(HWND hwndDlg)
+{
+    int cEntries = ListBox_GetCount(GetDlgItem(hwndDlg, IDC_TRAYLIST));
+
+    LookAtButtons(hwndDlg);
+    SetDlgItemTextW(hwndDlg, IDC_NOTETYPE, L"Yes!");
+    if (s_nToPress == IDOK)
+        SetFocus(GetDlgItem(hwndDlg, IDC_NOTETYPE));
+    Dialog_Press(hwndDlg, s_nToPress);
+
+    /* What does not open anything leaves the list open, and the keyboard on it. */
+    s_hwndOnAfter = IsWindow(hwndDlg) ? GetFocus() : NULL;
+    s_cGone = -1;
+    if (s_hwndOnAfter != NULL)
+    {
+        if (s_hwndOnAfter == GetDlgItem(hwndDlg, IDC_TRAYLIST))
+            s_cGone = cEntries - ListBox_GetCount(s_hwndOnAfter);
+        LookAtButtons(hwndDlg);
+        Dialog_Press(hwndDlg, IDCANCEL);
+    }
+}
+
+static void Press(int nControl)
+{
+    s_nToPress = nControl;
+    Open(HOTKEY_TRAYNOTES, PressButton);
+}
+
+static BOOL CanReadXml(void)
+{
+    return Windows_IsAtLeast(6, 0);     /* and no Windows before 10 has such toasts */
+}
+
+static void a_toast_is_read_with_its_buttons(void)
+{
+    static const char c_szWith[] = "<toast><visual><binding template='ToastGeneric'><text>{who}</text></binding></visual></toast>";
+    TOAST *pt = Mem_Alloc(sizeof(*pt));
+
+    if (CanReadXml())
+    {
+        CHECK(ToastXml_Read(c_szChat, sizeof(c_szChat) - 1, pt, NULL, NULL));
+        CHECK_STR(pt->szText, L"Anna\nTea & cake?");
+        CHECK_STR(pt->open.szArgs, L"open=5");
+        CHECK_INT(pt->open.nKind, TOAST_PROGRAM);
+        CHECK_INT(pt->cButtons, 5);
+        CHECK_INT(pt->aButtons[0].nKind, TOAST_BACKGROUND);
+        CHECK_STR(pt->aButtons[1].szInput, L"words");
+        CHECK_INT(pt->aButtons[3].nKind, TOAST_ADDRESS);
+        CHECK_INT(pt->aButtons[4].nKind, TOAST_SNOOZE);
+        CHECK_STR(pt->type.szTitle, L"Write a reply");
+        CHECK_INT(pt->choose.cChoices, 2);
+
+        CHECK(ToastXml_Read(c_szWith, sizeof(c_szWith) - 1, pt, NULL, NULL));
+        CHECK_STR(pt->szText, L"{who}");
+        CHECK_INT(pt->cButtons, 0);
+        CHECK(!ToastXml_Read("<toast><visual>", 15, pt, NULL, NULL));
+    }
+    Mem_Free(pt);
+}
+
+static void a_button_tells_the_program_what_was_typed_and_chosen(void)
+{
+    if (!CanReadXml())
+        return;
+
+    Begin();
+    ToastWithButtons(c_szChat, 5);
+    Press(IDC_NOTEBUTTON + 2);
+    CHECK_STR(s_szEntry, L"Chat: Anna, Tea?, 5 buttons");
+    CHECK_STR(s_szButtons, L"Write a reply||Later|Half an hour|Like|Reply|Call && talk|Web|Snooze|");
+    CHECK_STR(g_outside.szTold, L"call=5");
+    CHECK_STR(g_outside.szTyped, L"Yes!");
+    CHECK_STR(g_outside.szChosen, L"30");
+    CHECK(s_hwndOnAfter == NULL);
+    CHECK_INT(g_outside.cLaunches, 0);
+
+    /* Enter where the reply is typed sends it. That opens nothing, and it is done with. */
+    Press(IDOK);
+    CHECK_STR(g_outside.szTold, L"reply=5");
+    CHECK_INT(s_cGone, 1);
+    CHECK_STR(s_szButtons, L"");
+    CHECK_INT(g_outside.cLaunches, 0);
+
+    /* An address is opened by PMShell, and so is a program that has no ear for its buttons. */
+    ToastWithButtons(c_szChat, 5);
+    Press(IDC_NOTEBUTTON + 3);
+    CHECK_STR(g_outside.szLaunched, L"https://example.org/5");
+    g_outside.fCannotTell = TRUE;
+    Press(IDC_NOTEBUTTON);
+    CHECK_STR(g_outside.szLaunched, L"shell:AppsFolder\\Chat_123!App");
+    g_outside.fCannotTell = FALSE;
+
+    /* Enter on the list is a click on the toast itself. */
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK_STR(g_outside.szTold, L"open=5");
+    End();
+}
+
+static void a_toast_that_is_gone_from_windows_still_opens_its_app(void)
+{
+    Begin();
+    ToastWithButtons(NULL, 2);
+    Open(HOTKEY_TRAYNOTES, LookAndOpen);
+    CHECK_INT(g_outside.cTold, 0);
+    CHECK_STR(g_outside.szLaunched, L"shell:AppsFolder\\Chat_123!App");
+    End();
+}
+
+static void a_snoozed_toast_leaves_the_list(void)
+{
+    if (!CanReadXml())
+        return;
+
+    Begin();
+    ToastWithButtons(c_szChat, 5);
+    Press(IDC_NOTEBUTTON + 4);
+    CHECK_INT(s_cGone, 1);
+    CHECK_INT(g_outside.cTold, 0);
+    CHECK_INT(g_outside.cLaunches, 0);
+    End();
+}
+
 static void toasts_are_asked_for_only_as_the_shell(void)
 {
     Fixture_Reset();
@@ -679,6 +852,10 @@ void Tests_Tray(void)
     RUN(a_balloon_taken_back_while_it_waits_is_not_shown);
     RUN(notifications_are_cleared_after_the_minutes_chosen);
     RUN(the_two_lists_have_names_of_their_own);
+    RUN(a_toast_is_read_with_its_buttons);
+    RUN(a_button_tells_the_program_what_was_typed_and_chosen);
+    RUN(a_toast_that_is_gone_from_windows_still_opens_its_app);
+    RUN(a_snoozed_toast_leaves_the_list);
     RUN(toasts_are_asked_for_only_as_the_shell);
     RUN(the_applications_key_on_a_notification_opens_nothing);
     RUN(windows_n_while_the_icons_are_open_shows_the_notifications);

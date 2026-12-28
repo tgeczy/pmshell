@@ -1,6 +1,6 @@
 /*
  * TRAYDLG.C
- *   The two lists of the notification area. Both are the same dialog:
+ *   The two lists of the notification area. Both work the same:
  *   a list, and buttons for what can be done with the entry.
  *
  * Copyright (c) 2026 Tamas Geczy
@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "traydlg.h"
+#include "notebox.h"
 #include "notify.h"
 #include "status.h"
 #include "tray.h"
@@ -56,9 +57,34 @@ static void FillWithIcons(HWND hwndList)
     }
 }
 
+/* An entry of a list is one line: without this the words on both sides of a line end would run together. */
+static void AddLines(WCHAR *pszOut, UINT cchOut, const WCHAR *pszText)
+{
+    UINT i = (UINT)lstrlenW(pszOut);
+
+    for (; *pszText != L'\0' && i + 2 < cchOut; pszText++)
+    {
+        if (*pszText == L'\r')
+            continue;
+
+        if (*pszText != L'\n')
+        {
+            pszOut[i++] = *pszText;
+            continue;
+        }
+
+        if (i > 0 && StrChrW(L".,:;!? ", pszOut[i - 1]) == NULL)
+            pszOut[i++] = L',';
+        pszOut[i++] = L' ';
+    }
+
+    pszOut[i] = L'\0';
+}
+
 static void FillWithNotes(HWND hwndList)
 {
     WCHAR szEntry[ENTRY_CCH];
+    WCHAR szMore[ENTRY_CCH + 32];
     const NOTE *pn;
     UINT i;
 
@@ -67,8 +93,17 @@ static void FillWithNotes(HWND hwndList)
         Str_Copy(szEntry, ARRAYSIZE(szEntry), pn->szTitle);
         if (szEntry[0] != L'\0')
             Str_Cat(szEntry, ARRAYSIZE(szEntry), L": ");
-        Str_Cat(szEntry, ARRAYSIZE(szEntry), pn->szText);
-        AddEntry(hwndList, szEntry, pn->idNote);
+        AddLines(szEntry, ARRAYSIZE(szEntry), pn->szText);
+        if (pn->cButtons > 0)
+        {
+            wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(pn->cButtons == 1 ? IDS_NOTE_BUTTON : IDS_NOTE_BUTTONS),
+                szEntry, pn->cButtons);
+            AddEntry(hwndList, szMore, pn->idNote);
+        }
+        else
+        {
+            AddEntry(hwndList, szEntry, pn->idNote);
+        }
     }
 }
 
@@ -108,6 +143,8 @@ static void Refill(HWND hwndList)
     SendMessageW(hwndList, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(hwndList, NULL, TRUE);
     ListBox_SetCurSel(hwndList, i);
+    if (s_fNotes)
+        NoteBox_Choose(GetParent(hwndList), GetChosen(hwndList));
 }
 
 /*
@@ -132,14 +169,13 @@ static void OnInit(HWND hwndDlg)
 
     s_pfnList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)ListProc);
 
-    if (s_fNotes)
-    {
-        SetWindowTextW(hwndDlg, Str_Load(IDS_NOTESTITLE));
-        ShowWindow(GetDlgItem(hwndDlg, IDC_TRAYMENU), SW_HIDE);
-    }
-
     Fill(hwndList);
     ListBox_SetCurSel(hwndList, 0);
+    if (s_fNotes)
+    {
+        NoteBox_Begin(hwndDlg);
+        NoteBox_Choose(hwndDlg, GetChosen(hwndList));
+    }
     s_hwndDlg = hwndDlg;
     SetForegroundWindow(hwndDlg);
 }
@@ -159,10 +195,36 @@ static void Choose(HWND hwndDlg, int nAction)
     EndDialog(hwndDlg, IDOK);
 }
 
+/* TRUE if it was one of the notification's own buttons. */
+static BOOL PressOnNote(HWND hwndDlg, int nControl)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+    int iEntry = ListBox_GetCurSel(hwndList);
+
+    if (!s_fNotes)
+        return FALSE;
+
+    switch (NoteBox_Press(hwndDlg, nControl))
+    {
+    case NOTEBOX_CLOSE:
+        EndDialog(hwndDlg, IDOK);
+        return TRUE;
+
+    case NOTEBOX_STAY:
+        /* That one is gone from the list. On to the next. */
+        SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+        ListBox_ResetContent(hwndList);
+        Fill(hwndList);
+        ListBox_SetCurSel(hwndList, min(iEntry, ListBox_GetCount(hwndList) - 1));
+        NoteBox_Choose(hwndDlg, GetChosen(hwndList));
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
 static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    (void)lParam;
-
     switch (uMsg)
     {
     case WM_INITDIALOG:
@@ -184,12 +246,17 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         switch (LOWORD(wParam))
         {
         case IDC_TRAYLIST:
+            if (HIWORD(wParam) == LBN_SELCHANGE && s_fNotes)
+                NoteBox_Choose(hwndDlg, GetChosen((HWND)lParam));
             if (HIWORD(wParam) != LBN_DBLCLK)
                 break;
             Choose(hwndDlg, TRAY_DOUBLECLICK);
             return TRUE;
 
         case IDOK:
+            if (PressOnNote(hwndDlg, IDOK))
+                return TRUE;
+
             /* Ctrl+Enter is the double click some programs wait for. */
             Choose(hwndDlg, GetKeyState(VK_CONTROL) < 0 ? TRAY_DOUBLECLICK : TRAY_CLICK);
             return TRUE;
@@ -201,11 +268,17 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         case IDCANCEL:
             EndDialog(hwndDlg, IDCANCEL);
             return TRUE;
+
+        default:
+            if (HIWORD(wParam) == BN_CLICKED && PressOnNote(hwndDlg, LOWORD(wParam)))
+                return TRUE;
+            break;
         }
         break;
 
     case WM_DESTROY:
         s_hwndDlg = NULL;
+        NoteBox_End();
         break;
     }
 
@@ -236,7 +309,7 @@ static void Show(HWND hwndOwner, BOOL fNotes)
     {
         s_fAgain = FALSE;
         s_fNotes = s_fNextNotes;
-        DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_TRAY), s_hwndNext, TrayDlgProc, 0);
+        DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(s_fNotes ? DLG_NOTES : DLG_TRAY), s_hwndNext, TrayDlgProc, 0);
     } while (s_fAgain);
 }
 

@@ -10,6 +10,7 @@
 #include "notify.h"
 #include "settings.h"
 #include "sysint.h"
+#include "toastxml.h"
 #include "tray.h"
 #include "util.h"
 
@@ -17,6 +18,9 @@
 #define TIP_CX              300
 #define TIP_MARGIN          8
 #define SECONDS_DEFAULT     7
+#define SNOOZE_DEFAULT      9       /* minutes, as in Windows */
+#define SNOOZE_MOST         (7 * 24 * 60)
+#define SNOOZED_MAX         10
 
 /* "Show notifications for" in the Ease of Access settings; Windows Vista and later. */
 #define GET_MESSAGEDURATION 0x2016
@@ -291,19 +295,160 @@ void Notify_ShowToast(const NOTE *pn)
     Add(pn);
 }
 
-void Notify_Click(DWORD idNote)
+/* ---- What is done with a toast ---- */
+
+/* Those that are to come again, until their timer does. */
+static struct {
+    UINT_PTR idTimer;
+    NOTE     note;
+} s_aSnoozed[SNOOZED_MAX];
+
+static VOID CALLBACK SnoozeTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
+{
+    UINT i;
+
+    (void)hwnd;
+    (void)uMsg;
+    (void)dwTime;
+
+    KillTimer(NULL, idTimer);
+    for (i = 0; i < SNOOZED_MAX; i++)
+    {
+        if (s_aSnoozed[i].idTimer == idTimer)
+        {
+            s_aSnoozed[i].idTimer = 0;
+            Add(&s_aSnoozed[i].note);
+            return;
+        }
+    }
+}
+
+/* FALSE if there is no place: then it stays in the list. */
+static BOOL Snooze(const NOTE *pn, const TOAST *pt, const TOASTACTION *pa)
+{
+    int nMinutes = SNOOZE_DEFAULT;
+    UINT i;
+
+    /* The choices of a snooze are minutes. */
+    if (pa->szInput[0] != L'\0' && lstrcmpW(pa->szInput, pt->choose.szId) == 0 && StrToIntW(pt->choose.szValue) > 0)
+        nMinutes = min(StrToIntW(pt->choose.szValue), SNOOZE_MOST);
+
+    for (i = 0; i < SNOOZED_MAX && s_aSnoozed[i].idTimer != 0; i++)
+        ;
+    if (i == SNOOZED_MAX)
+        return FALSE;
+
+    s_aSnoozed[i].note = *pn;
+    s_aSnoozed[i].note.fTakenBack = FALSE;
+    s_aSnoozed[i].idTimer = SetTimer(NULL, 0, (UINT)nMinutes * 60000, SnoozeTimerProc);
+    return s_aSnoozed[i].idTimer != 0;
+}
+
+void Notify_OpenApp(const WCHAR *pszApp)
 {
     WCHAR szPath[ARRAYSIZE(s_aNotes[0].szApp) + 32];
+
+    if (pszApp[0] == L'\0')
+        return;
+
+    Str_Copy(szPath, ARRAYSIZE(szPath), L"shell:AppsFolder\\");
+    Str_Cat(szPath, ARRAYSIZE(szPath), pszApp);
+    g_sysint.Launch(NULL, szPath, FALSE);
+}
+
+/* TRUE if a program comes to the front. */
+static BOOL Act(const NOTE *pn, const TOAST *pt, const TOASTACTION *pa)
+{
+    switch (pa->nKind)
+    {
+    case TOAST_SNOOZE:
+        return !Snooze(pn, pt, pa);
+
+    case TOAST_DISMISS:
+        return FALSE;
+
+    case TOAST_ADDRESS:
+        g_sysint.Launch(NULL, pa->szArgs, FALSE);
+        return TRUE;
+    }
+
+    if (g_sysint.TellToast(pn->szApp, pa, pt))
+        return pa->nKind != TOAST_BACKGROUND;
+
+    /* It has no ear for that: then it is at least opened. */
+    Notify_OpenApp(pn->szApp);
+    return TRUE;
+}
+
+/* A click on the toast itself: its program may show just what it is about. */
+static void OpenToast(const NOTE *pn)
+{
+    TOAST *pt = pn->idToast != 0 ? Mem_Alloc(sizeof(*pt)) : NULL;
+
+    if (pt != NULL && g_sysint.GetToast(pn->szApp, pn->idToast, pt))
+        Act(pn, pt, &pt->open);
+    else
+        Notify_OpenApp(pn->szApp);
+    Mem_Free(pt);
+}
+
+/* Out of the list. The others keep their order. */
+static void Remove(DWORD idNote)
+{
+    UINT i;
+
+    for (i = 0; i < s_cNotes && s_aNotes[(s_iNewest + NOTES_MAX - i) % NOTES_MAX].idNote != idNote; i++)
+        ;
+    if (i == s_cNotes)
+        return;
+
+    for (; i + 1 < s_cNotes; i++)
+        s_aNotes[(s_iNewest + NOTES_MAX - i) % NOTES_MAX] = s_aNotes[(s_iNewest + 2 * NOTES_MAX - i - 1) % NOTES_MAX];
+    ZeroMemory(&s_aNotes[(s_iNewest + NOTES_MAX - i) % NOTES_MAX], sizeof(s_aNotes[0]));
+    s_cNotes--;
+}
+
+/* It has done its work, whether it is up or still waits. */
+static void SeenTo(NOTE *pn)
+{
+    pn->fTakenBack = TRUE;
+    if (pn->idNote == s_idShown)
+        Hide();
+}
+
+/* The one that is up may have been kept short for the one that was seen to. */
+static void GoOn(void)
+{
+    if (s_hwndTip != NULL)
+        SetTurn();
+    else
+        ShowNext();
+}
+
+BOOL Notify_Press(DWORD idNote, const TOAST *pt, const TOASTACTION *pa)
+{
+    NOTE *pn = Find(idNote);
+    BOOL fOpens;
+
+    if (pn == NULL)
+        return FALSE;
+
+    SeenTo(pn);
+    fOpens = Act(pn, pt, pa);
+    if (!fOpens)
+        Remove(idNote);
+    GoOn();
+    return fOpens;
+}
+
+void Notify_Click(DWORD idNote)
+{
     NOTE *pn = Find(idNote);
 
     if (pn == NULL)
         return;
 
-    /* It has done its work, whether it is up or still waits. */
-    pn->fTakenBack = TRUE;
-    if (idNote == s_idShown)
-        Hide();
-
+    SeenTo(pn);
     if (pn->idIcon != 0)
     {
         Tell(pn, TRAY_BALLOONCLICK);
@@ -316,25 +461,28 @@ void Notify_Click(DWORD idNote)
     {
         g_sysint.Launch(NULL, pn->szOpen, FALSE);
     }
-    else if (pn->szApp[0] != L'\0')
+    else
     {
-        Str_Copy(szPath, ARRAYSIZE(szPath), L"shell:AppsFolder\\");
-        Str_Cat(szPath, ARRAYSIZE(szPath), pn->szApp);
-        g_sysint.Launch(NULL, szPath, FALSE);
+        OpenToast(pn);
     }
 
-    /* The one that is up may have been kept short for this one. */
-    if (s_hwndTip != NULL)
-        SetTurn();
-    else
-        ShowNext();
+    GoOn();
 }
 
 void Notify_Stop(void)
 {
+    UINT i;
+
     s_idHad = s_idNewest;
     if (s_idShown != 0)
         End();
+
+    for (i = 0; i < SNOOZED_MAX; i++)
+    {
+        if (s_aSnoozed[i].idTimer != 0)
+            KillTimer(NULL, s_aSnoozed[i].idTimer);
+        s_aSnoozed[i].idTimer = 0;
+    }
 }
 
 /* That one and all before it are gone for good, with what was in them. */
