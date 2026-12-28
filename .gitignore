@@ -69,3 +69,5 @@ release
 # Coding assistants; .claude/CLAUDE.md is in the repo all the same
 /.claude/
 /.codex/
+# A copy, made by "make help".
+/winfile/help/help.css

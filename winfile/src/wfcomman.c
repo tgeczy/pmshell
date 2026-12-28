@@ -18,6 +18,9 @@
 #include "wfmenu.h"
 #include "wfrecycle.h"
 #include "wfsort.h"
+#include "wfbook.h"
+#include "wfgotoset.h"
+#include "wfsplit.h"
 
 #include <shlobj.h>
 #include <commctrl.h>
@@ -980,7 +983,7 @@ AppCommandProc(DWORD id)
       break;
 
    case IDM_SPLIT:
-      SendMessage(hwndActive, WM_SYSCOMMAND, SC_SPLIT, 0L);
+      SplitAsk(hwndActive);
       break;
 
    case IDM_TREEONLY:
@@ -2200,27 +2203,17 @@ CHECK_OPTION:
 
           EnableDisconnectButton();
 
-		  StartBuildingDirectoryTrie();
+          GotoReadAgain();
 
           break;
        }
 
     case IDM_HELPINDEX:
-       dwFlags = HELP_INDEX;
-       goto ACPCallHelp;
+       BookShow(hwndFrame, 0);
+       break;
 
     case IDM_HELPKEYS:
-       dwFlags = HELP_PARTIALKEY;
-       goto ACPCallHelp;
-
-    case IDM_HELPHELP:
-       dwFlags = HELP_HELPONHELP;
-       goto ACPCallHelp;
-
-ACPCallHelp:
-   	   SetCurrentDirectory(szOriginalDirPath);
-       if (!WinHelp(hwndFrame, szWinfileHelp, dwFlags, (ULONG_PTR)szNULL))
-          MyMessageBox(hwndFrame, IDS_WINFILE, IDS_WINHELPERR, MB_OK | MB_ICONEXCLAMATION | MB_SYSTEMMODAL);
+       BookShowKeys(hwndFrame);
        break;
 
     case IDM_ABOUT:

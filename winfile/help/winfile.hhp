@@ -1,0 +1,27 @@
+[OPTIONS]
+Compatibility=1.1 or later
+Compiled file=winfile.chm
+Contents file=winfile.hhc
+Index file=winfile.hhk
+Default topic=welcome.htm
+Default Window=main
+Full-text search=Yes
+Language=0x409 English (United States)
+Title=File Manager Help
+
+[WINDOWS]
+main="File Manager Help","winfile.hhc","winfile.hhk","welcome.htm","welcome.htm",,,,,0x20520,,0x3006,,,,,,,,0
+
+[FILES]
+help.css
+welcome.htm
+files.htm
+goto.htm
+search.htm
+tree.htm
+view.htm
+sort.htm
+disk.htm
+options.htm
+windows.htm
+keys.htm

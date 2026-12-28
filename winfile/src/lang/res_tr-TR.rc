@@ -79,7 +79,7 @@ BEGIN
         MENUITEM    SEPARATOR
         MENUITEM    "Ada Göre &Sırala\tCtrl+N",             IDM_BYNAME
         MENUITEM    "&Türe Göre Sırala",            IDM_BYTYPE
-        MENUITEM    "Boy&uta Göre Sırala",          IDM_BYSIZE
+        MENUITEM    "Boy&uta Göre Sırala\tCtrl+I",          IDM_BYSIZE
         MENUITEM    "Ta&rihe Göre Sırala\tCtrl+D",  IDM_BYDATE
         MENUITEM    "İlet&ilme Tarihine Göre Sırala", IDM_BYFDATE
         MENUITEM    SEPARATOR
@@ -119,9 +119,8 @@ BEGIN
     END
     POPUP       "&Yardım"
     BEGIN
-        MENUITEM    "İç&erik",                      IDM_HELPINDEX
-        MENUITEM    "Y&ardımda Ara",                IDM_HELPKEYS
-        MENUITEM    "Ya&rdım Kılavuzu",             IDM_HELPHELP
+        MENUITEM    "İç&erik\tF1",                      IDM_HELPINDEX
+        MENUITEM    "&Klavye Kısayolları\tShift+F1",                IDM_HELPKEYS
         MENUITEM    SEPARATOR
         MENUITEM    "Dosya Yöneticisi &Hakkında...", IDM_ABOUT
     END
@@ -564,8 +563,7 @@ BEGIN
     MH_MYITEMS+IDM_AUDITING     "Seçili öğe(ler) için denetim bilgisini görüntüler veya ayarlar"
     MH_MYITEMS+IDM_OWNER        "Seçili öğe(ler) için sahiplik bilgisi görüntüler veya sahipliğini alır"
     MH_MYITEMS+IDM_HELPINDEX,   "Dosya Yöneticisi Yardımı içeriğini görüntüler"
-    MH_MYITEMS+IDM_HELPKEYS,    "Dosya Yöneticsisi Yardımı içinde bir konu arar"
-    MH_MYITEMS+IDM_HELPHELP,    "Yardım kullanımı hakkında bilgi görüntüler"
+    MH_MYITEMS+IDM_HELPKEYS,    "Klavye Kısayolları"
     MH_MYITEMS+IDM_ABOUT,       "Dosya Yöneticisi hakkında bilgi görüntüler"
 END
 
@@ -582,6 +580,19 @@ BEGIN
     IDS_STOPSHARE,              "Pa&ylaşımı Durdur..."
     IDS_SHARES,                 "Pay&laşılan Dizinleri Görüntüle..."
     IDS_NEWWINONCONNECT,        "Bağla&ntıda Yeni Pencere Aç"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "Klasör adları okunuyor, bir dakika"
+    IDS_GOTO_NONE,                "Klasör bulunamadı"
+    IDS_GOTO_NODRIVES,            "Sürücü seçilmedi: Seçenekler menüsü, Ek Tercihler"
+    IDS_GOTO_MORE,                "(başka klasörler de var: adın devamını yazın)"
+    IDS_GOTO_READY,               "Hazır"
+    IDS_KEYSTITLE,                "Klavye Kısayolları"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: klasör ağacı, dosyalar ve sürücüler arasında\nBir harf: o harfle başlayan sonraki ad\nSağ ok, sol ok: ağaçta klasörü açar ve kapatır\nGeri tuşu: üst klasör\nCtrl+A: tümünü seçer\nCtrl+Alt+bir harf: o harfli sürücü\nAlt+sol ok, Alt+sağ ok: önceki klasör, sonraki klasör\nUygulama tuşu: dosyanın menüsü\nShift+Delete: kalıcı olarak siler"
 END
 
 #include "winfile_tr-TR.dlg"

@@ -79,7 +79,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM    "Nach N&ame\tStrg+N",                             IDM_BYNAME
     MENUITEM    "Nach &Typ",                                      IDM_BYTYPE
-    MENUITEM    "Nach &Größe",                                    IDM_BYSIZE
+    MENUITEM    "Nach &Größe\tStrg+I",                                    IDM_BYSIZE
     MENUITEM    "Nach Datu&m\tStrg+D",                            IDM_BYDATE
     MENUITEM    "Nach Datum v&orwärts",                           IDM_BYFDATE
     MENUITEM    SEPARATOR
@@ -119,9 +119,8 @@ BEGIN
     END
     POPUP       "&Hilfe"
     BEGIN
-    MENUITEM    "&Hilfethemen",                                   IDM_HELPINDEX
-    MENUITEM    "&Suchen...",                                     IDM_HELPKEYS
-    MENUITEM    "&Hilfe &verwenden",                              IDM_HELPHELP
+    MENUITEM    "&Hilfethemen\tF1",                                   IDM_HELPINDEX
+    MENUITEM    "&Tastenkombinationen\tUmschalt+F1",                                     IDM_HELPKEYS
     MENUITEM    SEPARATOR
     MENUITEM    "&Über Datei-Manager",                            IDM_ABOUT
     END
@@ -618,8 +617,7 @@ BEGIN
     MH_MYITEMS+IDM_OWNER              "Anzeigen und Ändern des Besitzers für ausgewählte Elemente"
 
     MH_MYITEMS+IDM_HELPINDEX,         "Inhalt der Hilfe anzeigen"
-    MH_MYITEMS+IDM_HELPKEYS,          "Suche nach einem Begriff in der Datei-Manager-Hilfe"
-    MH_MYITEMS+IDM_HELPHELP,          "Hilfe über Benutzen von Hilfe"
+    MH_MYITEMS+IDM_HELPKEYS,          "Tastenkombinationen"
     MH_MYITEMS+IDM_ABOUT,             "Anzeige von Informationen über Datei-Manager"
 END
 
@@ -636,6 +634,19 @@ BEGIN
     IDS_STOPSHARE,              "Freigabe been&den..."
     IDS_SHARES,                 "Freigegeben Verzeichnisse &anzeigen..."
     IDS_NEWWINONCONNECT,        "Neues Fenster beim &Verbinden öffnen"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "Die Ordnernamen werden gelesen, einen Moment"
+    IDS_GOTO_NONE,                "Kein Ordner gefunden"
+    IDS_GOTO_NODRIVES,            "Dafür ist kein Laufwerk gewählt: Menü Optionen, Zusätzliche Einstellungen"
+    IDS_GOTO_MORE,                "(weitere Ordner: mehr vom Namen eingeben)"
+    IDS_GOTO_READY,               "Bereit"
+    IDS_KEYSTITLE,                "Tastenkombinationen"
+    IDS_MOREKEYS,                 "Tab, Umschalt+Tab: zwischen Verzeichnisbaum, Dateien und Laufwerken\nEin Buchstabe: der nächste Name, der damit beginnt\nRechts, Links: einen Ordner im Baum öffnen und schließen\nRücktaste: der übergeordnete Ordner\nStrg+A: alles auswählen\nStrg+Alt+ein Buchstabe: das Laufwerk mit diesem Buchstaben\nAlt+Links, Alt+Rechts: der vorige Ordner, der nächste Ordner\nAnwendungstaste: das Menü einer Datei\nUmschalt+Entf: endgültig löschen"
 END
 
 #include "winfile_de-DE.dlg"

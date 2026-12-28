@@ -33,7 +33,7 @@ else
 ENTRY = PMShellEntry
 endif
 
-all: $(EXE) filemanager $(OUT)/pmshell.chm
+all: $(EXE) filemanager $(OUT)/pmshell.chm $(OUT)/winfile.chm
 
 filemanager:
 	$(MAKE) -C winfile OUT=$(abspath $(OUT))
@@ -51,13 +51,18 @@ $(OUT):
 	mkdir -p $(OUT)
 
 # The help file is kept built, so that nobody needs a help compiler to
-# build PMShell. After a change to help/ run "make help", with chmcmd of
+# build PMShell. After a change to help/ or winfile/help/ run "make help", with chmcmd of
 # Free Pascal on the PATH.
 $(OUT)/pmshell.chm: help/pmshell.chm | $(OUT)
 	cp $< $@
 
+$(OUT)/winfile.chm: winfile/help/winfile.chm | $(OUT)
+	cp $< $@
+
 help:
 	cd help && chmcmd pmshell.hhp
+	cp help/help.css winfile/help/help.css
+	cd winfile/help && chmcmd winfile.hhp
 
 # The tests: PMShell's own modules, without its entry point, and the
 # files in tests/, as one console program. It is linked with the C

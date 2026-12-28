@@ -79,7 +79,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM "Ordenar por No&me",   IDM_BYNAME
     MENUITEM "Ord&enar por Tipo",   IDM_BYTYPE
-    MENUITEM "Ordenar por Taman&ho",   IDM_BYSIZE
+    MENUITEM "Ordenar por Taman&ho\tCtrl+I",   IDM_BYSIZE
     MENUITEM "&Ordenar por Data",   IDM_BYDATE
     MENUITEM "Ordenar por Data De&scendente",   IDM_BYFDATE
     MENUITEM    SEPARATOR
@@ -119,9 +119,8 @@ BEGIN
     END
     POPUP       "&Ajuda"
     BEGIN
-    MENUITEM    "&Conteúdos",                IDM_HELPINDEX
-    MENUITEM    "&Procurar por Ajuda em...",   IDM_HELPKEYS
-    MENUITEM    "&Como Usar a Ajuda",         IDM_HELPHELP
+    MENUITEM    "&Conteúdos\tF1",                IDM_HELPINDEX
+    MENUITEM    "A&talhos de Teclado\tShift+F1",   IDM_HELPKEYS
     MENUITEM    SEPARATOR
     MENUITEM    "&Acerca do Gestor de Ficheiros...",   IDM_ABOUT
     END
@@ -620,8 +619,7 @@ BEGIN
     MH_MYITEMS+IDM_OWNER        "Mostrar ou tomar controlo dos item(s) seleccionados"
 
     MH_MYITEMS+IDM_HELPINDEX,   "Mostra o índice para a ajuda do 'Gestor de Ficheiros'"
-    MH_MYITEMS+IDM_HELPKEYS,    "Procura por um tópico na ajuda do 'Gestor de Ficheiros'"
-    MH_MYITEMS+IDM_HELPHELP,    "Mostra informação sobre como usar a Ajuda"
+    MH_MYITEMS+IDM_HELPKEYS,    "Atalhos de Teclado"
     MH_MYITEMS+IDM_ABOUT,       "Mostra informação sobre o 'Gestor de Ficheiros'"
 END
 
@@ -638,6 +636,19 @@ BEGIN
     IDS_STOPSHARE,              "P&arar Partilha..."
     IDS_SHARES,                 "Ver Directórios &Partilhados..."
     IDS_NEWWINONCONNECT,        "&Abrir N&ova Janela ao Ligar"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "A ler os nomes das pastas, um momento"
+    IDS_GOTO_NONE,                "Nenhuma pasta encontrada"
+    IDS_GOTO_NODRIVES,            "Nenhuma unidade escolhida: menu Opções, Preferências Adicionais"
+    IDS_GOTO_MORE,                "(há mais pastas: escreva mais do nome)"
+    IDS_GOTO_READY,               "Pronto"
+    IDS_KEYSTITLE,                "Atalhos de Teclado"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: entre a árvore de pastas, os ficheiros e as unidades\nUma letra: o próximo nome que começa por ela\nSeta para a direita, seta para a esquerda: abrir e fechar uma pasta na árvore\nBackspace: a pasta acima\nCtrl+A: selecionar tudo\nCtrl+Alt+uma letra: a unidade com essa letra\nAlt+seta para a esquerda, Alt+seta para a direita: a pasta anterior, a pasta seguinte\nTecla de aplicações: o menu de um ficheiro\nShift+Delete: eliminar definitivamente"
 END
 
 #include "winfile_pt-PT.dlg"

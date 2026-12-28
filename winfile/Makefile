@@ -15,8 +15,12 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/wfgoto.o $(OBJ)/res.o
-HEADERS = $(wildcard $(SRC)/*.h)
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/viewer.h
+
+# What is ours and not Microsoft's, and what is shared with PMShell.
+OUR_FILES = wfa11y wfapps wfbook wfgotoset wflabels wfmenu wfrecycle wfsort wfsplit wfxp
+SHARED    = ../src/dialogs
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
           -DSTRSAFE_NO_DEPRECATE -DWINVER=0x0600 -D_WIN32_WINNT=0x0600
@@ -36,7 +40,10 @@ all: $(EXE)
 $(EXE): $(OBJECTS)
 	$(CXX) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
 
-$(OBJ)/wfa11y.o $(OBJ)/wfapps.o $(OBJ)/wflabels.o $(OBJ)/wfmenu.o $(OBJ)/wfrecycle.o $(OBJ)/wfsort.o $(OBJ)/wfxp.o: $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
+$(addprefix $(OBJ)/,$(OUR_FILES:=.o)): $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/viewer.o: $(SHARED)/viewer.c $(SHARED)/viewer.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)

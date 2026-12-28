@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "wfmenu.h"
+#include "wfgotoset.h"
 #include <commdlg.h>
 #include <dlgs.h>
 #include "lfn.h"
@@ -771,6 +772,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
             CheckDlgButton(hDlg, IDC_VSTYLE, bDisableVisualStyles);
             CheckDlgButton(hDlg, IDC_GOTO, bIndexOnLaunch);
+            GotoFillDrives(GetDlgItem(hDlg, IDC_GOTODRIVES));
             CheckDlgButton(hDlg, IDC_MIRROR, bMirrorContent);
             break;
 
@@ -803,6 +805,8 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
                     WritePrivateProfileBool(szDisableVisualStyles, bDisableVisualStyles);
                     WritePrivateProfileBool(szIndexOnLaunch, bIndexOnLaunch);
+                    if (GotoSaveDrives(GetDlgItem(hDlg, IDC_GOTODRIVES)))
+                        GotoReadAgain();
                     WritePrivateProfileBool(szMirrorContent, bMirrorContent);
 
                     EndDialog(hDlg, TRUE);

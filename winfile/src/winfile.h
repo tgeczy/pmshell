@@ -1247,7 +1247,7 @@ Extern BOOL   bJapan      EQ( FALSE );
 JAPANEND
 
 Extern BOOL bMinOnRun            EQ( FALSE );
-Extern BOOL bIndexOnLaunch       EQ( TRUE );
+Extern BOOL bIndexOnLaunch       EQ( FALSE );
 Extern BOOL bIndexHiddenSystem   EQ( FALSE );
 Extern BOOL bStatusBar           EQ( TRUE );
 

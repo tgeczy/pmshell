@@ -12,6 +12,7 @@
 #include "winfile.h"
 #include "lfn.h"
 #include "wfapps.h"
+#include "wfbook.h"
 #include <commctrl.h>
 #include <stdlib.h>
 
@@ -461,10 +462,7 @@ GetRealParent(HWND hwnd)
 VOID
 WFHelp(HWND hwnd)
 {
-   if (!WinHelp(hwnd, szWinfileHelp, HELP_CONTEXT, dwContext)) {
-      MyMessageBox(hwnd, IDS_WINFILE, IDS_WINHELPERR, MB_OK | MB_ICONEXCLAMATION | MB_SYSTEMMODAL);
-   }
-
+   BookShow(hwnd, dwContext);
 }
 
 // atoi with decimal comma separators

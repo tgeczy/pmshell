@@ -195,10 +195,9 @@
 
 #define IDM_HELP            17
 #define IDM_HELPINDEX       1801
-#define IDM_HELPKEYS        0x001E
 #define IDM_HELPCOMMANDS    0x0020
 #define IDM_HELPPROCS       0x0021
-#define IDM_HELPHELP        1802
+#define IDM_HELPKEYS        1802    // was IDM_HELPHELP
 #define IDM_ABOUT           1803
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
@@ -545,6 +544,13 @@
 #define IDS_A11Y_PLACE        3220
 #define IDS_DELETEFOREVER     3221
 #define IDS_A11Y_UNLABELED    3222
+#define IDS_GOTO_READING      3223
+#define IDS_GOTO_NONE         3224
+#define IDS_GOTO_NODRIVES     3225
+#define IDS_GOTO_MORE         3226
+#define IDS_GOTO_READY        3227
+#define IDS_KEYSTITLE         3228
+#define IDS_MOREKEYS          3229
 
 #if defined(JAPAN) && defined(i386)
 //

@@ -79,7 +79,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM    "Sortuj według &nazw\tCtrl+N",                   IDM_BYNAME
     MENUITEM    "Sor&tuj według typów",                  IDM_BYTYPE
-    MENUITEM    "So&rtuj według rozmiarów",              IDM_BYSIZE
+    MENUITEM    "So&rtuj według rozmiarów\tCtrl+I",              IDM_BYSIZE
     MENUITEM    "&Sortuj według dat\tCtrl+D",            IDM_BYDATE
     MENUITEM    "Sortuj według dat (od najstarszyc&h)",  IDM_BYFDATE
     MENUITEM    SEPARATOR
@@ -119,9 +119,8 @@ BEGIN
     END
     POPUP       "Pomo&c"
     BEGIN
-    MENUITEM    "&Spis treści",                      IDM_HELPINDEX
-    MENUITEM    "&Pomoc na temat...",                IDM_HELPKEYS
-    MENUITEM    "&Korzystanie z Pomocy",             IDM_HELPHELP
+    MENUITEM    "&Spis treści\tF1",                      IDM_HELPINDEX
+    MENUITEM    "Skróty &klawiaturowe\tShift+F1",                IDM_HELPKEYS
     MENUITEM    SEPARATOR
     MENUITEM    "Me&nedżer plików - informacje...",  IDM_ABOUT
     END
@@ -620,8 +619,7 @@ BEGIN
     MH_MYITEMS+IDM_OWNER,            "Wyświetla lub ustawia informacje o własności wybranych elementów"
 
     MH_MYITEMS+IDM_HELPINDEX,        "Wyświetla spis treści Pomocy Menedżera plików"
-    MH_MYITEMS+IDM_HELPKEYS,         "Wyszukuje zagadnienia w Pomocy Menedżera plików"
-    MH_MYITEMS+IDM_HELPHELP,         "Wyświetla informacje o korzystaniu z Pomocy"
+    MH_MYITEMS+IDM_HELPKEYS,         "Skróty klawiaturowe"
     MH_MYITEMS+IDM_ABOUT,            "Wyświetla informacje o Menedżerze plików"
 END
 
@@ -638,6 +636,19 @@ BEGIN
     IDS_STOPSHARE,              "&Zakończ udostępnianie..."
     IDS_SHARES,                 "Po&każ udostępnione katalogi..."
     IDS_NEWWINONCONNECT,        "&Otwórz nowe okno przy podłączeniu"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "Odczytywanie nazw folderów, chwileczkę"
+    IDS_GOTO_NONE,                "Nie znaleziono folderu"
+    IDS_GOTO_NODRIVES,            "Nie wybrano dysku: menu Opcje, Dodatkowe preferencje"
+    IDS_GOTO_MORE,                "(jest więcej folderów: wpisz dalszą część nazwy)"
+    IDS_GOTO_READY,               "Gotowe"
+    IDS_KEYSTITLE,                "Skróty klawiaturowe"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: między drzewem folderów, plikami i dyskami\nLitera: następna nazwa na tę literę\nStrzałka w prawo, strzałka w lewo: otwiera i zamyka folder w drzewie\nBackspace: folder nadrzędny\nCtrl+A: zaznacza wszystko\nCtrl+Alt+litera: dysk o tej literze\nAlt+strzałka w lewo, Alt+strzałka w prawo: poprzedni folder, następny folder\nKlawisz aplikacji: menu pliku\nShift+Delete: usuwa na stałe"
 END
 
 #include "winfile_pl-PL.dlg"

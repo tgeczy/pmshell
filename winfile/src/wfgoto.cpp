@@ -18,7 +18,11 @@ extern "C"
 #include "treectl.h"
 #include "lfn.h"
 #include "resize.h"
+#include "wfa11y.h"
+#include "wfgotoset.h"
 }
+
+#define FS_GOTOREAD (WM_APP + 1)		// to the dialog: the names of the folders have been read
 
 void BuildDirectoryBagOValues(BagOValues<PDNODE> *pbov, LPTSTR szRoot, PDNODE pNode, DWORD scanEpoc, LPTSTR szCachedRootLower);
 void FreeDirectoryBagOValues(BagOValues<PDNODE> *pbov);
@@ -26,6 +30,16 @@ void FreeDirectoryBagOValues(BagOValues<PDNODE> *pbov);
 DWORD g_driveScanEpoc;				// incremented when a refresh is requested; old bags are discarded; scans are aborted if epoc changes
 BagOValues<PDNODE> *g_pBagOCDrive;	// holds the values from the scan per g_driveScanEpoc
 vector<PDNODE> *g_allNodes;			// holds the nodes we created to make freeing them simpler (e.g., because some are reused)
+
+// The list is used by the dialog and exchanged by the thread that reads the folders.
+static struct GOTOLOCK
+{
+	CRITICAL_SECTION cs;
+	GOTOLOCK() { InitializeCriticalSection(&cs); }
+} s_lock;
+
+static LONG s_cReading;				// threads that read the folders now
+static HWND s_hwndGoto;				// the dialog, while it is open
 
 // compare path starting at the root; returns:
 // 0: paths are the same length and same names
@@ -509,12 +523,70 @@ vector<PDNODE> GetDirectoryOptionsFromText(LPCTSTR szText, BOOL *pbLimited)
 	return final_options;
 }
 
+// What is chosen in the list, or why there is nothing, below the list and for a screen reader:
+// the keyboard stays in the edit control.
+static VOID TellGotoStatus(HWND hDlg)
+{
+	HWND hwndLB = GetDlgItem(hDlg, IDD_GOTOLIST);
+	HWND hwndStatus = GetDlgItem(hDlg, IDD_GOTOSTATUS);
+	int cEntries = (int)SendMessage(hwndLB, LB_GETCOUNT, 0, 0);
+	int iEntry = (int)SendMessage(hwndLB, LB_GETCURSEL, 0, 0);
+	TCHAR szText[MAXPATHLEN + 64] = TEXT(""), szBefore[MAXPATHLEN + 64], szPlace[64], szFormat[32];
+	BOOL bTyped = GetWindowTextLength(GetDlgItem(hDlg, IDD_GOTODIR)) > 0;
+
+	GetWindowText(hwndStatus, szBefore, COUNTOF(szBefore));
+
+	if (g_pBagOCDrive == nullptr && s_cReading > 0)
+		LoadString(hAppInstance, IDS_GOTO_READING, szText, COUNTOF(szText));
+	else if (!szCachedPathIni[0])
+		LoadString(hAppInstance, IDS_GOTO_NODRIVES, szText, COUNTOF(szText));
+	else if (!bTyped)
+	{
+		if (szBefore[0])
+			LoadString(hAppInstance, IDS_GOTO_READY, szText, COUNTOF(szText));
+	}
+	else if (iEntry < 0)
+		LoadString(hAppInstance, IDS_GOTO_NONE, szText, COUNTOF(szText));
+	else if (SendMessage(hwndLB, LB_GETTEXTLEN, iEntry, 0) < MAXPATHLEN)
+	{
+		TCHAR szPath[MAXPATHLEN];
+		SendMessage(hwndLB, LB_GETTEXT, iEntry, (LPARAM)szPath);
+
+		// The line after the last folder only says that there are more.
+		int cFolders = cEntries - (int)SendMessage(hwndLB, LB_GETITEMDATA, cEntries - 1, 0);
+		LPTSTR pszName = StrRChr(szPath, nullptr, CHAR_BACKSLASH);
+		if (iEntry >= cFolders || pszName == nullptr)
+			lstrcpy(szText, szPath);
+		else
+		{
+			// The name first, then where it is, and its place in the list.
+			*pszName++ = CHAR_NULL;
+			LoadString(hAppInstance, IDS_A11Y_PLACE, szFormat, COUNTOF(szFormat));
+			wsprintf(szPlace, szFormat, iEntry + 1, cFolders);
+			lstrcpy(szText, pszName);
+			lstrcat(szText, TEXT(", "));
+			lstrcat(szText, szPath);
+			lstrcat(szText, TEXT(", "));
+			lstrcat(szText, szPlace);
+		}
+	}
+
+	if (lstrcmp(szText, szBefore) == 0)
+		return;
+
+	SetWindowText(hwndStatus, szText);
+	if (szText[0] && GetFocus() != hwndLB)
+		A11yTell(hwndStatus);
+}
+
 VOID UpdateGotoList(HWND hDlg)
 {
 	BOOL bLimited = FALSE;
 	TCHAR szText[MAXPATHLEN];
 
 	DWORD dw = GetDlgItemText(hDlg, IDD_GOTODIR, szText, COUNTOF(szText));
+
+	EnterCriticalSection(&s_lock.cs);
 
 	vector<PDNODE> options = GetDirectoryOptionsFromText(szText, &bLimited);
 
@@ -542,21 +614,22 @@ VOID UpdateGotoList(HWND hDlg)
 			SendMessage(hwndLB, LB_ADDSTRING, 0, (LPARAM)szText);
 		}
 
-		if (bLimited)
+		if (bLimited || options.size() > resultCount)
 		{
-			SendMessage(hwndLB, LB_ADDSTRING, 0, (LPARAM)TEXT("... limited ..."));
-		}
-		else if (options.size() > resultCount)
-		{
-			SendMessage(hwndLB, LB_ADDSTRING, 0, (LPARAM)TEXT("... more ..."));
+			LoadString(hAppInstance, IDS_GOTO_MORE, szText, COUNTOF(szText));
+			LRESULT iMore = SendMessage(hwndLB, LB_ADDSTRING, 0, (LPARAM)szText);
+			SendMessage(hwndLB, LB_SETITEMDATA, iMore, 1);
 		}
 
 		SendMessage(hwndLB, LB_SETCURSEL, 0, 0);
 	}
 
+	LeaveCriticalSection(&s_lock.cs);
+
 	// Perform the redraw
 	SendMessage(hwndLB, WM_SETREDRAW, TRUE, 0);
 	RedrawWindow(hwndLB, NULL, NULL, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_ALLCHILDREN);
+	TellGotoStatus(hDlg);
 }
 
 /*--------------------------------------------------------------------------*/
@@ -670,7 +743,16 @@ GotoDirDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
 		// Subclass the edit control. 
 		wpOrigEditProc = (WNDPROC)SetWindowLongPtr(hwndEdit, GWLP_WNDPROC, (LONG_PTR)GotoEditSubclassProc);
 
-		SendDlgItemMessage(hDlg, IDD_GOTOLIST, LB_ADDSTRING, 0, (LPARAM)TEXT("<type name fragments into edit box>"));
+		// The folders are read when they are first needed. What there is to say about it
+		// comes after the dialog and its edit control have been told.
+		s_hwndGoto = hDlg;
+		if (g_pBagOCDrive == nullptr && s_cReading == 0 && szCachedPathIni[0])
+			StartBuildingDirectoryTrie();
+		PostMessage(hDlg, FS_GOTOREAD, 0, 0);
+		break;
+
+	case FS_GOTOREAD:
+		UpdateGotoList(hDlg);
 		break;
 
 	case WM_COMMAND:
@@ -685,6 +767,11 @@ GotoDirDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
 				UpdateGotoList(hDlg);
 				break;
 			}
+			break;
+
+		case IDD_GOTOLIST:
+			if (HIWORD(wParam) == LBN_SELCHANGE)
+				TellGotoStatus(hDlg);
 			break;
 
 		case IDD_HELP:
@@ -730,6 +817,7 @@ GotoDirDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
 		break;
 
 	case WM_DESTROY:
+		s_hwndGoto = NULL;
 		hwndEdit = GetDlgItem(hDlg, IDD_GOTODIR);
 
 		// Remove the subclass from the edit control. 
@@ -757,20 +845,15 @@ BuildDirectoryTreeBagOValues(PVOID pv)
 	BagOValues<PDNODE> *pBagNew = new BagOValues<PDNODE>();
 	vector<PDNODE> *pNodes = new vector<PDNODE>();
 
-	SendMessage(hwndStatus, SB_SETTEXT, 2, (LPARAM)TEXT("BUILDING GOTO CACHE"));
-
-	// Read pathes, which shall be cached from winfile.ini
-	GetPrivateProfileString(szSettings, szGotoCachePunctuation, TEXT("- _."), szPunctuation, MAXPATHLEN, szTheINIFile);
-
-	// Read pathes, which shall be cached from winfile.ini
-	GetPrivateProfileString(szSettings, szCachedPath, TEXT("c:\\"), szCachedPathIni, MAXPATHLEN, szTheINIFile);
+	TCHAR szReading[128] = TEXT("");
+	LoadString(hAppInstance, IDS_GOTO_READING, szReading, COUNTOF(szReading));
+	SendMessage(hwndStatus, SB_SETTEXT, 2, (LPARAM)szReading);
 
 	// Create a local copy, because once we save it to winfile.ini on exit we need the original value
 	TCHAR szCached[MAXPATHLEN];
 	lstrcpy(szCached, szCachedPathIni);
 
 	// Iterate through ; seperated list of to be cached pathes
-	BOOL     buildBag{ FALSE };
 	WCHAR 	seps[]{ L";" };
 	PWCHAR   token{ nullptr };
 	PWCHAR   szCachedRoot = wcstok_s(szCached, seps, &token);
@@ -780,18 +863,20 @@ BuildDirectoryTreeBagOValues(PVOID pv)
 	{
 		lstrcpy(szCachedRootLower, szCachedRoot);
 		_wcslwr_s(szCachedRootLower, MAXPATHLEN - (szCachedRoot - szCached));
-		buildBag |= BuildDirectoryBagOValues(pBagNew, pNodes, szCachedRoot, nullptr, scanEpocNew, szCachedRootLower);
+		BuildDirectoryBagOValues(pBagNew, pNodes, szCachedRoot, nullptr, scanEpocNew, szCachedRootLower);
 
 		szCachedRoot = wcstok_s(NULL, seps, &token);
 	}
 
-	// If at least one cache location has been read successfully, build the bag
-	if (buildBag)
+	// Unless another reading has begun since, which will have all of it, this is the list now.
+	if (scanEpocNew == g_driveScanEpoc)
 	{
 		pBagNew->Sort();
 
+		EnterCriticalSection(&s_lock.cs);
 		pBagNew = (BagOValues<PDNODE> *)InterlockedExchangePointer((PVOID *)&g_pBagOCDrive, pBagNew);
 		pNodes = (vector<PDNODE> *)InterlockedExchangePointer((PVOID *)&g_allNodes, pNodes);
+		LeaveCriticalSection(&s_lock.cs);
 	}
 
 	if (pBagNew != nullptr)
@@ -800,6 +885,10 @@ BuildDirectoryTreeBagOValues(PVOID pv)
 	}
 
 	UpdateMoveStatus(ReadMoveStatus());
+
+	InterlockedDecrement(&s_cReading);
+	if (s_hwndGoto != NULL)
+		PostMessage(s_hwndGoto, FS_GOTOREAD, 0, 0);
 
 	return ERROR_SUCCESS;
 }
@@ -810,6 +899,8 @@ StartBuildingDirectoryTrie()
 {
 	HANDLE hThreadCopy;
 	DWORD dwIgnore;
+
+	InterlockedIncrement(&s_cReading);
 
 	//
 	// Move/Copy things.
@@ -822,6 +913,7 @@ StartBuildingDirectoryTrie()
 		&dwIgnore);
 
 	if (!hThreadCopy) {
+		InterlockedDecrement(&s_cReading);
 		return GetLastError();
 	}
 
@@ -830,4 +922,11 @@ StartBuildingDirectoryTrie()
 	CloseHandle(hThreadCopy);
 
 	return 0;
+}
+
+VOID
+GotoReadAgain(VOID)
+{
+	if (g_pBagOCDrive != nullptr || s_cReading > 0)
+		StartBuildingDirectoryTrie();
 }

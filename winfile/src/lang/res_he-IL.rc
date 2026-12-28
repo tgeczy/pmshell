@@ -79,7 +79,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM    "מיין לפי ש&ם\tCtrl+N",   IDM_BYNAME
     MENUITEM    "מיין לפי ס&וג",   IDM_BYTYPE
-    MENUITEM    "מיין לפי גוד&ל",   IDM_BYSIZE
+    MENUITEM    "מיין לפי גוד&ל\tCtrl+I",   IDM_BYSIZE
     MENUITEM    "מיין לפי תארי&ך\tCtrl+D",   IDM_BYDATE
     MENUITEM    "מיון לפי תאריך ה&עברה",   IDM_BYFDATE
     MENUITEM    SEPARATOR
@@ -119,9 +119,8 @@ BEGIN
     END
     POPUP       "ע&זרה"
     BEGIN
-    MENUITEM    "&תוכן",                IDM_HELPINDEX
-    MENUITEM    "&חיפוש עזרה לגבי...",   IDM_HELPKEYS
-    MENUITEM    "&כיצד להשתמש בעזרה",         IDM_HELPHELP
+    MENUITEM    "&תוכן\tF1",                IDM_HELPINDEX
+    MENUITEM    "&קיצורי מקשים\tShift+F1",   IDM_HELPKEYS
     MENUITEM    SEPARATOR
     MENUITEM    "&אודות מנהל הקבצים...",   IDM_ABOUT
     END
@@ -620,8 +619,7 @@ BEGIN
     MH_MYITEMS+IDM_OWNER        "תצוגה וקביעת בעלות עבור הפריטים הנבחרים"
 
     MH_MYITEMS+IDM_HELPINDEX,   "הצגת תוכן העזרה של מנהל הקבצים"
-    MH_MYITEMS+IDM_HELPKEYS,    "חיפוש נושא בעזרה עבור מנהל הקבצים"
-    MH_MYITEMS+IDM_HELPHELP,    "הצגת מידע אודות השימוש בעזרה"
+    MH_MYITEMS+IDM_HELPKEYS,    "קיצורי מקשים"
     MH_MYITEMS+IDM_ABOUT,       "הצגת מידע אודות מנהל הקבצים"
 END
 
@@ -638,6 +636,19 @@ BEGIN
     IDS_STOPSHARE,              "ה&פסקת שיתוף..."
     IDS_SHARES,                 "הצגת תיקיות מ&שותפות..."
     IDS_NEWWINONCONNECT,        "&פתיחת חלון חדש בעת חיבור"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "קורא את שמות התיקיות, רק רגע"
+    IDS_GOTO_NONE,                "לא נמצאה תיקיה"
+    IDS_GOTO_NODRIVES,            "לא נבחר כונן לחיפוש: תפריט אפשרויות, העדפות נוספות"
+    IDS_GOTO_MORE,                "(יש תיקיות נוספות: הקלד עוד מהשם)"
+    IDS_GOTO_READY,               "מוכן"
+    IDS_KEYSTITLE,                "קיצורי מקשים"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: בין עץ התיקיות, הקבצים והכוננים\nאות: השם הבא שמתחיל בה\nחץ ימינה, חץ שמאלה: פתיחה וסגירה של תיקיה בעץ\nBackspace: התיקיה שמעל\nCtrl+A: בחירת הכול\nCtrl+Alt+אות: הכונן באות הזאת\nAlt+חץ שמאלה, Alt+חץ ימינה: התיקיה הקודמת, התיקיה הבאה\nמקש היישומים: התפריט של קובץ\nShift+Delete: מחיקה לצמיתות"
 END
 
 #include "winfile_he-IL.dlg"

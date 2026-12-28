@@ -79,7 +79,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM "&Sort by Name\tCtrl+N",   IDM_BYNAME
     MENUITEM "Sort &by Type",   IDM_BYTYPE
-    MENUITEM "Sort by Si&ze",   IDM_BYSIZE
+    MENUITEM "Sort by Si&ze\tCtrl+I",   IDM_BYSIZE
     MENUITEM "Sort by &Date\tCtrl+D",   IDM_BYDATE
     MENUITEM "Sort &forward Date",   IDM_BYFDATE
     MENUITEM "Sort All Folders Like T&his",   IDM_SORTALL
@@ -120,9 +120,8 @@ BEGIN
     END
     POPUP       "&Help"
     BEGIN
-    MENUITEM    "&Contents",                IDM_HELPINDEX
-    MENUITEM    "&Search for Help on...",   IDM_HELPKEYS
-    MENUITEM    "&How to Use Help",         IDM_HELPHELP
+    MENUITEM    "&Contents\tF1",                IDM_HELPINDEX
+    MENUITEM    "&Keyboard Shortcuts\tShift+F1",   IDM_HELPKEYS
     MENUITEM    SEPARATOR
     MENUITEM    "&About File Manager...",   IDM_ABOUT
     END
@@ -622,8 +621,7 @@ BEGIN
     MH_MYITEMS+IDM_OWNER        "View or take ownership of the selected item(s)"
 
     MH_MYITEMS+IDM_HELPINDEX,   "Displays contents for File Manager Help"
-    MH_MYITEMS+IDM_HELPKEYS,    "Searches for a topic in File Manager Help"
-    MH_MYITEMS+IDM_HELPHELP,    "Displays information about using Help"
+    MH_MYITEMS+IDM_HELPKEYS,    "Keyboard Shortcuts"
     MH_MYITEMS+IDM_ABOUT,       "Displays information about File Manager"
 END
 
@@ -669,6 +667,19 @@ BEGIN
     IDS_A11Y_CURRENT,             "current"
     IDS_A11Y_PLACE,               "%d of %d"
     IDS_DELETEFOREVER,            "Delete for Good"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "Reading the names of the folders, one moment"
+    IDS_GOTO_NONE,                "No folder found"
+    IDS_GOTO_NODRIVES,            "No drive is chosen for this: Options menu, Additional Preferences"
+    IDS_GOTO_MORE,                "(more folders: type more of the name)"
+    IDS_GOTO_READY,               "Ready"
+    IDS_KEYSTITLE,                "Keyboard Shortcuts"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
 END
 
 #include "winfile_en-US.dlg"

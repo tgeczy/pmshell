@@ -55,7 +55,7 @@ machine without a sound device.
   directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
   runtime, and its code is changed as little as possible. What we add goes in files
-  of ours, like `wfa11y.c`, `wfapps.c`, `wflabels.c`, `wfmenu.c`, `wfrecycle.c` and `wfsort.c`.
+  of ours, like `wfa11y.c`, `wfapps.c`, `wfbook.c`, `wfgotoset.c`, `wflabels.c`, `wfmenu.c`, `wfrecycle.c`, `wfsort.c` and `wfsplit.c`.
 - **Nothing that ends the session is ever run from a test or a probe**: sign out,
   shut down, restart, sleep. A hidden desktop does not hold it back.
 
@@ -73,7 +73,7 @@ machine without a sound device.
 - A new or changed key: update the key tables in `README.md` as well, the list of
   keys in `en-US.rc`, and `help/keys.htm`.
 - What a topic in `help` describes: change the topic, then `make help` and commit
-  the new `pmshell.chm` with it.
+  the new `pmshell.chm` with it. File Manager has its own, in `winfile/help`: `winfile.chm`.
 - A new source file: add it to the table in `README.md`. Both builds pick up
   `src/*.c`, `src/*/*.c` and `tests/*.c` by themselves. It goes in the folder of `src`
   it belongs to, and no two files have the same name: they include each other by name alone.

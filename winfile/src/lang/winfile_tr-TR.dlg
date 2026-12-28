@@ -899,11 +899,15 @@ CAPTION "Dizine Git"
 FONT 8, "MS Shell Dlg"
 BEGIN
     DIALOGRESIZE    { 0, 0 }
-    LTEXT           "&Dizine Git:", -1, 6, 3, 100, 8
+    LTEXT           "&Klasör adının bir bölümünü yazın:", -1, 6, 3, 300, 8
     DIALOGRESIZECONTROL { 0, 0, 100, 0 }
     CONTROL         "", IDD_GOTODIR, "edit", ES_LEFT | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP | WS_CHILD, 6, 13, 406, 12
+    DIALOGRESIZECONTROL { 0, 0, 0, 0 }
+    LTEXT           "&Bulunan klasörler:", -1, 6, 29, 300, 8
     DIALOGRESIZECONTROL { 0, 0, 100, 100 }
-    LISTBOX         IDD_GOTOLIST, 6, 25, 406, 95, WS_VSCROLL | WS_TABSTOP
+    LISTBOX         IDD_GOTOLIST, 6, 39, 406, 71, WS_VSCROLL | WS_TABSTOP
+    DIALOGRESIZECONTROL { 0, 100, 100, 0 }
+    LTEXT           "", IDD_GOTOSTATUS, 6, 113, 452, 8, SS_NOPREFIX | SS_ENDELLIPSIS
 
     DIALOGRESIZECONTROL { 100, 0, 0, 0 }
     DEFPUSHBUTTON   "Tamam", IDOK, 418, 13, 40, 14, WS_GROUP
@@ -911,7 +915,7 @@ BEGIN
     PUSHBUTTON      "İptal", IDCANCEL, 418, 30, 40, 14, WS_GROUP
 END
 
-PREFDLG DIALOG 20, 20, 229, 140
+PREFDLG DIALOG 20, 20, 229, 206
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Tercihler"
 FONT 8, "MS Shell Dlg"
@@ -922,13 +926,26 @@ BEGIN
    CONTROL "Araç çubuğu görsel biçemini devre dışı bırak", IDC_VSTYLE, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 38, 119, 14
    CONTROL "Başlangıçta Ş&una Git İndeksi Oluştur", IDC_GOTO, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 50, 119, 14
    CONTROL "Uygulama İçeriğini Yansıla", IDC_MIRROR, "button", BS_AUTOCHECKBOX | WS_CHILD /* | WS_VISIBLE | WS_TABSTOP */, 0, 0, 0, 0    // invisible, not a tabsop; here to satisfy VerifyResources tool.
-   CONTROL "Dil:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 70, 35, 14
-   CONTROL "", IDC_LANGCB, "combobox", CBS_DROPDOWNLIST | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WS_CHILD, 50, 68, 150, 54
+   CONTROL "Dizine Git'in aradığı sü&rücüler:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 68, 200, 10
+   CONTROL "", IDC_GOTODRIVES, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP, 15, 79, 200, 48
+   CONTROL "Dil:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 136, 35, 14
+   CONTROL "", IDC_LANGCB, "combobox", CBS_DROPDOWNLIST | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WS_CHILD, 50, 134, 150, 54
    CONTROL "Bazı ayarların etkili olması için\nuygulamayı yeniden başlatmanız gerekmektedir.",
-            IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 90, 180, 20
-   CONTROL "Tamam", IDOK, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 55, 120, 40, 14
-   CONTROL "İptal", IDCANCEL, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 103, 120, 40, 14
-   CONTROL "&Yardım", IDD_HELP, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 149, 120, 40, 14
+            IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 156, 180, 20
+   CONTROL "Tamam", IDOK, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 55, 186, 40, 14
+   CONTROL "İptal", IDCANCEL, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 103, 186, 40, 14
+   CONTROL "&Yardım", IDD_HELP, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 149, 186, 40, 14
+END
+
+SPLITDLG DIALOG 20, 20, 220, 68
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Böl"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "Klasör ağacının &genişliği, yüzde olarak:", -1, 7, 7, 206, 8
+    CONTROL         "", IDC_SPLITBAR, "msctls_trackbar32", TBS_HORZ | TBS_AUTOTICKS | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 7, 18, 206, 20
+    DEFPUSHBUTTON   "Tamam", IDOK, 109, 47, 50, 14
+    PUSHBUTTON      "İptal", IDCANCEL, 163, 47, 50, 14
 END
 
 ABOUTDLG DIALOG 13, 54, 250, 75

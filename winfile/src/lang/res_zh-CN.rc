@@ -79,7 +79,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM    "按名称排序(&S)\tCtrl+N",   IDM_BYNAME
     MENUITEM    "按类型排序(&B)",   IDM_BYTYPE
-    MENUITEM    "按大小排序(&Z)",   IDM_BYSIZE
+    MENUITEM    "按大小排序(&Z)\tCtrl+I",   IDM_BYSIZE
     MENUITEM    "按日期排序(&D)\tCtrl+D",   IDM_BYDATE
     MENUITEM    "按先前日期排序(&F)",   IDM_BYFDATE
     MENUITEM    SEPARATOR
@@ -119,9 +119,8 @@ BEGIN
     END
     POPUP       "帮助(&H)"
     BEGIN
-    MENUITEM    "目录(&C)",                IDM_HELPINDEX
-    MENUITEM    "查找帮助主题(&S)...",   IDM_HELPKEYS
-    MENUITEM    "帮助使用方法(&H)",         IDM_HELPHELP
+    MENUITEM    "目录(&C)\tF1",                IDM_HELPINDEX
+    MENUITEM    "键盘快捷方式(&K)\tShift+F1",   IDM_HELPKEYS
     MENUITEM    SEPARATOR
     MENUITEM    "关于文件管理器(&A)...",   IDM_ABOUT
     END
@@ -616,8 +615,7 @@ BEGIN
     MH_MYITEMS+IDM_OWNER        "查看或取得指定项目的所有权"
 
     MH_MYITEMS+IDM_HELPINDEX,   "显示文件管理器的“帮助”内容"
-    MH_MYITEMS+IDM_HELPKEYS,    "在“文件管理器帮助“里搜索一个主题"
-    MH_MYITEMS+IDM_HELPHELP,    "显示关于使用“帮助“的信息"
+    MH_MYITEMS+IDM_HELPKEYS,    "键盘快捷方式"
     MH_MYITEMS+IDM_ABOUT,       "显示关于文件管理器的信息"
 END
 
@@ -634,6 +632,19 @@ BEGIN
     IDS_STOPSHARE,              "停止共享(&T)..."
     IDS_SHARES,                 "查看共享目录(&H)..."
     IDS_NEWWINONCONNECT,        "在连接时打开新窗口(&O)"
+END
+
+// Go To, wfgoto.cpp, and the list of keys, wfbook.c
+
+STRINGTABLE
+BEGIN
+    IDS_GOTO_READING,             "正在读取文件夹名称，请稍候"
+    IDS_GOTO_NONE,                "未找到文件夹"
+    IDS_GOTO_NODRIVES,            "没有选择驱动器：“选项”菜单，“首选项”"
+    IDS_GOTO_MORE,                "(还有更多文件夹：请键入更多字符)"
+    IDS_GOTO_READY,               "就绪"
+    IDS_KEYSTITLE,                "键盘快捷方式"
+    IDS_MOREKEYS,                 "Tab、Shift+Tab：在文件夹树、文件和驱动器之间移动\n字母：下一个以它开头的名称\n右箭头、左箭头：在树中打开和关闭文件夹\nBackspace：上一级文件夹\nCtrl+A：全选\nCtrl+Alt+字母：该字母的驱动器\nAlt+左箭头、Alt+右箭头：前一个文件夹、后一个文件夹\n应用程序键：文件的菜单\nShift+Delete：永久删除"
 END
 
 #include "winfile_zh-CN.dlg"

@@ -24,6 +24,7 @@
 #include <objbase.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <commctrl.h>
 #include <oleacc.h>
 #include <stdio.h>
 
@@ -88,6 +89,11 @@ static const WCHAR *InRoot(const WCHAR *pszRelative)
 
     wnsprintfW(psz, MAX_PATH, L"%s\\%s", s_szRoot, pszRelative);
     return psz;
+}
+
+static const WCHAR *IniFile(void)
+{
+    return InRoot(L"settings\\Microsoft\\WinFile\\winfile.ini");
 }
 
 static void MakeFile(const WCHAR *pszRelative, const char *pszText)
@@ -210,6 +216,25 @@ static void WithShift(void (*pfn)(void))
     pfn();
     abKeys[VK_SHIFT] = 0;
     SetKeyboardState(abKeys);
+    if (fAttached)
+        AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
+}
+
+/* Ctrl and a letter, for File Manager only. */
+static void CtrlKey(UINT vkKey)
+{
+    HWND hwnd = FocusWindow();
+    BOOL fAttached = AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, TRUE);
+    BYTE abKeys[256];
+
+    ZeroMemory(abKeys, sizeof(abKeys));
+    abKeys[VK_CONTROL] = 0x80;
+    SetKeyboardState(abKeys);
+    PostMessageW(hwnd, WM_KEYDOWN, vkKey, 1);
+    Settle();
+    abKeys[VK_CONTROL] = 0;
+    SetKeyboardState(abKeys);
+    PostMessageW(hwnd, WM_KEYUP, vkKey, 1 | ((LPARAM)3 << 30));
     if (fAttached)
         AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
 }
@@ -885,24 +910,241 @@ static BOOL CALLBACK CheckHasName(HWND hwnd, LPARAM lParam)
     return TRUE;
 }
 
-static void every_button_of_the_preferences_has_a_name(void)
+/* Chooses a command and returns the dialog that comes up. */
+static HWND OpenDialog(UINT idCommand)
 {
     DWORD dwStart = GetTickCount();
-    HWND hwndDialog = NULL;
-    int cButtons = 0;
+    HWND hwndDialog;
 
-    PostMessageW(s_hwndFrame, WM_COMMAND, IDM_PREF, 0);
+    PostMessageW(s_hwndFrame, WM_COMMAND, idCommand, 0);
     while ((hwndDialog = GetLastActivePopup(s_hwndFrame)) == s_hwndFrame && GetTickCount() - dwStart < WAIT_MS)
         Sleep(50);
     CHECK(hwndDialog != s_hwndFrame);
-    if (hwndDialog == s_hwndFrame)
-        return;
     Settle();
-    EnumChildWindows(hwndDialog, CheckHasName, (LPARAM)&cButtons);
-    CHECK(cButtons >= 6);
-    PostMessageW(hwndDialog, WM_COMMAND, IDCANCEL, 0);
+    return hwndDialog != s_hwndFrame ? hwndDialog : NULL;
+}
+
+static void CloseDialog(HWND hwndDialog, int idButton)
+{
+    PostMessageW(hwndDialog, WM_COMMAND, (WPARAM)idButton, 0);
     Settle();
     CHECK(GetLastActivePopup(s_hwndFrame) == s_hwndFrame);
+}
+
+static const WCHAR *TextOf(HWND hwnd)
+{
+    WCHAR *psz = NextBuffer();
+
+    SendMessageW(hwnd, WM_GETTEXT, TEXT_CCH, (LPARAM)psz);
+    if (s_fShow)
+        printf("    \"%ls\"\n", psz);
+    return psz;
+}
+
+static void every_button_of_the_preferences_has_a_name(void)
+{
+    HWND hwndDialog = OpenDialog(IDM_PREF);
+    int cButtons = 0;
+
+    if (hwndDialog == NULL)
+        return;
+    EnumChildWindows(hwndDialog, CheckHasName, (LPARAM)&cButtons);
+    CHECK(cButtons >= 6);
+    CloseDialog(hwndDialog, IDCANCEL);
+}
+
+/* ---- Go To ---- */
+
+static const WCHAR *Setting(const WCHAR *pszKey)
+{
+    WCHAR *psz = NextBuffer();
+
+    WritePrivateProfileStringW(NULL, NULL, NULL, IniFile());
+    GetPrivateProfileStringW(L"Settings", pszKey, L"(none)", psz, TEXT_CCH, IniFile());
+    if (s_fShow)
+        printf("    %ls=\"%ls\"\n", pszKey, psz);
+    return psz;
+}
+
+/* Waits until the text is there, which another thread may have to see to. */
+static BOOL WaitForText(HWND hwnd, const WCHAR *pszPart)
+{
+    DWORD dwStart = GetTickCount();
+
+    while (GetTickCount() - dwStart < WAIT_MS)
+    {
+        if (StrStrW(TextOf(hwnd), pszPart) != NULL)
+            return TRUE;
+        Sleep(100);
+    }
+    return FALSE;
+}
+
+/* The settings of a File Manager whose folders were never read must not lose the drives. */
+static void saving_the_settings_keeps_the_drives_of_go_to(void)
+{
+    Command(IDM_SAVENOW);
+    CHECK_STR(Setting(L"CachedPath"), s_szRoot);
+    CHECK(Setting(L"GotoCachePunctuation")[0] != L'\0');
+}
+
+static void go_to_reads_the_folders_when_it_is_first_needed(void)
+{
+    HWND hwndDialog = OpenDialog(IDM_GOTODIR), hwndEdit, hwndLB, hwndStatus;
+
+    if (hwndDialog == NULL)
+        return;
+    hwndEdit = GetDlgItem(hwndDialog, IDD_GOTODIR);
+    hwndLB = GetDlgItem(hwndDialog, IDD_GOTOLIST);
+    hwndStatus = GetDlgItem(hwndDialog, IDD_GOTOSTATUS);
+    CHECK(FocusWindow() == hwndEdit);
+    CHECK_STR(NameOf(hwndEdit, 0), L"Type part of a folder's name:");
+    CHECK_STR(NameOf(hwndLB, 0), L"Folders found:");
+
+    SendMessageW(hwndEdit, WM_SETTEXT, 0, (LPARAM)L"inn");
+    CHECK(WaitForText(hwndStatus, L"\\files\\Alpha, 1 of 1"));
+    CHECK(StrCmpNW(TextOf(hwndStatus), L"Inner, ", 7) == 0);     /* the name comes first */
+    CHECK(SendMessageW(hwndLB, LB_GETCOUNT, 0, 0) == 1);
+
+    SendMessageW(hwndEdit, WM_SETTEXT, 0, (LPARAM)L"qqqq");
+    CHECK(WaitForText(hwndStatus, L"No folder found"));
+    CloseDialog(hwndDialog, IDCANCEL);
+}
+
+static void the_drives_of_go_to_can_be_chosen(void)
+{
+    HWND hwndDialog = OpenDialog(IDM_PREF), hwndList;
+    int cLines, iLast;
+
+    if (hwndDialog == NULL)
+        return;
+    hwndList = GetDlgItem(hwndDialog, IDC_GOTODRIVES);
+    CHECK_STR(NameOf(hwndList, 0), L"Goto Directory looks in these drives:");
+    cLines = (int)SendMessageW(hwndList, LVM_GETITEMCOUNT, 0, 0);
+    iLast = cLines - 1;
+    CHECK(cLines >= 2);
+    CHECK(StrStrW(NameOf(hwndList, 1), L":") == NameOf(hwndList, 1) + 1 || NameOf(hwndList, 1)[1] == L':');
+
+    /* The folder of the test stands behind the drives, and it alone is checked. */
+    CHECK_STR(NameOf(hwndList, cLines), s_szRoot);
+    CHECK((SendMessageW(hwndList, LVM_GETITEMSTATE, 0, LVIS_STATEIMAGEMASK) >> 12) == 1);
+    CHECK((SendMessageW(hwndList, LVM_GETITEMSTATE, (WPARAM)iLast, LVIS_STATEIMAGEMASK) >> 12) == 2);
+    CloseDialog(hwndDialog, IDOK);
+    CHECK_STR(Setting(L"CachedPath"), s_szRoot);
+
+    /* Space takes the mark away. */
+    hwndDialog = OpenDialog(IDM_PREF);
+    if (hwndDialog == NULL)
+        return;
+    hwndList = GetDlgItem(hwndDialog, IDC_GOTODRIVES);
+    SendMessageW(hwndDialog, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+    Key(VK_END);
+    Key(VK_SPACE);
+    CHECK((SendMessageW(hwndList, LVM_GETITEMSTATE, (WPARAM)iLast, LVIS_STATEIMAGEMASK) >> 12) == 1);
+    CloseDialog(hwndDialog, IDOK);
+    CHECK_STR(Setting(L"CachedPath"), L"");
+
+    hwndDialog = OpenDialog(IDM_GOTODIR);
+    if (hwndDialog == NULL)
+        return;
+    CHECK(WaitForText(GetDlgItem(hwndDialog, IDD_GOTOSTATUS), L"No drive is chosen"));
+    CloseDialog(hwndDialog, IDCANCEL);
+}
+
+/* ---- Split ---- */
+
+static int WidthOfTree(void)
+{
+    RECT rc;
+
+    GetWindowRect(FindList(IDC_TREELIST), &rc);
+    return rc.right - rc.left;
+}
+
+static void split_is_a_slider_and_the_window_follows(void)
+{
+    int cxBefore = WidthOfTree(), cxWider;
+    HWND hwndDialog = OpenDialog(IDM_SPLIT), hwndBar;
+
+    if (hwndDialog == NULL)
+        return;
+    hwndBar = GetDlgItem(hwndDialog, IDC_SPLITBAR);
+    CHECK(FocusWindow() == hwndBar);
+    CHECK_STR(NameOf(hwndBar, 0), L"Width of the folder tree, in percent:");
+    CHECK(SendMessageW(hwndBar, TBM_GETPOS, 0, 0) > 5);
+    Key(VK_RIGHT);
+    Key(VK_RIGHT);
+    CHECK(WidthOfTree() > cxBefore);
+    CloseDialog(hwndDialog, IDCANCEL);
+    CHECK(WidthOfTree() == cxBefore);
+
+    hwndDialog = OpenDialog(IDM_SPLIT);
+    if (hwndDialog == NULL)
+        return;
+    Key(VK_RIGHT);
+    Key(VK_RIGHT);
+    cxWider = WidthOfTree();
+    CloseDialog(hwndDialog, IDOK);
+    CHECK(cxWider > cxBefore && WidthOfTree() == cxWider);
+
+    /* At the end there is only the tree, and at the beginning only the files. */
+    hwndDialog = OpenDialog(IDM_SPLIT);
+    if (hwndDialog == NULL)
+        return;
+    Key(VK_HOME);
+    CHECK(FindList(IDC_TREELIST) != NULL);
+    CloseDialog(hwndDialog, IDOK);
+    CHECK(FindList(IDC_TREELIST) == NULL);
+    CHECK(FindList(IDC_FILELIST) != NULL);
+    Command(IDM_BOTH);
+    CHECK(FindList(IDC_TREELIST) != NULL);
+}
+
+/* ---- Help ---- */
+
+static HWND FirstStatic(HWND hwndDialog)
+{
+    HWND hwnd = NULL;
+
+    while ((hwnd = FindWindowExW(hwndDialog, hwnd, L"Static", NULL)) != NULL && GetWindowTextLengthW(hwnd) == 0 &&
+        SendMessageW(hwnd, WM_GETTEXTLENGTH, 0, 0) == 0)
+        ;
+    return hwnd;
+}
+
+static void CheckKeys(HWND hwndDialog)
+{
+    WCHAR *pszAll = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 8192 * sizeof(WCHAR));
+
+    CHECK_STR(TextOf(hwndDialog), L"Keyboard Shortcuts");
+    SendMessageW(FirstStatic(hwndDialog), WM_GETTEXT, 8192, (LPARAM)pszAll);
+    if (s_fShow)
+        printf("%ls\n", pszAll);
+    CHECK(StrStrW(pszAll, L"Ctrl+I: Sort by Size\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Ctrl+G: Goto Directory\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Shift+F1: Keyboard Shortcuts\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Backspace: the folder above\n") != NULL);
+    HeapFree(GetProcessHeap(), 0, pszAll);
+    CloseDialog(hwndDialog, IDCANCEL);     /* what a lone OK button is */
+}
+
+/* No help file lies beside the program of the tests; then F1 shows the keys as well. */
+static void all_keys_are_listed_and_help_never_fails(void)
+{
+    HWND hwndDialog = OpenDialog(IDM_HELPKEYS);
+    WCHAR szBook[MAX_PATH];
+
+    if (hwndDialog != NULL)
+        CheckKeys(hwndDialog);
+
+    lstrcpynW(szBook, s_szExe, MAX_PATH);
+    PathRemoveFileSpecW(szBook);
+    PathAppendW(szBook, L"winfile.chm");
+    if (PathFileExistsW(szBook))
+        return;
+    hwndDialog = OpenDialog(IDM_HELPINDEX);
+    if (hwndDialog != NULL)
+        CheckKeys(hwndDialog);
 }
 
 static void the_network_drive_dialog_is_in_the_disk_menu(void)
@@ -1109,6 +1351,36 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
 
     ShowAll("not in this order", hwndFiles);
     return FALSE;
+}
+
+static BOOL IsSortedBy(UINT idCommand)
+{
+    HMENU hMenu = GetMenu(s_hwndFrame);
+    int i;
+
+    /* The marks are set when the menu opens. */
+    for (i = 0; i < GetMenuItemCount(hMenu); i++)
+    {
+        if (GetMenuState(GetSubMenu(hMenu, i), idCommand, MF_BYCOMMAND) != (UINT)-1)
+            SendMessageW(s_hwndFrame, WM_INITMENUPOPUP, (WPARAM)GetSubMenu(hMenu, i), MAKELPARAM(i, FALSE));
+    }
+    return (GetMenuState(hMenu, idCommand, MF_BYCOMMAND) & MF_CHECKED) != 0;
+}
+
+/* Ctrl+I and Tab are the same character, but not the same key. */
+static void ctrl_i_sorts_by_size_and_tab_does_not(void)
+{
+    GoTo(FindList(IDC_FILELIST));
+    CtrlKey('N');
+    CHECK(IsSortedBy(IDM_BYNAME));
+    Key(VK_TAB);
+    GoTo(FindList(IDC_FILELIST));
+    CHECK(IsSortedBy(IDM_BYNAME));
+    CtrlKey('I');
+    CHECK(IsSortedBy(IDM_BYSIZE));
+    CHECK(StrStrW(MenuText(GetMenu(s_hwndFrame), IDM_BYSIZE, MF_BYCOMMAND), L"\tCtrl+I") != NULL);
+    CtrlKey('N');
+    CHECK(IsSortedBy(IDM_BYNAME));
 }
 
 /* The section of winfile.ini with the order of the folders, as one line. */
@@ -1528,7 +1800,11 @@ static BOOL Start(const WCHAR *pszWork)
 
     CreateDirectoryW(InRoot(L"settings"), NULL);
     CreateDirectoryW(InRoot(L"settings\\Microsoft"), NULL);
+    CreateDirectoryW(InRoot(L"settings\\Microsoft\\WinFile"), NULL);
     CreateDirectoryW(InRoot(L"files"), NULL);
+
+    /* Go To looks through this folder, and not through the whole drive. */
+    WritePrivateProfileStringW(L"Settings", L"CachedPath", s_szRoot, IniFile());
     CreateDirectoryW(InRoot(L"files\\Alpha"), NULL);
     CreateDirectoryW(InRoot(L"files\\Alpha\\Inner"), NULL);
     CreateDirectoryW(InRoot(L"files\\Beta"), NULL);
@@ -1682,6 +1958,12 @@ int main(void)
     RUN(enter_on_a_drive_goes_to_its_files);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
     RUN(every_button_of_the_preferences_has_a_name);
+    RUN(saving_the_settings_keeps_the_drives_of_go_to);
+    RUN(go_to_reads_the_folders_when_it_is_first_needed);
+    RUN(the_drives_of_go_to_can_be_chosen);
+    RUN(split_is_a_slider_and_the_window_follows);
+    RUN(all_keys_are_listed_and_help_never_fails);
+    RUN(ctrl_i_sorts_by_size_and_tab_does_not);
     RUN(a_folder_that_is_not_there_is_told_and_not_started);
     RUN(the_menu_of_a_file_has_open_with_and_all_that_windows_offers);
     RUN(a_folder_inside_a_hidden_one_opens);

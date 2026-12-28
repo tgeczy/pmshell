@@ -27,6 +27,11 @@
 #include <initguid.h>
 #include <oleacc.h>
 
+/* Newer than some toolchains' headers. */
+#ifndef EVENT_OBJECT_LIVEREGIONCHANGED
+#define EVENT_OBJECT_LIVEREGIONCHANGED 0x8019
+#endif
+
 #define NAME_CCH     (MAXPATHLEN + 256)
 #define PART_CCH     128
 
@@ -694,4 +699,10 @@ VOID
 A11yDriveChanged(HWND hwndDrives)
 {
    NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwndDrives, OBJID_CLIENT, CHILDID_SELF);
+}
+
+VOID
+A11yTell(HWND hwndText)
+{
+   NotifyWinEvent(EVENT_OBJECT_LIVEREGIONCHANGED, hwndText, OBJID_CLIENT, CHILDID_SELF);
 }

@@ -1,0 +1,19 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<HTML>
+<HEAD></HEAD>
+<BODY>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Welcome to File Manager"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Work with files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Go to a folder by a part of its name"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Search for files"><param name="Local" value="search.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="The folder tree and the Tree menu"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="The View menu"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Sort files"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Drives and the Disk menu"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="The Options menu"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Windows"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Keyboard shortcuts"><param name="Local" value="keys.htm"></OBJECT>
+</UL>
+</BODY>
+</HTML>

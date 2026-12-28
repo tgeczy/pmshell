@@ -1,0 +1,84 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<HTML>
+<HEAD></HEAD>
+<BODY>
+<UL>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Additional Preferences"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="all file details"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="attributes, showing"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="back to the folder before"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="branch"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="By File Type"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="cascade"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="closing a folder in the tree"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="compressing files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="confirmation"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="copying files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Create Goto Index on Launch"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="date of a file, showing"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="date, sorting by"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="deleting files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="details of files"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Directory Only"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Disk menu"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="drive, choosing"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="drives, for Goto Directory"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="drives, the bar of"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="editor"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="expanding folders"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="File menu"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="finding a folder"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="finding files"><param name="Local" value="search.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="folder tree"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="folder tree, what it is"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="folder, going to"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="font"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="formatting a drive"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Goto Directory"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="help"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="hidden files, showing"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="index of folders"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="junction points"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="keys"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="label of a drive"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="language"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="links, making"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="memory, used by Goto Directory"><param name="Local" value="goto.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="moving files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="name, sorting by"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="network drives"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="new folder"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="new window"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Open With"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="opening a folder in the tree"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="opening files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Options menu"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="order of files"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Partial Details"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="properties of a file"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Recycle Bin"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="refresh"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="renaming files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="saving the settings"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Search"><param name="Local" value="search.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="selecting files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="settings"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shortcuts, keyboard"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="size of a file, showing"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="size, sorting by"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="sorting files"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Split"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="starting a program"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="tile"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="toolbar"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Tree and Directory"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Tree menu"><param name="Local" value="tree.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Tree Only"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="type, sorting by"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="View menu"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="wildcards"><param name="Local" value="search.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="window, what is in it"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="windows, several"><param name="Local" value="windows.htm"></OBJECT>
+</UL>
+</BODY>
+</HTML>

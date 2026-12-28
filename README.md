@@ -7,7 +7,8 @@ PMShell shows the Start Menu the way Program Manager showed program groups:
 every folder of the Start Menu is a group window, every shortcut in it is a
 program item. It is one small program file, written in plain C against the
 Windows API. Beside it go `winfile.exe`, the File Manager of old Windows,
-made to speak, and `pmshell.chm`, the help. None of them needs anything installed.
+made to speak, and the help for each, `pmshell.chm` and `winfile.chm`. None of them needs
+anything installed.
 
 This is an early version. It runs beside Explorer as an ordinary program, or
 in place of Explorer if you choose that; read "In place of Explorer" below
@@ -18,8 +19,8 @@ before you do.
 There are quite a few shells for Windows that anyone can download, and nearly
 all of them care very little about accessibility. Some care zero. There are
 buttons without a name, lists that say nothing to a screen reader, and places
-that the keyboard never gets to. Who cannot see the screen, or cannot use a
-mouse, is not even an afterthought there: they are not thought of at all.
+that the keyboard never gets to. Those who cannot see the screen, or cannot use a
+mouse, are not even an afterthought there: they are not thought of at all.
 
 PMShell was made in part out of the frustration with that. Here a screen reader
 and the keyboard are where the work begins, not something for a later version.
@@ -53,6 +54,11 @@ legacy long forgotten, and it is still a good one to build on.
 - File Manager remembers for each folder how you sorted it (View menu); the
   others are sorted by name, or as you say with Sort All Folders Like This. It keeps this in `winfile.ini` by a number that
   Windows gives the folder, never by its name.
+- Ctrl+G in File Manager goes to a folder by a part of its name and says the best match
+  as you type. It reads the names of the folders when you first need them;
+  Additional Preferences on the Options menu says on which drives.
+- Split on File Manager's View menu is a slider for the width of the folder tree.
+  F1 opens File Manager's own help, and Shift+F1 lists its keys.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
@@ -168,8 +174,8 @@ same while it runs.
 
 **With a screen reader**, put a shortcut to it in your Startup group first. In our
 test on Windows 7, NVDA did not start by itself without Explorer, although it
-was set to. Shortcut keys such as Ctrl+Alt+N belong to Explorer and do not work
-without it either. Windows+R does: type `nvda` there to start NVDA.
+was set to. To start it by hand, press Ctrl+Alt+N: PMShell takes care of the keys
+that shortcuts have of their own. Or press Windows+R and type `nvda`.
 
 **What has been tried.** PMShell has been the shell of a real Windows 11, and
 of Windows 7 and Windows XP. On Windows 8 and 10 it uses the same setting, but
@@ -295,10 +301,10 @@ With GCC for Windows (MinGW-w64, for example w64devkit), 64-bit or 32-bit:
 
     make
 
-Both put `pmshell.exe`, `winfile.exe` and `pmshell.chm` in the `build` folder.
-Keep the three together: PMShell looks for File Manager and the help beside
-itself. The help is kept built in `help`, beside its topics; `make help` builds it
-again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
+Both put `pmshell.exe`, `winfile.exe`, `pmshell.chm` and `winfile.chm` in the `build` folder.
+Keep the four together: PMShell looks for File Manager and the help beside
+itself. The help is kept built in `help` and `winfile/help`, beside its topics; `make help` builds
+both again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
 
 ## Tests
 
@@ -368,6 +374,7 @@ thing:
 | `rundlg.c` | The Run dialog of Windows |
 | `exitwin.c` | The Exit Windows dialog |
 | `help.c` | The help file on F1, and the list of keys |
+| `viewer.c` | Shows a help file in the viewer of Windows; File Manager uses it too |
 
 `src\keys`: keys that work in every program.
 
@@ -462,10 +469,11 @@ from there; the rest was written anew for this fork.
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
 in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
 Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
-hands PMShell the files that a Store app opens, `wflabels.c`, which reads the
+hands PMShell the files that a Store app opens, `wfbook.c`, which shows the help and the
+keys, `wfgotoset.c`, which has the drives for Go To, `wflabels.c`, which reads the
 labels of the drives, `wfmenu.c`, which has Open With and the Windows menu of a file, `wfrecycle.c`, which has Delete
 use the Recycle Bin, `wfsort.c`, which remembers the
-order of each folder, `wfxp.c`, which lets it start on
+order of each folder, `wfsplit.c`, the slider for the width of the tree, `wfxp.c`, which lets it start on
 Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code
