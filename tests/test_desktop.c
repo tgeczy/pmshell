@@ -337,6 +337,7 @@ static void what_lands_there_is_found_and_disturbs_nobody(void)
     CHECK(Fixture_MakeFile(L"desktop\\Letter.doc"));
     SendMessageW(g_hwndFrame, WM_ACTIVATEAPP, TRUE, 0);
     CHECK_STR(Focus(), L"list of Desktop");
+    CHECK_STR(AccessibleName(Workspace_GetActive()->hwndList), L"Folder");
     CHECK_STR(Group(L"Desktop")->pItems[GroupWnd_GetSelection(Group(L"Desktop"))].pszName, L"Report.pdf");
     CHECK_INT(ListCount(Group(L"Desktop")), 8);
     End();

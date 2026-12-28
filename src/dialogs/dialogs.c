@@ -12,6 +12,7 @@
 #include "group.h"
 #include "groupops.h"
 #include "grouporder.h"
+#include "icons.h"
 #include "settings.h"
 #include "util.h"
 #include "workspace.h"
@@ -212,6 +213,8 @@ typedef struct PICKGROUPDATA {
     const PMGROUP *pgCurrent;       /* the list starts here; NULL starts at the top */
     BOOL           fShowState;      /* say how each group stands */
     PMGROUP       *pgPicked;
+    KEPTORDER *pkoSaved;    /* the order that is written down */
+    BOOL    fNewOrder;      /* another one is shown */
 } PICKGROUPDATA;
 
 /* The line of a group in the list: its name, and if asked how it stands. */
@@ -295,17 +298,42 @@ static void ShowSortMenu(HWND hwndDlg)
     DestroyMenu(hMenu);
 }
 
+/*
+ * The new order is to be seen in the list, but the user has not said yet
+ * that it is to stay: OK and Apply write it down, Cancel puts it back.
+ */
+static void SetNewOrder(HWND hwndDlg, PICKGROUPDATA *pData, BOOL fNew)
+{
+    pData->fNewOrder = fNew;
+    EnableWindow(GetDlgItem(hwndDlg, IDC_APPLY), fNew);
+}
+
+static void KeepNewOrder(HWND hwndDlg, PICKGROUPDATA *pData)
+{
+    if (!pData->fNewOrder)
+        return;
+
+    if (!GroupOrder_Save())
+        Settings_TellNotSaved(hwndDlg);
+    Mem_Free(pData->pkoSaved);
+    pData->pkoSaved = GroupOrder_Keep();
+    Icons_Update();
+
+    /* The button must not take the keyboard with it when it is greyed. */
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_GROUPS), TRUE);
+    SetNewOrder(hwndDlg, pData, FALSE);
+}
+
 /* The keyboard goes to the list, still on the same group, so that the new order can be read. */
-static void Sort(HWND hwndDlg, const PICKGROUPDATA *pData, int nOrder)
+static void Sort(HWND hwndDlg, PICKGROUPDATA *pData, int nOrder)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
 
+    if (nOrder != g_settings.nGroupOrder)
+        SetNewOrder(hwndDlg, pData, TRUE);
     g_settings.nGroupOrder = nOrder;
     FillGroupList(hwndList, pData, GetSelectedGroup(hwndList), 0);
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
-
-    if (!Settings_SaveOptions())
-        Settings_TellNotSaved(hwndDlg);
 }
 
 /* Where the chosen group is now, to see and to hear: a list tells no more than the name. */
@@ -327,13 +355,12 @@ static void TellPlace(HWND hwndDlg)
 }
 
 /* The chosen group changes places with the one beside it, and stays chosen. */
-static void MoveGroup(HWND hwndDlg, const PICKGROUPDATA *pData, BOOL fUp)
+static void MoveGroup(HWND hwndDlg, PICKGROUPDATA *pData, BOOL fUp)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
     LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
     LRESULT iTo = fUp ? iEntry - 1 : iEntry + 1;
     PMGROUP *pg = GetSelectedGroup(hwndList);
-    int nOrderBefore = g_settings.nGroupOrder;
 
     if (pg != NULL && GroupOrder_Move(pg, fUp))
     {
@@ -345,20 +372,20 @@ static void MoveGroup(HWND hwndDlg, const PICKGROUPDATA *pData, BOOL fUp)
         SendMessageW(hwndList, LB_INSERTSTRING, (WPARAM)iEntry, (LPARAM)szEntry);
         SendMessageW(hwndList, LB_SETITEMDATA, (WPARAM)iEntry, (LPARAM)pgOther);
         SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iTo, 0);
+        SetNewOrder(hwndDlg, pData, TRUE);
     }
 
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
     if (pg != NULL)
         TellPlace(hwndDlg);
-
-    if (g_settings.nGroupOrder != nOrderBefore && !Settings_SaveOptions())
-        Settings_TellNotSaved(hwndDlg);
 }
 
 /*
  * Another name for the chosen group, or none of it left. The groups are read
  * again then, so the list is made anew, and the user goes on in it: on the
- * same group, or on the one that has come in its place.
+ * same group, or on the one that has come in its place. This is done to
+ * folders, so it is done at once; a new order nobody has said OK to is put
+ * aside for it, and goes on after it.
  */
 static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
 {
@@ -366,12 +393,18 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
     LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
     PMGROUP *pg = GetSelectedGroup(hwndList);
     PMGROUP **ppBefore = g_model.ppGroups;
+    KEPTORDER *pkoNew = NULL;
     WCHAR szRel[MAX_PATH];
 
     if (pg == NULL)
         return;
 
     Str_Copy(szRel, ARRAYSIZE(szRel), pg->pszRel);
+    if (pData->fNewOrder && pData->pkoSaved != NULL)
+    {
+        pkoNew = GroupOrder_Keep();
+        GroupOrder_PutBack(pData->pkoSaved, NULL, NULL);
+    }
 
     if (idCommand == IDC_RENAME)
     {
@@ -382,6 +415,17 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
         Groups_Delete(hwndDlg, pg, idCommand == IDM_FILE_DESTROY);
         pg = NULL;
     }
+
+    if (g_model.ppGroups != ppBefore)
+    {
+        Mem_Free(pData->pkoSaved);
+        pData->pkoSaved = GroupOrder_Keep();
+    }
+    if (pkoNew != NULL)
+        GroupOrder_PutBack(pkoNew, szRel, pg != NULL ? pg->pszRel : NULL);
+    else
+        SetNewOrder(hwndDlg, pData, FALSE);
+    Mem_Free(pkoNew);
 
     /* If the user gave up, the list is as it was, and is not read out once more. */
     if (g_model.ppGroups != ppBefore)
@@ -422,9 +466,10 @@ static BOOL OnListKey(HWND hwndDlg, UINT vkKey)
 /* The buttons that are about the groups themselves have no place where an item is moved. */
 static void HideGroupButtons(HWND hwndDlg)
 {
-    static const int c_aidButtons[] = { IDC_MOVEUP, IDC_MOVEDOWN, IDC_SORT, IDC_RENAME, IDC_DELETE };
+    static const int c_aidButtons[] = { IDC_MOVEUP, IDC_MOVEDOWN, IDC_SORT, IDC_RENAME, IDC_DELETE, IDC_APPLY };
+    static const int c_aidLast[] = { IDOK, IDCANCEL };
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
-    RECT rc, rcRow = { 0, 0, 0, 18 };
+    RECT rc, rcRow = { 0, 0, 54, 32 };
     UINT i;
 
     for (i = 0; i < ARRAYSIZE(c_aidButtons); i++)
@@ -433,8 +478,15 @@ static void HideGroupButtons(HWND hwndDlg)
         ShowWindow(GetDlgItem(hwndDlg, c_aidButtons[i]), SW_HIDE);
     }
 
-    /* The list has the room of their row. */
+    /* The list has the room of their row, and OK and Cancel that of Apply. */
     MapDialogRect(hwndDlg, &rcRow);
+    for (i = 0; i < ARRAYSIZE(c_aidLast); i++)
+    {
+        GetWindowRect(GetDlgItem(hwndDlg, c_aidLast[i]), &rc);
+        MapWindowPoints(NULL, hwndDlg, (POINT *)&rc, 2);
+        SetWindowPos(GetDlgItem(hwndDlg, c_aidLast[i]), NULL, rc.left + rcRow.right, rc.top, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
     GetWindowRect(hwndList, &rc);
     SetWindowPos(hwndList, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top + rcRow.bottom,
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -474,7 +526,14 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
         case IDOK:
             pData->pgPicked = GetSelectedGroup(hwndList);
             if (pData->pgPicked != NULL)
+            {
+                KeepNewOrder(hwndDlg, pData);
                 EndDialog(hwndDlg, TRUE);
+            }
+            return TRUE;
+
+        case IDC_APPLY:
+            KeepNewOrder(hwndDlg, pData);
             return TRUE;
 
         case IDC_SORT:
@@ -516,13 +575,20 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
 
 static PMGROUP *ShowPickGroup(HWND hwndOwner, PICKGROUPDATA *pData)
 {
+    INT_PTR nResult;
+
     pData->pgPicked = NULL;
+    pData->fNewOrder = FALSE;
+    pData->pkoSaved = pData->fShowState ? GroupOrder_Keep() : NULL;
 
-    if (DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_PICKGROUP), hwndOwner,
-        PickGroupDlgProc, (LPARAM)pData) != TRUE)
-        return NULL;
+    nResult = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_PICKGROUP), hwndOwner,
+        PickGroupDlgProc, (LPARAM)pData);
 
-    return pData->pgPicked;
+    if (pData->fNewOrder && pData->pkoSaved != NULL)
+        GroupOrder_PutBack(pData->pkoSaved, NULL, NULL);
+    Mem_Free(pData->pkoSaved);
+
+    return nResult == TRUE ? pData->pgPicked : NULL;
 }
 
 PMGROUP *Dlg_PickGroup(HWND hwndOwner, UINT idsTitle, const PMGROUP *pgExclude)

@@ -134,7 +134,7 @@ static void ShowGroupList(HWND hwnd)
     s_fHoldFocus = TRUE;
     pg = Dlg_ChooseGroup(hwnd, Workspace_GetActive());
 
-    /* The Sort button is there too. */
+    /* A group may have come, gone or got another name there. */
     Icons_Update();
     if (pg != NULL)
         Workspace_VisitGroup(pg);

@@ -1,6 +1,6 @@
 /*
  * TOOLBAR.H
- *   The bar under the menu: the "Show all groups" button, the main
+ *   The bar under the menu: the "Manage groups" button, the
  *   actions (actions.h) and the search box. It also carries the Tab key round the frame, which is not a
  *   dialog and so has no Tab of its own: from the group's list to the
  *   button, to the actions, to the search box, and back to the list.

@@ -1,6 +1,6 @@
 /*
  * TOOLBAR.C
- *   The bar under the menu: the "Manage groups" button, the main
+ *   The bar under the menu: the "Manage groups" button, the
  *   actions and the search box, and the Tab key that goes round them.
  *
  * Copyright (c) 2026 Tamas Geczy
@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "toolbar.h"
+#include "a11y.h"
 #include "actions.h"
 #include "clock.h"
 #include "search.h"
@@ -17,11 +18,13 @@
 
 #define BAR_MARGIN          4
 #define BUTTON_PADDING      10
+#define FIND_LEAST          220     /* narrower than this the words on the buttons make way for the Find box */
 
 static HWND  s_hwndGroups;      /* the "Manage groups" button */
 static HFONT s_hFont;
 static int   s_cyText;          /* height of the Find box */
-static int   s_cyRow;           /* height of the buttons, which have pictures; also their width */
+static int   s_cyRow;           /* height of the buttons, which have pictures; also their width without a word */
+static int   s_cxGroups;        /* width of the button with its word */
 
 /* The font of message boxes: what the rest of Windows writes its controls in. */
 static HFONT CreateBarFont(void)
@@ -38,17 +41,37 @@ static HFONT CreateBarFont(void)
 
 static void MeasureBar(HWND hwndFrame)
 {
+    const WCHAR *pszWord = Str_Load(IDS_GROUPSWORD);
     TEXTMETRICW tm;
+    SIZE size = { 0, 0 };
     HDC hdc = GetDC(hwndFrame);
     HFONT hFontOld = SelectObject(hdc, s_hFont);
 
     GetTextMetricsW(hdc, &tm);
+    GetTextExtentPoint32W(hdc, pszWord, lstrlenW(pszWord), &size);
 
     SelectObject(hdc, hFontOld);
     ReleaseDC(hwndFrame, hdc);
 
     s_cyText = tm.tmHeight + 8;
     s_cyRow = max(s_cyText, Actions_GetPictureSize() + BUTTON_PADDING);
+    s_cxGroups = s_cyRow + size.cx + BUTTON_PADDING;
+}
+
+/* An image list is what a button shows beside its text on Windows XP as well. */
+static void SetPicture(HWND hwndButton)
+{
+    BUTTON_IMAGELIST bil;
+    int cx = Actions_GetPictureSize();
+    HICON hIcon = LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_GROUPS), IMAGE_ICON, cx, cx, 0);
+
+    ZeroMemory(&bil, sizeof(bil));
+    bil.himl = ImageList_Create(cx, cx, ILC_COLOR32 | ILC_MASK, 1, 0);
+    bil.uAlign = BUTTON_IMAGELIST_ALIGN_LEFT;
+    bil.margin.left = (s_cyRow - cx) / 2;
+    ImageList_ReplaceIcon(bil.himl, -1, hIcon);
+    DestroyIcon(hIcon);
+    SendMessageW(hwndButton, BCM_SETIMAGELIST, 0, (LPARAM)&bil);
 }
 
 static void AddTooltip(HWND hwndFrame, HWND hwndControl, const WCHAR *pszText)
@@ -74,16 +97,17 @@ BOOL Toolbar_Create(HWND hwndFrame)
     MeasureBar(hwndFrame);
 
     /* The button sends the command of the Window menu's Groups entry. */
-    s_hwndGroups = CreateWindowExW(0, L"BUTTON", pszButton,
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON | BS_ICON,
+    s_hwndGroups = CreateWindowExW(0, L"BUTTON", Str_Load(IDS_GROUPSWORD),
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
         0, 0, 0, 0, hwndFrame, (HMENU)(UINT_PTR)IDM_WINDOW_GROUPS, g_hInst, NULL);
 
     if (s_hwndGroups == NULL)
         return FALSE;
 
-    /* Only the picture is seen; the text is the name a screen reader reads, and the tooltip. */
-    SendMessageW(s_hwndGroups, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_GROUPS),
-        IMAGE_ICON, Actions_GetPictureSize(), Actions_GetPictureSize(), LR_SHARED));
+    /* The picture and one word are seen; a screen reader and the tooltip say it in full, with the key. */
+    SendMessageW(s_hwndGroups, WM_SETFONT, (WPARAM)s_hFont, FALSE);
+    SetPicture(s_hwndGroups);
+    A11y_SetName(s_hwndGroups, pszButton);
     AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 
     return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont) && Clock_Create(hwndFrame, s_hFont);
@@ -91,14 +115,19 @@ BOOL Toolbar_Create(HWND hwndFrame)
 
 int Toolbar_Layout(int cxFrame)
 {
-    int xActions = s_cyRow + 2 * BAR_MARGIN;
-    int xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow) + 2 * BAR_MARGIN;
     int yText = BAR_MARGIN + (s_cyRow - s_cyText) / 2;
     int xEnd = cxFrame - BAR_MARGIN;
+    int cxGroups, xActions, xSearch;
+    BOOL fWords;
     RECT rcBar;
 
     xEnd -= Clock_Layout(xEnd, yText, s_cyText);
-    MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, s_cyRow, s_cyRow, TRUE);
+    fWords = 5 * BAR_MARGIN + s_cxGroups + Actions_GetWidthWithWords() + FIND_LEAST <= xEnd;
+    cxGroups = fWords ? s_cxGroups : s_cyRow;
+    xActions = cxGroups + 2 * BAR_MARGIN;
+    xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow, fWords) + 2 * BAR_MARGIN;
+
+    MoveWindow(s_hwndGroups, BAR_MARGIN, BAR_MARGIN, cxGroups, s_cyRow, TRUE);
     Search_Layout(xSearch, yText, max(0, xEnd - xSearch), s_cyText);
 
     /* What has moved leaves its picture behind where another control comes at once. */
@@ -115,7 +144,7 @@ static BOOL IsInGroups(HWND hwndFocus)
 }
 
 /*
- * Tab goes from the groups to the button, to the main actions, to the
+ * Tab goes from the groups to the button, to the actions, to the
  * search box, and back; Shift+Tab the other way. Leaving the search box forwards is the
  * search's own business: with text in it, Tab goes to the results.
  */

@@ -66,7 +66,7 @@
 #define IDM_WINDOW_CHILDSTART   5000
 #define IDM_WINDOW_CHILDEND     14999
 
-/* The "Main actions" toolbar */
+/* The "Actions" toolbar */
 #define IDM_ACTION_TRAYICONS    181
 #define IDM_ACTION_NOTES        182
 #define IDM_ACTION_HOME         183
@@ -127,6 +127,7 @@
 #define IDC_ORDER_VISITS        1031
 #define IDC_ORDER_OWN           1032
 #define IDC_PLACE               1033
+#define IDC_APPLY               1045
 #define IDC_SCREENS             1036
 #define IDC_FILEMANSTART        1037    /* as IDC_EXPLORERSTART, for File Manager */
 #define IDC_FILEMANSTARTLABEL   1038
@@ -314,3 +315,7 @@
 #define IDS_UPDATE_HALFWAY      184
 #define IDS_UPDATE_NOTSTARTED   185
 #define IDS_UPDATE_BACK         183
+#define IDS_GROUPSWORD          186
+#define IDS_LIST_GROUP          187
+#define IDS_LIST_FOLDER         188
+#define IDS_LIST_RESULTS        189

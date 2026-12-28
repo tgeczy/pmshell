@@ -1,7 +1,7 @@
 /*
  * ACTIONS.H
- *   The "Main actions" toolbar: the tray icons, the notifications, and
- *   the little house that goes back to the Main group. The first two are
+ *   The "Actions" toolbar: the tray icons, the notifications, the Desktop
+ *   and the little house that goes back to the Main group. The first two are
  *   there only when PMShell is the shell; beside Explorer they are
  *   Explorer's.
  *
@@ -16,8 +16,11 @@
 
 BOOL Actions_Create(HWND hwndFrame, HFONT hFont);
 
-/* Puts it at x with a row height of cyRow; returns its width. */
-int  Actions_Layout(int x, int y, int cyRow);
+/* Puts it at x with a row height of cyRow; returns its width. With fWords each button has a word beside its picture. */
+int  Actions_Layout(int x, int y, int cyRow, BOOL fWords);
+
+/* How wide it is with the words. */
+int  Actions_GetWidthWithWords(void);
 
 /* The two buttons of the notification area come or go. */
 void Actions_ShowTray(BOOL fShow);

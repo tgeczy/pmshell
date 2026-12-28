@@ -28,12 +28,21 @@ static void the_keyboard_starts_on_the_first_item_of_main(void)
     CHECK_INT(ListCount(Group(L"Main")), 4);
 }
 
-/* A screen reader says "list" and no more for a list that has no name. */
-static void a_list_is_named_after_its_group(void)
+/* The window around it says which group it is; the list would say the name a second time. */
+static void a_list_says_what_kind_it_is_and_its_window_the_name(void)
 {
+    WCHAR szTitle[32];
+
     Fixture_Reset();
 
-    CHECK_STR(AccessibleName(Group(L"Main")->hwndList), L"Main");
+    CHECK_STR(AccessibleName(Group(L"Main")->hwndList), L"Group");
+    GetWindowTextW(Group(L"Main")->hwnd, szTitle, ARRAYSIZE(szTitle));
+    CHECK_STR(szTitle, L"Main");
+
+    Key('F', WITH_CTRL);
+    Type(L"note");
+    Key(VK_DOWN, 0);
+    CHECK_STR(AccessibleName(Results()->hwndList), L"Results");
 }
 
 /* A list is made when its group is first opened, not for every group at start. */
@@ -408,7 +417,7 @@ void Tests_Lists(void)
     Test_Suite("Inside a group");
 
     RUN(the_keyboard_starts_on_the_first_item_of_main);
-    RUN(a_list_is_named_after_its_group);
+    RUN(a_list_says_what_kind_it_is_and_its_window_the_name);
     RUN(a_minimized_group_has_no_list_until_it_is_opened);
     RUN(a_letter_jumps_to_the_item_that_starts_with_it);
     RUN(several_letters_jump_to_the_item_that_starts_with_them);

@@ -22,9 +22,26 @@ PMGROUP **GroupOrder_Make(void);
 
 /*
  * One place up or down. The order there is becomes the user's own with
- * that. FALSE if the group is at the end already.
+ * that. FALSE if the group is at the end already. Nothing is written down
+ * before GroupOrder_Save.
  */
 BOOL GroupOrder_Move(PMGROUP *pg, BOOL fUp);
+
+/* Writes the order down. FALSE if that could not be done. */
+BOOL GroupOrder_Save(void);
+
+/*
+ * The order as it is now, to go back to it. It knows the groups by their
+ * folders, so they may be read again meanwhile. Free it with Mem_Free.
+ */
+typedef struct KEPTORDER KEPTORDER;
+KEPTORDER *GroupOrder_Keep(void);
+
+/*
+ * The order is as it was then. If a group has another folder since, pszOld
+ * and pszNew say which; else they are NULL.
+ */
+void GroupOrder_PutBack(const KEPTORDER *pko, const WCHAR *pszOld, const WCHAR *pszNew);
 
 /* The user has opened this group. */
 void GroupOrder_CountVisit(PMGROUP *pg);

@@ -1,6 +1,6 @@
 /*
  * ACTIONS.C
- *   The "Main actions" toolbar.
+ *   The "Actions" toolbar.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -26,6 +26,8 @@ static const struct {
 
 static HWND    s_hwndBar;
 static WNDPROC s_pfnBar;
+static BOOL    s_fWords;        /* to see, not only for the tooltip and a screen reader */
+static int     s_cxWithWords;
 static int     s_iCurrent;      /* the button the keyboard is on, or was on last */
 
 static int CountButtons(void)
@@ -85,7 +87,7 @@ BOOL Actions_Create(HWND hwndFrame, HFONT hFont)
 
     s_pfnBar = (WNDPROC)SetWindowLongPtrW(s_hwndBar, GWLP_WNDPROC, (LONG_PTR)BarProc);
     SendMessageW(s_hwndBar, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
-    /* Only pictures to see. A button keeps its text all the same, for the tooltip and for a screen reader. */
+    /* A button always has its word, for the tooltip and a screen reader; whether it is seen is a style of the button. */
     SendMessageW(s_hwndBar, TB_SETEXTENDEDSTYLE, 0, TBSTYLE_EX_MIXEDBUTTONS);
     SendMessageW(s_hwndBar, WM_SETFONT, (WPARAM)hFont, FALSE);
     SendMessageW(s_hwndBar, TB_SETIMAGELIST, 0, (LPARAM)LoadPictures());
@@ -93,6 +95,44 @@ BOOL Actions_Create(HWND hwndFrame, HFONT hFont)
 
     Actions_ShowTray(FALSE);
     return TRUE;
+}
+
+static int GetWidth(void)
+{
+    SIZE size;
+
+    return SendMessageW(s_hwndBar, TB_GETMAXSIZE, 0, (LPARAM)&size) ? size.cx : 0;
+}
+
+static void ShowWords(BOOL fShow)
+{
+    WCHAR szText[64];
+    TBBUTTONINFOW tbi;
+    TBBUTTON tb;
+    int i;
+
+    if (fShow == s_fWords)
+        return;
+
+    s_fWords = fShow;
+    for (i = 0; i < CountButtons(); i++)
+    {
+        if (!SendMessageW(s_hwndBar, TB_GETBUTTON, (WPARAM)i, (LPARAM)&tb))
+            continue;
+
+        /* The bar measures a button again only when it is given its text. */
+        ZeroMemory(&tbi, sizeof(tbi));
+        tbi.cbSize = sizeof(tbi);
+        tbi.dwMask = TBIF_TEXT;
+        tbi.pszText = szText;
+        tbi.cchText = ARRAYSIZE(szText);
+        SendMessageW(s_hwndBar, TB_GETBUTTONINFOW, (WPARAM)tb.idCommand, (LPARAM)&tbi);
+
+        tbi.dwMask = TBIF_TEXT | TBIF_STYLE;
+        tbi.fsStyle = (BYTE)(BTNS_BUTTON | BTNS_AUTOSIZE | (fShow ? BTNS_SHOWTEXT : 0));
+        SendMessageW(s_hwndBar, TB_SETBUTTONINFOW, (WPARAM)tb.idCommand, (LPARAM)&tbi);
+    }
+    SendMessageW(s_hwndBar, TB_AUTOSIZE, 0, 0);
 }
 
 void Actions_ShowTray(BOOL fShow)
@@ -114,11 +154,13 @@ void Actions_ShowTray(BOOL fShow)
         tb.iBitmap = (int)i;
         tb.idCommand = (int)c_aActions[i].idCommand;
         tb.fsState = TBSTATE_ENABLED;
-        tb.fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE;
+        tb.fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE | BTNS_SHOWTEXT;
         tb.iString = (INT_PTR)Str_Load(c_aActions[i].idsText);
         SendMessageW(s_hwndBar, TB_ADDBUTTONSW, 1, (LPARAM)&tb);
     }
 
+    s_fWords = TRUE;
+    s_cxWithWords = GetWidth();
     s_iCurrent = 0;
     if (fHadFocus)
         GoTo(0);
@@ -128,9 +170,16 @@ void Actions_ShowTray(BOOL fShow)
         SendMessageW(GetParent(s_hwndBar), WM_SIZE, SIZE_RESTORED, MAKELPARAM(rc.right, rc.bottom));
 }
 
-int Actions_Layout(int x, int y, int cyRow)
+int Actions_GetWidthWithWords(void)
+{
+    return s_cxWithWords;
+}
+
+int Actions_Layout(int x, int y, int cyRow, BOOL fWords)
 {
     SIZE size;
+
+    ShowWords(fWords);
 
     if (!SendMessageW(s_hwndBar, TB_GETMAXSIZE, 0, (LPARAM)&size))
         return 0;

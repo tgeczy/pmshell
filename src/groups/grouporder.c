@@ -71,12 +71,97 @@ BOOL GroupOrder_Move(PMGROUP *pg, BOOL fUp)
             ppGroups[i]->nPlace = i + 1;
 
         g_settings.nGroupOrder = GROUPS_BYHAND;
-        Settings_SavePlaces(ppGroups, g_model.cGroups);
         fMoved = TRUE;
     }
 
     Mem_Free(ppGroups);
     return fMoved;
+}
+
+/* The user's own order, if there is one, also while the groups go by something else. */
+static void SavePlaces(void)
+{
+    int nOrder = g_settings.nGroupOrder;
+    PMGROUP **ppGroups;
+    UINT i;
+
+    for (i = 0; i < g_model.cGroups && g_model.ppGroups[i]->nPlace == 0; i++)
+        ;
+    if (i == g_model.cGroups)
+        return;
+
+    g_settings.nGroupOrder = GROUPS_BYHAND;
+    ppGroups = GroupOrder_Make();
+    g_settings.nGroupOrder = nOrder;
+    if (ppGroups == NULL)
+        return;
+
+    for (i = 0; i < g_model.cGroups; i++)
+        ppGroups[i]->nPlace = i + 1;
+    Settings_SavePlaces(ppGroups, g_model.cGroups);
+    Mem_Free(ppGroups);
+}
+
+BOOL GroupOrder_Save(void)
+{
+    SavePlaces();
+    return Settings_SaveOptions();
+}
+
+struct KEPTORDER {
+    int  nOrder;
+    UINT cGroups;
+    struct {
+        UINT  nPlace;
+        WCHAR szRel[MAX_PATH];
+    } aGroups[1];
+};
+
+KEPTORDER *GroupOrder_Keep(void)
+{
+    KEPTORDER *pko = Mem_Alloc(sizeof(*pko) + g_model.cGroups * sizeof(pko->aGroups[0]));
+    UINT i;
+
+    if (pko == NULL)
+        return NULL;
+
+    pko->nOrder = g_settings.nGroupOrder;
+    pko->cGroups = g_model.cGroups;
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        pko->aGroups[i].nPlace = g_model.ppGroups[i]->nPlace;
+        Str_Copy(pko->aGroups[i].szRel, MAX_PATH, g_model.ppGroups[i]->pszRel);
+    }
+    return pko;
+}
+
+/* The folder a group had before, also when it lies in the one that has another name. */
+static void GetOldRel(const WCHAR *pszRel, const WCHAR *pszOld, const WCHAR *pszNew, WCHAR *pszOut)
+{
+    int cch = pszNew != NULL ? lstrlenW(pszNew) : 0;
+
+    if (cch == 0 || StrCmpNIW(pszRel, pszNew, cch) != 0 || (pszRel[cch] != L'\0' && pszRel[cch] != L'\\'))
+    {
+        Str_Copy(pszOut, MAX_PATH, pszRel);
+        return;
+    }
+    Str_Copy(pszOut, MAX_PATH, pszOld);
+    Str_Cat(pszOut, MAX_PATH, pszRel + cch);
+}
+
+void GroupOrder_PutBack(const KEPTORDER *pko, const WCHAR *pszOld, const WCHAR *pszNew)
+{
+    WCHAR szRel[MAX_PATH];
+    UINT i, j;
+
+    g_settings.nGroupOrder = pko->nOrder;
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        GetOldRel(g_model.ppGroups[i]->pszRel, pszOld, pszNew, szRel);
+        for (j = 0; j < pko->cGroups && lstrcmpiW(pko->aGroups[j].szRel, szRel) != 0; j++)
+            ;
+        g_model.ppGroups[i]->nPlace = j < pko->cGroups ? pko->aGroups[j].nPlace : 0;
+    }
 }
 
 void GroupOrder_CountVisit(PMGROUP *pg)

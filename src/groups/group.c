@@ -56,12 +56,13 @@ static int GetIconIndex(const WCHAR *pszPath)
 
 static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
 {
+    const WCHAR *pszName = Str_Load(pg->fResults ? IDS_LIST_RESULTS : pg->fDesktop ? IDS_LIST_FOLDER : IDS_LIST_GROUP);
     RECT rc;
     HWND hwndList;
 
     GetClientRect(hwndGroup, &rc);
 
-    hwndList = CreateWindowExW(0, WC_LISTVIEWW, pg->pszName,
+    hwndList = CreateWindowExW(0, WC_LISTVIEWW, pszName,
         WS_CHILD | WS_VISIBLE | WS_TABSTOP |
         LVS_ICON | LVS_SINGLESEL | LVS_AUTOARRANGE | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS,
         0, 0, rc.right, rc.bottom, hwndGroup, (HMENU)(UINT_PTR)IDC_GROUPLIST, g_hInst, NULL);
@@ -71,7 +72,7 @@ static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
 
     ListView_SetExtendedListViewStyle(hwndList, LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     ListView_SetImageList(hwndList, GetSystemImageList(), LVSIL_NORMAL);
-    A11y_SetName(hwndList, pg->pszName);
+    A11y_SetName(hwndList, pszName);
 
     return hwndList;
 }

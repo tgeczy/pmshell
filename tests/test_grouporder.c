@@ -101,14 +101,14 @@ static void SortByVisits(HWND hwndDlg)
     CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_GROUPS), L"Shared, current");
     CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_GROUPS));
     ReadList(hwndDlg);
-    Dialog_Press(hwndDlg, IDCANCEL);
+    Dialog_Press(hwndDlg, IDOK);
 }
 
 static void SortByName(HWND hwndDlg)
 {
     SendMessageW(hwndDlg, WM_COMMAND, IDM_SORT_NAME, 0);
     ReadList(hwndDlg);
-    Dialog_Press(hwndDlg, IDCANCEL);
+    Dialog_Press(hwndDlg, IDOK);
 }
 
 static void the_groups_opened_most_come_first_but_main_stays(void)
@@ -248,6 +248,18 @@ static const WCHAR *Place(HWND hwndDlg)
     return s_szPlace;
 }
 
+/* An order of one's own from another test is still in the settings. */
+static void ResetWithoutOrder(void)
+{
+    UINT i;
+
+    WritePrivateProfileStringW(L"Places", NULL, NULL, Fixture_Path(L"pmshell.ini"));
+    for (i = 0; i < g_model.cGroups; i++)
+        g_model.ppGroups[i]->nPlace = 0;
+    Fixture_Reset();
+    Settings_SaveOptions();
+}
+
 static void MoveSome(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
@@ -277,12 +289,109 @@ static void MoveSome(HWND hwndDlg)
     PressInList(hwndDlg, VK_DOWN);
     ReadList(hwndDlg);
     CHECK_STR(s_szList, L"Games; Main; Accessories; Empty; Shared; Tools, Deep");
+
+    /* Nothing is written down before the user says so. The dialog stays. */
+    CHECK_INT(Settings_GetPlace(L"Games"), 0);
+    CHECK(IsWindowEnabled(GetDlgItem(hwndDlg, IDC_APPLY)));
+    Dialog_Press(hwndDlg, IDC_APPLY);
+    CHECK_INT(Settings_GetPlace(L"Games"), 1);
+    CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_APPLY)));
+    CHECK(GetFocus() == hwndList);
+    CHECK(IsBefore(L"Games", L"Accessories"));
     Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void ChangeAndThinkBetterOfIt(HWND hwndDlg)
+{
+    CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_APPLY)));
+    SendMessageW(hwndDlg, WM_COMMAND, IDM_SORT_VISITS, 0);
+    CHECK(IsWindowEnabled(GetDlgItem(hwndDlg, IDC_APPLY)));
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, open") || Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, minimized"));
+    PressInList(hwndDlg, VK_UP);
+    ReadList(hwndDlg);
+    CHECK_STR(s_szList, L"Games; Main; Shared; Accessories; Empty; Tools, Deep");
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void MoveSomeMore(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Shared, current") || Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Shared, open") ||
+        Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Shared, minimized"));
+    PressInList(hwndDlg, VK_UP);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* Who chooses Cancel finds the groups as they were. */
+static void cancel_leaves_the_groups_as_they_were(void)
+{
+    ResetWithoutOrder();
+    VisitSome();
+    PressF6(ChangeAndThinkBetterOfIt);
+    CHECK_INT(g_settings.nGroupOrder, GROUPS_BYNAME);
+    CHECK_STR(MenuGroups(), L"&1 Main, &2 Accessories, &3 Empty, &4 Games, &5 Shared*, &6 Tools, Deep");
+    CHECK_INT(Settings_GetPlace(L"Games"), 0);
+    CHECK_INT(Group(L"Games")->nPlace, 0);
+    Settings_Load();
+    CHECK_INT(g_settings.nGroupOrder, GROUPS_BYNAME);
+
+    /* An order of one's own that was there before is there again. */
+    ResetWithoutOrder();
+    PressF6(MoveSome);
+    PressF6(SortByName);
+    PressF6(MoveSomeMore);
+    CHECK_STR(MenuGroups(), L"&1 Main*, &2 Accessories, &3 Empty, &4 Games, &5 Shared, &6 Tools, Deep");
+    CHECK_INT(Settings_GetPlace(L"Games"), 1);
+    CHECK_INT(Group(L"Games")->nPlace, 1);
+}
+
+static BOOL s_fApplyThen;
+
+/* The folder has its new name at once; the order waits for the user, and goes on under the new name. */
+static void LeaveAfterRename(HWND hwndDlg)
+{
+    ReadList(hwndDlg);
+    CHECK_STR(s_szList, L"Main; Accessories; Play; Empty; Shared; Tools, Deep");
+    CHECK(IsWindowEnabled(GetDlgItem(hwndDlg, IDC_APPLY)));
+    CHECK_INT(Settings_GetPlace(L"Play"), 0);
+    if (s_fApplyThen)
+        Dialog_Press(hwndDlg, IDC_APPLY);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void NameItPlayAndGoOn(HWND hwndDlg)
+{
+    OnNextDialog(LeaveAfterRename);
+    NameItPlay(hwndDlg);
+}
+
+static void MoveRenameAndLeave(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, minimized"));
+    PressInList(hwndDlg, VK_UP);
+
+    /* Only when this is over can the next dialog come up. */
+    OnNextDialog(NameItPlayAndGoOn);
+    PostMessageW(hwndDlg, WM_COMMAND, IDC_RENAME, 0);
+}
+
+static void a_group_renamed_meanwhile_keeps_its_new_place_too(void)
+{
+    ResetWithoutOrder();
+    s_fApplyThen = TRUE;
+    PressF6(MoveRenameAndLeave);
+    CHECK_STR(MenuGroups(), L"&1 Main*, &2 Accessories, &3 Play, &4 Empty, &5 Shared, &6 Tools, Deep");
+    CHECK_INT(Settings_GetPlace(L"Play"), 3);
+
+    ResetWithoutOrder();
+    s_fApplyThen = FALSE;
+    PressF6(MoveRenameAndLeave);
+    CHECK_STR(MenuGroups(), L"&1 Main*, &2 Accessories, &3 Empty, &4 Play, &5 Shared, &6 Tools, Deep");
+    CHECK_INT(g_settings.nGroupOrder, GROUPS_BYNAME);
 }
 
 static void groups_can_be_put_in_an_order_of_ones_own(void)
 {
-    Fixture_Reset();
+    ResetWithoutOrder();
     PressF6(MoveSome);
     CHECK_INT(g_settings.nGroupOrder, GROUPS_BYHAND);
     CHECK_STR(MenuGroups(), L"&1 Games, &2 Main*, &3 Accessories, &4 Empty, &5 Shared, &6 Tools, Deep");
@@ -299,7 +408,7 @@ static void groups_can_be_put_in_an_order_of_ones_own(void)
 
 static void the_own_order_knows_new_renamed_and_deleted_groups(void)
 {
-    Fixture_Reset();
+    ResetWithoutOrder();
     PressF6(MoveSome);
 
     /* What is new comes last, also if its name does not. */
@@ -323,7 +432,7 @@ static void ChooseOwnOrder(HWND hwndDlg)
 
 static void going_back_to_the_own_order_finds_it_as_it_was(void)
 {
-    Fixture_Reset();
+    ResetWithoutOrder();
     PressF6(MoveSome);
     g_settings.nGroupOrder = GROUPS_BYNAME;
     CHECK_STR(MenuGroups(), L"&1 Main*, &2 Accessories, &3 Empty, &4 Games, &5 Shared, &6 Tools, Deep");
@@ -337,6 +446,7 @@ static void going_back_to_the_own_order_finds_it_as_it_was(void)
 static void LookForSort(HWND hwndDlg)
 {
     CHECK(!IsWindowVisible(GetDlgItem(hwndDlg, IDC_SORT)));
+    CHECK(!IsWindowVisible(GetDlgItem(hwndDlg, IDC_APPLY)));
     CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_MOVEUP)));
     Dialog_Key(hwndDlg, IDC_GROUPS, VK_DOWN, WITH_CTRL);
     CHECK_INT(g_settings.nGroupOrder, GROUPS_BYNAME);
@@ -552,6 +662,8 @@ void Tests_GroupOrder(void)
     RUN(the_menu_shows_as_many_groups_as_the_user_wants);
     RUN(both_are_in_the_settings_too);
     RUN(groups_can_be_put_in_an_order_of_ones_own);
+    RUN(cancel_leaves_the_groups_as_they_were);
+    RUN(a_group_renamed_meanwhile_keeps_its_new_place_too);
     RUN(the_own_order_knows_new_renamed_and_deleted_groups);
     RUN(going_back_to_the_own_order_finds_it_as_it_was);
     RUN(moving_an_item_has_no_sort_button);

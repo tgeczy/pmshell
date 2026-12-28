@@ -20,7 +20,7 @@ static void CancelTheDialog(HWND hwndDlg)
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 
-/* ---- The main actions ---- */
+/* ---- The actions ---- */
 
 static WCHAR s_szHeard[64];
 
@@ -63,16 +63,16 @@ static void the_arrows_go_round_the_main_actions_and_each_is_heard(void)
 
     Fixture_Reset();
     Actions_ShowTray(TRUE);
-    CHECK_STR(AccessibleName(GetDlgItem(g_hwndFrame, IDC_ACTIONS)), L"Main actions");
+    CHECK_STR(AccessibleName(GetDlgItem(g_hwndFrame, IDC_ACTIONS)), L"Actions");
     hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, OnFocusEvent,
         GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT);
 
     Key(VK_TAB, 0);
-    CHECK_STR(HeardAfter(VK_TAB), L"Tray Icons");
+    CHECK_STR(HeardAfter(VK_TAB), L"Tray");
     CHECK_STR(HeardAfter(VK_RIGHT), L"Notifications");
-    CHECK_STR(HeardAfter(VK_DOWN), L"Main Group");
-    CHECK_STR(HeardAfter(VK_RIGHT), L"Tray Icons");
-    CHECK_STR(HeardAfter(VK_UP), L"Main Group");
+    CHECK_STR(HeardAfter(VK_DOWN), L"Main");
+    CHECK_STR(HeardAfter(VK_RIGHT), L"Tray");
+    CHECK_STR(HeardAfter(VK_UP), L"Main");
     CHECK_STR(HeardAfter(VK_LEFT), L"Notifications");
 
     /* Tab leaves and comes back to the same button. */
@@ -302,8 +302,46 @@ static void the_button_says_what_it_does_and_which_key_does_the_same(void)
 
     Fixture_Reset();
 
+    CHECK_STR(AccessibleName(GetDlgItem(g_hwndFrame, IDM_WINDOW_GROUPS)), L"Manage groups, F6");
     GetWindowTextW(GetDlgItem(g_hwndFrame, IDM_WINDOW_GROUPS), szText, ARRAYSIZE(szText));
-    CHECK_STR(szText, L"Manage groups, F6");
+    CHECK_STR(szText, L"Groups");
+}
+
+static int WidthOf(int id)
+{
+    RECT rc;
+
+    GetWindowRect(GetDlgItem(g_hwndFrame, id), &rc);
+    return rc.right - rc.left;
+}
+
+/* A word beside each picture; in a window too narrow for them the Find box comes first. */
+static void the_buttons_have_a_word_while_there_is_room(void)
+{
+    RECT rc;
+    int cxGroups, cxActions;
+
+    Fixture_Reset();
+    Actions_ShowTray(TRUE);
+    GetWindowRect(g_hwndFrame, &rc);
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, 1100, 600, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Pump();
+    cxGroups = WidthOf(IDM_WINDOW_GROUPS);
+    cxActions = WidthOf(IDC_ACTIONS);
+    CHECK_INT(WidthOf(IDC_FINDTEXT), 260);
+
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, 480, 600, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Pump();
+    CHECK(WidthOf(IDM_WINDOW_GROUPS) < cxGroups);
+    CHECK(WidthOf(IDC_ACTIONS) < cxActions * 2 / 3);
+    CHECK(WidthOf(IDC_FINDTEXT) >= 120);
+
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, 1100, 600, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Pump();
+    CHECK_INT(WidthOf(IDM_WINDOW_GROUPS), cxGroups);
+    CHECK_INT(WidthOf(IDC_ACTIONS), cxActions);
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Pump();
 }
 
 /* Enter is the key of Open everywhere else; on the button it presses the button. */
@@ -407,6 +445,7 @@ void Tests_Toolbar(void)
     RUN(shift_tab_goes_the_other_way_round);
     RUN(tab_works_from_a_minimized_group_too);
     RUN(the_button_says_what_it_does_and_which_key_does_the_same);
+    RUN(the_buttons_have_a_word_while_there_is_room);
     RUN(enter_on_the_button_shows_the_groups_and_starts_no_item);
     RUN(space_on_the_button_shows_the_groups);
     RUN(item_commands_do_nothing_while_the_keyboard_is_on_the_button);
