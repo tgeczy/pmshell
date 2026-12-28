@@ -46,8 +46,12 @@ VOID A11yForget(HWND hwnd);
 /* Says that the line iItem of the tree was opened or closed. */
 VOID A11yTreeItemChanged(HWND hwndLB, INT iItem);
 
-/* Chooses the line the keyboard is on if none is chosen: Enter would do nothing. */
-VOID A11yChooseLine(HWND hwndLB);
+/*
+ * Chooses the line the keyboard is on if none is chosen: Enter would do
+ * nothing. bComing says that the keyboard is not there yet but on its way: a
+ * screen reader that meets the line before it is chosen says it twice.
+ */
+VOID A11yChooseLine(HWND hwndLB, BOOL bComing);
 
 /* Says that the arrow keys went to another drive on the drive bar. */
 VOID A11yDriveChanged(HWND hwndDrives);

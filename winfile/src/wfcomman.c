@@ -728,9 +728,11 @@ OpenOrEditSelection(HWND hwndActive, BOOL fEdit)
             SendMessage(hwndTree, TC_EXPANDLEVEL, FALSE, 0L);
 
             //
-            // undo some things that happen in TC_EXPANDLEVEL
+            // undo some things that happen in TC_EXPANDLEVEL; but if the
+            // keyboard is still there, its old line would be told once more
             //
-            SetFocus(hwndDir);
+            if (!IsChild(hwndDir, GetFocus()))
+               SetFocus(hwndDir);
          }
 
 		 //

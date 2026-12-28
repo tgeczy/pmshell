@@ -665,11 +665,11 @@ A11yTreeItemChanged(HWND hwndLB, INT iItem)
 }
 
 VOID
-A11yChooseLine(HWND hwndLB)
+A11yChooseLine(HWND hwndLB, BOOL bComing)
 {
    INT iItem = (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L);
 
-   if (GetFocus() != hwndLB)
+   if (!bComing && GetFocus() != hwndLB)
       return;
 
    /* The mouse chooses by itself, and with Ctrl it would add to ours. */

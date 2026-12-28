@@ -688,8 +688,9 @@ DirWndProc(
       // There is a weird behavior in listbox which selects all between anchor an caret
       // if SHIFT is pressed. Since we return the position here and thus caret will be 
       // updated, anchor is behind, and pressing shift selects all between anchor and caret
-      // To overcome this we select the current position, and bring anchor and cart in sync.
-      SendMessage(hwndLB, LB_SETSEL, 1, pos);
+      // To overcome this we bring the anchor there.  The listbox selects the position itself:
+      // LB_SETSEL here made a screen reader say it twice.
+      SendMessage(hwndLB, LB_SETANCHORINDEX, pos, 0L);
 
       return pos;
    }
@@ -857,6 +858,9 @@ DirWndProc(
          UpdateStatus(hwndParent);
 
          SetWindowLongPtr(hwnd, GWL_NEXTHWND, 0L);
+
+         if (hwndLB != GetFocus())
+            A11yChooseLine(hwndLB, TRUE);
       }
 
       //
@@ -895,7 +899,7 @@ DirWndProc(
          // routine that was losing the focus.
          //
          if (SetDirFocus(hwnd)) {
-            A11yChooseLine(GET_WM_COMMAND_HWND(wParam, lParam));
+            A11yChooseLine(GET_WM_COMMAND_HWND(wParam, lParam), FALSE);
             SetWindowLongPtr(hwndParent, GWL_LASTFOCUS, (LPARAM)GET_WM_COMMAND_HWND(wParam, lParam));
             UpdateSelection(GET_WM_COMMAND_HWND(wParam, lParam));
          }
@@ -984,9 +988,16 @@ DirWndProc(
 
 
          iMax = (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L);
-         if (iMax >= 0) // scroll item into view
-            /* SETCARETINDEX will scroll item into view */
-            SendMessage(hwndLB, LB_SETCARETINDEX, iMax, 0L);
+         if (iMax >= 0) { // scroll item into view
+            RECT rcItem, rcSeen;
+
+            /* SETCARETINDEX will scroll item into view; only if it is not, as it also tells of it again */
+            GetClientRect(hwndLB, &rcSeen);
+            if (SendMessage(hwndLB, LB_GETITEMRECT, iMax, (LPARAM)&rcItem) == LB_ERR ||
+               rcItem.top < rcSeen.top || rcItem.bottom > rcSeen.bottom ||
+               rcItem.left < rcSeen.left || rcItem.left >= rcSeen.right)
+               SendMessage(hwndLB, LB_SETCARETINDEX, iMax, 0L);
+         }
             //MakeItemVisible(iMax, hwndLB);
 
       }
@@ -1730,7 +1741,7 @@ SelectFirst:
    // SETCARETINDEX will scroll item into view
    //
    SendMessage(hwndLB, LB_SETCARETINDEX, iSel, 0L);
-   A11yChooseLine(hwndLB);
+   A11yChooseLine(hwndLB, FALSE);
 
    return FALSE;
 }

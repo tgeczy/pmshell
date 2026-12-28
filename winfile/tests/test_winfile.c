@@ -460,6 +460,9 @@ static HWND s_hwndWatched;
 static int  s_cFocusEvents, s_cStateEvents;
 static LONG s_iToldLast;
 
+static BOOL s_fListTold;
+static BOOL s_fChosenLate;      /* after the list was told: a screen reader says the line again */
+
 static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
     DWORD idThread, DWORD dwTime)
 {
@@ -476,17 +479,24 @@ static void CALLBACK WatchProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LO
         s_cFocusEvents++;
         s_iToldLast = idChild;
     }
+    if (dwEvent == EVENT_OBJECT_FOCUS && idChild == CHILDID_SELF)
+        s_fListTold = TRUE;
+    if (dwEvent >= EVENT_OBJECT_SELECTION && dwEvent <= EVENT_OBJECT_SELECTIONWITHIN && s_fListTold)
+        s_fChosenLate = TRUE;
     if (dwEvent == EVENT_OBJECT_STATECHANGE)
         s_cStateEvents++;
 }
 
-static void KeyWatched(UINT vkKey)
+static void Watch(void)
+{
+    s_cFocusEvents = s_cStateEvents = 0;
+    s_fListTold = s_fChosenLate = FALSE;
+}
+
+static void WaitWatched(void)
 {
     DWORD dwStart;
     MSG msg;
-
-    s_cFocusEvents = s_cStateEvents = 0;
-    Key(vkKey);
 
     /* They come by way of the system, later on a slow machine; then a moment more, for one too many. */
     for (dwStart = GetTickCount(); GetTickCount() - dwStart < 2000; Sleep(20))
@@ -498,6 +508,13 @@ static void KeyWatched(UINT vkKey)
         if (fTold)
             break;
     }
+}
+
+static void KeyWatched(UINT vkKey)
+{
+    Watch();
+    Key(vkKey);
+    WaitWatched();
 }
 
 static void opening_and_closing_a_folder_is_told_once(void)
@@ -577,14 +594,16 @@ static BOOL IsToldAndChosen(HWND hwndLB)
 }
 
 /*
- * By Tab and by going into a folder. The line that is left may be told
- * once more at the same moment; a screen reader takes the last.
+ * By Tab, by going into a folder, and by a letter; and each time it is told
+ * once. The old line was told again when a folder opened, and by then it
+ * had the name of a new one.
  */
 static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
 {
     HWINEVENTHOOK hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_STATECHANGE, NULL, WatchProc,
         s_pi.dwProcessId, 0, WINEVENT_OUTOFCONTEXT);
     HWND hwndTree = FindList(IDC_TREELIST);
+    RECT rc;
 
     CHECK(hHook != NULL);
     s_hwndWatched = FindList(IDC_FILELIST);
@@ -594,18 +613,36 @@ static void the_line_come_to_in_the_list_of_files_is_told_and_chosen(void)
     KeyWatched(VK_TAB);
     CHECK(FocusWindow() == s_hwndWatched);
     CHECK(s_cFocusEvents == 1);
+    CHECK(s_fListTold && !s_fChosenLate);
     CHECK(IsToldAndChosen(s_hwndWatched));
     CHECK_STR(FocusedName(s_hwndWatched), L"Inner, folder");
 
     /* Into Inner, which is empty but for the way up, and back. */
     KeyWatched(VK_RETURN);
-    CHECK(s_cFocusEvents <= 2);
+    CHECK(s_cFocusEvents == 1);
     CHECK_STR(FocusedName(s_hwndWatched), L"Up one folder");
     CHECK(IsToldAndChosen(s_hwndWatched));
     KeyWatched(VK_RETURN);
-    CHECK(s_cFocusEvents <= 2);
+    CHECK(s_cFocusEvents == 1);
     CHECK_STR(FocusedName(s_hwndWatched), L"Inner, folder");
     CHECK(IsToldAndChosen(s_hwndWatched));
+
+    KeyWatched('T');
+    CHECK(s_cFocusEvents == 1);
+    CHECK_STR(FocusedName(s_hwndWatched), L"third.txt");
+    CHECK(IsToldAndChosen(s_hwndWatched));
+
+    /* Another size of the window is no news of the line. */
+    GetWindowRect(s_hwndFrame, &rc);
+    Watch();
+    SetWindowPos(s_hwndFrame, NULL, 0, 0, rc.right - rc.left - 40, rc.bottom - rc.top - 40,
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Settle();
+    WaitWatched();
+    CHECK(s_cFocusEvents == 0);
+    SetWindowPos(s_hwndFrame, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Settle();
 
     Key(VK_TAB);
     Key(VK_TAB);
