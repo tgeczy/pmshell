@@ -29,7 +29,10 @@
 #include "winkey.h"
 #include "winx.h"
 
-/* For keys whose second press takes the first one back: held down a moment longer, they would do that by themselves. */
+/*
+ * For keys that must not come again while they are held down: their second
+ * press takes the first one back, or opens one window more each time.
+ */
 #define ONCE_MODIFIERS  (MOD_WIN | MOD_NOREPEAT)
 #define HELD_MS         1500    /* longer than a held key takes to come again */
 
@@ -40,8 +43,8 @@ static const struct {
     UINT vkKey;
     UINT idsName;
 } c_aKeys[] = {
-    { HOTKEY_RUN,         MOD_WIN,               'R',       IDS_KEY_RUN },
-    { HOTKEY_FILEMANAGER, MOD_WIN,               'E',       IDS_KEY_FILEMANAGER },
+    { HOTKEY_RUN,         ONCE_MODIFIERS,        'R',       IDS_KEY_RUN },
+    { HOTKEY_FILEMANAGER, ONCE_MODIFIERS,        'E',       IDS_KEY_FILEMANAGER },
     { HOTKEY_TRAYICONS,   MOD_WIN,               'B',       IDS_KEY_TRAYICONS },
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N',       IDS_KEY_TRAYNOTES },
     { HOTKEY_PMSHELL,     MOD_WIN,               'M',       IDS_KEY_PMSHELL },
@@ -256,7 +259,11 @@ void HotKeys_On(int idHotKey)
         g_sysint.ShowRunDialog(NULL);
         break;
 
-    case HOTKEY_FILEMANAGER:  Items_OpenFolders(g_hwndFrame);      break;
+    case HOTKEY_FILEMANAGER:
+        if (!HotKeys_IsRepeat('E'))
+            Items_OpenFolders(g_hwndFrame);
+        break;
+
     case HOTKEY_SWITCH:       Switcher_Step(1, FALSE);             break;
     case HOTKEY_SWITCHBACK:   Switcher_Step(-1, FALSE);            break;
     case HOTKEY_TASKS:

@@ -14,6 +14,7 @@
 #include "wfaddress.h"
 #include "wfcolumns.h"
 #include "wfopenwith.h"
+#include "wfonce.h"
 #include "wfshow.h"
 #include <commctrl.h>
 #include <shlobj.h>
@@ -502,9 +503,12 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
    DRIVEIND driveInd;
    BOOL     bRedoDriveBar;
+   LRESULT  lAnswer;
 
    if (ShowOnMessage(wMsg))
       return 0L;
+   if (OnceOnMessage(wMsg, lParam, &lAnswer))
+      return lAnswer;
 
    switch (wMsg) {
    case WM_TIMER:
@@ -952,7 +956,7 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
    case WM_SETFOCUS:
       UpdateMoveStatus(ReadMoveStatus());
-      if (AddressTakeFocus())
+      if (AddressTakeFocus() || OnceTakeFocus())
          break;
       goto DoDefault;
 

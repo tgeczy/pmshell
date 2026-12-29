@@ -358,7 +358,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+N | The last notifications; one that comes while the list is open is added. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
 | Windows+1 to Windows+9, Windows+0 | The program you gave the number to: choose it in its group, then Number Key on the File menu. It starts, or if it is open, you go to its window, also on another desktop. Once more goes to its next window, or minimizes the only one. With Shift it is started again |
 | Windows+R | Run a command |
-| Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer |
+| Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer. If a File Manager is open there already, you go to it |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
 | Windows+X | From Windows 8 on: the menu of Windows tools you know from Explorer, with the same letters: Device Manager, Terminal, Task Manager and so on, and U for shut down or sign out. File Explorer opens the same as Windows+E, Search and Desktop go to the Find box and the Desktop window |
 | Windows+P | From Windows 7 on: which screens to use, with a projector or a second one: this one, the same on both, both as one, or only the second. Once more goes to the next choice, Enter does it |
@@ -596,6 +596,7 @@ reader its names, `wfapps.c`, which hands PMShell the files that a Store app ope
 shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
 `wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
 which reads the labels of the drives, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
+`wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the

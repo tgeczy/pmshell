@@ -2168,7 +2168,6 @@ static void it_can_start_at_the_drives(void)
     StopSecond(hwndFrame, &pi);
 }
 
-/* The folder that was chosen on F3 for Windows+E. */
 /* The keyboard begins in the files, so who looks at the drives has not been there. */
 static void the_labels_are_there_from_the_start(void)
 {
@@ -2193,6 +2192,7 @@ static void the_labels_are_there_from_the_start(void)
     StopSecond(hwndFrame, &pi);
 }
 
+/* The folder that was chosen on F3 for Windows+E. */
 static void it_can_start_in_a_chosen_folder(void)
 {
     WCHAR szArguments[MAX_PATH + 16];
@@ -2201,12 +2201,18 @@ static void it_can_start_in_a_chosen_folder(void)
     PROCESS_INFORMATION pi;
     HWND hwndFocus, hwndFrame;
 
-    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Alpha"));
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Beta\\chosen"));
+
+    /* One where the first File Manager is not. */
+    CreateDirectoryW(InRoot(L"files\\Beta\\chosen"), NULL);
+    MakeFile(L"files\\Beta\\chosen\\one.txt", "");
     hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
     SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
-    CHECK(StrStrIW(szTitle, L"files\\Alpha\\") != NULL);
+    CHECK(StrStrIW(szTitle, L"files\\Beta\\chosen\\") != NULL);
     CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
     StopSecond(hwndFrame, &pi);
+    DeleteFileW(InRoot(L"files\\Beta\\chosen\\one.txt"));
+    RemoveDirectoryW(InRoot(L"files\\Beta\\chosen"));
 
     /* The top of a drive: that of Windows, which is not C everywhere. */
     GetWindowsDirectoryW(szDrive, ARRAYSIZE(szDrive));
@@ -2235,6 +2241,82 @@ static void CheckOnlyChosen(HWND hwndFiles, const WCHAR *pszBegin)
     CHECK(StrCmpNW(Plain(NameOf(hwndFiles, iLine + 1)), pszBegin, lstrlenW(pszBegin)) == 0);
     CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 1);
     CHECK(SendMessageW(hwndFiles, LB_GETSEL, iLine, 0) > 0);
+}
+
+/* TRUE if it has gone by itself: another one was there already. */
+static BOOL IsNotNeeded(const WCHAR *pszArguments)
+{
+    WCHAR szCommand[2 * MAX_PATH + 32];
+    WCHAR szDesktop[64];
+    PROCESS_INFORMATION pi;
+    STARTUPINFOW si;
+    BOOL fGone;
+
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, szDesktop, sizeof(szDesktop), NULL);
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" %s", s_szExe, pszArguments);
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
+
+    fGone = WaitForSingleObject(pi.hProcess, 4000) == WAIT_OBJECT_0;
+    if (!fGone)
+        TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return fGone;
+}
+
+static HWND FocusOf(HWND hwndFrame)
+{
+    GUITHREADINFO gui;
+
+    ZeroMemory(&gui, sizeof(gui));
+    gui.cbSize = sizeof(gui);
+    GetGUIThreadInfo(GetWindowThreadProcessId(hwndFrame, NULL), &gui);
+    return gui.hwndFocus;
+}
+
+/* Windows+E twice, or a folder that is opened again: two windows of the same place are one too many. */
+static void one_place_has_one_window(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    PROCESS_INFORMATION pi;
+    HWND hwndFocus, hwndFrame;
+    HANDLE hFile;
+
+    CreateDirectoryW(InRoot(L"files\\Alpha\\once"), NULL);
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Alpha\\once"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    ShowWindow(hwndFrame, SW_MINIMIZE);
+    CHECK(IsNotNeeded(szArguments));
+    CHECK(!IsIconic(hwndFrame));
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/folder \"%s\"", InRoot(L"files\\Alpha\\ONCE\\"));
+    CHECK(IsNotNeeded(szArguments));
+    CHECK(IsNotNeeded(szArguments));
+
+    /* A download: the file is newer than the window. */
+    hFile = CreateFileW(InRoot(L"files\\Alpha\\once\\new.txt"), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    CloseHandle(hFile);
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\"", InRoot(L"files\\Alpha\\once\\new.txt"));
+    CHECK(IsNotNeeded(szArguments));
+    Sleep(1000);
+    CheckOnlyChosen(FocusOf(hwndFrame), L"new.txt");
+    StopSecond(hwndFrame, &pi);
+    DeleteFileW(InRoot(L"files\\Alpha\\once\\new.txt"));
+    RemoveDirectoryW(InRoot(L"files\\Alpha\\once"));
+
+    hwndFrame = StartSecond(L"/drives", &pi, &hwndFocus);
+    SendMessageW(hwndFrame, WM_SETFOCUS, 0, 0);
+    CHECK(IsNotNeeded(L"/drives"));
+    CHECK(IsDriveBar(FocusOf(hwndFrame)));
+    StopSecond(hwndFrame, &pi);
+
+    /* The folder of last time. */
+    hwndFrame = StartSecond(L"", &pi, &hwndFocus);
+    CHECK(IsNotNeeded(L""));
+    StopSecond(hwndFrame, &pi);
 }
 
 /* What a browser does. On a hidden desktop Windows finds no folder window, not even Explorer's. */
@@ -2496,6 +2578,7 @@ int main(void)
     RUN(it_can_start_at_the_drives);
     RUN(it_can_start_in_a_chosen_folder);
     RUN(a_program_shows_a_file_in_its_folder);
+    RUN(one_place_has_one_window);
     RUN(a_double_click_in_the_tree_opens_and_closes_the_folder);
     RUN(the_labels_are_there_from_the_start);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);

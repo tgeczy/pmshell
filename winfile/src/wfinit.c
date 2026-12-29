@@ -18,6 +18,7 @@
 #include "wfmenu.h"
 #include "wfgotoset.h"
 #include "wfmark.h"
+#include "wfonce.h"
 #include "wfshow.h"
 #include "lfn.h"
 #include "wnetcaps.h"         // WNetGetCaps()
@@ -1095,6 +1096,7 @@ InitFileManager(
    LPWSTR        pszInitialDir = NULL;
    BOOL          bStartAtDrives = FALSE;
    BOOL bRemember = FALSE;
+   BOOL bAtLast = !*lpCmdLine;
 
    hThread = GetCurrentThread();
 
@@ -1181,6 +1183,9 @@ JAPANEND
    //
    GetCurrentDirectory(COUNTOF(szOriginalDirPath), szOriginalDirPath);
 
+   if (bAtLast && OnceGoTo(ONCE_LAST, NULL))
+      return FALSE;
+
    if (*lpCmdLine)
    {
       LPWSTR lpArgs;
@@ -1201,17 +1206,23 @@ JAPANEND
          bRemember = TRUE;
          if (!WFIsDir(lpCmdLine))
             lpCmdLine = DRIVES_SWITCH;
+         else if (OnceGoTo(ONCE_PLACE, lpCmdLine))
+            return FALSE;
       }
       else if (lstrcmpi(lpCmdLine, FOLDER_SWITCH) == 0)
       {
          lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
          if (!MenuCheckFolder(lpCmdLine))
             return FALSE;
+         if (OnceGoTo(ONCE_FOLDER, lpCmdLine))
+            return FALSE;
          ShowBegin(lpCmdLine);
       }
       else if (lstrcmpi(lpCmdLine, SELECT_SWITCH) == 0)
       {
          lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
+         if (OnceGoTo(ONCE_SELECT, lpCmdLine))
+            return FALSE;
          ShowBeginFile(lpCmdLine);
          if (!MenuCheckFolder(lpCmdLine))
             return FALSE;
@@ -1221,6 +1232,8 @@ JAPANEND
 
       if (lstrcmpi(lpCmdLine, DRIVES_SWITCH) == 0)
       {
+         if (OnceGoTo(ONCE_DRIVES, NULL))
+            return FALSE;
          bStartAtDrives = TRUE;
       }
       else if (WFIsDir(lpCmdLine))
@@ -1741,6 +1754,8 @@ JAPANEND
       StartBuildingDirectoryTrie();
    }
 
+   if (bStartAtDrives || bAtLast)
+      OnceBegan(bStartAtDrives ? ONCE_DRIVES : ONCE_LAST);
    if (bStartAtDrives && bDriveBar)
       SetFocus(hwndDriveBar);
 

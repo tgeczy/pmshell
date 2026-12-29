@@ -10,6 +10,7 @@
 #include <shlobj.h>
 #include "rundlg.h"
 #include "apps.h"
+#include "sysint.h"
 #include "util.h"
 
 #define COMMAND_CCH             1024
@@ -76,16 +77,34 @@ static HWND CreateOwner(void)
     return CreateWindowExW(WS_EX_TOOLWINDOW, c_szOwnerClass, NULL, WS_POPUP, 0, 0, 0, 0, NULL, NULL, g_hInst, NULL);
 }
 
+static HWND s_hwndOwner;    /* of the dialog that is open */
+
+/* As with Explorer there is one at most: held down, Windows+R would open one after the other. */
+static BOOL GoToOpenOne(void)
+{
+    HWND hwndDlg;
+
+    if (s_hwndOwner == NULL)
+        return FALSE;
+
+    hwndDlg = GetLastActivePopup(s_hwndOwner);
+    if (hwndDlg != s_hwndOwner && IsWindowVisible(hwndDlg) && g_sysint.GetFront() != hwndDlg)
+        g_sysint.SwitchTo(hwndDlg);
+    return TRUE;
+}
+
 /* It starts from the user's own folder, as Explorer's does: a folder there is found by its name alone, before a command. */
 void RunDlg_Show(HWND hwndOwner)
 {
     WCHAR szFolder[MAX_PATH];
-    HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
+    HMODULE hShell32;
     RUNFILEDLGPROC pfnRunFileDlg;
-    HWND hwndOwn = hwndOwner == NULL ? CreateOwner() : NULL;
+    HWND hwndOwn;
 
-    if (hShell32 == NULL)
+    if (GoToOpenOne() || (hShell32 = LoadLibraryW(L"shell32.dll")) == NULL)
         return;
+
+    hwndOwn = hwndOwner == NULL ? CreateOwner() : NULL;
 
     if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder)))
         szFolder[0] = L'\0';
@@ -93,8 +112,9 @@ void RunDlg_Show(HWND hwndOwner)
     pfnRunFileDlg = (RUNFILEDLGPROC)(void *)GetProcAddress(hShell32, MAKEINTRESOURCEA(SHELL32_RUNFILEDLG));
     if (pfnRunFileDlg != NULL)
     {
-        pfnRunFileDlg(hwndOwner != NULL ? hwndOwner : hwndOwn, NULL, szFolder[0] != L'\0' ? szFolder : NULL,
-            NULL, NULL, RFF_CALCDIRECTORY);
+        s_hwndOwner = hwndOwner != NULL ? hwndOwner : hwndOwn;
+        pfnRunFileDlg(s_hwndOwner, NULL, szFolder[0] != L'\0' ? szFolder : NULL, NULL, NULL, RFF_CALCDIRECTORY);
+        s_hwndOwner = NULL;
     }
 
     if (hwndOwn != NULL)

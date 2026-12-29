@@ -220,6 +220,7 @@ ShowThread(LPVOID pv)
 
    if (pszCollected)
       GiveNames(pszCollected);
+   pszCollected = NULL;
 
    CoUninitialize();
    return 0;
@@ -228,6 +229,9 @@ ShowThread(LPVOID pv)
 VOID
 ShowBegin(LPCWSTR pszFolder)
 {
+   /* It may be the second time, see wfonce.h. */
+   ShowEnd();
+   ZeroMemory(aPlaces, sizeof(aPlaces));
    lstrcpyn(szShown, pszFolder, COUNTOF(szShown));
    hThreadShow = CreateThread(NULL, 0, ShowThread, NULL, 0, &dwThreadShow);
 }
@@ -248,17 +252,12 @@ ShowBeginFile(LPWSTR pszPath)
 /* In our own window. */
 /*--------------------------------------------------------------------------*/
 
-BOOL
-ShowSelect(HWND hwndLB, LPXDTALINK lpStart)
+static BOOL
+SelectNames(HWND hwndLB, LPXDTALINK lpStart, LPWSTR psz)
 {
-   LPWSTR pszAll = (LPWSTR)InterlockedExchangePointer((PVOID *)&pszNames, NULL);
-   LPWSTR psz = pszAll;
    WCHAR szName[MAXPATHLEN];
    INT iFirst = -1;
    INT i;
-
-   if (!pszAll)
-      return FALSE;
 
    while ((psz = GetNextFile(psz, szName, COUNTOF(szName))) != NULL) {
       i = DirFindIndex(hwndLB, lpStart, szName);
@@ -271,7 +270,6 @@ ShowSelect(HWND hwndLB, LPXDTALINK lpStart)
       }
       A11ySelectQuietly(hwndLB, i);
    }
-   LocalFree(pszAll);
 
    if (iFirst < 0)
       return FALSE;
@@ -282,12 +280,27 @@ ShowSelect(HWND hwndLB, LPXDTALINK lpStart)
    return TRUE;
 }
 
+BOOL
+ShowSelect(HWND hwndLB, LPXDTALINK lpStart)
+{
+   LPWSTR pszAll = (LPWSTR)InterlockedExchangePointer((PVOID *)&pszNames, NULL);
+   BOOL bFound;
+
+   if (!pszAll)
+      return FALSE;
+
+   bFound = SelectNames(hwndLB, lpStart, pszAll);
+   LocalFree(pszAll);
+   return bFound;
+}
+
 /* The list may be there already when the program says which file it means. If not, ShowSelect is called as it is filled. */
 BOOL
 ShowOnMessage(UINT uMsg)
 {
    HWND hwnd, hwndDir;
    LPXDTALINK lpStart;
+   LPWSTR pszAll;
 
    if (uMsg < 0xC000 || uMsg != GetShowMessage())
       return FALSE;
@@ -295,8 +308,16 @@ ShowOnMessage(UINT uMsg)
    hwnd = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
    hwndDir = hwnd ? HasDirWindow(hwnd) : NULL;
    lpStart = hwndDir ? (LPXDTALINK)GetWindowLongPtr(hwndDir, GWL_HDTA) : NULL;
-   if (lpStart)
-      ShowSelect(GetDlgItem(hwndDir, IDCW_LISTBOX), lpStart);
+   if (!lpStart || (pszAll = (LPWSTR)InterlockedExchangePointer((PVOID *)&pszNames, NULL)) == NULL)
+      return TRUE;
+
+   if (SelectNames(GetDlgItem(hwndDir, IDCW_LISTBOX), lpStart, pszAll))
+      LocalFree(pszAll);
+   else {
+      /* It may be new, in a folder that has been open for a while: read afresh, and then select it. */
+      InterlockedExchangePointer((PVOID *)&pszNames, pszAll);
+      SendMessage(hwndFrame, WM_COMMAND, GET_WM_COMMAND_MPS(IDM_REFRESH, 0, 0));
+   }
    return TRUE;
 }
 

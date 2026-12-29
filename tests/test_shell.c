@@ -17,6 +17,7 @@
 #include "hotkeys.h"
 #include "itemops.h"
 #include "logon.h"
+#include "rundlg.h"
 #include "resource.h"
 #include "settings.h"
 #include "shell.h"
@@ -335,6 +336,43 @@ static void the_host_of_apps_ends_before_explorer_starts(void)
     CHECK_INT(g_outside.cStartedAtHostEnd, 0);
 }
 
+static void Cancel(HWND hwndDlg)
+{
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static HWND s_hwndRun;
+static BOOL s_fSecondRun;
+
+static void PressRunAgain(HWND hwndDlg)
+{
+    s_hwndRun = hwndDlg;
+    ShowWindow(hwndDlg, SW_SHOW);
+    g_outside.hwndFront = g_hwndFrame;
+    OnNextDialog(Cancel);
+    RunDlg_Show(NULL);
+    s_fSecondRun = DialogCameUp();
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* Found by hand: each press opened one more. */
+static void there_is_one_run_dialog_at_most(void)
+{
+    Fixture_Reset();
+    s_hwndRun = NULL;
+    OnNextDialog(PressRunAgain);
+    RunDlg_Show(NULL);
+    CHECK(s_hwndRun != NULL);
+    CHECK(!s_fSecondRun);
+    CHECK_INT(g_outside.cSwitches, 1);
+    CHECK(g_outside.hwndSwitchedTo == s_hwndRun);
+
+    /* Closed, it opens again. */
+    OnNextDialog(Cancel);
+    RunDlg_Show(NULL);
+    CHECK(DialogCameUp());
+}
+
 static void windows_r_opens_the_run_dialog(void)
 {
     Fixture_Reset();
@@ -447,11 +485,6 @@ static void the_host_of_modern_apps_is_known_by_its_program(void)
     CHECK(!AppHost_IsProgram(L"explorer.exe"));
     CHECK(!AppHost_IsProgram(L""));
     CHECK(!AppHost_Owns(g_hwndFrame));
-}
-
-static void Cancel(HWND hwndDlg)
-{
-    Dialog_Press(hwndDlg, IDCANCEL);
 }
 
 static void alt_f4_on_the_shell_asks_to_exit_windows(void)
@@ -793,6 +826,7 @@ void Tests_Shell(void)
     RUN(an_app_that_comes_much_later_is_left_where_it_is);
     RUN(the_host_of_apps_ends_before_explorer_starts);
     RUN(windows_r_opens_the_run_dialog);
+    RUN(there_is_one_run_dialog_at_most);
     RUN(typing_pmshell_starts_the_shell_again);
     RUN(restart_starts_the_same_pmshell_once);
     RUN(a_restart_keeps_what_was_chosen_on_f3_since);

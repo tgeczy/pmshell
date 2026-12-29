@@ -305,7 +305,7 @@ static void the_keys_are_taken_and_given_back(void)
     Fixture_Reset();
     HotKeys_Take(TRUE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN | MOD_NOREPEAT);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], MOD_ALT);
     HotKeys_Take(FALSE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], 0);
@@ -321,7 +321,7 @@ static void a_list_that_windows_has_itself_is_left_alone(void)
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], 0);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCHBACK], 0);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCHSTAY], 0);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN | MOD_NOREPEAT);
     HotKeys_Take(FALSE);
 }
 
