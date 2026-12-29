@@ -34,7 +34,7 @@ jobs:
 
       - name: Test File Manager
         if: ${{ !cancelled() }}
-        run: build\tests\winfile_tests.exe --exe build\winfile.exe --work build
+        run: build\tests\winfile_tests.exe --exe build\winfile.exe --work build --seen
 
       # The tests have the modules of pmshell.exe in them, but not that file itself.
       - name: Start PMShell

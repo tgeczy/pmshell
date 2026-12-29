@@ -145,12 +145,6 @@ StandIn(IShellWindows *psw, PLACE *ps)
       &ps->lCookie));
    if (ps->bRegistered)
       IShellWindows_OnNavigate(psw, ps->lCookie, &vPlace);
-
-   /* Some versions of Windows 11 keep it as coming beside the one that is there, and find that one first. */
-   if (ps->bRegistered && ps->bPending && ps->lPending != ps->lCookie)
-      IShellWindows_Revoke(psw, ps->lPending);
-   if (ps->bRegistered)
-      ps->bPending = FALSE;
    VariantClear(&vPlace);
 }
 
@@ -159,7 +153,7 @@ StandOut(IShellWindows *psw, PLACE *ps)
 {
    if (ps->bRegistered)
       IShellWindows_Revoke(psw, ps->lCookie);
-   if (ps->bPending)
+   if (ps->bPending && !(ps->bRegistered && ps->lPending == ps->lCookie))
       IShellWindows_Revoke(psw, ps->lPending);
    if (ps->bRegistered)
       CoDisconnectObject((IUnknown *)StandIn_GetDispatch(&ps->standin), 0);

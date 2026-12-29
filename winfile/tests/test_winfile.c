@@ -10,9 +10,10 @@
  *   inside the folder named on the command line. The user's own files
  *   and settings are never touched.
  *
- *       winfile_tests.exe --exe winfile.exe --work FOLDER [--show] [--only PART_OF_A_NAME]
+ *       winfile_tests.exe --exe winfile.exe --work FOLDER [--show] [--seen] [--only PART_OF_A_NAME]
  *
  *   --show prints what is said on the way.
+ *   --seen opens a window that is seen, too: only where nobody sits, and Explorer or Windows 10 or newer is there.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -23,7 +24,6 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shlobj.h>
-#include <exdisp.h>
 #include <shlwapi.h>
 #include <commctrl.h>
 #include <oleacc.h>
@@ -43,6 +43,7 @@ static WCHAR s_szExe[MAX_PATH];
 static PROCESS_INFORMATION s_pi;
 static HWND  s_hwndFrame;
 static BOOL  s_fShow;
+static BOOL  s_fSeen;
 static char  s_szOnly[64];
 static const char *s_pszOnly;
 static int   s_cChecks, s_cFailed;
@@ -1807,7 +1808,8 @@ static HWND StartSecond(const WCHAR *pszArguments, PROCESS_INFORMATION *ppi, HWN
     HWND hwndFrame = NULL;
     DWORD dwStart = GetTickCount();
 
-    wnsprintfW(szDesktop, 64, L"winfile-tests-%u", GetCurrentProcessId());
+    /* Where this thread is: hidden, but for --seen. */
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, szDesktop, sizeof(szDesktop), NULL);
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     si.lpDesktop = szDesktop;
@@ -1923,31 +1925,17 @@ static void CheckOnlyChosen(HWND hwndFiles, const WCHAR *pszBegin)
     CHECK(SendMessageW(hwndFiles, LB_GETSEL, iLine, 0) > 0);
 }
 
-/* "Show in folder" of a browser. Up to 0.5.3 the folder opened, the browser waited 20 seconds, and nothing was chosen. */
-static void a_program_shows_a_file_in_its_folder(void)
+/* What a browser does. On a hidden desktop Windows finds no folder window, not even Explorer's. */
+static DWORD WINAPI AskAsBrowser(void *pv)
 {
     WCHAR szArguments[MAX_PATH + 16];
     PROCESS_INFORMATION pi;
-    IShellWindows *psw;
-    LPITEMIDLIST pidl;
-    BOOL fList;
-    long c;
+    LPITEMIDLIST pidl = NULL;
     HWND hwndFocus, hwndFrame;
     DWORD dwStart;
 
-    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\"", InRoot(L"files\\second.txt"));
-    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
-    CheckOnlyChosen(hwndFocus, L"second.txt");
-    StopSecond(hwndFrame, &pi);
-
-    /* Windows 7 keeps no list of the folder windows without Explorer. PMShell's own there takes none, and cannot count. */
-    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL, &IID_IShellWindows, (void **)&psw)))
-        return;
-    fList = SUCCEEDED(IShellWindows_get_Count(psw, &c));
-    IShellWindows_Release(psw);
-    if (!fList)
-        return;
-
+    (void)pv;
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/folder \"%s\"", InRoot(L"files"));
     hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
     CHECK(SUCCEEDED(SHParseDisplayName(InRoot(L"files\\second.txt"), NULL, &pidl, 0, NULL)));
@@ -1958,6 +1946,29 @@ static void a_program_shows_a_file_in_its_folder(void)
     Sleep(1000);
     CheckOnlyChosen(hwndFocus, L"second.txt");
     StopSecond(hwndFrame, &pi);
+    CoUninitialize();
+    return 0;
+}
+
+/* "Show in folder" of a browser. Up to 0.5.3 the folder opened, the browser waited 20 seconds, and nothing was chosen. */
+static void a_program_shows_a_file_in_its_folder(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    PROCESS_INFORMATION pi;
+    HWND hwndFocus, hwndFrame;
+    HANDLE hThread;
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\"", InRoot(L"files\\second.txt"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    CheckOnlyChosen(hwndFocus, L"second.txt");
+    StopSecond(hwndFrame, &pi);
+
+    /* A new thread begins on the desktop everybody sees. */
+    if (s_fSeen && (hThread = CreateThread(NULL, 0, AskAsBrowser, NULL, 0, NULL)) != NULL)
+    {
+        WaitForSingleObject(hThread, INFINITE);
+        CloseHandle(hThread);
+    }
 }
 
 /* File Manager does not show hidden folders unless told to, nor what is in them. */
@@ -2104,6 +2115,8 @@ int main(void)
     {
         if (lstrcmpW(ppszArgs[i], L"--show") == 0)
             s_fShow = TRUE;
+        else if (lstrcmpW(ppszArgs[i], L"--seen") == 0)
+            s_fSeen = TRUE;
         else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--only") == 0)
         {
             WideCharToMultiByte(CP_ACP, 0, ppszArgs[++i], -1, s_szOnly, sizeof(s_szOnly) - 1, NULL, NULL);
@@ -2117,7 +2130,7 @@ int main(void)
 
     if (s_szExe[0] == L'\0' || szWork[0] == L'\0')
     {
-        printf("usage: winfile_tests --exe winfile.exe --work FOLDER [--show]\n");
+        printf("usage: winfile_tests --exe winfile.exe --work FOLDER [--show] [--seen]\n");
         return 2;
     }
 
