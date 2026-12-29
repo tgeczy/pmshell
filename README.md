@@ -427,6 +427,7 @@ thing:
 |---|---|
 | `frame.c` | The main window and where every command arrives |
 | `wayback.c` | Back to the program in which Windows+D or the Windows key was pressed |
+| `buttonpic.c` | A small picture on a button |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
 | `clock.c` | The clock at the end of the bar |

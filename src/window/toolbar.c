@@ -11,6 +11,7 @@
 #include "toolbar.h"
 #include "a11y.h"
 #include "actions.h"
+#include "buttonpic.h"
 #include "clock.h"
 #include "search.h"
 #include "util.h"
@@ -58,22 +59,6 @@ static void MeasureBar(HWND hwndFrame)
     s_cxGroups = s_cyRow + size.cx + BUTTON_PADDING;
 }
 
-/* An image list is what a button shows beside its text on Windows XP as well. */
-static void SetPicture(HWND hwndButton)
-{
-    BUTTON_IMAGELIST bil;
-    int cx = Actions_GetPictureSize();
-    HICON hIcon = LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_GROUPS), IMAGE_ICON, cx, cx, 0);
-
-    ZeroMemory(&bil, sizeof(bil));
-    bil.himl = ImageList_Create(cx, cx, ILC_COLOR32 | ILC_MASK, 1, 0);
-    bil.uAlign = BUTTON_IMAGELIST_ALIGN_LEFT;
-    bil.margin.left = (s_cyRow - cx) / 2;
-    ImageList_ReplaceIcon(bil.himl, -1, hIcon);
-    DestroyIcon(hIcon);
-    SendMessageW(hwndButton, BCM_SETIMAGELIST, 0, (LPARAM)&bil);
-}
-
 static void AddTooltip(HWND hwndFrame, HWND hwndControl, const WCHAR *pszText)
 {
     HWND hwndTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP,
@@ -106,7 +91,7 @@ BOOL Toolbar_Create(HWND hwndFrame)
 
     /* The picture and one word are seen; a screen reader and the tooltip say it in full, with the key. */
     SendMessageW(s_hwndGroups, WM_SETFONT, (WPARAM)s_hFont, FALSE);
-    SetPicture(s_hwndGroups);
+    ButtonPic_Set(s_hwndGroups, IDI_GROUPS, Actions_GetPictureSize(), (s_cyRow - Actions_GetPictureSize()) / 2);
     A11y_SetName(s_hwndGroups, pszButton);
     AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 

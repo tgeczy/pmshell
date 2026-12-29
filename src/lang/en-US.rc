@@ -343,9 +343,9 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "", IDC_NUMBERSLABEL, 7, 7, 216, 16, SS_NOPREFIX
     CONTROL         "", IDC_NUMBERS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
                     LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 26, 216, 122
-    DEFPUSHBUTTON   "&Assign to Key", IDOK, 51, 155, 64, 14
-    PUSHBUTTON      "&Make Free", IDC_NUMBERFREE, 119, 155, 50, 14
-    PUSHBUTTON      "Close", IDCANCEL, 173, 155, 50, 14
+    DEFPUSHBUTTON   "&Assign", IDOK, 41, 154, 58, 16
+    PUSHBUTTON      "&Make Free", IDC_NUMBERFREE, 103, 154, 66, 16
+    PUSHBUTTON      "Close", IDCANCEL, 173, 154, 50, 16
 }
 
 /* ---- Messages ---- */

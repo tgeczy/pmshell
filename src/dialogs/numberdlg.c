@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "numberdlg.h"
+#include "buttonpic.h"
 #include "linelist.h"
 #include "numberkeys.h"
 #include "util.h"
@@ -67,10 +68,13 @@ static void OnInit(HWND hwndDlg, const CHOICE *pc)
     static const int c_acx[LINE_COLUMNS] = { 100, 0, 0 };
     HWND hwndList = GetDlgItem(hwndDlg, IDC_NUMBERS);
     WCHAR szLabel[MAX_PATH + 64];
+    int cx = GetSystemMetrics(SM_CXSMICON);
 
     SetWindowLongPtrW(hwndDlg, DWLP_USER, (LONG_PTR)pc);
     wnsprintfW(szLabel, ARRAYSIZE(szLabel), Str_Load(IDS_NUMBERLABEL), pc->pszName);
     SetDlgItemTextW(hwndDlg, IDC_NUMBERSLABEL, szLabel);
+    ButtonPic_Set(GetDlgItem(hwndDlg, IDOK), IDI_PLUS, cx, cx / 4);
+    ButtonPic_Set(GetDlgItem(hwndDlg, IDC_NUMBERFREE), IDI_TRASH, cx, cx / 4);
     LineList_Init(hwndList, c_acx);
     Fill(hwndList, GetFirst(pc->pszPath));
 }
@@ -112,6 +116,11 @@ static INT_PTR CALLBACK NumberDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LP
         else if (((const NMHDR *)lParam)->code == LVN_KEYDOWN && ((const NMLVKEYDOWN *)lParam)->wVKey == VK_DELETE)
             /* Later: the list is still busy with the key. */
             PostMessageW(hwndDlg, WM_COMMAND, IDC_NUMBERFREE, 0);
+        break;
+
+    case WM_DESTROY:
+        ButtonPic_Free(GetDlgItem(hwndDlg, IDOK));
+        ButtonPic_Free(GetDlgItem(hwndDlg, IDC_NUMBERFREE));
         break;
 
     case WM_COMMAND:

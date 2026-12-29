@@ -18,6 +18,8 @@
 #define IDI_GROUPS              7
 #define IDI_DESKS               8
 #define IDI_TASKS               9
+#define IDI_PLUS                10
+#define IDI_TRASH               11
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
