@@ -9,6 +9,8 @@
 
 #include "pmshell.h"
 #include "traydlg.h"
+#include "a11y.h"
+#include "linelist.h"
 #include "notebox.h"
 #include "notify.h"
 #include "status.h"
@@ -16,6 +18,9 @@
 #include "util.h"
 
 #define ENTRY_CCH   700
+
+/* While a list is open: how often to look for new icons and notifications. */
+#define LOOK_MS     1000
 
 /* The lines of status.h have these numbers, which no icon ever reaches. */
 #define ID_STATUS   0xFFFFFF00u
@@ -26,18 +31,14 @@ static BOOL s_fNotes;       /* it lists the notifications, not the icons */
 static BOOL s_fAgain;       /* another list was asked for while one was open: */
 static BOOL s_fNextNotes;   /* which, */
 static HWND s_hwndNext;     /* and for whom */
+static BOOL s_fFilling;
 static WNDPROC s_pfnList;
 
-/* id: the icon's or the notification's; 0 for neither. */
-static void AddEntry(HWND hwndList, const WCHAR *pszText, DWORD id)
-{
-    int iEntry = ListBox_AddString(hwndList, pszText);
+/* The columns. Notifications: title, text, and how many buttons. */
+static const int c_acxIcons[LINE_COLUMNS] = { 100, 0, 0 };
+static const int c_acxNotes[LINE_COLUMNS] = { 28, 58, 14 };
 
-    if (iEntry >= 0)
-        ListBox_SetItemData(hwndList, iEntry, id);
-}
-
-static void FillWithIcons(HWND hwndList)
+static void FillWithIcons(LINEFILL *pf)
 {
     WCHAR szName[ENTRY_CCH];
     const TRAYICON *pti;
@@ -46,21 +47,24 @@ static void FillWithIcons(HWND hwndList)
     for (i = 0; (pti = Tray_Get(i)) != NULL; i++)
     {
         Tray_GetName(pti, szName, ARRAYSIZE(szName));
-        AddEntry(hwndList, szName, pti->idIcon);
+        LineList_Add(pf, pti->idIcon, szName, NULL, NULL);
     }
 
     /* The clock is the last one: End goes there. */
     for (i = 0; i < STATUS_COUNT; i++)
     {
-        if (Status_GetText((int)i, szName, ARRAYSIZE(szName)))
-            AddEntry(hwndList, szName, ID_STATUS + i);
+        /* Asking the drives every second would keep them awake. */
+        if (pf->fQuiet && (i == STATUS_DRIVES || i == STATUS_TOUCH))
+            LineList_Keep(pf, ID_STATUS + i);
+        else if (Status_GetText((int)i, szName, ARRAYSIZE(szName)))
+            LineList_Add(pf, ID_STATUS + i, szName, NULL, NULL);
     }
 }
 
-/* An entry of a list is one line: without this the words on both sides of a line end would run together. */
-static void AddLines(WCHAR *pszOut, UINT cchOut, const WCHAR *pszText)
+/* A line of the list is one line: without this the words on both sides of a line end would run together. */
+static void MakeOneLine(WCHAR *pszOut, UINT cchOut, const WCHAR *pszText)
 {
-    UINT i = (UINT)lstrlenW(pszOut);
+    UINT i = 0;
 
     for (; *pszText != L'\0' && i + 2 < cchOut; pszText++)
     {
@@ -81,70 +85,53 @@ static void AddLines(WCHAR *pszOut, UINT cchOut, const WCHAR *pszText)
     pszOut[i] = L'\0';
 }
 
-static void FillWithNotes(HWND hwndList)
+static void FillWithNotes(LINEFILL *pf)
 {
-    WCHAR szEntry[ENTRY_CCH];
-    WCHAR szMore[ENTRY_CCH + 32];
+    WCHAR szText[ENTRY_CCH];
+    WCHAR szButtons[32];
     const NOTE *pn;
     UINT i;
 
     for (i = 0; (pn = Notify_Get(i)) != NULL; i++)
     {
-        Str_Copy(szEntry, ARRAYSIZE(szEntry), pn->szTitle);
-        if (szEntry[0] != L'\0')
-            Str_Cat(szEntry, ARRAYSIZE(szEntry), L": ");
-        AddLines(szEntry, ARRAYSIZE(szEntry), pn->szText);
+        MakeOneLine(szText, ARRAYSIZE(szText), pn->szText);
+        szButtons[0] = L'\0';
         if (pn->cButtons > 0)
-        {
-            wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(pn->cButtons == 1 ? IDS_NOTE_BUTTON : IDS_NOTE_BUTTONS),
-                szEntry, pn->cButtons);
-            AddEntry(hwndList, szMore, pn->idNote);
-        }
-        else
-        {
-            AddEntry(hwndList, szEntry, pn->idNote);
-        }
-    }
-}
+            wnsprintfW(szButtons, ARRAYSIZE(szButtons),
+                Str_Load(pn->cButtons == 1 ? IDS_NOTE_BUTTON : IDS_NOTE_BUTTONS), pn->cButtons);
 
-static void Fill(HWND hwndList)
-{
-    if (s_fNotes)
-        FillWithNotes(hwndList);
-    else
-        FillWithIcons(hwndList);
+        if (pn->szTitle[0] != L'\0')
+            LineList_Add(pf, pn->idNote, pn->szTitle, szText, szButtons);
+        else
+            LineList_Add(pf, pn->idNote, szText, L"", szButtons);
+    }
 
     /* An empty list reads as nothing at all. That of the icons has the clock. */
-    if (ListBox_GetCount(hwndList) == 0)
-        AddEntry(hwndList, Str_Load(IDS_NONOTES), 0);
+    if (i == 0)
+        LineList_Add(pf, 0, Str_Load(IDS_NONOTES), L"", L"");
 }
 
-static DWORD GetChosen(HWND hwndList)
+/* fQuiet: something may have changed while the list is open, and the user has not asked. */
+static void Fill(HWND hwndDlg, BOOL fQuiet)
 {
-    int iEntry = ListBox_GetCurSel(hwndList);
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+    LINEFILL fill;
 
-    return iEntry >= 0 ? (DWORD)ListBox_GetItemData(hwndList, iEntry) : 0;
-}
+    /* Windows may answer a question of ours with messages in between. */
+    if (s_fFilling)
+        return;
 
-/* The key was pressed again: as it is now, but on the same line. */
-static void Refill(HWND hwndList)
-{
-    DWORD id = GetChosen(hwndList);
-    int i;
-
-    SendMessageW(hwndList, WM_SETREDRAW, FALSE, 0);
-    ListBox_ResetContent(hwndList);
-    Fill(hwndList);
-
-    i = ListBox_GetCount(hwndList) - 1;
-    while (i > 0 && (DWORD)ListBox_GetItemData(hwndList, i) != id)
-        i--;
-
-    SendMessageW(hwndList, WM_SETREDRAW, TRUE, 0);
-    InvalidateRect(hwndList, NULL, TRUE);
-    ListBox_SetCurSel(hwndList, i);
+    s_fFilling = TRUE;
+    LineList_Begin(&fill, hwndList, fQuiet);
     if (s_fNotes)
-        NoteBox_Choose(GetParent(hwndList), GetChosen(hwndList));
+        FillWithNotes(&fill);
+    else
+        FillWithIcons(&fill);
+    if (LineList_End(&fill) && s_fNotes)
+        NoteBox_Choose(hwndDlg, LineList_GetChosen(hwndList));
+    if (s_fNotes)
+        NoteBox_Place(hwndDlg);
+    s_fFilling = FALSE;
 }
 
 /*
@@ -169,20 +156,18 @@ static void OnInit(HWND hwndDlg)
 
     s_pfnList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)ListProc);
 
-    Fill(hwndList);
-    ListBox_SetCurSel(hwndList, 0);
+    LineList_Init(hwndList, s_fNotes ? c_acxNotes : c_acxIcons);
     if (s_fNotes)
-    {
         NoteBox_Begin(hwndDlg);
-        NoteBox_Choose(hwndDlg, GetChosen(hwndList));
-    }
+    Fill(hwndDlg, FALSE);
+    SetTimer(hwndDlg, 1, LOOK_MS, NULL);
     s_hwndDlg = hwndDlg;
     SetForegroundWindow(hwndDlg);
 }
 
 static void Choose(HWND hwndDlg, int nAction)
 {
-    DWORD id = GetChosen(GetDlgItem(hwndDlg, IDC_TRAYLIST));
+    DWORD id = LineList_GetChosen(GetDlgItem(hwndDlg, IDC_TRAYLIST));
 
     /* Told before the dialog closes: only a program in front may let another come there. */
     if (id != 0 && s_fNotes)
@@ -202,9 +187,6 @@ static void Choose(HWND hwndDlg, int nAction)
 /* TRUE if it was one of the notification's own buttons. */
 static BOOL PressOnNote(HWND hwndDlg, int nControl)
 {
-    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
-    int iEntry = ListBox_GetCurSel(hwndList);
-
     if (!s_fNotes)
         return FALSE;
 
@@ -216,15 +198,23 @@ static BOOL PressOnNote(HWND hwndDlg, int nControl)
 
     case NOTEBOX_STAY:
         /* That one is gone from the list. On to the next. */
-        SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
-        ListBox_ResetContent(hwndList);
-        Fill(hwndList);
-        ListBox_SetCurSel(hwndList, min(iEntry, ListBox_GetCount(hwndList) - 1));
-        NoteBox_Choose(hwndDlg, GetChosen(hwndList));
+        SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwndDlg, IDC_TRAYLIST), TRUE);
+        Fill(hwndDlg, FALSE);
         return TRUE;
     }
 
     return FALSE;
+}
+
+static void OnListNotify(HWND hwndDlg, const NMHDR *pnm)
+{
+    const NMLISTVIEW *plv = (const NMLISTVIEW *)pnm;
+
+    if (pnm->code == NM_DBLCLK)
+        Choose(hwndDlg, TRAY_DOUBLECLICK);
+    else if (pnm->code == LVN_ITEMCHANGED && s_fNotes && !s_fFilling &&
+        (plv->uNewState & ~plv->uOldState & LVIS_FOCUSED) != 0)
+        NoteBox_Choose(hwndDlg, LineList_GetChosen(pnm->hwndFrom));
 }
 
 static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -234,6 +224,15 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     case WM_INITDIALOG:
         OnInit(hwndDlg);
         return TRUE;
+
+    case WM_TIMER:
+        Fill(hwndDlg, TRUE);
+        return TRUE;
+
+    case WM_NOTIFY:
+        if (((const NMHDR *)lParam)->idFrom == IDC_TRAYLIST)
+            OnListNotify(hwndDlg, (const NMHDR *)lParam);
+        break;
 
     case WM_CONTEXTMENU:
         if ((HWND)wParam != GetDlgItem(hwndDlg, IDC_TRAYLIST))
@@ -249,14 +248,6 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     case WM_COMMAND:
         switch (LOWORD(wParam))
         {
-        case IDC_TRAYLIST:
-            if (HIWORD(wParam) == LBN_SELCHANGE && s_fNotes)
-                NoteBox_Choose(hwndDlg, GetChosen((HWND)lParam));
-            if (HIWORD(wParam) != LBN_DBLCLK)
-                break;
-            Choose(hwndDlg, TRAY_DOUBLECLICK);
-            return TRUE;
-
         case IDOK:
             if (PressOnNote(hwndDlg, IDOK))
                 return TRUE;
@@ -293,7 +284,8 @@ static void Show(HWND hwndOwner, BOOL fNotes)
 {
     if (s_hwndDlg != NULL && !s_fAgain && fNotes == s_fNotes)
     {
-        Refill(GetDlgItem(s_hwndDlg, IDC_TRAYLIST));
+        Fill(s_hwndDlg, FALSE);
+        A11y_TellListItem(GetDlgItem(s_hwndDlg, IDC_TRAYLIST));
         SetForegroundWindow(s_hwndDlg);
         return;
     }

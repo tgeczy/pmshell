@@ -75,10 +75,8 @@ static void CloseAndGo(HWND hwndTarget)
     if (hwndTarget != NULL && !IsWindow(hwndTarget))
         hwndTarget = IsWindow(s_hwndBefore) ? s_hwndBefore : s_ahwnd[0];
 
-    if (Desks_GetOf(hwndTarget) != 0)
-        Desks_GoTo(Desks_GetOf(hwndTarget), hwndTarget);
-    else if (hwndTarget != NULL && IsWindow(hwndTarget))
-        g_sysint.SwitchTo(hwndTarget);
+    if (hwndTarget != NULL && IsWindow(hwndTarget))
+        Desks_SwitchTo(hwndTarget);
 
     if (hwnd != NULL)
         DestroyWindow(hwnd);

@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "help.h"
+#include "desks.h"
 #include "sysint.h"
 #include "util.h"
 #include "viewer.h"
@@ -41,7 +42,7 @@ void Help_ShowTopics(HWND hwndOwner)
 
     if (hwndOpen != NULL)
     {
-        g_sysint.SwitchTo(hwndOpen);
+        Desks_SwitchTo(hwndOpen);
         return;
     }
 

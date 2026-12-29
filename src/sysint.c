@@ -361,13 +361,18 @@ static UINT RealAskMenu(HMENU hMenu, HWND hwndOwner)
 {
     HWND hwndFocus = GetFocus();
     RECT rc;
+    UINT nChoice;
 
     GetWindowRect(hwndFocus != NULL ? hwndFocus : hwndOwner, &rc);
 
     /* The first line is chosen when the menu opens; without this none is, and Enter would do nothing. */
     PostMessageW(hwndOwner, WM_KEYDOWN, VK_DOWN, 0);
-    return (UINT)TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, rc.left + 20, rc.top + 20, 0,
+    nChoice = (UINT)TrackPopupMenu(hMenu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, rc.left + 20, rc.top + 20, 0,
         hwndOwner, NULL);
+
+    /* Windows does not tell the owner, with that flag. */
+    PostMessageW(hwndOwner, WM_EXITMENULOOP, TRUE, 0);
+    return nChoice;
 }
 
 static BOOL RealHasSwitcher(void)

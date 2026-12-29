@@ -1,0 +1,170 @@
+/*
+ * LINELIST.C
+ *   A list of lines in a dialog, which can be filled again while it is open.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "linelist.h"
+#include "a11y.h"
+#include "util.h"
+
+#define LINE_CCH    700
+
+void LineList_Init(HWND hwndList, const int acxPercent[LINE_COLUMNS])
+{
+    LVCOLUMNW lvc;
+    RECT rc;
+    int i;
+
+    ListView_SetExtendedListViewStyle(hwndList, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+
+    GetClientRect(hwndList, &rc);
+    ZeroMemory(&lvc, sizeof(lvc));
+    lvc.mask = LVCF_WIDTH;
+    for (i = 0; i < LINE_COLUMNS && acxPercent[i] > 0; i++)
+    {
+        lvc.cx = MulDiv(rc.right - GetSystemMetrics(SM_CXVSCROLL), acxPercent[i], 100);
+        SendMessageW(hwndList, LVM_INSERTCOLUMNW, (WPARAM)i, (LPARAM)&lvc);
+    }
+}
+
+static DWORD GetId(HWND hwndList, int iLine)
+{
+    LVITEMW lvi;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.mask = LVIF_PARAM;
+    lvi.iItem = iLine;
+    return iLine >= 0 && SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi) ? (DWORD)lvi.lParam : 0;
+}
+
+/* The one with the focus: a click beside the lines takes the selection away, but not that. */
+static int GetChosenLine(HWND hwndList)
+{
+    return ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
+}
+
+DWORD LineList_GetChosen(HWND hwndList)
+{
+    return GetId(hwndList, GetChosenLine(hwndList));
+}
+
+void LineList_Begin(LINEFILL *pf, HWND hwndList, BOOL fQuiet)
+{
+    pf->hwndList = hwndList;
+    pf->iNext = 0;
+    pf->iChosen = GetChosenLine(hwndList);
+    pf->idChosen = GetId(hwndList, pf->iChosen);
+    pf->fQuiet = fQuiet;
+    pf->fMoved = FALSE;
+}
+
+static void SetText(HWND hwndList, int iLine, int iColumn, const WCHAR *pszText)
+{
+    WCHAR szNow[LINE_CCH] = L"";
+    LVITEMW lvi;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.iSubItem = iColumn;
+    lvi.pszText = szNow;
+    lvi.cchTextMax = ARRAYSIZE(szNow);
+    SendMessageW(hwndList, LVM_GETITEMTEXTW, (WPARAM)iLine, (LPARAM)&lvi);
+
+    /* It is read out if it is set, and the picture would flicker. */
+    if (lstrcmpW(lvi.pszText, pszText) == 0)
+        return;
+
+    lvi.pszText = (WCHAR *)pszText;
+    SendMessageW(hwndList, LVM_SETITEMTEXTW, (WPARAM)iLine, (LPARAM)&lvi);
+}
+
+static int FindId(HWND hwndList, int iFrom, DWORD id)
+{
+    int cLines = ListView_GetItemCount(hwndList);
+    int i;
+
+    for (i = iFrom; i < cLines; i++)
+    {
+        if (GetId(hwndList, i) == id)
+            return i;
+    }
+
+    return -1;
+}
+
+/* If there is a line with this id, those before it have gone, and it is the next one. */
+static BOOL BringUp(LINEFILL *pf, DWORD id)
+{
+    int iLine = FindId(pf->hwndList, pf->iNext, id);
+    int i;
+
+    for (i = pf->iNext; i < iLine; i++)
+    {
+        ListView_DeleteItem(pf->hwndList, pf->iNext);
+        pf->fMoved = TRUE;
+    }
+
+    return iLine >= 0;
+}
+
+void LineList_Keep(LINEFILL *pf, DWORD id)
+{
+    if (BringUp(pf, id))
+        pf->iNext++;
+}
+
+void LineList_Add(LINEFILL *pf, DWORD id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird)
+{
+    BOOL fThere = BringUp(pf, id);
+    LVITEMW lvi;
+
+    if (!fThere)
+    {
+        ZeroMemory(&lvi, sizeof(lvi));
+        lvi.mask = LVIF_TEXT | LVIF_PARAM;
+        lvi.iItem = pf->iNext;
+        lvi.pszText = (WCHAR *)pszFirst;
+        lvi.lParam = (LPARAM)id;
+        SendMessageW(pf->hwndList, LVM_INSERTITEMW, 0, (LPARAM)&lvi);
+        pf->fMoved = TRUE;
+    }
+
+    if (!fThere || !pf->fQuiet || id != pf->idChosen)
+    {
+        SetText(pf->hwndList, pf->iNext, 0, pszFirst);
+        if (pszSecond != NULL)
+            SetText(pf->hwndList, pf->iNext, 1, pszSecond);
+        if (pszThird != NULL)
+            SetText(pf->hwndList, pf->iNext, 2, pszThird);
+    }
+
+    pf->iNext++;
+}
+
+BOOL LineList_End(LINEFILL *pf)
+{
+    int iLine;
+
+    while (ListView_GetItemCount(pf->hwndList) > pf->iNext)
+    {
+        ListView_DeleteItem(pf->hwndList, pf->iNext);
+        pf->fMoved = TRUE;
+    }
+
+    if (!pf->fMoved)
+        return FALSE;
+
+    /* Where the line was that is gone, there is the next one now. */
+    iLine = pf->iChosen >= 0 ? FindId(pf->hwndList, 0, pf->idChosen) : -1;
+    if (iLine >= 0 && iLine == GetChosenLine(pf->hwndList))
+    {
+        ListView_EnsureVisible(pf->hwndList, iLine, FALSE);
+        return FALSE;
+    }
+
+    A11y_SelectListItem(pf->hwndList, iLine >= 0 ? iLine : pf->iChosen);
+    return iLine < 0;
+}

@@ -9,8 +9,11 @@
 
 #pragma once
 
-/* When the dialog opens. If none of the notifications has buttons, the list has their place. */
+/* When the dialog opens. */
 void NoteBox_Begin(HWND hwndDlg);
+
+/* While none of the notifications has buttons, the list has their place. Again when one has come. */
+void NoteBox_Place(HWND hwndDlg);
 void NoteBox_End(void);
 
 /* Another notification was chosen in the list. */

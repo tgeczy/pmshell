@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "frame.h"
+#include "actions.h"
 #include "apphost.h"
 #include "apps.h"
 #include "desktop.h"
@@ -442,6 +443,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
          */
         if (GetFocus() == g_hwndMDI)
             A11y_TellFocus(g_hwndMDI);
+        Actions_TellFocus();
         return 0;
 
     case WM_INITMENUPOPUP:

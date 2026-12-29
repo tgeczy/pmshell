@@ -934,10 +934,42 @@ BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
     return TRUE;
 }
 
+static BOOL IsListView(HWND hwndDlg, int idList)
+{
+    WCHAR szClass[32] = L"";
+
+    GetClassNameW(GetDlgItem(hwndDlg, idList), szClass, ARRAYSIZE(szClass));
+    return lstrcmpiW(szClass, WC_LISTVIEWW) == 0;
+}
+
+/* The columns with "; " between them, as a screen reader has them. */
+static const WCHAR *SelectedLine(HWND hwndList)
+{
+    WCHAR *pszEntry = NextBuffer();
+    WCHAR szColumn[TEXT_BUFFER_CCH];
+    LVITEMW lvi;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    for (; lvi.iSubItem < 3; lvi.iSubItem++)
+    {
+        szColumn[0] = L'\0';
+        lvi.pszText = szColumn;
+        lvi.cchTextMax = ARRAYSIZE(szColumn);
+        SendMessageW(hwndList, LVM_GETITEMTEXTW, (WPARAM)ListView_GetNextItem(hwndList, -1, LVNI_SELECTED), (LPARAM)&lvi);
+        if (szColumn[0] != L'\0' && pszEntry[0] != L'\0')
+            StrCatBuffW(pszEntry, L"; ", TEXT_BUFFER_CCH);
+        StrCatBuffW(pszEntry, szColumn, TEXT_BUFFER_CCH);
+    }
+    return pszEntry;
+}
+
 const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList)
 {
     WCHAR *pszEntry = NextBuffer();
     LRESULT iEntry = SendDlgItemMessageW(hwndDlg, idList, LB_GETCURSEL, 0, 0);
+
+    if (IsListView(hwndDlg, idList))
+        return SelectedLine(GetDlgItem(hwndDlg, idList));
 
     if (iEntry != LB_ERR &&
         SendDlgItemMessageW(hwndDlg, idList, LB_GETTEXTLEN, (WPARAM)iEntry, 0) < TEXT_BUFFER_CCH)
@@ -948,7 +980,7 @@ const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList)
 
 int Dialog_EntryCount(HWND hwndDlg, int idList)
 {
-    return (int)SendDlgItemMessageW(hwndDlg, idList, LB_GETCOUNT, 0, 0);
+    return (int)SendDlgItemMessageW(hwndDlg, idList, IsListView(hwndDlg, idList) ? LVM_GETITEMCOUNT : LB_GETCOUNT, 0, 0);
 }
 
 /* ---- The keyboard ---- */

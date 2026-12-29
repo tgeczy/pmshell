@@ -45,6 +45,9 @@ void A11y_ClearName(HWND hwnd);
  */
 void A11y_EnsureListSelection(HWND hwndList);
 
+/* Says once more that the user is on their item, so that it is read again. */
+void A11y_TellListItem(HWND hwndList);
+
 /* Selects one item, gives it the focus mark and scrolls it into view. */
 void A11y_SelectListItem(HWND hwndList, int iItem);
 

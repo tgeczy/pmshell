@@ -29,6 +29,9 @@ void Actions_ShowTray(BOOL fShow);
 void Actions_UpdateDesks(void);
 
 BOOL Actions_HasFocus(void);
+
+/* After a menu: if the keyboard is on a button, which one. */
+void Actions_TellFocus(void);
 void Actions_Focus(void);
 
 /* A key pressed on the toolbar; TRUE if it was acted on. */

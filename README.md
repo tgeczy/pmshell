@@ -336,7 +336,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow | With more than one desktop: to the one before or after. It goes round. Before Windows 10 these are with Alt as well; F3 changes that, or turns the keys off |
 | Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
-| Windows+N | The last notifications. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
+| Windows+N | The last notifications; one that comes while the list is open is added. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
 | Windows+R | Run a command |
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
@@ -446,6 +446,7 @@ thing:
 | `tabs.c` | A row of tabs in a dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
+| `linelist.c` | The list in them: lines that come and go while it is open |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |
 | `wifidlg.c` | The list of wireless networks |

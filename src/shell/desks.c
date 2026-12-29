@@ -217,6 +217,16 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
     Tell();
 }
 
+void Desks_SwitchTo(HWND hwnd)
+{
+    UINT nDesk = Desks_GetOf(hwnd);
+
+    if (nDesk != 0)
+        Desks_GoTo(nDesk, hwnd);
+    else
+        g_sysint.SwitchTo(hwnd);
+}
+
 void Desks_New(void)
 {
     if (s_cDesks >= DESKS_MAX)

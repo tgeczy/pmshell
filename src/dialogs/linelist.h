@@ -1,0 +1,43 @@
+/*
+ * LINELIST.H
+ *   A list of lines in a dialog, each with an id. It is a list view, of
+ *   which a screen reader says "3 of 8", which it does not for a list box.
+ *   It can be filled again while it is open: only what has changed is
+ *   touched, and the user stays on their line.
+ *
+ *   A screen reader gets at most 255 characters of a line from Windows, or
+ *   some 500 of each column if it asks for the columns. What is longer
+ *   belongs in a column of its own.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#pragma once
+
+#define LINE_COLUMNS    3
+
+typedef struct LINEFILL {
+    HWND  hwndList;
+    int   iNext;
+    int   iChosen;          /* when it began */
+    DWORD idChosen;
+    BOOL  fQuiet;           /* the user has not asked: the line they are on is not read to them again */
+    BOOL  fMoved;           /* lines have come or gone */
+} LINEFILL;
+
+/* The columns share the width, in percent; 0 is one that is not there. */
+void LineList_Init(HWND hwndList, const int acxPercent[LINE_COLUMNS]);
+
+/* All the lines, in their order. A column may be NULL. No id comes twice. */
+void LineList_Begin(LINEFILL *pf, HWND hwndList, BOOL fQuiet);
+void LineList_Add(LINEFILL *pf, DWORD id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird);
+
+/* The line with this id stays as it is, if there is one. */
+void LineList_Keep(LINEFILL *pf, DWORD id);
+
+/* TRUE if the user is on another line now, because theirs is gone or there was none. */
+BOOL LineList_End(LINEFILL *pf);
+
+/* The line the user is on, or 0. */
+DWORD LineList_GetChosen(HWND hwndList);

@@ -91,6 +91,14 @@ void A11y_EnsureListSelection(HWND hwndList)
     }
 }
 
+void A11y_TellListItem(HWND hwndList)
+{
+    int iItem = ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
+
+    if (GetFocus() == hwndList && iItem >= 0)
+        NotifyWinEvent(EVENT_OBJECT_FOCUS, hwndList, OBJID_CLIENT, iItem + 1);
+}
+
 void A11y_SelectListItem(HWND hwndList, int iItem)
 {
     int cItems = ListView_GetItemCount(hwndList);

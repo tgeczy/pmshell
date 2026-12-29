@@ -401,7 +401,7 @@ static void a_toast_is_shown_and_enter_opens_its_app(void)
     CHECK(StrStrW(AccessibleName(Tip()), L"Mail") != NULL);
 
     Open(HOTKEY_TRAYNOTES, LookAndOpen);
-    CHECK(StrStrW(s_szEntry, L"Mail: Anna") == s_szEntry);
+    CHECK(StrStrW(s_szEntry, L"Mail; Anna") == s_szEntry);
     CHECK_INT(g_outside.cLaunches, 1);
     CHECK_STR(g_outside.szLaunched, L"shell:AppsFolder\\Mail_123!App");
     End();
@@ -598,7 +598,7 @@ static void LookAtButtons(HWND hwndDlg)
 
 static void PressButton(HWND hwndDlg)
 {
-    int cEntries = ListBox_GetCount(GetDlgItem(hwndDlg, IDC_TRAYLIST));
+    int cEntries = Dialog_EntryCount(hwndDlg, IDC_TRAYLIST);
 
     LookAtButtons(hwndDlg);
     SetDlgItemTextW(hwndDlg, IDC_NOTETYPE, L"Yes!");
@@ -612,7 +612,7 @@ static void PressButton(HWND hwndDlg)
     if (s_hwndOnAfter != NULL)
     {
         if (s_hwndOnAfter == GetDlgItem(hwndDlg, IDC_TRAYLIST))
-            s_cGone = cEntries - ListBox_GetCount(s_hwndOnAfter);
+            s_cGone = cEntries - Dialog_EntryCount(hwndDlg, IDC_TRAYLIST);
         LookAtButtons(hwndDlg);
         Dialog_Press(hwndDlg, IDCANCEL);
     }
@@ -670,7 +670,7 @@ static void a_button_tells_the_program_what_was_typed_and_chosen(void)
     Begin();
     ToastWithButtons(c_szChat, 5);
     Press(IDC_NOTEBUTTON + 2);
-    CHECK_STR(s_szEntry, L"Chat: Anna, Tea?, 5 buttons");
+    CHECK_STR(s_szEntry, L"Chat; Anna, Tea?; 5 buttons");
     CHECK_STR(s_szButtons, L"Write a reply||Later|Half an hour|Like|Reply|Call && talk|Web|Snooze|");
     CHECK_STR(g_outside.szTold, L"call=5");
     CHECK_STR(g_outside.szTyped, L"Yes!");
@@ -877,6 +877,61 @@ static void the_last_list_asked_for_is_the_one_that_opens(void)
     End();
 }
 
+static int s_acLines[2];
+
+/* The dialog looks every second; the test does not wait for that. */
+static void WatchTheList(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    Look(hwndDlg);
+    s_acLines[0] = Dialog_EntryCount(hwndDlg, IDC_TRAYLIST);
+    Notify_Show(0, L"New", L"While it is open", NIIF_INFO);
+    SendMessageW(hwndDlg, WM_TIMER, 1, 0);
+    s_acLines[1] = Dialog_EntryCount(hwndDlg, IDC_TRAYLIST);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), s_szEntry);
+    CHECK_INT(ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED), 1);
+
+    /* The new one is above. */
+    SendMessageW(hwndList, WM_KEYDOWN, VK_UP, 0);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), L"New; While it is open");
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void a_notification_that_comes_while_the_list_is_open_is_in_it(void)
+{
+    Begin();
+    Notify_Show(0, L"First", L"One", NIIF_INFO);
+    Open(HOTKEY_TRAYNOTES, WatchTheList);
+    CHECK_STR(s_szEntry, L"First; One");
+    CHECK_INT(s_acLines[1], s_acLines[0] + 1);
+    End();
+}
+
+static void QuitWhileListed(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    Look(hwndDlg);
+    s_acLines[0] = Dialog_EntryCount(hwndDlg, IDC_TRAYLIST);
+    CHECK(Ask(NIM_DELETE, 1, L""));
+    SendMessageW(hwndDlg, WM_TIMER, 1, 0);
+    s_acLines[1] = Dialog_EntryCount(hwndDlg, IDC_TRAYLIST);
+    CHECK(ListView_GetNextItem(hwndList, -1, LVNI_SELECTED) == 0);
+    CHECK(lstrcmpW(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), s_szEntry) != 0);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* There is always a line chosen. */
+static void an_icon_that_goes_while_the_list_is_open_is_not_in_it(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Mail"));
+    Open(HOTKEY_TRAYICONS, QuitWhileListed);
+    CHECK_INT(s_acLines[1], s_acLines[0] - 1);
+    End();
+}
+
 void Tests_Tray(void)
 {
     Test_Suite("The notification area");
@@ -908,4 +963,6 @@ void Tests_Tray(void)
     RUN(keys_that_another_program_has_are_told);
     RUN(the_second_list_belongs_to_whoever_asked_for_it);
     RUN(the_last_list_asked_for_is_the_one_that_opens);
+    RUN(a_notification_that_comes_while_the_list_is_open_is_in_it);
+    RUN(an_icon_that_goes_while_the_list_is_open_is_not_in_it);
 }

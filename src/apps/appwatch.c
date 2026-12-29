@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "appwatch.h"
+#include "desks.h"
 #include "apphost.h"
 #include "hotkeys.h"
 #include "resource.h"
@@ -163,7 +164,7 @@ static void LeaveHost(void)
     if (!g_sysint.IsAppHostInFront())
         s_hwndLast = g_sysint.GetFront();
     else if (!g_sysint.IsAppComing())
-        g_sysint.SwitchTo(s_hwndLast != NULL && IsWindow(s_hwndLast) ? s_hwndLast : g_hwndFrame);
+        Desks_SwitchTo(s_hwndLast != NULL && IsWindow(s_hwndLast) ? s_hwndLast : g_hwndFrame);
 }
 
 static void EndHost(void)

@@ -185,6 +185,15 @@ void Actions_UpdateDesks(void)
         Actions_ShowTray(s_fTray);
 }
 
+void Actions_TellFocus(void)
+{
+    if (!Actions_HasFocus())
+        return;
+
+    SendMessageW(s_hwndBar, TB_SETHOTITEM, (WPARAM)-1, 0);
+    GoTo(max(0, min(s_iCurrent, CountButtons() - 1)));
+}
+
 int Actions_GetWidthWithWords(void)
 {
     return s_cxWithWords;

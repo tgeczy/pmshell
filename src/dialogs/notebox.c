@@ -15,6 +15,8 @@
 
 static TOAST *s_pt;         /* the chosen one, if it has buttons */
 static DWORD  s_idNote;
+static int    s_cxList, s_cyList;  /* the list above the buttons, */
+static int    s_cyTall;            /* and how tall without them */
 
 static BOOL IsOneWithButtons(void)
 {
@@ -32,16 +34,19 @@ static BOOL IsOneWithButtons(void)
 
 void NoteBox_Begin(HWND hwndDlg)
 {
-    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
     RECT rcList;
     RECT rcLast;
 
-    if (IsOneWithButtons())
-        return;
-
-    GetWindowRect(hwndList, &rcList);
+    GetWindowRect(GetDlgItem(hwndDlg, IDC_TRAYLIST), &rcList);
     GetWindowRect(GetDlgItem(hwndDlg, IDC_NOTEBUTTON), &rcLast);
-    SetWindowPos(hwndList, NULL, 0, 0, rcList.right - rcList.left, rcLast.bottom - rcList.top,
+    s_cxList = rcList.right - rcList.left;
+    s_cyList = rcList.bottom - rcList.top;
+    s_cyTall = rcLast.bottom - rcList.top;
+}
+
+void NoteBox_Place(HWND hwndDlg)
+{
+    SetWindowPos(GetDlgItem(hwndDlg, IDC_TRAYLIST), NULL, 0, 0, s_cxList, IsOneWithButtons() ? s_cyList : s_cyTall,
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
