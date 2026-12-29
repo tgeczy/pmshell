@@ -44,14 +44,13 @@ static WCHAR s_szList[512];
 
 static void ReadList(HWND hwndDlg)
 {
-    HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
     WCHAR szEntry[128];
     int i;
 
     s_szList[0] = L'\0';
-    for (i = 0; i < ListBox_GetCount(hwndList); i++)
+    for (i = 0; i < Dialog_EntryCount(hwndDlg, IDC_GROUPS); i++)
     {
-        ListBox_GetText(hwndList, i, szEntry);
+        lstrcpynW(szEntry, Dialog_GetEntry(hwndDlg, IDC_GROUPS, i), ARRAYSIZE(szEntry));
         *StrRChrW(szEntry, NULL, L',') = L'\0';
         if (i > 0)
             Str_Cat(s_szList, ARRAYSIZE(s_szList), L"; ");
@@ -270,22 +269,22 @@ static void MoveSome(HWND hwndDlg)
     PressInList(hwndDlg, VK_UP);
     ReadList(hwndDlg);
     CHECK_STR(s_szList, L"Main; Games; Accessories; Empty; Shared; Tools, Deep");
-    CHECK_INT(ListBox_GetCurSel(hwndList), 1);
+    CHECK_INT(Dialog_GetChosen(hwndDlg, IDC_GROUPS), 1);
     CHECK_STR(Place(hwndDlg), L"Place 2 of 6, after Main");
 
     /* The buttons do the same, and the keyboard goes back to the list. */
     Dialog_Press(hwndDlg, IDC_MOVEDOWN);
-    CHECK_INT(ListBox_GetCurSel(hwndList), 2);
+    CHECK_INT(Dialog_GetChosen(hwndDlg, IDC_GROUPS), 2);
     CHECK(GetFocus() == hwndList);
     Dialog_Press(hwndDlg, IDC_MOVEUP);
 
     /* Main can move as well; at the ends one only hears where one is. */
     Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Main, current");
     PressInList(hwndDlg, VK_UP);
-    CHECK_INT(ListBox_GetCurSel(hwndList), 0);
+    CHECK_INT(Dialog_GetChosen(hwndDlg, IDC_GROUPS), 0);
     CHECK_STR(Place(hwndDlg), L"Place 1 of 6");
     PressInList(hwndDlg, VK_DOWN);
-    ListBox_SetCurSel(hwndList, 5);
+    Dialog_Choose(hwndDlg, IDC_GROUPS, 5);
     PressInList(hwndDlg, VK_DOWN);
     ReadList(hwndDlg);
     CHECK_STR(s_szList, L"Games; Main; Accessories; Empty; Shared; Tools, Deep");

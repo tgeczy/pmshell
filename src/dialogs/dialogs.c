@@ -13,6 +13,7 @@
 #include "groupops.h"
 #include "grouporder.h"
 #include "icons.h"
+#include "linelist.h"
 #include "settings.h"
 #include "util.h"
 #include "workspace.h"
@@ -239,48 +240,41 @@ static void FormatGroupEntry(const PMGROUP *pg, const PICKGROUPDATA *pData, WCHA
     wnsprintfW(pszEntry, (int)cchEntry, Str_Load(idsState), pg->pszName);
 }
 
-/* Lists the groups anew, on pgSelect, or without it on the line iElse or the last one. */
-static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGROUP *pgSelect, LRESULT iElse)
+/* Lists the groups as they are now, on pgSelect, or without it on the line iElse or the last one. */
+static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGROUP *pgSelect, int iElse)
 {
     PMGROUP **ppGroups = GroupOrder_Make();
-    LRESULT iCurrent = -1;
+    LINEFILL fill;
     UINT i;
 
-    SendMessageW(hwndList, LB_RESETCONTENT, 0, 0);
+    LineList_Begin(&fill, hwndList, FALSE);
+    LineList_Want(&fill, (DWORD_PTR)pgSelect, iElse);
 
     for (i = 0; ppGroups != NULL && i < g_model.cGroups; i++)
     {
         PMGROUP *pg = ppGroups[i];
         WCHAR szEntry[MAX_PATH + 32];
-        LRESULT iEntry;
 
         /* Only the list on F6 has the apps: nothing can be put there. */
         if (pg == pData->pgExclude || (pg->fApps && !pData->fShowState))
             continue;
 
         FormatGroupEntry(pg, pData, szEntry, ARRAYSIZE(szEntry));
-
-        iEntry = SendMessageW(hwndList, LB_ADDSTRING, 0, (LPARAM)szEntry);
-        if (iEntry < 0)
-            continue;
-
-        SendMessageW(hwndList, LB_SETITEMDATA, (WPARAM)iEntry, (LPARAM)pg);
-        if (pg == pgSelect)
-            iCurrent = iEntry;
+        LineList_Add(&fill, (DWORD_PTR)pg, szEntry, NULL, NULL);
     }
 
+    LineList_End(&fill);
     Mem_Free(ppGroups);
-
-    if (iCurrent < 0)
-        iCurrent = min(iElse, SendMessageW(hwndList, LB_GETCOUNT, 0, 0) - 1);
-    SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iCurrent, 0);
 }
 
 static PMGROUP *GetSelectedGroup(HWND hwndList)
 {
-    LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+    return (PMGROUP *)LineList_GetChosen(hwndList);
+}
 
-    return iEntry >= 0 ? (PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, (WPARAM)iEntry, 0) : NULL;
+static int GetSelectedLine(HWND hwndList)
+{
+    return ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
 }
 
 /* Under the button, with a mark at the order there is. */
@@ -336,19 +330,30 @@ static void Sort(HWND hwndDlg, PICKGROUPDATA *pData, int nOrder)
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 }
 
-/* Where the chosen group is now, to see and to hear: a list tells no more than the name. */
+/* The group on a line of the list. */
+static const PMGROUP *GetGroupAt(HWND hwndList, int iLine)
+{
+    LVITEMW lvi;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.mask = LVIF_PARAM;
+    lvi.iItem = iLine;
+    return SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi) ? (const PMGROUP *)lvi.lParam : NULL;
+}
+
+/* Where the chosen group is now, to see and to hear: a list does not say it again when only the place has changed. */
 static void TellPlace(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
-    UINT iEntry = (UINT)SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
-    UINT cEntries = (UINT)SendMessageW(hwndList, LB_GETCOUNT, 0, 0);
+    int iLine = GetSelectedLine(hwndList);
+    const PMGROUP *pgBefore = iLine > 0 ? GetGroupAt(hwndList, iLine - 1) : NULL;
+    int cLines = ListView_GetItemCount(hwndList);
     WCHAR szPlace[MAX_PATH + 64];
 
-    if (iEntry == 0)
-        wnsprintfW(szPlace, ARRAYSIZE(szPlace), Str_Load(IDS_PLACEFIRST), cEntries);
+    if (pgBefore == NULL)
+        wnsprintfW(szPlace, ARRAYSIZE(szPlace), Str_Load(IDS_PLACEFIRST), cLines);
     else
-        wnsprintfW(szPlace, ARRAYSIZE(szPlace), Str_Load(IDS_PLACE), iEntry + 1, cEntries,
-            ((const PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, iEntry - 1, 0))->pszName);
+        wnsprintfW(szPlace, ARRAYSIZE(szPlace), Str_Load(IDS_PLACE), iLine + 1, cLines, pgBefore->pszName);
 
     SetDlgItemTextW(hwndDlg, IDC_PLACE, szPlace);
     A11y_AnnounceStatus(GetDlgItem(hwndDlg, IDC_PLACE));
@@ -358,20 +363,11 @@ static void TellPlace(HWND hwndDlg)
 static void MoveGroup(HWND hwndDlg, PICKGROUPDATA *pData, BOOL fUp)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
-    LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
-    LRESULT iTo = fUp ? iEntry - 1 : iEntry + 1;
     PMGROUP *pg = GetSelectedGroup(hwndList);
 
     if (pg != NULL && GroupOrder_Move(pg, fUp))
     {
-        WCHAR szEntry[MAX_PATH + 32];
-        PMGROUP *pgOther = (PMGROUP *)SendMessageW(hwndList, LB_GETITEMDATA, (WPARAM)iTo, 0);
-
-        FormatGroupEntry(pgOther, pData, szEntry, ARRAYSIZE(szEntry));
-        SendMessageW(hwndList, LB_DELETESTRING, (WPARAM)iTo, 0);
-        SendMessageW(hwndList, LB_INSERTSTRING, (WPARAM)iEntry, (LPARAM)szEntry);
-        SendMessageW(hwndList, LB_SETITEMDATA, (WPARAM)iEntry, (LPARAM)pgOther);
-        SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iTo, 0);
+        FillGroupList(hwndList, pData, pg, 0);
         SetNewOrder(hwndDlg, pData, TRUE);
     }
 
@@ -390,7 +386,7 @@ static void MoveGroup(HWND hwndDlg, PICKGROUPDATA *pData, BOOL fUp)
 static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_GROUPS);
-    LRESULT iEntry = SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+    int iEntry = GetSelectedLine(hwndList);
     PMGROUP *pg = GetSelectedGroup(hwndList);
     PMGROUP **ppBefore = g_model.ppGroups;
     KEPTORDER *pkoNew = NULL;
@@ -433,12 +429,16 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
         if (pg == NULL)
             pg = Model_FindGroup(&g_model, szRel);
 
+        /* None of the groups in the list is there any more: they have been read again. */
         pData->pgCurrent = Workspace_GetActive();
+        ListView_DeleteAllItems(hwndList);
         FillGroupList(hwndList, pData, pg, iEntry);
     }
 
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 }
+
+static WNDPROC s_pfnGroupList;
 
 /* The keys that change a group where the workspace has them too. TRUE if it was one. */
 static BOOL OnListKey(HWND hwndDlg, UINT vkKey)
@@ -461,6 +461,15 @@ static BOOL OnListKey(HWND hwndDlg, UINT vkKey)
     /* Later: the list is still busy with the key. */
     PostMessageW(hwndDlg, WM_COMMAND, idCommand, 0);
     return TRUE;
+}
+
+/* The list itself would do something else with some of them. */
+static LRESULT CALLBACK GroupListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (uMsg == WM_KEYDOWN && OnListKey(GetParent(hwnd), (UINT)wParam))
+        return 0;
+
+    return CallWindowProcW(s_pfnGroupList, hwnd, uMsg, wParam, lParam);
 }
 
 /* The buttons that are about the groups themselves have no place where an item is moved. */
@@ -492,6 +501,8 @@ static void HideGroupButtons(HWND hwndDlg)
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+static const int c_acxGroups[LINE_COLUMNS] = { 100, 0, 0 };
+
 static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     PICKGROUPDATA *pData = (PICKGROUPDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
@@ -507,22 +518,21 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
             SetDlgItemTextW(hwndDlg, IDC_GROUPSLABEL, Str_Load(pData->idsLabel));
         if (!pData->fShowState)
             HideGroupButtons(hwndDlg);
+        LineList_Init(hwndList, c_acxGroups);
+        if (pData->fShowState)
+            s_pfnGroupList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)GroupListProc);
         FillGroupList(hwndList, pData, pData->pgCurrent, 0);
         return TRUE;
 
-    case WM_VKEYTOITEM:
-        /* What this returns goes to the list: -2 for a key it need not see, -1 for one that is its own. */
-        return pData->fShowState && OnListKey(hwndDlg, LOWORD(wParam)) ? -2 : -1;
+    case WM_NOTIFY:
+        if (((const NMHDR *)lParam)->hwndFrom != hwndList || !LineList_IsDoubleClick((const NMHDR *)lParam))
+            break;
+        PostMessageW(hwndDlg, WM_COMMAND, IDOK, 0);
+        return TRUE;
 
     case WM_COMMAND:
         switch (LOWORD(wParam))
         {
-        case IDC_GROUPS:
-            if (HIWORD(wParam) != LBN_DBLCLK)
-                break;
-            /* A double click on a group is the same as OK. */
-            /* fall through */
-
         case IDOK:
             pData->pgPicked = GetSelectedGroup(hwndList);
             if (pData->pgPicked != NULL)

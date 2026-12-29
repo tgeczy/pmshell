@@ -47,10 +47,7 @@ static void Open(void (*pfnInDialog)(HWND hwndDlg))
 
 static void Choose(HWND hwndDlg, int i)
 {
-    HWND hwndList = GetDlgItem(hwndDlg, IDC_WIFILIST);
-
-    ListBox_SetCurSel(hwndList, i);
-    SendMessageW(hwndDlg, WM_COMMAND, MAKEWPARAM(IDC_WIFILIST, LBN_SELCHANGE), (LPARAM)hwndList);
+    Dialog_Choose(hwndDlg, IDC_WIFILIST, i);
 }
 
 static const WCHAR *Text(HWND hwndDlg, int nControl)

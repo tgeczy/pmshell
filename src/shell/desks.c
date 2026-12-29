@@ -188,12 +188,17 @@ static void WatchFront(BOOL fWatch);
 
 /* ---- Changing ---- */
 
-static void Tell(void)
+static void TellHow(UINT idsHow)
 {
     WCHAR szHow[64];
 
-    wnsprintfW(szHow, ARRAYSIZE(szHow), Str_Load(IDS_DESKNUMBER), s_nCurrent, s_cDesks);
+    wnsprintfW(szHow, ARRAYSIZE(szHow), Str_Load(idsHow), s_nCurrent, s_cDesks);
     VolumeBox_ShowWords(Str_Load(IDS_DESKWORD), szHow);
+}
+
+static void Tell(void)
+{
+    TellHow(IDS_DESKNUMBER);
 }
 
 /* There are more or fewer: the keys, the button and the watching are there only with more than one. */
@@ -252,9 +257,9 @@ void Desks_SwitchTo(HWND hwnd)
 
 void Desks_New(void)
 {
-    if (s_cDesks >= DESKS_MAX)
+    if (s_cDesks >= (UINT)g_settings.nDesksMost)
     {
-        Tell();
+        TellHow(IDS_DESKFULL);
         return;
     }
 
@@ -301,6 +306,34 @@ void Desks_Close(void)
     }
 
     Tell();
+}
+
+void Desks_LimitTo(UINT cMost)
+{
+    WINLIST *pl;
+    UINT i;
+
+    if (cMost == 0 || s_cDesks <= cMost || (pl = (WINLIST *)Mem_Alloc(sizeof(*pl))) == NULL)
+        return;
+
+    List(pl, AddMarked);
+    for (i = 0; i < pl->c; i++)
+    {
+        UINT uMark = GetMark(pl->ahwnd[i]);
+
+        if ((uMark & MARK_DESK) > cMost)
+            SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)((uMark & MARK_TASK) | cMost));
+    }
+    Mem_Free(pl);
+
+    s_cDesks = cMost;
+    s_nCurrent = min(s_nCurrent, cMost);
+    if (s_nCurrent == cMost)
+    {
+        s_dwChanged = GetTickCount();
+        Show(cMost);
+    }
+    Update();
 }
 
 void Desks_ShowAll(void)
@@ -438,7 +471,7 @@ void Desks_TakeKeys(BOOL fTake)
     static BOOL s_afTaken[ARRAYSIZE(c_aKeys)];
     static BOOL s_afTold[ARRAYSIZE(c_aKeys)];
     WCHAR szHeld[256] = L"";
-    int nKeys = fTake ? g_settings.nDeskKeys : DESKKEYS_NONE;
+    int nKeys = fTake && g_settings.nDesksMost > 1 ? g_settings.nDeskKeys : DESKKEYS_NONE;
     UINT i;
 
     s_fKeys = fTake;
@@ -496,7 +529,7 @@ void Desks_AskMenu(void)
         AppendMenuW(hMenu, MF_STRING | (n == s_nCurrent ? MF_CHECKED : 0), n, szLine);
     }
     AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(hMenu, MF_STRING, MENU_NEW, Str_Load(IDS_DESKNEW));
+    AppendMenuW(hMenu, MF_STRING | (s_cDesks >= (UINT)g_settings.nDesksMost ? MF_GRAYED : 0), MENU_NEW, Str_Load(IDS_DESKNEW));
     AppendMenuW(hMenu, MF_STRING | (s_cDesks < 2 ? MF_GRAYED : 0), MENU_CLOSE, Str_Load(IDS_DESKCLOSE));
 
     nChoice = g_sysint.AskMenu(hMenu, g_hwndFrame);

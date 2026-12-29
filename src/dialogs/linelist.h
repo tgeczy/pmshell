@@ -21,7 +21,7 @@ typedef struct LINEFILL {
     HWND  hwndList;
     int   iNext;
     int   iChosen;          /* when it began */
-    DWORD idChosen;
+    DWORD_PTR idChosen;
     BOOL  fQuiet;           /* the user has not asked: the line they are on is not read to them again */
     BOOL  fMoved;           /* lines have come or gone */
 } LINEFILL;
@@ -31,13 +31,20 @@ void LineList_Init(HWND hwndList, const int acxPercent[LINE_COLUMNS]);
 
 /* All the lines, in their order. A column may be NULL. No id comes twice. */
 void LineList_Begin(LINEFILL *pf, HWND hwndList, BOOL fQuiet);
-void LineList_Add(LINEFILL *pf, DWORD id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird);
+void LineList_Add(LINEFILL *pf, DWORD_PTR id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird);
+
+/* Where the user is to be at the end, if not where they were: on this line, or without it at this place. */
+void LineList_Want(LINEFILL *pf, DWORD_PTR id, int iElse);
 
 /* The line with this id stays as it is, if there is one. */
-void LineList_Keep(LINEFILL *pf, DWORD id);
+void LineList_Keep(LINEFILL *pf, DWORD_PTR id);
 
 /* TRUE if the user is on another line now, because theirs is gone or there was none. */
 BOOL LineList_End(LINEFILL *pf);
 
 /* The line the user is on, or 0. */
-DWORD LineList_GetChosen(HWND hwndList);
+DWORD_PTR LineList_GetChosen(HWND hwndList);
+
+/* For WM_NOTIFY: the user has gone to another line, or has clicked one twice. */
+BOOL LineList_IsNewChoice(const NMHDR *pnm);
+BOOL LineList_IsDoubleClick(const NMHDR *pnm);

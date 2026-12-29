@@ -156,6 +156,7 @@ void Settings_Load(void)
         Windows_IsAtLeast(10, 0) ? DESKKEYS_WINCTRL : DESKKEYS_WINCTRLALT);
     if (g_settings.nDeskKeys < DESKKEYS_NONE || g_settings.nDeskKeys >= DESKKEYS_COUNT)
         g_settings.nDeskKeys = DESKKEYS_NONE;
+    g_settings.nDesksMost = max(1, min(ReadInt(c_szSettings, L"MostDesktops", DESKS_MAX), DESKS_MAX));
     g_settings.fNoteSound = ReadInt(c_szSettings, L"NotificationSound", TRUE);
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
@@ -197,6 +198,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"NetworkOpens", g_settings.nNetworkOpens) &&
         WriteInt(c_szSettings, L"NotificationSound", g_settings.fNoteSound) &&
         WriteInt(c_szSettings, L"DesktopKeys", g_settings.nDeskKeys) &&
+        WriteInt(c_szSettings, L"MostDesktops", g_settings.nDesksMost) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
         WriteInt(c_szSettings, L"AlwaysAdministrator", g_settings.fAdmin) &&

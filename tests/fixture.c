@@ -8,6 +8,7 @@
  */
 
 #include "fixture.h"
+#include "a11y.h"
 #include "desks.h"
 #include "desktop.h"
 #include "help.h"
@@ -918,22 +919,6 @@ void Dialog_SetText(HWND hwndDlg, int idControl, const WCHAR *pszText)
     SetDlgItemTextW(hwndDlg, idControl, pszText);
 }
 
-BOOL Dialog_HasEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
-{
-    return SendDlgItemMessageW(hwndDlg, idList, LB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)pszEntry) != LB_ERR;
-}
-
-BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
-{
-    LRESULT iEntry = SendDlgItemMessageW(hwndDlg, idList, LB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)pszEntry);
-
-    if (iEntry == LB_ERR)
-        return FALSE;
-
-    SendDlgItemMessageW(hwndDlg, idList, LB_SETCURSEL, (WPARAM)iEntry, 0);
-    return TRUE;
-}
-
 static BOOL IsListView(HWND hwndDlg, int idList)
 {
     WCHAR szClass[32] = L"";
@@ -943,11 +928,10 @@ static BOOL IsListView(HWND hwndDlg, int idList)
 }
 
 /* The columns with "; " between them, as a screen reader has them. */
-static const WCHAR *SelectedLine(HWND hwndList)
+static const WCHAR *GetLine(HWND hwndList, int iLine)
 {
     WCHAR *pszEntry = NextBuffer();
     WCHAR szColumn[TEXT_BUFFER_CCH];
-    int iLine = ListView_GetNextItem(hwndList, -1, LVNI_SELECTED);
     LVITEMW lvi;
 
     ZeroMemory(&lvi, sizeof(lvi));
@@ -964,19 +948,66 @@ static const WCHAR *SelectedLine(HWND hwndList)
     return pszEntry;
 }
 
-const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList)
+const WCHAR *Dialog_GetEntry(HWND hwndDlg, int idList, int iEntry)
 {
-    WCHAR *pszEntry = NextBuffer();
-    LRESULT iEntry = SendDlgItemMessageW(hwndDlg, idList, LB_GETCURSEL, 0, 0);
+    HWND hwndList = GetDlgItem(hwndDlg, idList);
+    WCHAR *pszEntry;
 
     if (IsListView(hwndDlg, idList))
-        return SelectedLine(GetDlgItem(hwndDlg, idList));
+        return GetLine(hwndList, iEntry);
 
-    if (iEntry != LB_ERR &&
-        SendDlgItemMessageW(hwndDlg, idList, LB_GETTEXTLEN, (WPARAM)iEntry, 0) < TEXT_BUFFER_CCH)
-        SendDlgItemMessageW(hwndDlg, idList, LB_GETTEXT, (WPARAM)iEntry, (LPARAM)pszEntry);
-
+    pszEntry = NextBuffer();
+    if (iEntry >= 0 && SendMessageW(hwndList, LB_GETTEXTLEN, (WPARAM)iEntry, 0) < TEXT_BUFFER_CCH)
+        SendMessageW(hwndList, LB_GETTEXT, (WPARAM)iEntry, (LPARAM)pszEntry);
     return pszEntry;
+}
+
+int Dialog_GetChosen(HWND hwndDlg, int idList)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, idList);
+
+    return IsListView(hwndDlg, idList) ? ListView_GetNextItem(hwndList, -1, LVNI_SELECTED) :
+        (int)SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+}
+
+void Dialog_Choose(HWND hwndDlg, int idList, int iEntry)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, idList);
+
+    if (IsListView(hwndDlg, idList))
+        A11y_SelectListItem(hwndList, iEntry);
+    else
+        SendMessageW(hwndList, LB_SETCURSEL, (WPARAM)iEntry, 0);
+}
+
+static int FindEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
+{
+    int i = Dialog_EntryCount(hwndDlg, idList) - 1;
+
+    while (i >= 0 && lstrcmpiW(Dialog_GetEntry(hwndDlg, idList, i), pszEntry) != 0)
+        i--;
+    return i;
+}
+
+BOOL Dialog_HasEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
+{
+    return FindEntry(hwndDlg, idList, pszEntry) >= 0;
+}
+
+BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry)
+{
+    int iEntry = FindEntry(hwndDlg, idList, pszEntry);
+
+    if (iEntry < 0)
+        return FALSE;
+
+    Dialog_Choose(hwndDlg, idList, iEntry);
+    return TRUE;
+}
+
+const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList)
+{
+    return Dialog_GetEntry(hwndDlg, idList, Dialog_GetChosen(hwndDlg, idList));
 }
 
 int Dialog_EntryCount(HWND hwndDlg, int idList)
@@ -1462,6 +1493,7 @@ void Fixture_Reset(void)
     Place_SetFolder(L"");
     Desks_ShowAll();
     g_settings.nDeskKeys = DESKKEYS_WINCTRL;
+    g_settings.nDesksMost = DESKS_MAX;
     g_settings.fApps = FALSE;
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.fOwnWindows = TRUE;

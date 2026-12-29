@@ -31,14 +31,14 @@ void LineList_Init(HWND hwndList, const int acxPercent[LINE_COLUMNS])
     }
 }
 
-static DWORD GetId(HWND hwndList, int iLine)
+static DWORD_PTR GetId(HWND hwndList, int iLine)
 {
     LVITEMW lvi;
 
     ZeroMemory(&lvi, sizeof(lvi));
     lvi.mask = LVIF_PARAM;
     lvi.iItem = iLine;
-    return iLine >= 0 && SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi) ? (DWORD)lvi.lParam : 0;
+    return iLine >= 0 && SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi) ? (DWORD_PTR)lvi.lParam : 0;
 }
 
 /* The one with the focus: a click beside the lines takes the selection away, but not that. */
@@ -47,7 +47,7 @@ static int GetChosenLine(HWND hwndList)
     return ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
 }
 
-DWORD LineList_GetChosen(HWND hwndList)
+DWORD_PTR LineList_GetChosen(HWND hwndList)
 {
     return GetId(hwndList, GetChosenLine(hwndList));
 }
@@ -60,6 +60,12 @@ void LineList_Begin(LINEFILL *pf, HWND hwndList, BOOL fQuiet)
     pf->idChosen = GetId(hwndList, pf->iChosen);
     pf->fQuiet = fQuiet;
     pf->fMoved = FALSE;
+}
+
+void LineList_Want(LINEFILL *pf, DWORD_PTR id, int iElse)
+{
+    pf->idChosen = id;
+    pf->iChosen = iElse;
 }
 
 static void SetText(HWND hwndList, int iLine, int iColumn, const WCHAR *pszText)
@@ -81,7 +87,7 @@ static void SetText(HWND hwndList, int iLine, int iColumn, const WCHAR *pszText)
     SendMessageW(hwndList, LVM_SETITEMTEXTW, (WPARAM)iLine, (LPARAM)&lvi);
 }
 
-static int FindId(HWND hwndList, int iFrom, DWORD id)
+static int FindId(HWND hwndList, int iFrom, DWORD_PTR id)
 {
     int cLines = ListView_GetItemCount(hwndList);
     int i;
@@ -96,10 +102,19 @@ static int FindId(HWND hwndList, int iFrom, DWORD id)
 }
 
 /* If there is a line with this id, those before it have gone, and it is the next one. */
-static BOOL BringUp(LINEFILL *pf, DWORD id)
+static BOOL BringUp(LINEFILL *pf, DWORD_PTR id)
 {
     int iLine = FindId(pf->hwndList, pf->iNext, id);
+    int iChosen = GetChosenLine(pf->hwndList);
     int i;
+
+    /* It has come past the user, who must not lose their line for it: it is taken out, and put in again. */
+    if (iChosen >= pf->iNext && iChosen < iLine)
+    {
+        ListView_DeleteItem(pf->hwndList, iLine);
+        pf->fMoved = TRUE;
+        return FALSE;
+    }
 
     for (i = pf->iNext; i < iLine; i++)
     {
@@ -110,13 +125,13 @@ static BOOL BringUp(LINEFILL *pf, DWORD id)
     return iLine >= 0;
 }
 
-void LineList_Keep(LINEFILL *pf, DWORD id)
+void LineList_Keep(LINEFILL *pf, DWORD_PTR id)
 {
     if (BringUp(pf, id))
         pf->iNext++;
 }
 
-void LineList_Add(LINEFILL *pf, DWORD id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird)
+void LineList_Add(LINEFILL *pf, DWORD_PTR id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird)
 {
     BOOL fThere = BringUp(pf, id);
     LVITEMW lvi;
@@ -167,4 +182,16 @@ BOOL LineList_End(LINEFILL *pf)
 
     A11y_SelectListItem(pf->hwndList, iLine >= 0 ? iLine : pf->iChosen);
     return iLine < 0;
+}
+
+BOOL LineList_IsNewChoice(const NMHDR *pnm)
+{
+    const NMLISTVIEW *plv = (const NMLISTVIEW *)pnm;
+
+    return pnm->code == LVN_ITEMCHANGED && (plv->uNewState & ~plv->uOldState & LVIS_FOCUSED) != 0;
+}
+
+BOOL LineList_IsDoubleClick(const NMHDR *pnm)
+{
+    return pnm->code == NM_DBLCLK && ((const NMITEMACTIVATE *)pnm)->iItem >= 0;
 }

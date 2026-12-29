@@ -128,7 +128,7 @@ static void Fill(HWND hwndDlg, BOOL fQuiet)
     else
         FillWithIcons(&fill);
     if (LineList_End(&fill) && s_fNotes)
-        NoteBox_Choose(hwndDlg, LineList_GetChosen(hwndList));
+        NoteBox_Choose(hwndDlg, (DWORD)LineList_GetChosen(hwndList));
     if (s_fNotes)
         NoteBox_Place(hwndDlg);
     s_fFilling = FALSE;
@@ -167,7 +167,7 @@ static void OnInit(HWND hwndDlg)
 
 static void Choose(HWND hwndDlg, int nAction)
 {
-    DWORD id = LineList_GetChosen(GetDlgItem(hwndDlg, IDC_TRAYLIST));
+    DWORD id = (DWORD)LineList_GetChosen(GetDlgItem(hwndDlg, IDC_TRAYLIST));
 
     /* Told before the dialog closes: only a program in front may let another come there. */
     if (id != 0 && s_fNotes)
@@ -208,13 +208,10 @@ static BOOL PressOnNote(HWND hwndDlg, int nControl)
 
 static void OnListNotify(HWND hwndDlg, const NMHDR *pnm)
 {
-    const NMLISTVIEW *plv = (const NMLISTVIEW *)pnm;
-
-    if (pnm->code == NM_DBLCLK)
+    if (LineList_IsDoubleClick(pnm))
         Choose(hwndDlg, TRAY_DOUBLECLICK);
-    else if (pnm->code == LVN_ITEMCHANGED && s_fNotes && !s_fFilling &&
-        (plv->uNewState & ~plv->uOldState & LVIS_FOCUSED) != 0)
-        NoteBox_Choose(hwndDlg, LineList_GetChosen(pnm->hwndFrom));
+    else if (LineList_IsNewChoice(pnm) && s_fNotes && !s_fFilling)
+        NoteBox_Choose(hwndDlg, (DWORD)LineList_GetChosen(pnm->hwndFrom));
 }
 
 static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)

@@ -10,6 +10,7 @@
 #include "wifidlg.h"
 #include "a11y.h"
 #include "appwatch.h"
+#include "linelist.h"
 #include "sysint.h"
 #include "util.h"
 #include "wifi.h"
@@ -23,14 +24,35 @@ static HWND     s_hwndDlg;
 static WIFINET *s_pNets;
 static UINT     s_cNets;
 static BOOL     s_fDenied;
+static BOOL     s_fFilling;
 static BOOL     s_fJoining;
 static WCHAR    s_szJoining[64];
 
+static const int c_acxNets[LINE_COLUMNS] = { 100, 0, 0 };
+
+/* The line of a network: the same as long as it has its name and asks for the same. Never 0. */
+static DWORD_PTR GetId(const WIFINET *pn)
+{
+    DWORD dwId = (DWORD)pn->nAsks;
+    const WCHAR *pch;
+
+    for (pch = pn->szName; *pch != L'\0'; pch++)
+        dwId = dwId * 31 + *pch;
+    return dwId | 0x80000000;
+}
+
 static const WIFINET *GetChosen(HWND hwndDlg)
 {
-    int i = ListBox_GetCurSel(GetDlgItem(hwndDlg, IDC_WIFILIST));
+    DWORD_PTR id = LineList_GetChosen(GetDlgItem(hwndDlg, IDC_WIFILIST));
+    UINT i;
 
-    return i >= 0 && (UINT)i < s_cNets ? &s_pNets[i] : NULL;
+    for (i = 0; i < s_cNets; i++)
+    {
+        if (GetId(&s_pNets[i]) == id)
+            return &s_pNets[i];
+    }
+
+    return NULL;
 }
 
 /* pszName: what stands for %s. A screen reader reads it out. */
@@ -73,7 +95,7 @@ static void ShowChosen(HWND hwndDlg)
         s_fDenied ? IDS_WIFI_ALLOW : IDS_WIFI_JOIN));
 }
 
-static void AddNet(HWND hwndList, const WIFINET *pn)
+static void AddNet(LINEFILL *pf, const WIFINET *pn)
 {
     WCHAR szEntry[200];
     UINT ids = pn->fJoined ? IDS_WIFI_ISJOINED : pn->szProfile[0] != L'\0' ? IDS_WIFI_ISKNOWN :
@@ -81,7 +103,7 @@ static void AddNet(HWND hwndList, const WIFINET *pn)
         pn->nAsks == WIFI_ASKS_MORE ? IDS_WIFI_ISWORK : IDS_WIFI_ISLOCKED;
 
     wnsprintfW(szEntry, ARRAYSIZE(szEntry), Str_Load(ids), pn->szName, pn->uSignal);
-    ListBox_AddString(hwndList, szEntry);
+    LineList_Add(pf, GetId(pn), szEntry, NULL, NULL);
 }
 
 static BOOL IsAlike(const WIFINET *p1, const WIFINET *p2)
@@ -109,8 +131,8 @@ static BOOL IsNothingNew(const WIFINET *pNew, UINT cNew)
 }
 
 /*
- * The chosen one stays chosen, wherever it is now. A list that is filled
- * again is read out again, so it is left alone if there is nothing new.
+ * The chosen one stays chosen, wherever it is now, and is read again only
+ * if there is more to say of it than another strength of the signal.
  * TRUE if what is chosen is not what it was: then ShowChosen is needed.
  */
 static BOOL Fill(HWND hwndDlg)
@@ -119,9 +141,9 @@ static BOOL Fill(HWND hwndDlg)
     const WIFINET *pn = GetChosen(hwndDlg);
     WIFINET *pNew;
     WIFINET was;
+    LINEFILL fill;
     UINT cNew;
     BOOL fSame = FALSE;
-    int iChosen = 0;
     UINT i;
 
     ZeroMemory(&was, sizeof(was));
@@ -140,24 +162,17 @@ static BOOL Fill(HWND hwndDlg)
     Mem_Free(s_pNets);
     s_pNets = pNew;
     s_cNets = cNew;
+    for (i = 0; i < s_cNets && !fSame; i++)
+        fSame = IsAlike(&s_pNets[i], &was);
 
-    SendMessageW(hwndList, WM_SETREDRAW, FALSE, 0);
-    ListBox_ResetContent(hwndList);
+    s_fFilling = TRUE;
+    LineList_Begin(&fill, hwndList, fSame);
     for (i = 0; i < s_cNets; i++)
-    {
-        AddNet(hwndList, &s_pNets[i]);
-        if (lstrcmpW(s_pNets[i].szName, was.szName) == 0 && !fSame)
-        {
-            fSame = IsAlike(&s_pNets[i], &was);
-            iChosen = (int)i;
-        }
-    }
+        AddNet(&fill, &s_pNets[i]);
     if (s_cNets == 0)
-        ListBox_AddString(hwndList, Str_Load(s_fDenied ? IDS_WIFI_DENIED : IDS_WIFI_NONE));
-
-    SendMessageW(hwndList, WM_SETREDRAW, TRUE, 0);
-    InvalidateRect(hwndList, NULL, TRUE);
-    ListBox_SetCurSel(hwndList, iChosen);
+        LineList_Add(&fill, 0, Str_Load(s_fDenied ? IDS_WIFI_DENIED : IDS_WIFI_NONE), NULL, NULL);
+    LineList_End(&fill);
+    s_fFilling = FALSE;
     return !fSame;
 }
 
@@ -325,17 +340,10 @@ static void ShowPassword(HWND hwndDlg)
     InvalidateRect(hwndPassword, NULL, TRUE);
 }
 
-static void OnCommand(HWND hwndDlg, int nControl, int nCode)
+static void OnCommand(HWND hwndDlg, int nControl)
 {
     switch (nControl)
     {
-    case IDC_WIFILIST:
-        if (nCode == LBN_SELCHANGE)
-            ShowChosen(hwndDlg);
-        else if (nCode == LBN_DBLCLK)
-            OnOk(hwndDlg);
-        break;
-
     case IDC_WIFISHOWIT:
         ShowPassword(hwndDlg);
         break;
@@ -368,6 +376,7 @@ static INT_PTR CALLBACK WifiDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     case WM_INITDIALOG:
         s_hwndDlg = hwndDlg;
         Edit_LimitText(GetDlgItem(hwndDlg, IDC_WIFIPASSWORD), WIFI_PASSWORD - 1);
+        LineList_Init(GetDlgItem(hwndDlg, IDC_WIFILIST), c_acxNets);
         g_sysint.wifi.Begin(hwndDlg);
         Fill(hwndDlg);
         ShowChosen(hwndDlg);
@@ -385,8 +394,17 @@ static INT_PTR CALLBACK WifiDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
             OnRefused(hwndDlg, FALSE);
         return TRUE;
 
+    case WM_NOTIFY:
+        if (((const NMHDR *)lParam)->idFrom != IDC_WIFILIST)
+            break;
+        if (LineList_IsNewChoice((const NMHDR *)lParam) && !s_fFilling)
+            ShowChosen(hwndDlg);
+        else if (LineList_IsDoubleClick((const NMHDR *)lParam))
+            OnOk(hwndDlg);
+        break;
+
     case WM_COMMAND:
-        OnCommand(hwndDlg, LOWORD(wParam), HIWORD(wParam));
+        OnCommand(hwndDlg, LOWORD(wParam));
         return TRUE;
 
     case WM_DESTROY:

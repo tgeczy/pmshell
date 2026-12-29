@@ -47,6 +47,7 @@ static const struct {
 } c_aNumbers[] = {
     { IDC_NOTEMINUTES, &g_settings.nNoteMinutes, 4 },
     { IDC_UPDATEHOURS, &g_settings.nUpdateHours, 4 },
+    { IDC_DESKSMOST,   &g_settings.nDesksMost,   2 },   /* DESKS_MAX */
     { IDC_MENUGROUPS,  &g_settings.nMenuGroups,  3 },   /* MENUGROUPS_MAX */
 };
 
@@ -392,6 +393,35 @@ static BOOL MayTakeWinKey(HWND hwndDlg)
     return FALSE;
 }
 
+static UINT ReadMostDesks(HWND hwndDlg)
+{
+    return max(1, min(GetDlgItemInt(hwndDlg, IDC_DESKSMOST, NULL, FALSE), DESKS_MAX));
+}
+
+/* With only one there is nothing to press them for. */
+static void ShowDeskKeys(HWND hwndDlg)
+{
+    EnableWindow(GetDlgItem(hwndDlg, IDC_DESKKEYSLABEL), ReadMostDesks(hwndDlg) > 1);
+    EnableWindow(GetDlgItem(hwndDlg, IDC_DESKKEYS), ReadMostDesks(hwndDlg) > 1);
+}
+
+/* More are open than are to be allowed: says where their windows go. */
+static BOOL MayLimitDesks(HWND hwndDlg)
+{
+    WCHAR szCount[16], szMost[16];
+
+    if (Desks_Count() <= ReadMostDesks(hwndDlg))
+        return TRUE;
+
+    wnsprintfW(szCount, ARRAYSIZE(szCount), L"%u", Desks_Count());
+    wnsprintfW(szMost, ARRAYSIZE(szMost), L"%u", ReadMostDesks(hwndDlg));
+    if (Msg_Show(hwndDlg, IDS_DESKSLIMIT, szCount, szMost, MB_OKCANCEL | MB_ICONEXCLAMATION) == IDOK)
+        return TRUE;
+
+    Tabs_GoTo(IDC_DESKSMOST);
+    return FALSE;
+}
+
 /* FALSE if something could not be done; the user has been told and may try again. */
 static BOOL Apply(HWND hwndDlg)
 {
@@ -404,7 +434,7 @@ static BOOL Apply(HWND hwndDlg)
     int nForAll;
     UINT i;
 
-    if (!MayTakeWinKey(hwndDlg) || !ReadStartFolder(hwndDlg, szStart))
+    if (!MayTakeWinKey(hwndDlg) || !ReadStartFolder(hwndDlg, szStart) || !MayLimitDesks(hwndDlg))
         return FALSE;
 
     nForAll = GetChangeForAll(hwndDlg, choice);
@@ -431,6 +461,8 @@ static BOOL Apply(HWND hwndDlg)
     for (i = 0; i < ARRAYSIZE(c_aNumbers); i++)
         *c_aNumbers[i].pnSetting = (int)GetDlgItemInt(hwndDlg, c_aNumbers[i].idControl, NULL, FALSE);
 
+    g_settings.nDesksMost = (int)ReadMostDesks(hwndDlg);
+
     for (i = 0; i < ARRAYSIZE(c_aLists); i++)
         *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
     Str_Copy(g_settings.szStartFolder, ARRAYSIZE(g_settings.szStartFolder), szStart);
@@ -444,6 +476,7 @@ static BOOL Apply(HWND hwndDlg)
         Logon_TakeFolders();
 
     HotKeys_UpdateWinKey();
+    Desks_LimitTo((UINT)g_settings.nDesksMost);
     Desks_TakeKeys(g_sysint.IsShell());
     if (!Settings_SaveOptions())
         Settings_TellNotSaved(hwndDlg);
@@ -473,6 +506,11 @@ static INT_PTR CALLBACK SettingsDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
     case WM_COMMAND:
         switch (LOWORD(wParam))
         {
+        case IDC_DESKSMOST:
+            if (HIWORD(wParam) == EN_CHANGE)
+                ShowDeskKeys(hwndDlg);
+            break;
+
         case IDC_FOLDERS:
         case IDC_EXPLORERSTART:
         case IDC_FILEMANSTART:

@@ -454,7 +454,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_INITMENU:
         UpdateExitItem(hwnd);
-        EnableMenuItem((HMENU)wParam, IDM_WINDOW_NEWDESK, MF_BYCOMMAND | (g_sysint.IsShell() ? MF_ENABLED : MF_GRAYED));
+        EnableMenuItem((HMENU)wParam, IDM_WINDOW_NEWDESK, MF_BYCOMMAND |
+            (g_sysint.IsShell() && g_settings.nDesksMost > 1 ? MF_ENABLED : MF_GRAYED));
         break;
 
     case WM_TIMER:

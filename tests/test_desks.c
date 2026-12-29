@@ -361,6 +361,76 @@ static void there_is_a_button_with_a_second_desktop(void)
     End();
 }
 
+static int s_cAsked;
+
+/* Fewer than are open: Cancel leaves it all as it is, and the dialog open. */
+static void AllowTwo(HWND hwndDlg)
+{
+    int cBefore = g_outside.cMessages;
+
+    Dialog_SetText(hwndDlg, IDC_DESKSMOST, L"2");
+    g_outside.nAnswer = IDCANCEL;
+    Dialog_Press(hwndDlg, IDOK);
+    CHECK(IsWindow(hwndDlg));
+    CHECK_INT(Desks_Count(), 4);
+    CHECK_INT(GetDlgCtrlID(GetFocus()), IDC_DESKSMOST);
+
+    g_outside.nAnswer = IDOK;
+    Dialog_Press(hwndDlg, IDOK);
+    s_cAsked = g_outside.cMessages - cBefore;
+}
+
+static void AllowNone(HWND hwndDlg)
+{
+    CHECK(IsWindowEnabled(GetDlgItem(hwndDlg, IDC_DESKKEYS)));
+    Dialog_SetText(hwndDlg, IDC_DESKSMOST, L"0");
+    CHECK(!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_DESKKEYS)));
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void fewer_desktops_allowed_puts_their_windows_on_the_last(void)
+{
+    Begin();
+    Press(HOTKEY_DESKNEW);
+    Press(HOTKEY_DESKNEW);
+    OpenGamma();
+    Press(HOTKEY_DESKNEW);
+    Press(HOTKEY_DESKRIGHT);
+    CHECK_INT(Desks_Current(), 1);
+
+    /* Of four the last two go: from the first nothing is seen of it, and what was on the third is on the second. */
+    OnNextDialog(AllowTwo);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(s_cAsked, 2);
+    CHECK(StrStrW(g_outside.szMessage, L"4 desktops") != NULL);
+    CHECK_INT(Desks_Count(), 2);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK_INT(Desks_GetOf(s_ahwnd[GAMMA]), 2);
+    CHECK(IsShown(ALPHA, TRUE));
+
+    /* Now there is no third. */
+    Press(HOTKEY_DESKNEW);
+    CHECK_INT(Desks_Count(), 2);
+    CHECK_INT(Desks_Current(), 1);
+
+    /* From the second to only one, which turns it all off; 0 is the same. */
+    Press(HOTKEY_DESKRIGHT);
+    CHECK(IsShown(ALPHA, FALSE));
+    OnNextDialog(AllowNone);
+    Key(VK_F3, 0);
+    CHECK(DialogCameUp());
+    CHECK_INT(g_settings.nDesksMost, 1);
+    CHECK_INT(Desks_Count(), 1);
+    CHECK(IsShown(ALPHA, TRUE));
+    CHECK(IsShown(GAMMA, TRUE));
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKNEW] == 0);
+
+    g_settings.nDesksMost = DESKS_MAX;
+    Settings_SaveOptions();
+    End();
+}
+
 void Tests_Desks(void)
 {
     Test_Suite("More than one desktop");
@@ -372,4 +442,5 @@ void Tests_Desks(void)
     RUN(a_window_that_cannot_be_hidden_is_on_every_desktop);
     RUN(the_arrows_are_taken_only_with_a_second_desktop);
     RUN(there_is_a_button_with_a_second_desktop);
+    RUN(fewer_desktops_allowed_puts_their_windows_on_the_last);
 }

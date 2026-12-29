@@ -135,8 +135,9 @@ did:
 - **More than one desktop**, in every version of Windows: Windows+Ctrl+D makes a
   new one, Windows+Ctrl with the arrows goes from one to the next, and
   Windows+Ctrl+F4 closes one while its windows stay open. The list on Windows+Tab
-  has the windows of all of them. F3 changes the keys. With one desktop nothing
-  is different and nothing extra runs.
+  has the windows of all of them. F3 changes the keys and says
+  how many there can be; 1 turns it off. With one desktop nothing is different and
+  nothing extra runs.
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads

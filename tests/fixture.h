@@ -167,6 +167,11 @@ BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry);
 const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList);
 int  Dialog_EntryCount(HWND hwndDlg, int idList);
 
+/* By the number of the entry, from 0. */
+const WCHAR *Dialog_GetEntry(HWND hwndDlg, int idList, int iEntry);
+int  Dialog_GetChosen(HWND hwndDlg, int idList);
+void Dialog_Choose(HWND hwndDlg, int idList, int iEntry);
+
 /* As an arrow key on the row of tabs does. */
 void Dialog_ChooseTab(HWND hwndDlg, int idTabs, int iTab);
 BOOL Dialog_HasEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry);

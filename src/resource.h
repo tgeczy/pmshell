@@ -165,6 +165,8 @@
 #define IDC_NETWORK             1075
 #define IDC_NOTESOUND           1076
 #define IDC_DESKKEYS            1077
+#define IDC_DESKSMOST           1078
+#define IDC_DESKKEYSLABEL       1079
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -408,4 +410,6 @@
 #define IDS_DESKKEYS_NONE       251     /* and the two after it, in the order of DESKKEYS_* */
 #define IDS_DESKKEYS_WINCTRL    252
 #define IDS_DESKKEYS_WINCTRLALT 253
+#define IDS_DESKFULL            255
+#define IDS_DESKSLIMIT          256
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

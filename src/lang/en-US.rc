@@ -150,7 +150,8 @@ CAPTION "Move Program Item"
 FONT 8, "MS Shell Dlg"
 {
     LTEXT           "&To group:", IDC_GROUPSLABEL, 7, 7, 266, 8
-    LISTBOX         IDC_GROUPS, 7, 18, 266, 124, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_WANTKEYBOARDINPUT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "", IDC_GROUPS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 18, 266, 124
     PUSHBUTTON      "Move &Up", IDC_MOVEUP, 7, 149, 50, 14
     PUSHBUTTON      "Move Do&wn", IDC_MOVEDOWN, 61, 149, 50, 14
     PUSHBUTTON      "&Sort", IDC_SORT, 115, 149, 50, 14
@@ -183,7 +184,7 @@ FONT 8, "MS Shell Dlg"
     DEFPUSHBUTTON   "Cancel", IDCANCEL, 75, 29, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 268, 174
+DLG_SETTINGS DIALOGEX 0, 0, 268, 192
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
@@ -220,8 +221,10 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 14, 98, 206, 8
     EDITTEXT        IDC_NOTEMINUTES, 224, 95, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
     AUTOCHECKBOX    "Play a soun&d with notifications", IDC_NOTESOUND, 14, 114, 240, 10
-    LTEXT           "Keys for des&ktops (in place of Explorer only):", -1, 14, 132, 150, 8
-    COMBOBOX        IDC_DESKKEYS, 168, 129, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Most desktops at one time (up to 20; 1 turns them off):", -1, 14, 132, 206, 8
+    EDITTEXT        IDC_DESKSMOST, 224, 129, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT           "Keys for des&ktops (in place of Explorer only):", IDC_DESKKEYSLABEL, 14, 150, 150, 8
+    COMBOBOX        IDC_DESKKEYS, 168, 147, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
     GROUPBOX        "When I sign in to Windows, start:", IDC_LOGONFIRST, 14, 28, 240, 72
     AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 21, 40, 226, 10, WS_GROUP | WS_TABSTOP
@@ -230,8 +233,8 @@ FONT 8, "MS Shell Dlg"
     AUTOCHECKBOX    "For all &users of this computer", IDC_FORALL, 33, 83, 214, 10, WS_GROUP | WS_TABSTOP
     AUTOCHECKBOX    "&Always run PMShell as administrator (not required, for power users)", IDC_ADMIN, 14, 106, 240, 20, BS_MULTILINE | BS_TOP | WS_GROUP | WS_TABSTOP
 
-    DEFPUSHBUTTON   "OK", IDOK, 157, 153, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 211, 153, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 157, 171, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 211, 171, 50, 14
 }
 
 /* For all accounts, but in a folder of the user's own. */
@@ -285,7 +288,8 @@ STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSM
 CAPTION "Wireless Networks"
 FONT 8, "MS Shell Dlg"
 {
-    LISTBOX         IDC_WIFILIST, 7, 7, 256, 90, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "", IDC_WIFILIST, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 7, 256, 90
     LTEXT           "&Password:", IDC_WIFIPASSWORDLABEL, 7, 106, 78, 8
     EDITTEXT        IDC_WIFIPASSWORD, 88, 103, 175, 14, ES_PASSWORD | ES_AUTOHSCROLL
     AUTOCHECKBOX    "&Show the password", IDC_WIFISHOWIT, 88, 121, 175, 10
@@ -437,6 +441,8 @@ STRINGTABLE
     IDS_NETMENU_CONNECTIONS "Network &Connections"
     IDS_DESKWORD        "Desktop"
     IDS_DESKNUMBER      "%u of %u"
+    IDS_DESKFULL        "%u of %u, no more are allowed"
+    IDS_DESKSLIMIT      "You have %s desktops open, and from now on only %s will be allowed. The programs on the desktops after that move to the last one that is left. They stay open.\n\nContinue?"
     IDS_DESKOF          "Desktop %u of %u"
     IDS_DESKTASK        "%s, desktop %u"
     IDS_DESKHERE        "Desktop &%u, you are here"

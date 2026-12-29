@@ -157,7 +157,11 @@ static BOOL s_fOffered;
 
 static void LookForTheGroup(HWND hwndDlg)
 {
-    s_fOffered = SendDlgItemMessageW(hwndDlg, IDC_GROUPS, LB_FINDSTRING, (WPARAM)-1, (LPARAM)L"Windows Apps") >= 0;
+    int i;
+
+    s_fOffered = FALSE;
+    for (i = 0; i < Dialog_EntryCount(hwndDlg, IDC_GROUPS); i++)
+        s_fOffered |= StrStrW(Dialog_GetEntry(hwndDlg, IDC_GROUPS, i), L"Windows Apps") != NULL;
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 

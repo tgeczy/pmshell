@@ -19,7 +19,7 @@
 
 #pragma once
 
-#define DESKS_MAX   20
+#define DESKS_MAX   20      /* the user may allow fewer, on F3 */
 
 /* Which keys go with the arrows, D and F4; the order is that of the list on F3. */
 enum {
@@ -48,6 +48,9 @@ void Desks_SwitchTo(HWND hwnd);
 /* This one goes; its windows move over to the one before it. */
 void Desks_Close(void);
 
+/* No more than this from now on: the windows of those after it move to it. */
+void Desks_LimitTo(UINT cMost);
+
 /* Every window is shown again, and there is one desktop. Also for what a PMShell has left that crashed. */
 void Desks_ShowAll(void);
 
@@ -60,7 +63,7 @@ UINT Desks_ListAway(HWND *phwnd, UINT cMax);
 /* A window has come to the front, maybe by itself: if it is hidden on another desktop, we go there. */
 void Desks_OnFront(HWND hwnd);
 
-/* The keys are taken or given back; again after the setting has changed. */
+/* The keys are taken or given back; again after a setting has changed. With only one desktop allowed there are none. */
 void Desks_TakeKeys(BOOL fTake);
 
 /* Asks what to do, with a menu: go to one of them, a new one, close this one. */
