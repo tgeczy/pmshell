@@ -45,7 +45,8 @@ machine without a sound device.
   `util.c`; `nocrt.c` holds only what the compiler itself asks for. The tests
   may use the runtime.
 - **Nothing newer than Windows XP** in the API calls, nor in what File Manager
-  asks of the C runtime (`winfile/src/wfxp.c`).
+  asks of the C runtime (`winfile/src/wfxp.c`). What Windows 2000 lacks of that has a
+  stand-in in `src/win2000.c`; a new one is needed only if the 32-bit version does not start there.
 - **Each file does one thing.** Shared code goes in a module of its own, not in
   a second copy.
 - **Words the user sees** go in `src/lang/en-US.rc`, not in the C files.
@@ -69,7 +70,7 @@ machine without a sound device.
   directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
   runtime, and its code is changed as little as possible. What we add goes in files
-  of ours, like `wfa11y.c`, `wfaddress.c`, `wfapps.c`, `wfbook.c`, `wfcolumns.c`, `wfgotoset.c`, `wfheads.c`, `wflabels.c`, `wfmenu.c`, `wfrecycle.c`, `wfshow.c`, `wfsort.c` and `wfsplit.c`.
+  of ours, like `wfa11y.c`, `wfaddress.c`, `wfapps.c`, `wfbook.c`, `wfcolumns.c`, `wfgotoset.c`, `wfheads.c`, `wflabels.c`, `wfmark.c`, `wfmenu.c`, `wfopenwith.c`, `wfrecycle.c`, `wfshow.c`, `wfsort.c` and `wfsplit.c`.
 - **Nothing that ends the session is ever run from a test or a probe**: sign out,
   shut down, restart, sleep. A hidden desktop does not hold it back.
 

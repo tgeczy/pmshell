@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfmenu.h"
+#include "wfopenwith.h"
 #include "../../src/apps/frontpass.h"
 
 #include <shlobj.h>
@@ -24,8 +25,8 @@
 
 static const WCHAR c_szOwnerClass[] = L"WFS_MenuOwner";
 /* The letter W is taken in the one, H in the other. */
-static const WCHAR c_szOpenWith[] = L"Open &With...";
-static const WCHAR c_szOpenWithShort[] = L"Open Wit&h...";
+static const WCHAR c_szOpenWith[] = L"Open &With";
+static const WCHAR c_szOpenWithShort[] = L"Open Wit&h";
 
 /* While a menu is up. The menus that programs add are drawn and filled through these. */
 static IContextMenu  *s_pMenu;
@@ -34,12 +35,11 @@ static IContextMenu3 *s_pMenu3;
 
 /* ---- The files ---- */
 
-/* The menu of the selected files, which have to be in one folder. */
-static IContextMenu *GetShellMenu(HWND hwnd)
+VOID *MenuGetShellObject(HWND hwnd, REFIID riid)
 {
    LPITEMIDLIST *ppidl;
    IShellFolder *pFolder = NULL;
-   IContextMenu *pMenu = NULL;
+   VOID *pObject = NULL;
    WCHAR szFile[MAXPATHLEN];
    WCHAR szFolder[MAXPATHLEN];
    WCHAR szFirstFolder[MAXPATHLEN];
@@ -76,8 +76,8 @@ static IContextMenu *GetShellMenu(HWND hwnd)
          for (i = 0; i < cFiles; i++)
             ppidlNames[i] = ILFindLastID(ppidl[i]);
 
-         if (FAILED(IShellFolder_GetUIObjectOf(pFolder, hwnd, cFiles, ppidlNames, &IID_IContextMenu, NULL, (void **)&pMenu)))
-            pMenu = NULL;
+         if (FAILED(IShellFolder_GetUIObjectOf(pFolder, hwnd, cFiles, ppidlNames, riid, NULL, &pObject)))
+            pObject = NULL;
          LocalFree((HLOCAL)ppidlNames);
       }
 
@@ -89,7 +89,7 @@ static IContextMenu *GetShellMenu(HWND hwnd)
 
    LocalFree(ppidl);
    LocalFree(pszFiles);
-   return pMenu;
+   return pObject;
 }
 
 /* ---- The Windows menu ---- */
@@ -117,8 +117,8 @@ static VOID TidyLines(HMENU hmenu)
    }
 }
 
-/* What File Manager has in its own words, above. */
-static BOOL IsOurs(UINT id)
+/* What File Manager has in its own words, above. "Open With" of Windows has a submenu as well, or not. */
+static BOOL IsOurs(UINT id, LPCWSTR pszText)
 {
    static const LPCWSTR apszVerbs[] = {
       L"open", L"opennew", L"opennewwindow", L"openas", L"cut", L"copy", L"paste", L"delete", L"rename", L"properties"
@@ -126,9 +126,10 @@ static BOOL IsOurs(UINT id)
    WCHAR szVerb[64] = L"";
    UINT i;
 
-   if (id < SHELLCMD_FIRST || id > SHELLCMD_LAST ||
-      FAILED(IContextMenu_GetCommandString(s_pMenu, id - SHELLCMD_FIRST, GCS_VERBW, NULL, (LPSTR)szVerb, COUNTOF(szVerb))))
+   if (id < SHELLCMD_FIRST || id > SHELLCMD_LAST)
       return FALSE;
+   if (FAILED(IContextMenu_GetCommandString(s_pMenu, id - SHELLCMD_FIRST, GCS_VERBW, NULL, (LPSTR)szVerb, COUNTOF(szVerb))))
+      return OpenWithIsNamed(pszText, hwndFrame);
 
    szVerb[COUNTOF(szVerb) - 1] = CHAR_NULL;
    for (i = 0; i < COUNTOF(apszVerbs); i++)
@@ -151,7 +152,7 @@ static VOID MoveEntry(HMENU hmenuFrom, HMENU hmenuTo)
    mii.dwTypeData = szText;
    mii.cch = COUNTOF(szText);
 
-   if (!GetMenuItemInfo(hmenuFrom, 0, TRUE, &mii) || (!mii.hSubMenu && !(mii.fType & MFT_SEPARATOR) && IsOurs(mii.wID)))
+   if (!GetMenuItemInfo(hmenuFrom, 0, TRUE, &mii) || (!(mii.fType & MFT_SEPARATOR) && IsOurs(mii.wID, szText)))
    {
       DeleteMenu(hmenuFrom, 0, MF_BYPOSITION);
       return;
@@ -172,7 +173,7 @@ static VOID AddShellMenu(HWND hwnd, HMENU hmenu)
    UINT uFlags = CMF_NORMAL | (GetKeyState(VK_SHIFT) < 0 ? CMF_EXTENDEDVERBS : 0);
    HMENU hmenuShell;
 
-   s_pMenu = GetShellMenu(hwnd);
+   s_pMenu = MenuGetShellObject(hwnd, &IID_IContextMenu);
    if (s_pMenu == NULL)
       return;
 
@@ -237,6 +238,9 @@ static VOID InvokeShellCommand(UINT id, INT x, INT y)
 static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
    LRESULT lResult = 0;
+
+   if (uMsg == WM_INITMENUPOPUP && OpenWithFill((HMENU)wParam, hwnd))
+      return 0;
 
    switch (uMsg)
    {
@@ -309,7 +313,7 @@ BOOL MenuIsLeftOut(LPCWSTR pszPattern, LPCWSTR pszName, DWORD dwShown, DWORD *pd
 VOID MenuAddOpenWith(HMENU hmenu)
 {
    if (GetMenuState(hmenu, IDM_OPENWITH, MF_BYCOMMAND) == (UINT)-1)
-      InsertMenu(hmenu, IDM_MOVE, MF_BYCOMMAND | MF_STRING, IDM_OPENWITH, c_szOpenWith);
+      OpenWithInsert(hmenu, c_szOpenWith);
 }
 
 VOID MenuOpenWith(HWND hwnd)
@@ -342,7 +346,7 @@ DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
    BOOL fFolder = FALSE;
    DWORD id;
 
-   InsertMenu(hmenu, IDM_MOVE, MF_BYCOMMAND | MF_STRING, IDM_OPENWITH, c_szOpenWithShort);
+   OpenWithInsert(hmenu, c_szOpenWithShort);
    LocalFree(GetSelection(1 | 4, &fFolder));
    if (fFolder)
       EnableMenuItem(hmenu, IDM_OPENWITH, MF_BYCOMMAND | MF_GRAYED);

@@ -3,7 +3,7 @@
    wfmenu.h
 
    The Applications key on a file: File Manager's own short menu, and in
-   it "Open With..." and the whole menu that Windows has for the file,
+   it "Open With" and the whole menu that Windows has for the file,
    with what 7-Zip and other programs have added to it.
 
    Copyright (c) 2026 Tamas Geczy
@@ -42,14 +42,20 @@ BOOL MenuCheckFolder(LPCWSTR pszFolder);
  */
 BOOL MenuIsLeftOut(LPCWSTR pszPattern, LPCWSTR pszName, DWORD dwShown, DWORD *pdwAttrs);
 
-/* Puts "Open With..." under Edit in the File menu. */
+/*
+ * What Windows has for the selected files as one: IID_IContextMenu, their
+ * menu, or IID_IDataObject. NULL if they are not all in one folder.
+ */
+VOID *MenuGetShellObject(HWND hwnd, REFIID riid);
+
+/* Puts "Open With" under Edit in the File menu. */
 VOID MenuAddOpenWith(HMENU hmenu);
 
-/* Asks which program is to open the selected file. */
+/* The window of Windows that asks which program is to open the selected file. */
 VOID MenuOpenWith(HWND hwnd);
 
 /*
- * Shows the menu with both additions, "Open With..." and all that Windows
+ * Shows the menu with both additions, "Open With" and all that Windows
  * and other programs have for the files, and does what is chosen of these. Returns the command if it was one of File Manager's.
  */
 DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd);

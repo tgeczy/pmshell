@@ -1452,12 +1452,12 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
     HWND hwndFiles = FindList(IDC_FILELIST);
     int cLines = (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0);
     BOOL fLineBefore = TRUE, fNamed = TRUE;
-    int cWindows = 0, cSubmenus = 0, cDeletes = 0;
-    HMENU hMenu;
+    int cWindows = 0, cSubmenus = 0, cDeletes = 0, cOpenWith = 0, cNotepads = 0;
+    HMENU hMenu, hPrograms = NULL;
     HWND hwndMenu;
     int cItems, i;
 
-    CHECK_STR(MenuText(GetMenu(s_hwndFrame), IDM_OPENWITH, MF_BYCOMMAND), L"Open &With...");
+    CHECK_STR(MenuText(GetMenu(s_hwndFrame), IDM_OPENWITH, MF_BYCOMMAND), L"Open &With");
 
     /* The last line is a file, the first a folder, which no program can be chosen for. */
     CHECK_STR(Plain(NameOf(hwndFiles, cLines)), L"third.txt");
@@ -1467,7 +1467,7 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
 
     hwndMenu = OpenMenuOn(cLines - 1);
     hMenu = MenuOf(hwndMenu);
-    CHECK_STR(MenuText(hMenu, IDM_OPENWITH, MF_BYCOMMAND), L"Open Wit&h...");
+    CHECK_STR(MenuText(hMenu, IDM_OPENWITH, MF_BYCOMMAND), L"Open Wit&h");
     CHECK((GetMenuState(hMenu, IDM_OPENWITH, MF_BYCOMMAND) & MF_GRAYED) == 0);
     cItems = GetMenuItemCount(hMenu);
 
@@ -1495,13 +1495,85 @@ static void the_menu_of_a_file_has_open_with_and_all_that_windows_offers(void)
         fLineBefore = fLine;
         cWindows += GetMenuItemID(hMenu, i) != (UINT)-1 && GetMenuItemID(hMenu, i) >= 0x5000;
         cSubmenus += GetSubMenu(hMenu, i) != NULL;
+        cOpenWith += StrCmpNIW(pszText, L"Open Wit", 8) == 0;
+        if (GetSubMenu(hMenu, i) != NULL && StrCmpNIW(pszText, L"Open Wit", 8) == 0)
+            hPrograms = GetSubMenu(hMenu, i);
         cDeletes += StrCmpNIW(pszText, L"&Delete", 7) == 0;
     }
     CHECK(fNamed);
     CHECK(cWindows > 0);
     CHECK(cSubmenus > 0);
     CHECK(cDeletes == 1);
+
+    /* One "Open With", and in it the programs by name, with Notepad for a text, before the window with all. */
+    CHECK(cOpenWith == 1);
+    SendMessageW(FindWindowW(L"WFS_MenuOwner", NULL), WM_INITMENUPOPUP, (WPARAM)hPrograms, 0);
+    cItems = GetMenuItemCount(hPrograms);
+    CHECK(cItems >= 3);
+    for (i = 0; i < cItems - 2; i++)
+    {
+        const WCHAR *pszText = MenuText(hPrograms, (UINT)i, MF_BYPOSITION);
+
+        if (s_fShow)
+            printf("    program \"%ls\"\n", pszText);
+        CHECK(pszText[0] != L'\0');
+        cNotepads += StrStrIW(pszText, L"Notepad") != NULL;
+    }
+    CHECK(cNotepads == 1);
+    CHECK_STR(MenuText(hPrograms, (UINT)(cItems - 1), MF_BYPOSITION), L"&Choose an App...");
     CloseMenus();
+}
+
+static int s_cFolderWindows;
+
+static BOOL CALLBACK CountFolderWindow(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szTitle[TEXT_CCH];
+
+    GetWindowTextW(hwnd, szTitle, TEXT_CCH);
+    s_cFolderWindows += GetParent(hwnd) == (HWND)lParam && StrStrIW(szTitle, L"\\marks\\") != NULL;
+    return TRUE;
+}
+
+/* The first and the third of three, folders all: a test starts no other programs. */
+static void ctrl_space_marks_and_enter_opens_all(void)
+{
+    HWND hwndFiles, hwndMDI, hwnd;
+    int i;
+
+    CreateDirectoryW(InRoot(L"marks"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\a"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\b"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\c"), NULL);
+    TypeAddress(InRoot(L"marks"));
+    CHECK(WaitForFocusOn(L"a, folder"));
+    hwndFiles = FindList(IDC_FILELIST);
+    GoTo(hwndFiles);
+
+    Key(VK_HOME);
+    Key(VK_DOWN);
+    CtrlKey(VK_DOWN);
+    CHECK(SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0) == 2);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, 1, 0) > 0);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, 2, 0) == 0);
+    CtrlKey(VK_DOWN);
+    CtrlKey(VK_SPACE);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, 3, 0) > 0);
+    CtrlKey(VK_SPACE);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, 3, 0) == 0);
+    CtrlKey(VK_SPACE);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 2);
+
+    hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
+    Key(VK_RETURN);
+    EnumChildWindows(hwndMDI, CountFolderWindow, (LPARAM)hwndMDI);
+    CHECK(s_cFolderWindows == 3);       /* this one, a and c */
+    for (i = 0; i < 2; i++)
+    {
+        hwnd = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+        SendMessageW(hwndMDI, WM_MDIDESTROY, (WPARAM)hwnd, 0);
+        Settle();
+    }
 }
 
 /* A file that was last written on the first of January of that year. */
@@ -2101,6 +2173,7 @@ static void it_can_start_in_a_chosen_folder(void)
 {
     WCHAR szArguments[MAX_PATH + 16];
     WCHAR szTitle[2 * MAX_PATH] = L"";
+    WCHAR szDrive[MAX_PATH];
     PROCESS_INFORMATION pi;
     HWND hwndFocus, hwndFrame;
 
@@ -2111,9 +2184,14 @@ static void it_can_start_in_a_chosen_folder(void)
     CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
     StopSecond(hwndFrame, &pi);
 
-    hwndFrame = StartSecond(L"/start \"C:\\\"", &pi, &hwndFocus);
+    /* The top of a drive: that of Windows, which is not C everywhere. */
+    GetWindowsDirectoryW(szDrive, ARRAYSIZE(szDrive));
+    PathStripToRootW(szDrive);
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", szDrive);
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
     SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
-    CHECK(StrStrIW(szTitle, L"C:\\*.*") != NULL);
+    StrCatBuffW(szDrive, L"*.*", ARRAYSIZE(szDrive));
+    CHECK(StrStrIW(szTitle, szDrive) != NULL);
     CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
     StopSecond(hwndFrame, &pi);
 
@@ -2399,6 +2477,7 @@ int main(void)
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
     RUN(all_folders_can_be_sorted_like_this_one);
     RUN(deleting_for_good_says_so);
+    RUN(ctrl_space_marks_and_enter_opens_all);
 
     Stop();
     printf("%d checks, %d failed\n", s_cChecks, s_cFailed);

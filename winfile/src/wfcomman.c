@@ -16,6 +16,8 @@
 #include "wnetcaps.h"              // WNetGetCaps()
 #include "wfdrop.h"
 #include "wfmenu.h"
+#include "wfopenwith.h"
+#include "wfmark.h"
 #include "wfrecycle.h"
 #include "wfsort.h"
 #include "wfcolumns.h"
@@ -970,6 +972,9 @@ AppCommandProc(DWORD id)
    DWORD dwDrop1;
    DWORD dwDrop2;
 
+   if (OpenWithRun(id, hwndFrame))
+      return TRUE;
+
    switch (id) {
 
    case IDM_PERMISSIONS:
@@ -1037,7 +1042,8 @@ AppCommandProc(DWORD id)
       {
          TypeAheadString('\0', NULL);
 
-         OpenOrEditSelection(hwndActive, FALSE);
+         if (!MarkOpen(hwndActive))
+            OpenOrEditSelection(hwndActive, FALSE);
       }
       break;
 
@@ -1047,11 +1053,6 @@ AppCommandProc(DWORD id)
       OpenOrEditSelection(hwndActive, TRUE);
       break;
       
-   case IDM_OPENWITH:
-      TypeAheadString('\0', NULL);
-      MenuOpenWith(hwndFrame);
-      break;
-
    case IDM_ASSOCIATE:
 
       DialogBox(hAppInstance, (LPTSTR) MAKEINTRESOURCE(ASSOCIATEDLG), hwndFrame, AssociateDlgProc);

@@ -70,7 +70,7 @@ static BOOL Balloon(UINT uID, const WCHAR *pszTitle, const WCHAR *pszText)
     NOTIFYICONDATAW nid;
 
     ZeroMemory(&nid, sizeof(nid));
-    nid.cbSize = sizeof(nid);
+    nid.cbSize = NOTIFYICONDATAW_V2_SIZE;     /* the form that Windows 2000 knows */
     nid.hWnd = s_hwndProgram;
     nid.uID = uID;
     nid.uFlags = NIF_INFO;

@@ -79,7 +79,9 @@ legacy long forgotten, and it is still a good one to build on.
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
   good, and the title of its dialog says so.
-- The Applications key on a file in File Manager has Open With, and all that
+- Several files at once: Ctrl with Up and Down goes on without changing what is selected, Ctrl+Space selects one more
+  or takes it out, and Enter opens them all. F3 in File Manager can have Enter open only the first.
+- The Applications key on a file in File Manager has Open With, with the programs for that kind of file, and all that
   Windows and other programs have for the file: with 7-Zip installed, 7 opens its menu.
 - Your own folder, with your documents, pictures, music and downloads, and the
   Recycle Bin are on the Desktop too. They can be opened, but not moved, renamed
@@ -377,6 +379,11 @@ linked without the C runtime library. (File Manager has the runtime linked in.) 
 XP offers, so that it can be built for old versions of Windows as well; so
 far it has been run on Windows XP, 7 and 11.
 
+The 32-bit version also starts on Windows 2000 with Service Pack 4: PMShell beside
+Explorer, and File Manager. JAWS 9 reads them there. In place of Explorer PMShell has not been tried
+on it. The names that only a screen reader is told, such as "folder" or "3 of 20", are missing,
+as Windows 2000 does not have the service for them.
+
 With Microsoft's compiler, from a Developer Command Prompt:
 
     build.cmd
@@ -420,6 +427,7 @@ thing:
 | `a11y.c` | What a screen reader needs from a plain list |
 | `util.c` | Memory, strings, paths, windows, message boxes |
 | `xml.c` | Reads XML with the reader of Windows |
+| `win2000.c` | What Windows 2000 does not have; in the 32-bit version, and File Manager uses it too |
 | `nocrt.c` | The few routines a compiler needs when there is no C runtime |
 | `lang\en-US.rc` | Every word the program shows |
 
@@ -587,7 +595,8 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfaddres
 reader its names, `wfapps.c`, which hands PMShell the files that a Store app opens, `wfbook.c`, which
 shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
 `wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
-which reads the labels of the drives, `wfmenu.c`, which has Open With and the Windows menu of a file,
+which reads the labels of the drives, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
+`wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the
 tree, `wfxp.c`, which lets it start on Windows XP, the few lines that call them, three small corrections

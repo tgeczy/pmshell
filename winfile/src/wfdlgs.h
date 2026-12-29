@@ -218,6 +218,7 @@
 #define IDD_ALLDETAILS     389
 #define IDC_GOTODRIVES     397
 #define IDC_PLACES         398
+#define IDC_OPENSELECTED   399
 
 #define IDD_ASSOCFIRST     100
 #define IDD_ASSOCLAST      109

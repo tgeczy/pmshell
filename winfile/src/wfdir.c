@@ -13,6 +13,7 @@
 #include "wfa11y.h"
 #include "wfsort.h"
 #include "wfcolumns.h"
+#include "wfmark.h"
 #include "wfheads.h"
 #include "lfn.h"
 #include "wfcopy.h"
@@ -943,6 +944,8 @@ DirWndProc(
          TypeAheadString('\0', NULL);
          return -2L;
       }
+      if (MarkKey(hwndLB, GET_WM_VKEYTOITEM_CODE(wParam, lParam)))
+         return -2L;
 
       switch (GET_WM_VKEYTOITEM_CODE(wParam, lParam)) {
       case VK_ESCAPE:

@@ -83,6 +83,7 @@
 #include "wfa11y.h"
 #include "wfaddress.h"
 #include "wfcolumns.h"
+#include "wfmark.h"
 #include "wfheads.h"
 #include "lfn.h"
 
@@ -1051,7 +1052,8 @@ SearchWndProc(
       break;
 
    case WM_VKEYTOITEM:
-      if (ColumnsKey(hwndLB, GET_WM_VKEYTOITEM_CODE(wParam, lParam)))
+      if (ColumnsKey(hwndLB, GET_WM_VKEYTOITEM_CODE(wParam, lParam)) ||
+         MarkKey(hwndLB, GET_WM_VKEYTOITEM_CODE(wParam, lParam)))
          return -2L;
       return DefMDIChildProc(hwnd, uMsg, wParam, lParam);
 

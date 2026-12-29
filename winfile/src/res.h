@@ -570,6 +570,8 @@
 #define IDS_A11Y_NAMEFIRST    3242
 #define IDS_A11Y_ARRANGED     3243
 #define IDS_ADDRESS           3244
+#define IDS_CHOOSEAPP         3245
+#define IDS_OPENMANY          3246
 
 #if defined(JAPAN) && defined(i386)
 //

@@ -13,6 +13,7 @@
 #include "wfa11y.h"
 #include "wfaddress.h"
 #include "wfcolumns.h"
+#include "wfopenwith.h"
 #include "wfshow.h"
 #include <commctrl.h>
 #include <shlobj.h>
@@ -820,6 +821,9 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
          HWND      hwndActive;
          UINT      uMenu;
          INT       index;
+
+         if (OpenWithFill((HMENU)wParam, hwnd))
+            break;
 
          hwndActive = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
          uMenu = MapMenuPosToIDM((UINT)LOWORD(lParam));
