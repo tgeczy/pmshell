@@ -69,7 +69,7 @@ machine without a sound device.
   directly: a test that took Alt+Tab for real would take it from the user.
 - **`winfile/` is Microsoft's File Manager** and has rules of its own: it uses the C
   runtime, and its code is changed as little as possible. What we add goes in files
-  of ours, like `wfa11y.c`, `wfapps.c`, `wfbook.c`, `wfcolumns.c`, `wfgotoset.c`, `wfheads.c`, `wflabels.c`, `wfmenu.c`, `wfrecycle.c`, `wfshow.c`, `wfsort.c` and `wfsplit.c`.
+  of ours, like `wfa11y.c`, `wfaddress.c`, `wfapps.c`, `wfbook.c`, `wfcolumns.c`, `wfgotoset.c`, `wfheads.c`, `wflabels.c`, `wfmenu.c`, `wfrecycle.c`, `wfshow.c`, `wfsort.c` and `wfsplit.c`.
 - **Nothing that ends the session is ever run from a test or a probe**: sign out,
   shut down, restart, sleep. A hidden desktop does not hold it back.
 

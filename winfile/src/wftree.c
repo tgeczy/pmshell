@@ -12,6 +12,7 @@
 #include "winfile.h"
 #include "lfn.h"
 #include "wfcopy.h"
+#include "wfaddress.h"
 
 #include <commctrl.h>
 
@@ -666,6 +667,7 @@ TreeWndProc(
             SetFocus(hwndFocus);
 
             SwitchDriveSelection(hwnd, TRUE);
+            AddressFollow(hwnd);
          }
          else if (hwndDriveBar)
             SendMessage(hwndDriveBar, uMsg, wParam, lParam);

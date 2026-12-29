@@ -11,6 +11,7 @@
 #include "winfile.h"
 #include "lfn.h"
 #include "wfa11y.h"
+#include "wfaddress.h"
 #include "wfcolumns.h"
 #include "wfshow.h"
 #include <commctrl.h>
@@ -96,7 +97,7 @@ WinMain(
 
          } else {
 
-            if (!bDialogMessage(&msg)) {
+            if (!bDialogMessage(&msg) && !AddressOnMessage(&msg)) {
 
                if (!TranslateMDISysAccel(hwndMDIClient, &msg) &&
                   (!hwndFrame || !TranslateAccelerator(hwndFrame,
@@ -145,6 +146,7 @@ ResizeControls(VOID)
    SendMessage(hwndToolbar, WM_SIZE, 0, 0L);
 
    GetEffectiveClientRect(hwndFrame, &rc, nViews);
+   AddressPlace(&rc);
    rc.right -= rc.left;
 
    cDrivesPerRow = rc.right / dxDrive;
@@ -946,6 +948,8 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
    case WM_SETFOCUS:
       UpdateMoveStatus(ReadMoveStatus());
+      if (AddressTakeFocus())
+         break;
       goto DoDefault;
 
    case WM_MENUSELECT:
@@ -1029,6 +1033,8 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
       /*** FALL THROUGH to WM_COMMAND ***/
 
    case WM_COMMAND:
+      if (AddressOnCommand(wParam, lParam))
+         break;
       {
          UINT uRetVal;
          DWORD dwTemp;

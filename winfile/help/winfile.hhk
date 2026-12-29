@@ -4,7 +4,9 @@
 <BODY>
 <UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Additional Preferences"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="address bar"><param name="Local" value="address.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="all file details"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Alt+D"><param name="Local" value="address.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="attributes, showing"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="back to the folder before"><param name="Local" value="windows.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="branch"><param name="Local" value="tree.htm"></OBJECT>
@@ -55,6 +57,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Options menu"><param name="Local" value="options.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="order of files"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Partial Details"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="path of the folder"><param name="Local" value="address.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="properties of a file"><param name="Local" value="files.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Recycle Bin"><param name="Local" value="files.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="refresh"><param name="Local" value="windows.htm"></OBJECT>
@@ -75,6 +78,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Tree menu"><param name="Local" value="tree.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Tree Only"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="type, sorting by"><param name="Local" value="sort.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="typing a path"><param name="Local" value="address.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="View menu"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="wildcards"><param name="Local" value="search.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="window, what is in it"><param name="Local" value="welcome.htm"></OBJECT>

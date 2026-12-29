@@ -14,6 +14,7 @@
 #include "winfile.h"
 #include "wfa11y.h"
 #include "wflabels.h"
+#include "wfaddress.h"
 #include "wfmenu.h"
 #include "wfgotoset.h"
 #include "wfshow.h"
@@ -386,6 +387,7 @@ InitMenus()
    }
 
 
+   AddressReadSetting(hMenu);
    if (bStatusBar)
       CheckMenuItem(hMenu, IDM_STATUSBAR, MF_BYCOMMAND | MF_CHECKED);
    if (bMinOnRun)

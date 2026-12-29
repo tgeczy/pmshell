@@ -47,7 +47,7 @@ BEGIN
     MENUITEM    SEPARATOR
     MENUITEM    "E&xit",            IDM_EXIT
     END
-    POPUP       "&Disk"
+    POPUP       "Dis&k"
     BEGIN
     MENUITEM    "&Copy Disk...",    IDM_DISKCOPY
     MENUITEM    "&Label Disk...",   IDM_LABEL
@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "Directory &Only",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "Sp&lit",               IDM_SPLIT
+    MENUITEM    "Sho&w Address Bar",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&Name",                IDM_VNAME
     MENUITEM    "&All File Details",    IDM_VDETAILS,   CHECKED
@@ -596,6 +597,7 @@ BEGIN
     MH_MYITEMS+IDM_BYSIZE,      "Sorts files by size"
     MH_MYITEMS+IDM_BYDATE,      "Sorts files by date"
     MH_MYITEMS+IDM_BYFDATE,     "Sorts files by forward date"
+    MH_MYITEMS+IDM_ADDRESSBAR,  "Shows or hides the address bar, where you can type a path"
     MH_MYITEMS+IDM_SORTALL,     "Sorts every folder the way this one is sorted"
     MH_MYITEMS+IDM_COLUMNSARRANGE, "Lets you put the size, date, time and attributes in another order"
     MH_MYITEMS+IDM_COLUMNSUSUAL, "Puts the columns back: name, size, date, time, attributes"
@@ -704,7 +706,8 @@ BEGIN
     IDS_GOTO_MORE,                "(more folders: type more of the name)"
     IDS_GOTO_READY,               "Ready"
     IDS_KEYSTITLE,                "Keyboard Shortcuts"
-    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
+    IDS_ADDRESS,                  "Address:"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+D: the address bar, to type a path or read it\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
 END
 
 #include "winfile_en-US.dlg"

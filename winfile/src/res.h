@@ -148,6 +148,7 @@
 #define IDM_SORTALL         415    // ours, see wfsort.h
 #define IDM_COLUMNSARRANGE  416    // ours, see wfcolumns.h
 #define IDM_COLUMNSUSUAL    417
+#define IDM_ADDRESSBAR      418    // ours, see wfaddress.h
 
 #define IDM_ESCAPE          420
 
@@ -210,6 +211,7 @@
 #define IDC_STATUS   3001
 #define IDC_DRIVES   3002
 #define IDC_EXTENSIONS  3003
+#define IDC_ADDRESS  3010
 
 
 #define BITMAPS             100
@@ -567,6 +569,7 @@
 #define IDS_A11Y_ARRANGING    3241
 #define IDS_A11Y_NAMEFIRST    3242
 #define IDS_A11Y_ARRANGED     3243
+#define IDS_ADDRESS           3244
 
 #if defined(JAPAN) && defined(i386)
 //

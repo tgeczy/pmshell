@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "lfn.h"
+#include "wfaddress.h"
 #include "wfapps.h"
 #include "../../src/apps/frontpass.h"
 #include "wfbook.h"
@@ -791,6 +792,7 @@ SetMDIWindowText(
    szTitle[uTitleLen] = CHAR_NULL;
 
    SaveHistoryDir(hwnd, szTitle);
+   AddressFollow(hwnd);
 }
 
 INT

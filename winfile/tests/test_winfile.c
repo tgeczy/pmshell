@@ -1070,6 +1070,133 @@ static void the_drives_of_go_to_can_be_chosen(void)
     CloseDialog(hwndDialog, IDCANCEL);
 }
 
+static HWND FindBoxOf(DWORD idProcess);
+static BOOL BeginsWith(const WCHAR *pszText, const WCHAR *pszStart);
+
+/* ---- The address bar ---- */
+
+/* Alt+D, and the box the keyboard is in then. */
+static HWND GoToAddress(void)
+{
+    HWND hwnd = FocusWindow();
+    BOOL fAttached = AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, TRUE);
+    BYTE abKeys[256];
+
+    ZeroMemory(abKeys, sizeof(abKeys));
+    SetKeyboardState(abKeys);
+    PostMessageW(hwnd, WM_SYSKEYDOWN, 'D', 1 | (1 << 29));
+    Settle();
+    if (fAttached)
+        AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
+
+    CHECK(GetParent(FocusWindow()) == GetDlgItem(s_hwndFrame, IDC_ADDRESS));
+    return FocusWindow();
+}
+
+static void TypeAddress(const WCHAR *pszPath)
+{
+    SendMessageW(GoToAddress(), WM_SETTEXT, 0, (LPARAM)pszPath);
+    Key(VK_RETURN);
+}
+
+static BOOL WaitForFocusOn(const WCHAR *pszName)
+{
+    DWORD dwStart = GetTickCount();
+    HWND hwndFiles;
+
+    while (GetTickCount() - dwStart < WAIT_MS)
+    {
+        hwndFiles = FindList(IDC_FILELIST);
+        if (FocusWindow() == hwndFiles && BeginsWith(FocusedName(hwndFiles), pszName))
+            return TRUE;
+        Sleep(100);
+    }
+    return FALSE;
+}
+
+static void alt_d_goes_to_an_address_bar_that_is_there_when_it_is_wanted(void)
+{
+    HWND hwndCombo, hwndEdit, hwndBox = NULL;
+    HWND hwndBefore;
+    DWORD dwStart, dwFrom = 1, dwTo = 0;
+    int i;
+
+    GoTo(FindList(IDC_FILELIST));
+    TypeAddress(InRoot(L"files"));
+    CHECK(WaitForText(s_hwndFrame, L"\\files\\"));
+    hwndBefore = FindList(IDC_FILELIST);
+    CHECK(FocusWindow() == hwndBefore);
+    hwndEdit = GoToAddress();
+    hwndCombo = GetParent(hwndEdit);
+    CHECK(IsWindowVisible(hwndCombo));
+    CHECK_STR(NameOf(hwndCombo, 0), L"Address:");
+    CHECK_STR(NameOf(hwndEdit, 0), L"Address:");
+    CHECK_STR(TextOf(hwndEdit), InRoot(L"files"));
+    SendMessageW(hwndEdit, EM_GETSEL, (WPARAM)&dwFrom, (LPARAM)&dwTo);
+    CHECK(dwFrom == 0 && (int)dwTo == lstrlenW(InRoot(L"files")));
+
+    /* The folder that was typed, and the drives after it. */
+    CHECK(SendMessageW(hwndCombo, CB_GETCOUNT, 0, 0) >= 2);
+    Key(VK_DOWN);
+    CHECK(StrStrW(TextOf(hwndEdit), L":\\") != NULL);
+    Key(VK_ESCAPE);
+    CHECK(FocusWindow() == hwndBefore);
+    CHECK(!IsWindowVisible(hwndCombo));
+
+    TypeAddress(L"Alpha");
+    CHECK(WaitForText(s_hwndFrame, L"\\files\\Alpha\\"));
+    CHECK(FocusWindow() == FindList(IDC_FILELIST));
+    CHECK(!IsWindowVisible(hwndCombo));
+
+    /* A file is gone to in its folder. */
+    TypeAddress(L"\"..\\second.txt\"");
+    CHECK(WaitForFocusOn(L"second.txt"));
+    CHECK(WaitForText(s_hwndFrame, L"\\files\\"));
+
+    /* What is not there is told, and can be put right. */
+    SendMessageW(GoToAddress(), WM_SETTEXT, 0, (LPARAM)L"not there");
+    PostMessageW(hwndEdit, WM_KEYDOWN, VK_RETURN, 1);
+    for (dwStart = GetTickCount(); hwndBox == NULL && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
+        hwndBox = FindBoxOf(s_pi.dwProcessId);
+    CHECK(hwndBox != NULL);
+    if (hwndBox != NULL)
+        PostMessageW(hwndBox, WM_CLOSE, 0, 0);
+    Settle();
+    CHECK(FocusWindow() == hwndEdit);
+    CHECK_STR(TextOf(hwndEdit), L"not there");
+    Key(VK_ESCAPE);
+
+    /* The last ones that were typed, the newest first. */
+    GoToAddress();
+    for (i = 0; i < 2; i++)
+    {
+        WCHAR *psz = NextBuffer();
+
+        SendMessageW(hwndCombo, CB_GETLBTEXT, i, (LPARAM)psz);
+        CHECK_STR(psz, InRoot(i == 0 ? L"files" : L"files\\Alpha"));
+    }
+    Key(VK_ESCAPE);
+    CHECK(!IsWindowVisible(hwndCombo));
+
+    /* Checked in the menu it stays, and tells the folder. */
+    Command(IDM_ADDRESSBAR);
+    CHECK_STR(Setting(L"AddressBar"), L"1");
+    CHECK(IsWindowVisible(hwndCombo));
+    TypeAddress(L"Alpha");
+    CHECK(WaitForText(hwndEdit, L"\\files\\Alpha"));
+    CHECK(IsWindowVisible(hwndCombo));
+    TypeAddress(L"..");
+    CHECK(WaitForText(s_hwndFrame, L"\\files\\"));
+    CHECK_STR(TextOf(hwndEdit), InRoot(L"files"));
+    Command(IDM_ADDRESSBAR);
+    CHECK(!IsWindowVisible(hwndCombo));
+    CHECK_STR(Setting(L"AddressBar"), L"0");
+
+    /* Where the tests before this one left it. */
+    TypeAddress(L"Alpha");
+    CHECK(WaitForText(s_hwndFrame, L"\\files\\Alpha\\"));
+}
+
 /* ---- Split ---- */
 
 static int WidthOfTree(void)
@@ -2234,6 +2361,7 @@ int main(void)
     RUN(go_to_reads_the_folders_when_it_is_first_needed);
     RUN(the_drives_of_go_to_can_be_chosen);
     RUN(partial_details_can_be_left_again);
+    RUN(alt_d_goes_to_an_address_bar_that_is_there_when_it_is_wanted);
     RUN(split_is_a_slider_and_the_window_follows);
     RUN(all_keys_are_listed_and_help_never_fails);
     RUN(ctrl_i_sorts_by_size_and_tab_does_not);

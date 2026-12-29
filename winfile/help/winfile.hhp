@@ -16,6 +16,7 @@ main="File Manager Help","winfile.hhc","winfile.hhk","welcome.htm","welcome.htm"
 help.css
 welcome.htm
 files.htm
+address.htm
 goto.htm
 search.htm
 tree.htm

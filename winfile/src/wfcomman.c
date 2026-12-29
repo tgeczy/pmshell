@@ -19,6 +19,7 @@
 #include "wfrecycle.h"
 #include "wfsort.h"
 #include "wfcolumns.h"
+#include "wfaddress.h"
 #include "wfbook.h"
 #include "wfgotoset.h"
 #include "wfsplit.h"
@@ -2006,6 +2007,10 @@ ChangeDisplay:
     case IDM_SORTALL:
        if (HasDirWindow(hwndActive))
           SortAll(hwndActive);
+       break;
+
+    case IDM_ADDRESSBAR:
+       AddressToggle();
        break;
 
     case IDM_COLUMNSARRANGE:

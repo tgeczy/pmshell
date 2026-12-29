@@ -282,7 +282,7 @@ BOOL MenuCheckFolder(LPCWSTR pszFolder)
    /* "The device is not ready", in the language of Windows. */
    FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError, 0,
       szReason, COUNTOF(szReason), NULL);
-   MessageBox(NULL, szReason, pszFolder, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND);
+   MessageBox(hwndFrame, szReason, pszFolder, MB_OK | MB_ICONEXCLAMATION | MB_SETFOREGROUND);
    return FALSE;
 }
 

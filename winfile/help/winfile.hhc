@@ -5,6 +5,7 @@
 <UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Welcome to File Manager"><param name="Local" value="welcome.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Work with files"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Type an address"><param name="Local" value="address.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Go to a folder by a part of its name"><param name="Local" value="goto.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Search for files"><param name="Local" value="search.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The folder tree and the Tree menu"><param name="Local" value="tree.htm"></OBJECT>

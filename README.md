@@ -65,6 +65,9 @@ legacy long forgotten, and it is still a good one to build on.
 - The details have headings, and a click on one sorts by it. Tab never stops on them, and their
   order cannot change by accident: only while Arrange Columns on the View menu is on, by dragging a heading or
   with Shift+Left and Shift+Right. The name stays first. Usual Column Order puts them back.
+- Alt+D in File Manager goes to an address bar with the path of the folder, to be read, copied or typed. It lists what begins
+  like that as you type, and before that the last ten folders you typed and the drives. Show Address Bar on the View menu keeps
+  it there. The Disk menu opens with Alt+K.
 - Ctrl+G in File Manager goes to a folder by a part of its name and says the best match
   as you type. It reads the names of the folders when you first need them;
   Additional Preferences on the Options menu says on which drives.
@@ -570,7 +573,7 @@ the system's Run dialog and the starting point of the frame and its menus are
 from there; the rest was written anew for this fork.
 
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License, in the version [kept up
-by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfa11y.c`, which gives a screen
+by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfaddress.c`, the address bar, `wfa11y.c`, which gives a screen
 reader its names, `wfapps.c`, which hands PMShell the files that a Store app opens, `wfbook.c`, which
 shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
 `wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
