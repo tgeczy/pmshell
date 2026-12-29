@@ -65,7 +65,7 @@ legacy long forgotten, and it is still a good one to build on.
 - The details have headings, and a click on one sorts by it. Tab never stops on them, and their
   order cannot change by accident: only while Arrange Columns on the View menu is on, by dragging a heading or
   with Shift+Left and Shift+Right. The name stays first. Usual Column Order puts them back.
-- Alt+D in File Manager goes to an address bar with the path of the folder, to be read, copied or typed. It lists what begins
+- Alt+D or Ctrl+L in File Manager goes to an address bar with the path of the folder, to be read, copied or typed. It lists what begins
   like that as you type, and before that the last ten folders you typed and the drives. Show Address Bar on the View menu keeps
   it there. The Disk menu opens with Alt+K.
 - Ctrl+G in File Manager goes to a folder by a part of its name and says the best match
@@ -395,7 +395,7 @@ both again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 454 tests of PMShell's logic
+Either builds one plain C program and runs it: 456 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place

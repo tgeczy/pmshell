@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "ディレクトリのみ(&O)",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "分割(&L)",               IDM_SPLIT
+    MENUITEM    "アドレス バーを表示",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "名称(&N)",                IDM_VNAME
     MENUITEM    "全てのファイルの詳細(&A)",    IDM_VDETAILS,   CHECKED

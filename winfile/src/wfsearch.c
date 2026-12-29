@@ -81,6 +81,7 @@
 
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wfaddress.h"
 #include "wfcolumns.h"
 #include "wfheads.h"
 #include "lfn.h"
@@ -711,6 +712,7 @@ SearchWndProc(
       if (GET_WM_MDIACTIVATE_FACTIVATE(hwnd, wParam, lParam)) {
 
          EnableCheckTBButtons(hwnd);
+         AddressFollow(hwnd);
 
          //
          // update status bar

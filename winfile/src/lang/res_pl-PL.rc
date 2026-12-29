@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "Tylko k&atalog",                        IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "Po&dziel",                              IDM_SPLIT
+    MENUITEM    "Pokaż pasek adresu",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "Na&zwa",                                IDM_VNAME
     MENUITEM    "P&ełne informacje o pliku",             IDM_VDETAILS,   CHECKED

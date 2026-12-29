@@ -74,6 +74,10 @@ EditProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
    LRESULT lResult = CallWindowProc(s_pfnEdit, hwnd, uMsg, wParam, lParam);
 
+   /* The way back, however the user came here. */
+   if (uMsg == WM_SETFOCUS && (HWND)wParam != s_hwndCombo && IsChild(hwndFrame, (HWND)wParam))
+      s_hwndBefore = (HWND)wParam;
+
    if (uMsg == WM_KILLFOCUS && (HWND)wParam != s_hwndCombo) {
       s_bComeBack = !wParam || !IsChild(hwndFrame, (HWND)wParam);
       if (!s_bComeBack && !s_bKept)
@@ -201,16 +205,12 @@ TellFolder(VOID)
 static VOID
 Enter(VOID)
 {
-   HWND hwndFocus = GetFocus();
-
    if (!Create())
       return;
 
    FillList();
    TellFolder();
    Show(TRUE);
-   if (hwndFocus != s_hwndEdit)
-      s_hwndBefore = hwndFocus;
    SendMessage(s_hwndEdit, EM_SETSEL, 0, -1);
    SetFocus(s_hwndEdit);
 }
@@ -365,11 +365,22 @@ IsEditChar(WPARAM ch)
    return ch >= L' ' || ch == VK_BACK || ch == 'C' - '@' || ch == 'V' - '@' || ch == 'X' - '@' || ch == 'Z' - '@';
 }
 
+/* Alt+D, or Ctrl+L, which is there in every language. Both are so in Explorer and in browsers. */
+static BOOL
+IsWayIn(PMSG pMsg)
+{
+   if (!hwndFrame || !IsWindowEnabled(hwndFrame) || IsDown(VK_SHIFT))
+      return FALSE;
+
+   if (pMsg->message == WM_KEYDOWN)
+      return pMsg->wParam == 'L' && IsDown(VK_CONTROL) && !IsDown(VK_MENU);
+   return pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == 'D' && !IsDown(VK_CONTROL) && !OpensMenu(L'D');
+}
+
 BOOL
 AddressOnMessage(PMSG pMsg)
 {
-   if (pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == 'D' && !IsDown(VK_CONTROL) && !IsDown(VK_SHIFT) &&
-      hwndFrame && IsWindowEnabled(hwndFrame) && !OpensMenu(L'D')) {
+   if (IsWayIn(pMsg)) {
       /* Windows has to know of it, or Alt let go counts as Alt alone, and the menu bar takes the first letter. */
       DefWindowProc(pMsg->hwnd, pMsg->message, pMsg->wParam, pMsg->lParam);
       Enter();
@@ -382,6 +393,9 @@ AddressOnMessage(PMSG pMsg)
    if (pMsg->message == WM_CHAR) {
       if (!IsEditChar(pMsg->wParam))
          return FALSE;
+   } else if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F6) {
+      Leave();
+      return TRUE;
    } else if (pMsg->message != WM_KEYDOWN || (pMsg->wParam >= VK_F1 && pMsg->wParam <= VK_F24)) {
       return FALSE;
    } else if (pMsg->wParam == VK_RETURN) {
@@ -410,6 +424,13 @@ AddressOnMessage(PMSG pMsg)
    return TRUE;
 }
 
+/* A line is come to with one of these, and not chosen yet. */
+static BOOL
+IsPassing(VOID)
+{
+   return IsDown(VK_UP) || IsDown(VK_DOWN) || IsDown(VK_PRIOR) || IsDown(VK_NEXT) || IsDown(VK_HOME) || IsDown(VK_END);
+}
+
 BOOL
 AddressOnCommand(WPARAM wParam, LPARAM lParam)
 {
@@ -418,11 +439,13 @@ AddressOnCommand(WPARAM wParam, LPARAM lParam)
 
    /* With the mouse one click is enough. The arrow keys pass over the lines, and Enter is seen before. */
    if (HIWORD(wParam) == CBN_SELENDOK)
-      s_bChosen = SendMessage(s_hwndCombo, CB_GETDROPPEDSTATE, 0, 0L) && !IsDown(VK_UP) && !IsDown(VK_DOWN);
+      s_bChosen = SendMessage(s_hwndCombo, CB_GETDROPPEDSTATE, 0, 0L) && !IsPassing();
    else if (HIWORD(wParam) == CBN_DROPDOWN)
       s_bChosen = FALSE;
-   else if (HIWORD(wParam) == CBN_SELCHANGE && s_bChosen)
+   else if (HIWORD(wParam) == CBN_SELCHANGE && s_bChosen) {
+      s_bChosen = FALSE;
       PostMessage(s_hwndEdit, WM_KEYDOWN, VK_RETURN, 1);
+   }
    return TRUE;
 }
 

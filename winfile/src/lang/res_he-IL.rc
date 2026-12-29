@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "&ספריה בלבד",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "&פצל",               IDM_SPLIT
+    MENUITEM    "הצג שורת כתובת",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&שם",                IDM_VNAME
     MENUITEM    "&כל נתוני הקובץ",    IDM_VDETAILS,   CHECKED

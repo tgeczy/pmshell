@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "目录(&O)",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "拆分(&L)",               IDM_SPLIT
+    MENUITEM    "显示地址栏",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "名称(&N)",                IDM_VNAME
     MENUITEM    "文件的全部详细信息(&A)",    IDM_VDETAILS,   CHECKED

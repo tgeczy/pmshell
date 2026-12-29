@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "디렉터리만(&O)",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "나누기(&L)",               IDM_SPLIT
+    MENUITEM    "주소 표시줄 표시",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "이름만(&N)",                IDM_VNAME
     MENUITEM    "자세히(&A)",    IDM_VDETAILS,   CHECKED

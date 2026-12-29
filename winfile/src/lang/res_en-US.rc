@@ -707,7 +707,7 @@ BEGIN
     IDS_GOTO_READY,               "Ready"
     IDS_KEYSTITLE,                "Keyboard Shortcuts"
     IDS_ADDRESS,                  "Address:"
-    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+D: the address bar, to type a path or read it\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nBackspace: the folder above\nCtrl+A: select all\nCtrl+Alt+a letter: the drive with that letter\nAlt+D, Ctrl+L: the address bar, to type a path or read it\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
 END
 
 #include "winfile_en-US.dlg"

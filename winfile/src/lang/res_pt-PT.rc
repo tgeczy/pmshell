@@ -72,6 +72,7 @@ BEGIN
     MENUITEM    "Apenas &Directório",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "D&ividir",               IDM_SPLIT
+    MENUITEM    "Mostrar Barra de Endereço",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&Nome",                IDM_VNAME
     MENUITEM    "&Todos os Detalhes dos Ficheiros",    IDM_VDETAILS,   CHECKED
