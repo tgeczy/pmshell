@@ -19,6 +19,7 @@
 
 #define WINDOWS_MAX     256
 #define SHOWN_MS        300     /* a program that does not answer is not waited for */
+#define HIDING_MS       500     /* so long after a change nobody but us decides what is in front */
 #define SETTLE_MS       2000    /* what comes to the front so soon after a change belongs to the change */
 
 /* The mark: the number of the desktop, and whether the window belongs in a list of open windows. */
@@ -35,6 +36,7 @@ typedef struct WINLIST {
 static UINT  s_cDesks = 1;
 static UINT  s_nCurrent = 1;
 static DWORD s_dwChanged;
+static HWND  s_hwndTarget;       /* what came to the front then */
 static BOOL  s_fKeys;            /* the keys are ours to take */
 
 UINT Desks_Count(void)
@@ -227,9 +229,11 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
     hwndTop = Show(nDesk);
     if (hwnd == NULL || !IsWindow(hwnd))
         hwnd = hwndTop != NULL ? hwndTop : g_hwndFrame;
+    s_hwndTarget = hwnd;
     BringToFront(hwnd);
     Hide(pl, s_nCurrent);
     Mem_Free(pl);
+    s_dwChanged = GetTickCount();
 
     s_nCurrent = nDesk;
     Actions_UpdateDesks();
@@ -353,6 +357,13 @@ void Desks_OnFront(HWND hwnd)
     {
         if (Desks_GetOf(hwndAway) != 0)
         {
+            /* While they are hidden one by one, Windows may put the next of them in front for a moment. */
+            if (GetTickCount() - s_dwChanged < HIDING_MS && s_hwndTarget != NULL && IsWindow(s_hwndTarget))
+            {
+                g_sysint.SwitchTo(s_hwndTarget);
+                return;
+            }
+
             Desks_GoTo(Desks_GetOf(hwndAway), hwnd);
             return;
         }

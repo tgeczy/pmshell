@@ -263,6 +263,14 @@ static void a_hidden_window_that_comes_to_the_front_is_gone_to(void)
     g_outside.hwndFront = s_ahwnd[BETA];
     Desks_OnFront(s_ahwnd[ALPHA]);          /* out of date */
     CHECK_INT(Desks_Current(), 2);
+
+    /* So soon it is only Windows, which looks for another one while they are being hidden. */
+    g_outside.hwndSwitchedTo = NULL;
+    Desks_OnFront(s_ahwnd[BETA]);
+    CHECK_INT(Desks_Current(), 2);
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+
+    Sleep(520);
     Desks_OnFront(s_ahwnd[BETA]);
     CHECK_INT(Desks_Current(), 1);
     CHECK(IsShown(BETA, TRUE));
@@ -274,6 +282,7 @@ static void a_hidden_window_that_comes_to_the_front_is_gone_to(void)
     RemovePropW(s_ahwnd[ALPHA_DIALOG], L"PMShell.Desk");
     ShowWindowAsync(s_ahwnd[ALPHA_DIALOG], SW_SHOWNA);
     CHECK(IsShown(ALPHA_DIALOG, TRUE));
+    Sleep(520);
     g_outside.hwndFront = s_ahwnd[ALPHA_DIALOG];
     Desks_OnFront(s_ahwnd[ALPHA_DIALOG]);
     CHECK_INT(Desks_Current(), 1);
