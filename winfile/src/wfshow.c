@@ -226,11 +226,27 @@ ShowThread(LPVOID pv)
    return 0;
 }
 
+/* FALSE if there is one that has not ended in that time. */
+static BOOL
+EndThread(DWORD dwWait)
+{
+   if (!hThreadShow)
+      return TRUE;
+
+   PostThreadMessage(dwThreadShow, WM_QUIT, 0, 0);
+   if (WaitForSingleObject(hThreadShow, dwWait) != WAIT_OBJECT_0)
+      return FALSE;
+   CloseHandle(hThreadShow);
+   hThreadShow = NULL;
+   return TRUE;
+}
+
 VOID
 ShowBegin(LPCWSTR pszFolder)
 {
-   /* It may be the second time, see wfonce.h. */
-   ShowEnd();
+   /* It may be the second time, see wfonce.h. What the thread before still uses is not touched. */
+   if (!EndThread(500))
+      return;
    ZeroMemory(aPlaces, sizeof(aPlaces));
    lstrcpyn(szShown, pszFolder, COUNTOF(szShown));
    hThreadShow = CreateThread(NULL, 0, ShowThread, NULL, 0, &dwThreadShow);
@@ -325,11 +341,5 @@ ShowOnMessage(UINT uMsg)
 VOID
 ShowEnd(VOID)
 {
-   if (!hThreadShow)
-      return;
-
-   PostThreadMessage(dwThreadShow, WM_QUIT, 0, 0);
-   WaitForSingleObject(hThreadShow, 2000);
-   CloseHandle(hThreadShow);
-   hThreadShow = NULL;
+   EndThread(2000);
 }

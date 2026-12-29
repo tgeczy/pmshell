@@ -2337,21 +2337,30 @@ static BOOL MakeLink(const WCHAR *pszLink, const WCHAR *pszTarget)
     return fSaved;
 }
 
-/* Windows opened it in a window of its own, or with NordVPN, which puts its command first in the menu for folders. */
-static void a_shortcut_to_a_folder_opens_as_that_folder(void)
+static BOOL WaitForTitle(HWND hwndFrame, const WCHAR *pszPart)
+{
+    WCHAR szTitle[2 * MAX_PATH] = L"";
+    int i;
+
+    for (i = 0; i < 50 && StrStrIW(szTitle, pszPart) == NULL; i++)
+    {
+        Sleep(100);
+        SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
+    }
+    if (s_fShow)
+        printf("    \"%ls\"\n", szTitle);
+    return StrStrIW(szTitle, pszPart) != NULL;
+}
+
+/* Enter on the shortcut in the folder "links", and the wait for the folder it is for. */
+static void OpenLink(const WCHAR *pszTarget)
 {
     WCHAR szArguments[MAX_PATH + 16];
-    WCHAR szTitle[2 * MAX_PATH] = L"";
     PROCESS_INFORMATION pi;
     HWND hwndFocus, hwndFrame;
-    int iLast, i;
+    int iLast;
 
-    CreateDirectoryW(InRoot(L"files\\Beta\\links"), NULL);
-    CreateDirectoryW(InRoot(L"files\\Beta\\its target"), NULL);
-    CHECK(SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)));
-    CHECK(MakeLink(InRoot(L"files\\Beta\\links\\Zz top.lnk"), InRoot(L"files\\Beta\\its target")));
-    CoUninitialize();
-
+    CHECK(MakeLink(InRoot(L"files\\Beta\\links\\Zz top.lnk"), pszTarget));
     wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Beta\\links"));
     hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
     CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
@@ -2361,15 +2370,42 @@ static void a_shortcut_to_a_folder_opens_as_that_folder(void)
     SendMessageW(hwndFocus, LB_SETCARETINDEX, (WPARAM)iLast, 0);
     PostMessageW(hwndFocus, WM_KEYDOWN, VK_RETURN, 1);
 
-    for (i = 0; i < 30 && StrStrIW(szTitle, L"Beta\\its target\\") == NULL; i++)
-    {
-        Sleep(100);
-        SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
-    }
-    CHECK(StrStrIW(szTitle, L"Beta\\its target\\") != NULL);
+    CHECK(WaitForTitle(hwndFrame, pszTarget));
+    CHECK(GetDlgCtrlID(FocusOf(hwndFrame)) == IDC_FILELIST);
     StopSecond(hwndFrame, &pi);
+}
+
+/* Windows opened it in a window of its own, or with NordVPN, which puts its command first in the menu for folders. */
+static void a_shortcut_to_a_folder_opens_as_that_folder(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    WCHAR szNetwork[MAX_PATH];
+    PROCESS_INFORMATION pi;
+    HWND hwndFocus, hwndFrame;
+
+    CreateDirectoryW(InRoot(L"files\\Beta\\links"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Beta\\its target"), NULL);
+    MakeFile(L"files\\Beta\\its target\\inside.txt", "");
+    CHECK(SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)));
+    OpenLink(InRoot(L"files\\Beta\\its target"));
+
+    /* On the network a folder needs a number before it can be shown: without one, memory of others was read. */
+    wnsprintfW(szNetwork, MAX_PATH, L"\\\\localhost\\%c$%s", s_szRoot[0], InRoot(L"files\\Beta\\its target") + 2);
+    if (PathIsDirectoryW(szNetwork))
+    {
+        OpenLink(szNetwork);
+        wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/folder \"%s\"", szNetwork);
+        hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+        CHECK(WaitForTitle(hwndFrame, szNetwork));
+        CHECK(IsNotNeeded(szArguments));
+        StopSecond(hwndFrame, &pi);
+    }
+    else
+        printf("     (no network path here)\n");
+    CoUninitialize();
 
     DeleteFileW(InRoot(L"files\\Beta\\links\\Zz top.lnk"));
+    DeleteFileW(InRoot(L"files\\Beta\\its target\\inside.txt"));
     RemoveDirectoryW(InRoot(L"files\\Beta\\links"));
     RemoveDirectoryW(InRoot(L"files\\Beta\\its target"));
 }

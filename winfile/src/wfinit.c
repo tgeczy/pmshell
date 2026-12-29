@@ -776,6 +776,19 @@ CheckDirExists(
 }
 
 
+// A folder on the network needs a number, as a drive has, before anything is
+// asked about it.  Without one CheckDirExists waits for ever.
+static BOOL
+HasDriveNumber(LPWSTR szDir)
+{
+   if (!ISUNCPATH(szDir))
+      return TRUE;
+
+   LoadUNCDrives();
+   return AddUNCDrive(szDir) > 0;
+}
+
+
 BOOL
 CreateSavedWindows(
    LPCWSTR pszInitialDir
@@ -902,6 +915,7 @@ CreateSavedWindows(
       DWORD CharsCopied = GetFullPathName(pszInitialDir, SizeAvailable, buf, &FilePart);
       if (CharsCopied > 0 &&
          CharsCopied < SizeAvailable &&
+         HasDriveNumber(buf) &&
          CheckDirExists(buf))
       {
          AddBackslash(buf);

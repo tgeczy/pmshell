@@ -505,8 +505,9 @@ static void LeaveOutFrame(void)
 {
     UINT i;
 
+    /* With a dialog of its own open it stays: one could not get back to that. */
     s_fFrontLeftOut = FALSE;
-    if (g_settings.nAltTab != ALTTAB_WITHOUT || !g_sysint.IsShell() || s_cTasks < 2)
+    if (g_settings.nAltTab != ALTTAB_WITHOUT || !g_sysint.IsShell() || s_cTasks < 2 || !IsWindowEnabled(g_hwndFrame))
         return;
 
     for (i = 0; i < s_cTasks && s_ahwnd[i] != g_hwndFrame; i++)

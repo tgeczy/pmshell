@@ -127,17 +127,14 @@ static BOOL
 OpenOne(HWND hwndActive, LPWSTR pszFile, BOOL bShift, BOOL bControl, BOOL *pbStarted)
 {
    DWORD dwAttrs = GetFileAttributes(pszFile);
-   WCHAR szFolder[MAXPATHLEN];
    DWORD dwError;
 
    if (dwAttrs != INVALID_FILE_ATTRIBUTES && (dwAttrs & FILE_ATTRIBUTE_DIRECTORY)) {
       CreateDirWindow(pszFile, FALSE, hwndActive);
       return TRUE;
    }
-   if (!bControl && LinkGetFolder(pszFile, szFolder)) {
-      CreateDirWindow(szFolder, FALSE, hwndActive);
+   if (!bControl && LinkOpenFolder(pszFile, FALSE, hwndActive))
       return TRUE;
-   }
 
    FrontPass_Give();
    dwError = ExecProgram(pszFile, szNULL, NULL, bShift, bControl);

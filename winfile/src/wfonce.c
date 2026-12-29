@@ -69,9 +69,22 @@ GetFolder(HWND hwndChild, LPWSTR pszOut)
    SendMessage(hwndChild, FS_GETDIRECTORY, MAXPATHLEN, (LPARAM)pszOut);
 }
 
+/* TRUE if there is a list of files with all of them. */
+static BOOL
+HasAllFiles(HWND hwndChild)
+{
+   WCHAR szSpec[MAXPATHLEN] = L"";
+   HWND hwndDir = HasDirWindow(hwndChild);
+
+   if (!hwndDir)
+      return FALSE;
+   SendMessage(hwndDir, FS_GETFILESPEC, COUNTOF(szSpec), (LPARAM)szSpec);
+   return !lstrcmp(szSpec, szStarDotStar);
+}
+
 /* The window of a folder, the current one first. pszFolder ends in a backslash. */
 static HWND
-FindFolder(LPCWSTR pszFolder)
+FindFolder(LPCWSTR pszFolder, BOOL bAllFiles)
 {
    WCHAR szHere[MAXPATHLEN];
    HWND hwnd;
@@ -82,7 +95,7 @@ FindFolder(LPCWSTR pszFolder)
          continue;
 
       GetFolder(hwnd, szHere);
-      if (!lstrcmpi(szHere, pszFolder))
+      if (!lstrcmpi(szHere, pszFolder) && (!bAllFiles || HasAllFiles(hwnd)))
          return hwnd;
    }
    return NULL;
@@ -148,14 +161,15 @@ GoToFolder(WCHAR chWhat, LPCWSTR pszPath)
    }
    AddBackslash(szFolder);
 
-   hwnd = FindFolder(szFolder);
+   /* A file is to be shown there, or may be named in a moment. */
+   hwnd = FindFolder(szFolder, chWhat != ONCE_PLACE);
    if (!hwnd)
       return FALSE;
 
    ComeForward(hwnd);
    if (chWhat == ONCE_FOLDER)
       ShowBegin(pszPath);
-   else if (chWhat == ONCE_SELECT && HasDirWindow(hwnd)) {
+   else if (chWhat == ONCE_SELECT) {
       lstrcpyn(szPath, pszPath, COUNTOF(szPath));
       ShowBeginFile(szPath);
    }

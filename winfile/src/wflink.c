@@ -42,8 +42,8 @@ ReadTarget(IShellLink *psl, LPCWSTR pszFile, LPWSTR pszOut)
    return ExpandEnvironmentStrings(szTarget, pszOut, MAXPATHLEN) <= MAXPATHLEN && PathIsDirectory(pszOut);
 }
 
-BOOL
-LinkGetFolder(LPCWSTR pszFile, LPWSTR pszOut)
+static BOOL
+GetFolder(LPCWSTR pszFile, LPWSTR pszOut)
 {
    WCHAR szFile[MAXPATHLEN];
    WCHAR szFull[MAXPATHLEN];
@@ -61,4 +61,27 @@ LinkGetFolder(LPCWSTR pszFile, LPWSTR pszOut)
    bFolder = ReadTarget(psl, szFull, pszOut);
    IShellLinkW_Release(psl);
    return bFolder;
+}
+
+BOOL
+LinkOpenFolder(LPCWSTR pszFile, BOOL bReplaceOpen, HWND hwndActive)
+{
+   WCHAR szFolder[MAXPATHLEN];
+   HWND hwndNew;
+
+   if (!GetFolder(pszFile, szFolder))
+      return FALSE;
+
+   if (!ISUNCPATH(szFolder)) {
+      CreateDirWindow(szFolder, bReplaceOpen, hwndActive);
+      return TRUE;
+   }
+
+   /* A folder on the network has a number, as a drive has, and always a window of its own. See SetCurrentPathOfWindow. */
+   if (AddUNCDrive(szFolder) <= 0)
+      return FALSE;
+   hwndNew = CreateDirWindow(szFolder, FALSE, hwndActive);
+   if (hwndNew)
+      RefreshWindow(hwndNew, TRUE, TRUE);
+   return TRUE;
 }

@@ -17,5 +17,5 @@
 
 #include <windows.h>
 
-/* TRUE if the file is a shortcut to a folder that is there.  pszOut has room for MAXPATHLEN. */
-BOOL LinkGetFolder(LPCWSTR pszFile, LPWSTR pszOut);
+/* TRUE if the file was a shortcut to a folder, which is open now.  FALSE for all else: it is to be opened as ever. */
+BOOL LinkOpenFolder(LPCWSTR pszFile, BOOL bReplaceOpen, HWND hwndActive);

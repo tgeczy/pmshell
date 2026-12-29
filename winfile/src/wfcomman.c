@@ -678,7 +678,6 @@ OpenOrEditSelection(HWND hwndActive, BOOL fEdit)
    HCURSOR hCursor;
 
    WCHAR szPath[MAXPATHLEN+2];  // +2 for quotes if needed
-   WCHAR szFolder[MAXPATHLEN];
 
    HWND hwndTree, hwndDir, hwndFocus;
 
@@ -762,11 +761,7 @@ OpenOrEditSelection(HWND hwndActive, BOOL fEdit)
       }
 
 
-   } else if (!fEdit && GetKeyState(VK_CONTROL) >= 0 && LinkGetFolder(szPath, szFolder)) {
-
-      CreateDirWindow(szFolder, GetKeyState(VK_SHIFT) >= 0, hwndActive);
-
-   } else {
+   } else if (fEdit || GetKeyState(VK_CONTROL) < 0 || !LinkOpenFolder(szPath, GetKeyState(VK_SHIFT) >= 0, hwndActive)) {
 
       QualifyPath(szPath);
 
