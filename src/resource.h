@@ -419,4 +419,5 @@
 #define IDS_DESKTASKS           259
 #define IDS_ACTION_TASKS        260
 #define IDS_TOAST_PICTURE       261
+#define IDS_MINIMIZEDMORE       262
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

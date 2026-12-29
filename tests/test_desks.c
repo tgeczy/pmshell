@@ -578,6 +578,34 @@ static void minimized_windows_stand_along_the_bottom(void)
     End();
 }
 
+static void more_minimized_windows_than_two_rows_are_in_the_task_list(void)
+{
+    HWND hwnd;
+    RECT rc;
+    int i;
+
+    s_fCrowd = TRUE;
+    Begin();
+    for (i = 0; i < CROWD; i++)
+        ShowWindowAsync(s_ahwndCrowd[i], SW_SHOWMINNOACTIVE);
+    for (i = 0; i < 200 && !IsIconic(s_ahwndCrowd[CROWD - 1]); i++)
+        Sleep(10);
+    Tray_Start();
+
+    hwnd = FindWindowW(L"PMShellMinimized", NULL);
+    CHECK(HasIcons(GetSystemMetrics(SM_CXSCREEN) / GetSystemMetrics(SM_CXICONSPACING)));
+    GetClientRect(hwnd, &rc);
+    CHECK(rc.bottom < 4 * GetSystemMetrics(SM_CYICONSPACING));
+    SendMessageW(hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(rc.right - 10, 10));
+    Pump();
+    CHECK(List() != NULL);
+    PressIn(List(), VK_ESCAPE);
+
+    Tray_Stop();
+    End();
+    s_fCrowd = FALSE;
+}
+
 /* One button more, only while there is a second desktop. */
 static void there_is_a_button_with_a_second_desktop(void)
 {
@@ -693,6 +721,7 @@ void Tests_Desks(void)
     RUN(the_arrows_are_taken_before_the_host_of_apps_starts);
     RUN(settings_open_on_another_desktop_are_gone_to);
     RUN(minimized_windows_stand_along_the_bottom);
+    RUN(more_minimized_windows_than_two_rows_are_in_the_task_list);
     RUN(there_is_a_button_with_a_second_desktop);
     RUN(fewer_desktops_allowed_puts_their_windows_on_the_last);
 }

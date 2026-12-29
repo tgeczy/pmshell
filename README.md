@@ -142,8 +142,9 @@ did:
   how many there can be; 1 turns it off. With one desktop nothing is different and
   nothing extra runs.
 - **Minimized windows** stand along the bottom of the screen, each an icon with its
-  name, as in Windows 3.1; a double click opens one again. The Task List button on
-  the toolbar has all open windows, for whoever would rather use the mouse.
+  name, as in Windows 3.1; a double click opens one again. They fill two rows at most:
+  if there are more, the last icon says so, "12 more...", and opens the Task List. Its button on
+  the toolbar has all open windows as well, for whoever would rather use the mouse.
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads

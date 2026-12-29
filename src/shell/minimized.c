@@ -6,6 +6,9 @@
  *   large as they need and transparent between them. It never becomes the
  *   active one, so neither a click nor a screen reader ends up there.
  *
+ *   They fill two rows at most. If there are more, the last icon says how
+ *   many, and opens the Task List, which has them all.
+ *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
  */
@@ -13,10 +16,13 @@
 #include "pmshell.h"
 #include "minimized.h"
 #include "desks.h"
+#include "resource.h"
+#include "switcher.h"
 #include "tasks.h"
 #include "util.h"
 
-#define ITEMS_MAX       64
+#define ITEMS_MAX       256
+#define ROWS_MAX        2
 #define TASKS_MAX       256
 #define NAME_LINES      2
 #define GAP             3
@@ -74,9 +80,28 @@ static void GetItemRect(UINT iItem, UINT cRows, RECT *prc)
     OffsetRect(prc, (int)(iItem % s_cColumns) * s_sizeItem.cx, (int)(cRows - 1 - iItem / s_cColumns) * s_sizeItem.cy);
 }
 
+static UINT CountPlaces(void)
+{
+    return min(s_cItems, ROWS_MAX * s_cColumns);
+}
+
 static UINT CountRows(void)
 {
-    return (s_cItems + s_cColumns - 1) / s_cColumns;
+    return (CountPlaces() + s_cColumns - 1) / s_cColumns;
+}
+
+/* Whether this place has the icon for all that find none. */
+static BOOL IsMore(UINT iPlace)
+{
+    return s_cItems > CountPlaces() && iPlace == CountPlaces() - 1;
+}
+
+/* That icon stands for the window it is in. */
+static void GetMore(ITEM *pItem)
+{
+    pItem->hwnd = s_hwnd;
+    pItem->hIcon = LoadIconW(g_hInst, MAKEINTRESOURCEW(IDI_TASKS));
+    wnsprintfW(pItem->szName, ARRAYSIZE(pItem->szName), Str_Load(IDS_MINIMIZEDMORE), s_cItems - CountPlaces() + 1);
 }
 
 static void Place(void)
@@ -92,7 +117,7 @@ static void Place(void)
 
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
     s_cColumns = (UINT)max((rcWork.right - rcWork.left) / s_sizeItem.cx, 1);
-    cx = (int)min(s_cItems, s_cColumns) * s_sizeItem.cx;
+    cx = (int)min(CountPlaces(), s_cColumns) * s_sizeItem.cx;
     cy = (int)CountRows() * s_sizeItem.cy;
     SetWindowPos(s_hwnd, HWND_BOTTOM, rcWork.left, rcWork.bottom - cy, cx, cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(s_hwnd, NULL, TRUE);
@@ -231,6 +256,7 @@ static void Paint(HWND hwnd)
     PAINTSTRUCT ps;
     HBRUSH hbrClear;
     HFONT hOld;
+    ITEM more;
     RECT rc;
     UINT i;
     HDC hdc = BeginPaint(hwnd, &ps);
@@ -241,10 +267,11 @@ static void Paint(HWND hwnd)
 
     hOld = SelectObject(hdc, s_hFont != NULL ? (HGDIOBJ)s_hFont : GetStockObject(DEFAULT_GUI_FONT));
     SetBkMode(hdc, TRANSPARENT);
-    for (i = 0; i < s_cItems; i++)
+    GetMore(&more);
+    for (i = 0; i < CountPlaces(); i++)
     {
         GetItemRect(i, CountRows(), &rc);
-        PaintItem(hdc, &s_aItems[i], &rc);
+        PaintItem(hdc, IsMore(i) ? &more : &s_aItems[i], &rc);
     }
     SelectObject(hdc, hOld);
     EndPaint(hwnd, &ps);
@@ -258,11 +285,11 @@ static HWND GetItemAt(LPARAM lParam)
 
     pt.x = (short)LOWORD(lParam);
     pt.y = (short)HIWORD(lParam);
-    for (i = 0; i < s_cItems; i++)
+    for (i = 0; i < CountPlaces(); i++)
     {
         GetItemRect(i, CountRows(), &rc);
         if (PtInRect(&rc, pt))
-            return s_aItems[i].hwnd;
+            return IsMore(i) ? s_hwnd : s_aItems[i].hwnd;
     }
 
     return NULL;
@@ -294,7 +321,9 @@ static LRESULT CALLBACK MinimizedWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LP
 
     case WM_LBUTTONDBLCLK:
         s_hwndChosen = NULL;
-        if (GetItemAt(lParam) != NULL)
+        if (GetItemAt(lParam) == hwnd)
+            Switcher_Step(1, TRUE);
+        else if (GetItemAt(lParam) != NULL)
             Desks_SwitchTo(GetItemAt(lParam));
         return 0;
 
