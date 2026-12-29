@@ -21,6 +21,9 @@
  */
 BOOL OpenReg_SetFolderOpener(const WCHAR *pszProgram);
 
+/* Has an Explorer window show archives such as .zip, which Windows leaves to the shell; FALSE takes that back. */
+void OpenReg_SetArchives(BOOL fOpen);
+
 /* Makes "pmshell" start this program file; NULL forgets the name. */
 BOOL OpenReg_SetRunName(const WCHAR *pszProgram);
 

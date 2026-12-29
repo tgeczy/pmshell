@@ -280,6 +280,7 @@ typedef struct OUTSIDE {
     HWND  hwndSwitchedTo;           /* the last one */
     HWND  hwndMinimized;            /* the last one PMShell has minimized */
     WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */
+    BOOL  fArchives;                /* .zip and the like have our command */
     WCHAR szSharedName[MAX_PATH];   /* what the shared place of another program is called */
     BOOL  fPlaces;                  /* the desktop has the places of Windows */
     int   cStartSounds;

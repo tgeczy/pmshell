@@ -401,13 +401,17 @@ static void folders_open_in_file_manager_only_while_pmshell_is_the_shell(void)
 
     SignIn();
     CHECK_STR(g_outside.szFolderOpener, szFileManager);
+    CHECK(g_outside.fArchives);
 
     Shell_Arriving();
     CHECK_STR(g_outside.szFolderOpener, L"");
+    CHECK(!g_outside.fArchives);
 
     SignIn();
+    CHECK(g_outside.fArchives);
     CHECK(Logon_SetChoice(LOGON_EXPLORER));
     CHECK_STR(g_outside.szFolderOpener, L"");
+    CHECK(!g_outside.fArchives);
 
     if (fMade)
         DeleteFileW(szFileManager);

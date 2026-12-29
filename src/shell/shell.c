@@ -57,6 +57,7 @@ void Shell_Arriving(void)
 
     g_sysint.SetShell(NULL);
     g_sysint.SetFolderOpener(NULL);
+    g_sysint.SetArchives(FALSE);
 }
 
 /* The host of the apps has the shell window, and Explorer is the shell only when nobody has it. */

@@ -198,6 +198,7 @@ typedef struct SYSINT {
 
     /* How Windows finds our programs; openreg.h says what each does. */
     BOOL (*SetFolderOpener)(const WCHAR *pszProgram);
+    void (*SetArchives)(BOOL fOpen);
     BOOL (*SetRunName)(const WCHAR *pszProgram);
 
     /* Keeps Explorer from becoming the shell beside PMShell; see shellplace.h. */

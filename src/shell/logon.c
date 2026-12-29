@@ -117,6 +117,7 @@ void Logon_TakeNames(void)
 {
     TakeRunName();
     Logon_TakeFolders();
+    g_sysint.SetArchives(TRUE);
 }
 
 LOGONCHOICE Logon_GetChoice(void)
@@ -167,6 +168,7 @@ BOOL Logon_SetChoice(LOGONCHOICE choice)
 
     /* As the shell, PMShell takes them once it is up. */
     g_sysint.SetFolderOpener(NULL);
+    g_sysint.SetArchives(FALSE);
     s_fHasFolders = FALSE;
 
     if (choice == LOGON_EXPLORER)

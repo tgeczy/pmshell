@@ -222,6 +222,43 @@ static void explorers_windows_get_a_program_of_their_own_and_back(void)
     End();
 }
 
+/* Windows 7 did nothing with a .zip, and Windows 11 asked for an app each time. */
+static void archives_open_in_a_window_of_explorer_and_are_given_back(void)
+{
+    static const WCHAR c_szZip[] = L"Software\\Classes\\CompressedFolder\\shell\\open\\command";
+    static const WCHAR c_szCab[] = L"Software\\Classes\\CABFolder\\shell\\open\\command";
+    WCHAR szDelegate[64] = L"";
+    DWORD cb = sizeof(szDelegate);
+    HKEY hKey;
+
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+
+    Put(c_szCab, L"other.exe");
+    OpenReg_SetArchives(TRUE);
+    CHECK_STR(Get(c_szCab), L"other.exe");
+
+    /* Windows XP has a command of its own there, and keeps it. */
+    if (SHGetValueW(HKEY_LOCAL_MACHINE, c_szZip, L"DelegateExecute", NULL, szDelegate, &cb) != ERROR_SUCCESS)
+        CHECK_STR(Get(c_szZip), L"");
+    else
+    {
+        CHECK(StrStrIW(Get(c_szZip), L"\\explorer.exe\" \"%1\"") != NULL);
+        cb = sizeof(szDelegate);
+        CHECK(SHGetValueW(HKEY_CURRENT_USER, c_szZip, L"DelegateExecute", NULL, szDelegate, &cb) == ERROR_SUCCESS);
+        CHECK_STR(szDelegate, L"");
+    }
+
+    OpenReg_SetArchives(FALSE);
+    CHECK_STR(Get(c_szCab), L"other.exe");
+    CHECK(RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Classes\\CompressedFolder", 0, KEY_QUERY_VALUE, &hKey) ==
+        ERROR_FILE_NOT_FOUND);
+    End();
+}
+
 void Tests_OpenReg(void)
 {
     Test_Suite("Which program opens folders");
@@ -232,5 +269,6 @@ void Tests_OpenReg(void)
     RUN(what_is_left_after_a_way_back_by_hand_is_not_taken_for_a_file_manager);
     RUN(what_only_looks_like_ours_is_not_taken_away);
     RUN(another_way_to_open_folders_is_left_alone);
+    RUN(archives_open_in_a_window_of_explorer_and_are_given_back);
     RUN(explorers_windows_get_a_program_of_their_own_and_back);
 }

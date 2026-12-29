@@ -551,6 +551,7 @@ SYSINT g_sysint = {
     Environ_Update,
     DiskWatch_Start,
     OpenReg_SetFolderOpener,
+    OpenReg_SetArchives,
     OpenReg_SetRunName,
     ShellPlace_Take,
     FolderList_Keep,

@@ -798,6 +798,11 @@ static BOOL StandInSetFolderOpener(const WCHAR *pszProgram)
     return TRUE;
 }
 
+static void StandInSetArchives(BOOL fOpen)
+{
+    g_outside.fArchives = fOpen;
+}
+
 static BOOL StandInSetRunName(const WCHAR *pszProgram)
 {
     Str_Copy(g_outside.szRunName, ARRAYSIZE(g_outside.szRunName), pszProgram ? pszProgram : L"");
@@ -1368,6 +1373,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInUpdateEnvironment,
         StandInWatchDisk,
         StandInSetFolderOpener,
+        StandInSetArchives,
         StandInSetRunName,
         StandInTakeShellPlace,
         StandInKeepFolderList,
