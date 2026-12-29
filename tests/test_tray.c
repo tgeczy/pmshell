@@ -632,6 +632,9 @@ static BOOL CanReadXml(void)
 static void a_toast_is_read_with_its_buttons(void)
 {
     static const char c_szWith[] = "<toast><visual><binding template='ToastGeneric'><text>{who}</text></binding></visual></toast>";
+    static const char c_szSeen[] = "<toast><visual><binding template='ToastGeneric'>"
+        "<image src='1.jpg' alt='Two cats on a sofa'/><text>Anna</text><image src='2.jpg' alt='4f1c9ab27d'/>"
+        "<image src='3.jpg'/></binding></visual></toast>";
     static const char c_szHeard[] = "<toast><audio src='ms-winsoundevent:Notification.IM' silent='true'/></toast>";
     TOAST *pt = Mem_Alloc(sizeof(*pt));
 
@@ -654,6 +657,10 @@ static void a_toast_is_read_with_its_buttons(void)
         CHECK_INT(pt->cButtons, 0);
         CHECK_STR(pt->szSound, L"");
         CHECK(!pt->fSilent);
+
+        /* A picture is told at the end, and only if there are words for it. */
+        CHECK(ToastXml_Read(c_szSeen, sizeof(c_szSeen) - 1, pt, NULL, NULL));
+        CHECK_STR(pt->szText, L"Anna\nPicture: Two cats on a sofa");
         CHECK(!ToastXml_Read("<toast><visual>", 15, pt, NULL, NULL));
         CHECK(ToastXml_Read(c_szHeard, sizeof(c_szHeard) - 1, pt, NULL, NULL));
         CHECK_STR(pt->szSound, L"Notification.IM");

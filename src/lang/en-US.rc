@@ -434,6 +434,7 @@ STRINGTABLE
     IDS_NOTE_CHOOSE     "Choose:"
     IDS_TOAST_SNOOZE    "Snooze"
     IDS_TOAST_DISMISS   "Dismiss"
+    IDS_TOAST_PICTURE   "Picture: %s"
     IDS_WIFI_PASSWORD   "&Password:"
     IDS_WIFI_NEWPASSWORD "New &password:"
     IDS_WIFI_JOIN       "&Connect"

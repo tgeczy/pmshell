@@ -22,6 +22,7 @@ typedef struct READING {
     BOOL          fHadBinding;
     BOOL          fText;
     BOOL          fLine;        /* the next text begins a line */
+    WCHAR         szPictures[256];  /* what is told of them, each on a line of its own */
     PFNTOASTVALUE pfnValue;
     void         *pv;
 } READING;
@@ -107,6 +108,64 @@ static void ReadSound(READING *pr)
         Str_Copy(pr->pt->szSound, ARRAYSIZE(pr->pt->szSound), szSource + ARRAYSIZE(c_szEvent) - 1);
 }
 
+/* "{name}" stands for a text that is kept elsewhere. FALSE if this is none, or nobody knows it. */
+static BOOL GetKept(const READING *pr, const WCHAR *psz, UINT cch, WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szName[TOAST_NAME];
+
+    if (pr->pfnValue == NULL || cch < 2 || psz[0] != L'{' || psz[cch - 1] != L'}' || cch - 1 >= ARRAYSIZE(szName))
+        return FALSE;
+
+    Str_Copy(szName, cch - 1, psz + 1);
+    return pr->pfnValue(pr->pv, szName, pszOut, cchOut);
+}
+
+/* One word alone is the name of a file or a number, and helps nobody. But Thai, Chinese and Japanese, which
+   come after it in Unicode, are written without spaces. */
+static BOOL IsDescription(const WCHAR *psz)
+{
+    for (; *psz != L'\0'; psz++)
+    {
+        if (*psz == L' ' || *psz >= 0x0E00)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+/* What a picture shows, if its program tells. */
+static void ReadPicture(READING *pr)
+{
+    WCHAR szAlt[200];
+    WCHAR szKept[200];
+    WCHAR szFormat[64];
+    WCHAR szLine[ARRAYSIZE(szAlt) + ARRAYSIZE(szFormat)];
+
+    if (!pr->fBinding || !Xml_GetAttribute(pr->pReader, L"alt", szAlt, ARRAYSIZE(szAlt)))
+        return;
+    if (GetKept(pr, szAlt, lstrlenW(szAlt), szKept, ARRAYSIZE(szKept)))
+        Str_Copy(szAlt, ARRAYSIZE(szAlt), szKept);
+
+    StrTrimW(szAlt, L" \t\r\n");
+    if (!IsDescription(szAlt) || !LoadStringW(g_hInst, IDS_TOAST_PICTURE, szFormat, ARRAYSIZE(szFormat)))
+        return;
+
+    wnsprintfW(szLine, ARRAYSIZE(szLine), szFormat, szAlt);
+    if (lstrlenW(pr->szPictures) + lstrlenW(szLine) + 1 >= (int)ARRAYSIZE(pr->szPictures))
+        return;
+    if (pr->szPictures[0] != L'\0')
+        Str_Cat(pr->szPictures, ARRAYSIZE(pr->szPictures), L"\n");
+    Str_Cat(pr->szPictures, ARRAYSIZE(pr->szPictures), szLine);
+}
+
+/* After all that is written, wherever the picture stands. */
+static void AddPictures(READING *pr)
+{
+    if (pr->szPictures[0] != L'\0' && pr->pt->szText[0] != L'\0')
+        Str_Cat(pr->pt->szText, ARRAYSIZE(pr->pt->szText), L"\n");
+    Str_Cat(pr->pt->szText, ARRAYSIZE(pr->pt->szText), pr->szPictures);
+}
+
 static void ReadElement(READING *pr, const WCHAR *pszName)
 {
     BOOL fEmpty = IXmlReader_IsEmptyElement(pr->pReader);
@@ -121,20 +180,21 @@ static void ReadElement(READING *pr, const WCHAR *pszName)
         ReadChoice(pr);
     else if (lstrcmpiW(pszName, L"audio") == 0)
         ReadSound(pr);
+    else if (lstrcmpiW(pszName, L"image") == 0)
+        ReadPicture(pr);
     else if (lstrcmpiW(pszName, L"text") == 0)
         pr->fText = pr->fLine = pr->fBinding && !fEmpty;
     else if (lstrcmpiW(pszName, L"binding") == 0 && !fEmpty &&
         (!pr->fHadBinding || Xml_IsAttribute(pr->pReader, L"template", L"ToastGeneric")))
     {
         /* One made the way of Windows 8 may stand before it, with the same words. */
-        pr->pt->szText[0] = L'\0';
+        pr->pt->szText[0] = pr->szPictures[0] = L'\0';
         pr->fBinding = pr->fHadBinding = TRUE;
     }
 }
 
 static void ReadText(READING *pr)
 {
-    WCHAR szName[TOAST_NAME];
     WCHAR szValue[ARRAYSIZE(pr->pt->szText)];
     const WCHAR *psz = NULL;
     UINT cch = 0;
@@ -142,13 +202,8 @@ static void ReadText(READING *pr)
     if (!pr->fText || FAILED(IXmlReader_GetValue(pr->pReader, &psz, &cch)) || cch == 0)
         return;
 
-    /* "{name}" stands for a text that is kept elsewhere. */
-    if (pr->pfnValue != NULL && psz[0] == L'{' && psz[cch - 1] == L'}' && cch - 1 < ARRAYSIZE(szName))
-    {
-        Str_Copy(szName, cch - 1, psz + 1);
-        if (pr->pfnValue(pr->pv, szName, szValue, ARRAYSIZE(szValue)))
-            psz = szValue;
-    }
+    if (GetKept(pr, psz, cch, szValue, ARRAYSIZE(szValue)))
+        psz = szValue;
 
     if (pr->fLine && pr->pt->szText[0] != L'\0')
         Str_Cat(pr->pt->szText, ARRAYSIZE(pr->pt->szText), L"\n");
@@ -216,6 +271,7 @@ BOOL ToastXml_Read(const void *pvXml, UINT cbXml, TOAST *pt, PFNTOASTVALUE pfnVa
     if (reading.pReader != NULL)
     {
         fRead = ReadAll(&reading);
+        AddPictures(&reading);
         IXmlReader_Release(reading.pReader);
     }
 

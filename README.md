@@ -159,6 +159,8 @@ did:
   Snooze, with a box to type a reply in. The line in the list says how many
   buttons there are, and Tab goes to them. Some apps of the Microsoft Store take
   a click only from Explorer: theirs have no buttons here, and Enter opens the app.
+- **The pictures of a toast** are told in words, after its text, if its program has a description
+  of them: "Picture: Two cats on a sofa". A mere file name or number is left out.
 
 Windows itself goes on answering Windows+L, which locks the computer, and
 Ctrl+Shift+Esc for Task Manager. On our Windows 11, Windows+A still opens Quick
@@ -558,7 +560,7 @@ thing:
 
 ## Not done yet
 
-- In place of Explorer: the pictures of toasts, and some of Explorer's Windows
+- In place of Explorer: showing the pictures of toasts, and some of Explorer's Windows
   key combinations.
 - Installers from the time of Windows 3.1 that ask Program Manager itself for a
   group (DDE) get no answer.
