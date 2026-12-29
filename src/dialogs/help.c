@@ -10,6 +10,7 @@
 #include "help.h"
 #include "desks.h"
 #include "sysint.h"
+#include "textdlg.h"
 #include "util.h"
 #include "viewer.h"
 
@@ -31,7 +32,7 @@ void Help_ShowKeys(HWND hwndOwner)
 
     Str_Copy(pszAll, KEYS_CCH, Str_Load(IDS_KEYS));
     Str_Cat(pszAll, KEYS_CCH, Str_Load(IDS_KEYS_SHELL));
-    g_sysint.ShowMessage(hwndOwner, pszAll, Str_Load(IDS_KEYSTITLE), MB_OK);
+    TextDlg_Show(g_hInst, hwndOwner, DLG_KEYS, pszAll, NULL, NULL, NULL);
     Mem_Free(pszAll);
 }
 

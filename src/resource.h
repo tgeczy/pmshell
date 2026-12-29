@@ -97,6 +97,8 @@
 #define DLG_PLACE               208
 #define DLG_NOTES               209
 #define DLG_WIFI                210
+#define DLG_NEWS                211
+#define DLG_KEYS                212
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -181,7 +183,6 @@
 #define IDS_FINDCUE             6
 #define IDS_MOVETITLE           7
 #define IDS_COPYTITLE           8
-#define IDS_KEYSTITLE           9
 #define IDS_ABOUT               10
 #define IDS_BROWSEFILTER        11
 #define IDS_ICONNAME            12

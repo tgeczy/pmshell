@@ -8,6 +8,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "textdlg.h"
 #include "util.h"
 
 #include <shlwapi.h>
@@ -28,23 +29,33 @@ static void f1_opens_the_help_file(void)
     CHECK_INT(g_outside.cMessages, 0);
 }
 
+static WCHAR s_szKeys[16384];
+
+/* It is read from its beginning, line by line, is there to its end, and Escape closes it. */
+static void ReadKeys(HWND hwndDlg)
+{
+    HWND hwndField = GetDlgItem(hwndDlg, IDC_TEXTFIELD);
+
+    CHECK(GetFocus() == hwndField);
+    CHECK_INT(SendMessageW(hwndField, EM_GETSEL, 0, 0), 0);
+    CHECK(SendMessageW(hwndField, EM_GETLINECOUNT, 0, 0) > 50);
+    GetWindowTextW(hwndField, s_szKeys, ARRAYSIZE(s_szKeys));
+    CHECK(StrStrW(s_szKeys, L"In a group:\r\n") == s_szKeys);
+    CHECK(StrStrW(s_szKeys, L"Windows+E: File Manager") != NULL);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
 static void shift_f1_shows_the_list_of_keys(void)
 {
     Fixture_Reset();
     CHECK(Fixture_MakeFile(L"pmshell.chm"));
 
+    OnNextDialog(ReadKeys);
     Key(VK_F1, WITH_SHIFT);
 
     CHECK_INT(g_outside.cStarted, 0);
-    CHECK_INT(g_outside.cMessages, 1);
-    CHECK(StrStrW(g_outside.szMessage, L"F6") != NULL);
+    CHECK(DialogCameUp());
     CHECK(StrStrW(Str_Load(IDS_KEYS), L"\nShift+F1: this list\n") != NULL);
-}
-
-/* The box is the whole list: a text longer than its buffer would lose its end. */
-static void the_list_of_keys_is_whole(void)
-{
-    CHECK(StrStrW(Str_Load(IDS_KEYS_SHELL), L"Windows+E: File Manager") != NULL);
 }
 
 static void f1_without_a_help_file_shows_the_list_of_keys(void)
@@ -52,10 +63,11 @@ static void f1_without_a_help_file_shows_the_list_of_keys(void)
     Fixture_Reset();
     DeleteFileW(Fixture_Path(L"pmshell.chm"));
 
+    OnNextDialog(ReadKeys);
     Key(VK_F1, 0);
 
     CHECK_INT(g_outside.cStarted, 0);
-    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(DialogCameUp());
 }
 
 static void f1_without_a_help_viewer_shows_the_list_of_keys(void)
@@ -64,10 +76,11 @@ static void f1_without_a_help_viewer_shows_the_list_of_keys(void)
     CHECK(Fixture_MakeFile(L"pmshell.chm"));
     g_outside.fStartFails = TRUE;
 
+    OnNextDialog(ReadKeys);
     Key(VK_F1, 0);
 
     CHECK_INT(g_outside.cStarted, 1);
-    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(DialogCameUp());
 }
 
 static void f1_with_the_help_open_goes_to_it(void)
@@ -147,7 +160,6 @@ void Tests_Help(void)
     RUN(no_text_is_cut_off);
     RUN(f1_opens_the_help_file);
     RUN(shift_f1_shows_the_list_of_keys);
-    RUN(the_list_of_keys_is_whole);
     RUN(f1_without_a_help_file_shows_the_list_of_keys);
     RUN(f1_without_a_help_viewer_shows_the_list_of_keys);
     RUN(f1_with_the_help_open_goes_to_it);

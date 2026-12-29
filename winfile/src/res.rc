@@ -153,6 +153,18 @@ END
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "winfile.exe.manifest"
 #endif
 
+// The list of keys. Its words come from the strings: here is only what is the same in all languages.
+#include "..\\..\\src\\dialogs\\textdlg.h"
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+KEYSDLG DIALOGEX 0, 0, 280, 200
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT           "", IDC_TEXTNAME, 7, 7, 266, 8
+    EDITTEXT        IDC_TEXTFIELD, 7, 17, 266, 156, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    DEFPUSHBUTTON   "OK", IDOK, 223, 179, 50, 14
+END
+
 //Language includes
 #pragma code_page(65001) //UTF-8
 #include "lang\res_en-US.rc"

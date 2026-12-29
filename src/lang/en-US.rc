@@ -175,6 +175,28 @@ FONT 8, "MS Shell Dlg"
 }
 
 /* While PMShell looks for a new version, or gets it. */
+DLG_NEWS DIALOGEX 0, 0, 300, 202
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Version of PMShell"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "", IDC_TEXTABOVE, 7, 7, 286, 34, SS_NOPREFIX
+    LTEXT           "&What is new:", IDC_TEXTNAME, 7, 45, 286, 8
+    EDITTEXT        IDC_TEXTFIELD, 7, 55, 286, 120, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    PUSHBUTTON      "&Yes", IDYES, 189, 181, 50, 14, WS_GROUP
+    DEFPUSHBUTTON   "&No", IDNO, 243, 181, 50, 14
+}
+
+DLG_KEYS DIALOGEX 0, 0, 340, 230
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "PMShell Keyboard Commands"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&Keys:", IDC_TEXTNAME, 7, 7, 326, 8
+    EDITTEXT        IDC_TEXTFIELD, 7, 17, 326, 186, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    DEFPUSHBUTTON   "Close", IDCANCEL, 283, 209, 50, 14
+}
+
 DLG_UPDATE DIALOGEX 0, 0, 200, 50
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "New Version of PMShell"
@@ -326,7 +348,6 @@ STRINGTABLE
     IDS_COPYTITLE       "Copy Program Item"
     /* The title of the help viewer. It is set in help\pmshell.hhp, and must be the same here. */
     IDS_HELPTITLE       "PMShell Help"
-    IDS_KEYSTITLE       "PMShell Keyboard Commands"
     IDS_ABOUT           "A Program Manager for the Start Menu, made to work with a screen reader. Based on Program Manager II by Vortesys."
     IDS_FINDSTATUS      "%s, 1 of %d"
     IDS_FINDNOMATCH     "No match"

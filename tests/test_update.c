@@ -19,6 +19,7 @@
 #include "logon.h"
 #include "notify.h"
 #include "sysint.h"
+#include "textdlg.h"
 #include "unzip.h"
 #include "update.h"
 #include "version.h"
@@ -641,6 +642,92 @@ static void who_says_no_keeps_what_they_have(void)
     CHECK(IsAsBefore());
 }
 
+/* A release with these notes, in JSON. */
+#define NOTED(version, body) \
+    "{\"tag_name\":\"v" version "\",\"assets\":[" BOTH("v" version, version) "],\"body\":\"" body "\"}"
+
+static void what_is_new_is_read_from_the_notes_of_all_later_releases(void)
+{
+    static const char c_szList[] =
+        "[" NOTED("0.9.2", "# PMShell\\n**Hi**\\n## In short \\n\\n- One\\n- Two \\u00e9\\n\\n## In detail\\n- Three") ","
+        NOTED("0.9.1", "Nothing in short\\r\\n## In shorts\\r\\nno") ","
+        NOTED("0.9.0", "## in short\\r\\nFour\\r\\n\\r\\nFive") "," NOTED("0.8.0", "## In short\\nOld") "]";
+    WCHAR szNews[256], szCut[12];
+
+    Release_GetNews(c_szList, sizeof(c_szList) - 1, L"64bit", RELEASE_VERSION(0, 8, 0), szNews, ARRAYSIZE(szNews));
+    CHECK_STR(szNews, L"PMShell 0.9.2\n- One\n- Two \x00e9\n\nPMShell 0.9.0\nFour\r\n\r\nFive");
+    Release_GetNews(c_szList, sizeof(c_szList) - 1, L"64bit", RELEASE_VERSION(0, 9, 2), szNews, ARRAYSIZE(szNews));
+    CHECK_STR(szNews, L"");
+    Release_GetNews(c_szList, sizeof(c_szList) - 1, L"64bit", 1, szCut, ARRAYSIZE(szCut));
+    CHECK(lstrlenW(szCut) < (int)ARRAYSIZE(szCut));
+    Release_GetNews(c_szList, 200, L"64bit", 1, szNews, ARRAYSIZE(szNews));
+    CHECK_STR(szNews, L"");
+}
+
+/* The news come first, from their beginning and with nothing selected; the Enter of before is no yes. */
+static void ReadNews(HWND hwndDlg)
+{
+    DWORD dwFrom = 1, dwTo = 1;
+    WCHAR szText[512];
+
+    CHECK_INT(GetDlgCtrlID(GetFocus()), IDC_TEXTFIELD);
+    SendDlgItemMessageW(hwndDlg, IDC_TEXTFIELD, EM_GETSEL, (WPARAM)&dwFrom, (LPARAM)&dwTo);
+    CHECK(dwFrom == 0 && dwTo == 0);
+    GetDlgItemTextW(hwndDlg, IDC_TEXTFIELD, szText, ARRAYSIZE(szText));
+    CHECK_STR(szText, L"PMShell " NEW_VERSION L"\r\n- Faster");
+    GetDlgItemTextW(hwndDlg, IDC_TEXTABOVE, szText, ARRAYSIZE(szText));
+    CHECK(StrStrW(szText, L"" NEW_VERSION) != NULL);
+    CHECK_INT(LOWORD(SendMessageW(hwndDlg, DM_GETDEFID, 0, 0)), IDNO);
+}
+
+/* Before it comes the one that says it is looking, and goes by itself. */
+static BOOL IsWaiting(HWND hwndDlg, void (*pfnInDialog)(HWND hwndDlg))
+{
+    if (GetDlgItem(hwndDlg, IDC_TEXTFIELD) != NULL)
+        return FALSE;
+
+    OnNextDialog(pfnInDialog);
+    return TRUE;
+}
+
+static void ReadAndRefuse(HWND hwndDlg)
+{
+    if (IsWaiting(hwndDlg, ReadAndRefuse))
+        return;
+
+    ReadNews(hwndDlg);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void ReadAndAgree(HWND hwndDlg)
+{
+    if (IsWaiting(hwndDlg, ReadAndAgree))
+        return;
+
+    ReadNews(hwndDlg);
+    Dialog_Press(hwndDlg, IDYES);
+}
+
+static void who_is_asked_can_read_what_is_new(void)
+{
+    static const char c_szNotes[] = ",\"body\":\"## In short\\n- Faster\"}]";
+
+    Prepare();
+    lstrcpyA(s_szList + lstrlenA(s_szList) - 2, c_szNotes);
+
+    OnNextDialog(ReadAndRefuse);
+    CHECK(!Update_Ask(g_hwndFrame, NULL));
+    CHECK(DialogCameUp());
+    CHECK(IsAsBefore());
+
+    OnNextDialog(ReadAndAgree);
+    CHECK(Update_Ask(g_hwndFrame, NULL));
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cMessages, 0);
+    CHECK(IsNew());
+    Install_ForgetPrevious();
+}
+
 static void who_has_the_newest_is_told_so(void)
 {
     Prepare();
@@ -1023,6 +1110,8 @@ void Tests_Update(void)
     RUN(who_says_yes_gets_the_new_version);
     RUN(where_only_an_administrator_may_write_windows_is_asked);
     RUN(who_says_no_keeps_what_they_have);
+    RUN(what_is_new_is_read_from_the_notes_of_all_later_releases);
+    RUN(who_is_asked_can_read_what_is_new);
     RUN(who_has_the_newest_is_told_so);
     RUN(a_zip_that_is_not_right_changes_nothing);
     RUN(a_file_that_is_in_use_changes_nothing);

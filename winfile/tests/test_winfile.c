@@ -1120,30 +1120,20 @@ static void split_is_a_slider_and_the_window_follows(void)
 
 /* ---- Help ---- */
 
-static HWND FirstStatic(HWND hwndDialog)
-{
-    HWND hwnd = NULL;
-
-    while ((hwnd = FindWindowExW(hwndDialog, hwnd, L"Static", NULL)) != NULL && GetWindowTextLengthW(hwnd) == 0 &&
-        SendMessageW(hwnd, WM_GETTEXTLENGTH, 0, 0) == 0)
-        ;
-    return hwnd;
-}
-
 static void CheckKeys(HWND hwndDialog)
 {
     WCHAR *pszAll = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 8192 * sizeof(WCHAR));
 
     CHECK_STR(TextOf(hwndDialog), L"Keyboard Shortcuts");
-    SendMessageW(FirstStatic(hwndDialog), WM_GETTEXT, 8192, (LPARAM)pszAll);
+    SendMessageW(FindWindowExW(hwndDialog, NULL, L"Edit", NULL), WM_GETTEXT, 8192, (LPARAM)pszAll);
     if (s_fShow)
         printf("%ls\n", pszAll);
-    CHECK(StrStrW(pszAll, L"Ctrl+I: Sort by Size\n") != NULL);
-    CHECK(StrStrW(pszAll, L"Ctrl+G: Goto Directory\n") != NULL);
-    CHECK(StrStrW(pszAll, L"Shift+F1: Keyboard Shortcuts\n") != NULL);
-    CHECK(StrStrW(pszAll, L"Backspace: the folder above\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Ctrl+I: Sort by Size\r\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Ctrl+G: Goto Directory\r\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Shift+F1: Keyboard Shortcuts\r\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Backspace: the folder above\r\n") != NULL);
     HeapFree(GetProcessHeap(), 0, pszAll);
-    CloseDialog(hwndDialog, IDCANCEL);     /* what a lone OK button is */
+    CloseDialog(hwndDialog, IDCANCEL);
 }
 
 /* No help file lies beside the program of the tests; then F1 shows the keys as well. */

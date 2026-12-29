@@ -10,6 +10,7 @@
 #include <windows.h>
 #include <commctrl.h>
 #include "resource.h"
+#include "dialogs\\textdlg.h"
 #include "version.h"
 
 /* Icons. The first one is the icon of the program file. */

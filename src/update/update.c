@@ -16,6 +16,7 @@
 #include "release.h"
 #include "settings.h"
 #include "sysint.h"
+#include "textdlg.h"
 #include "util.h"
 #include "version.h"
 #include "web.h"
@@ -49,6 +50,7 @@ typedef struct JOB {
     DWORD   dwWebError;
     BOOL    fTooOld;                /* this Windows cannot reach GitHub at all */
     WCHAR   szAbout[MAX_PATH];
+    WCHAR   szNews[RELEASE_NEWS_CCH];   /* what is new, if a release was looked for and says it */
 } JOB;
 
 static LONG  s_cInFolder;           /* 1 while someone works in the folder */
@@ -83,6 +85,8 @@ static void Look(JOB *pjob)
     }
     if (!Release_FindNewest((const char *)pb, cb, RELEASE_KIND, &pjob->release))
         pjob->idsWrong = GetWebError(pjob, ERROR_INVALID_DATA);
+    else
+        Release_GetNews((const char *)pb, cb, RELEASE_KIND, GetOwnVersion(), pjob->szNews, ARRAYSIZE(pjob->szNews));
     Mem_Free(pb);
 }
 
@@ -390,26 +394,38 @@ static JOB *Wait(HWND hwndOwner, const RELEASE *pr, BOOL fAsAdmin)
     return w.pjob;
 }
 
+static BOOL MayInstall(HWND hwndOwner, const JOB *pjob)
+{
+    WCHAR szAsk[512];
+
+    /* In both No is on Enter: one that was meant for the button before is no yes. */
+    if (pjob->szNews[0] != L'\0')
+    {
+        wnsprintfW(szAsk, ARRAYSIZE(szAsk), Str_Load(IDS_UPDATE_ASK), pjob->release.szVersion, TEXT(VER_STRING));
+        return TextDlg_Show(g_hInst, hwndOwner, DLG_NEWS, pjob->szNews, NULL, NULL, szAsk) == IDYES;
+    }
+
+    return Msg_Show(hwndOwner, IDS_UPDATE_ASK, pjob->release.szVersion, TEXT(VER_STRING),
+        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+}
+
 /* Between finding a release and having it, the user is asked. */
 static BOOL FindNews(HWND hwndOwner, RELEASE *pr)
 {
     JOB *pjob = Wait(hwndOwner, NULL, FALSE);
+    BOOL fYes = FALSE;
 
     if (pjob == NULL)
         return FALSE;
     *pr = pjob->release;
-    FreeJob(pjob);
     Settings_SetLastLook(GetHour());
 
-    if (!IsNews(pr))
-    {
+    if (IsNews(pr))
+        fYes = MayInstall(hwndOwner, pjob);
+    else
         Msg_Show(hwndOwner, IDS_UPDATE_NONE, TEXT(VER_STRING), NULL, MB_OK | MB_ICONINFORMATION);
-        return FALSE;
-    }
-
-    /* The Enter that was meant for the button before is no yes. */
-    return Msg_Show(hwndOwner, IDS_UPDATE_ASK, pr->szVersion, TEXT(VER_STRING),
-        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+    FreeJob(pjob);
+    return fYes;
 }
 
 /*

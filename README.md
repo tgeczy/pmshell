@@ -254,7 +254,8 @@ update in `C:\Windows`, Windows asks you for that one thing.
 PMShell asks GitHub for the list of its releases once a day, or as often as you
 say on F3. It sends its name and version with the question, and nothing about
 you. If there is a new version, a balloon says so. Click it, or choose Check for
-a New Version on the Help menu, and PMShell asks whether to install it.
+a New Version on the Help menu, and PMShell asks whether to install it. In the
+same window you can read in short what is new since the version you have.
 
 It gets the same kind of zip as yours (32 bits, 64 bits or ARM), checks it against the
 checksum GitHub gives, and replaces all files or none. The files from before
@@ -447,6 +448,7 @@ thing:
 | `tabs.c` | A row of tabs in a dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
+| `textdlg.c` | A longer text to read line by line: the list of keys, what is new in a version; File Manager uses it too |
 | `linelist.c` | The list in them: lines that come and go while it is open |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |

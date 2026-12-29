@@ -226,6 +226,8 @@
 
 #define IDD_NETWORKFIRST   500
 
+#define KEYSDLG            80       // in res.rc, for all languages
+
 // dialog item IDs
 #define IDD_MYTEXT     4000
 #define IDD_GASGAUGE   4001

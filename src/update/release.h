@@ -13,6 +13,9 @@
  *     the version of the zip in its version resource, winfile.exe, both
  *     for the processor the zip says, and others with names of less than
  *     64 characters that begin with no dot.
+ *   - From 0.6 on, in the notes of a release, a line "## In short" and
+ *     under it, up to the next line that begins with #, what is new in
+ *     that version only, as plain text: it is shown as it is.
  *   - What handover.h says, and the two lists of install.c.
  *
  * Copyright (c) 2026 Tamas Geczy
@@ -59,6 +62,15 @@ DWORD Release_ParseVersion(const WCHAR *psz, const WCHAR *pszEnd);
  * the list GitHub gives. FALSE if there is none, or it is not such a list.
  */
 BOOL  Release_FindNewest(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, RELEASE *pr);
+
+#define RELEASE_NEWS_CCH    8192
+
+/*
+ * What is new in short in all releases with a zip of this kind that are
+ * later than this version, each under its own. "" if none of them says it.
+ */
+void  Release_GetNews(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, DWORD dwVersion,
+    WCHAR *pszOut, UINT cchOut);
 
 /*
  * TRUE if it should be offered to who has this version. pszDigest is that

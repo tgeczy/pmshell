@@ -14,6 +14,7 @@
 #include "winfile.h"
 #include "wfbook.h"
 #include "wfhelp.h"
+#include "../../src/dialogs/textdlg.h"
 #include "../../src/dialogs/viewer.h"
 
 #include <shlwapi.h>
@@ -166,6 +167,6 @@ BookShowKeys(HWND hwndOwner)
    AddKeysOf(GetMenu(hwndFrame), pszAll);
    StrCatBuffW(pszAll, szMore, KEYS_CCH);
 
-   MessageBox(hwndOwner, pszAll, szCaption, MB_OK);
+   TextDlg_Show(hAppInstance, hwndOwner, KEYSDLG, pszAll, szCaption, szCaption, NULL);
    LocalFree(pszAll);
 }

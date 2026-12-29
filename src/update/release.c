@@ -14,6 +14,7 @@
 #define PART_MAX    1023    /* each of the three numbers has ten bits */
 
 static const WCHAR c_szName[] = L"pmshell-";
+static const WCHAR c_szNews[] = L"In short";     /* a heading in the notes */
 static const WCHAR c_szDigest[] = L"sha256:";
 
 DWORD Release_ParseVersion(const WCHAR *psz, const WCHAR *pszEnd)
@@ -80,35 +81,118 @@ static BOOL ReadAsset(const JSON *pjsAsset, const WCHAR *pszEnd, RELEASE *pr)
         StrCmpNIW(pr->szUrl, RELEASE_DOWNLOADS, ARRAYSIZE(RELEASE_DOWNLOADS) - 1) == 0;
 }
 
-BOOL Release_FindNewest(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, RELEASE *pr)
+/* The latest zip of this kind in a release. FALSE if it has none, or is not published. */
+static BOOL ReadRelease(const JSON *pjsRelease, const WCHAR *pszKind, RELEASE *pr)
 {
     WCHAR szEnd[16];
+    JSON jsAssets, jsAsset;
+    RELEASE release;
+
+    ZeroMemory(pr, sizeof(*pr));
+    if (Json_IsTrue(pjsRelease, "draft") || !Json_GetMember(pjsRelease, "assets", &jsAssets))
+        return FALSE;
+
+    wnsprintfW(szEnd, ARRAYSIZE(szEnd), L"-%s.zip", pszKind);
+    ZeroMemory(&jsAsset, sizeof(jsAsset));
+    while (Json_NextElement(&jsAssets, &jsAsset))
+    {
+        if (ReadAsset(&jsAsset, szEnd, &release) && release.dwVersion > pr->dwVersion)
+            *pr = release;
+    }
+    return pr->dwVersion != 0;
+}
+
+BOOL Release_FindNewest(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, RELEASE *pr)
+{
     JSON jsList, jsRelease;
+    RELEASE release;
 
     ZeroMemory(pr, sizeof(*pr));
     ZeroMemory(&jsRelease, sizeof(jsRelease));
-    wnsprintfW(szEnd, ARRAYSIZE(szEnd), L"-%s.zip", pszKind);
     if (!Json_Open(pchJson, cbJson, &jsList))
         return FALSE;
 
     /* The list is in the order they were made, which need not be that of the versions. */
     while (Json_NextElement(&jsList, &jsRelease))
     {
-        JSON jsAssets, jsAsset;
-
-        if (Json_IsTrue(&jsRelease, "draft") || !Json_GetMember(&jsRelease, "assets", &jsAssets))
-            continue;
-
-        ZeroMemory(&jsAsset, sizeof(jsAsset));
-        while (Json_NextElement(&jsAssets, &jsAsset))
-        {
-            RELEASE release;
-
-            if (ReadAsset(&jsAsset, szEnd, &release) && release.dwVersion > pr->dwVersion)
-                *pr = release;
-        }
+        if (ReadRelease(&jsRelease, pszKind, &release) && release.dwVersion > pr->dwVersion)
+            *pr = release;
     }
     return pr->dwVersion != 0;
+}
+
+/* A line such as "## In short". */
+static BOOL IsNewsHeading(const WCHAR *psz)
+{
+    while (*psz == L'#' || *psz == L' ')
+        psz++;
+    if (StrCmpNIW(psz, c_szNews, ARRAYSIZE(c_szNews) - 1) != 0)
+        return FALSE;
+
+    psz += ARRAYSIZE(c_szNews) - 1;
+    while (*psz == L' ' || *psz == L'\r')
+        psz++;
+    return *psz == L'\n' || *psz == L'\0';
+}
+
+/* What stands under that heading, cut out of the notes; NULL if there is nothing. */
+static WCHAR *CutNews(WCHAR *pszNotes)
+{
+    WCHAR *pszNews = NULL;
+    WCHAR *pszLine = pszNotes;
+
+    while (pszLine != NULL && *pszLine != L'\0')
+    {
+        WCHAR *pszEnd = StrChrW(pszLine, L'\n');
+        WCHAR *pszNext = pszEnd != NULL ? pszEnd + 1 : NULL;
+
+        if (*pszLine == L'#' && pszNews != NULL)
+            *pszLine = L'\0';
+        else if (*pszLine == L'#' && IsNewsHeading(pszLine))
+            pszNews = pszNext;
+        pszLine = *pszLine != L'\0' ? pszNext : NULL;
+    }
+
+    if (pszNews != NULL)
+        StrTrimW(pszNews, L" \r\n");
+    return pszNews != NULL && pszNews[0] != L'\0' ? pszNews : NULL;
+}
+
+void Release_GetNews(const char *pchJson, DWORD cbJson, const WCHAR *pszKind, DWORD dwVersion,
+    WCHAR *pszOut, UINT cchOut)
+{
+    JSON jsList, jsRelease, jsNotes;
+    RELEASE release;
+
+    pszOut[0] = L'\0';
+    ZeroMemory(&jsRelease, sizeof(jsRelease));
+    if (!Json_Open(pchJson, cbJson, &jsList))
+        return;
+
+    while (Json_NextElement(&jsList, &jsRelease))
+    {
+        WCHAR *pszNotes;
+        WCHAR *pszNews;
+        UINT cch;
+
+        if (!ReadRelease(&jsRelease, pszKind, &release) || release.dwVersion <= dwVersion ||
+            !Json_GetMember(&jsRelease, "body", &jsNotes))
+            continue;
+
+        /* It never has more characters than bytes. */
+        cch = (UINT)(jsNotes.pchEnd - jsNotes.pch) + 1;
+        pszNotes = Mem_Alloc(cch * sizeof(WCHAR));
+        if (pszNotes == NULL)
+            return;
+        if (Json_GetString(&jsRelease, "body", pszNotes, cch) && (pszNews = CutNews(pszNotes)) != NULL)
+        {
+            StrCatBuffW(pszOut, pszOut[0] != L'\0' ? L"\n\nPMShell " : L"PMShell ", (int)cchOut);
+            StrCatBuffW(pszOut, release.szVersion, (int)cchOut);
+            StrCatBuffW(pszOut, L"\n", (int)cchOut);
+            StrCatBuffW(pszOut, pszNews, (int)cchOut);
+        }
+        Mem_Free(pszNotes);
+    }
 }
 
 BOOL Release_IsNews(const RELEASE *pr, DWORD dwVersion, const WCHAR *pszDigest)

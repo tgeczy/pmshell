@@ -91,6 +91,8 @@ machine without a sound device.
 - A new source file: add it to the table in `README.md`. Both builds pick up
   `src/*.c`, `src/*/*.c` and `tests/*.c` by themselves. It goes in the folder of `src`
   it belongs to, and no two files have the same name: they include each other by name alone.
+- The notes of a release have a section `## In short`: what is new in that version only, in plain
+  text without Markdown. PMShell shows it as it is before an update (`src/update/release.h`).
 - No code is taken from Windows NT's Program Manager or from the projects listed
   under "Projects we learned from" in `README.md`: they are there for facts and
   ideas. A project that teaches us something is added to that list. Keep the

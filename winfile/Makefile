@@ -15,8 +15,8 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/frontpass.o $(OBJ)/standin.o $(OBJ)/wfgoto.o $(OBJ)/res.o
-HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/apps/frontpass.h \
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/frontpass.o $(OBJ)/standin.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/textdlg.h $(SHARED)/apps/frontpass.h \
           $(SHARED)/apps/standin.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
@@ -45,6 +45,9 @@ $(addprefix $(OBJ)/,$(OUR_FILES:=.o)): $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/viewer.o: $(SHARED)/dialogs/viewer.c $(SHARED)/dialogs/viewer.h | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/textdlg.o: $(SHARED)/dialogs/textdlg.c $(SHARED)/dialogs/textdlg.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/frontpass.o: $(SHARED)/apps/frontpass.c $(SHARED)/apps/frontpass.h | $(OBJ)
