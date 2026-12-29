@@ -446,7 +446,8 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
       CheckMenuItem(hMenu, IDM_BYDATE, (dwSort == IDD_DATE) ? MF_CHECKED | MF_BYCOMMAND : MF_UNCHECKED | MF_BYCOMMAND);
       CheckMenuItem(hMenu, IDM_BYFDATE,(dwSort == IDD_FDATE) ? MF_CHECKED | MF_BYCOMMAND : MF_UNCHECKED | MF_BYCOMMAND);
 
-      if (hwndActive == hwndSearch || hwndDir)
+      // With only the tree they are for when the files are back.
+      if (hwndActive == hwndSearch || hwndDir || hwndTree)
          uMenuFlags = MF_BYCOMMAND | MF_ENABLED;
       else
          uMenuFlags = MF_BYCOMMAND | MF_GRAYED;

@@ -1080,6 +1080,67 @@ static int WidthOfTree(void)
     return rc.right - rc.left;
 }
 
+/* Which of Name, All File Details and Partial Details is checked, as the menu is when it opens. */
+static UINT WhichDetails(void)
+{
+    static const UINT c_auIds[] = { IDM_VNAME, IDM_VDETAILS, IDM_VOTHER };
+    HMENU hMenu = GetMenu(s_hwndFrame), hView = NULL;
+    UINT uFound = 0;
+    int i;
+
+    for (i = 0; i < GetMenuItemCount(hMenu); i++)
+        if (GetMenuState(GetSubMenu(hMenu, i), IDM_VOTHER, MF_BYCOMMAND) != (UINT)-1)
+        {
+            hView = GetSubMenu(hMenu, i);
+            SendMessageW(s_hwndFrame, WM_INITMENUPOPUP, (WPARAM)hView, i);
+        }
+    for (i = 0; i < (int)ARRAYSIZE(c_auIds); i++)
+        if (GetMenuState(hView, c_auIds[i], MF_BYCOMMAND) & MF_CHECKED)
+        {
+            CHECK(uFound == 0);
+            uFound = c_auIds[i];
+        }
+    return uFound;
+}
+
+/* A box of Partial Details, as Space does it. */
+static void Click(HWND hwndDialog, int idBox)
+{
+    SendMessageW(GetDlgItem(hwndDialog, idBox), BM_CLICK, 0, 0);
+}
+
+/* Up to 0.5.3 nothing could be chosen with only the tree, and Partial Details stayed checked. */
+static void partial_details_can_be_left_again(void)
+{
+    UINT uBefore = WhichDetails();
+    HWND hwndDialog;
+
+    Command(IDM_VDETAILS);
+    hwndDialog = OpenDialog(IDM_VOTHER);
+    Click(hwndDialog, IDD_TIME);
+    CloseDialog(hwndDialog, IDOK);
+    CHECK(WhichDetails() == IDM_VOTHER);
+
+    hwndDialog = OpenDialog(IDM_VOTHER);
+    CHECK(!IsDlgButtonChecked(hwndDialog, IDD_TIME));
+    CHECK_STR(NameOf(GetDlgItem(hwndDialog, IDD_ALLDETAILS), 0), L"All Details");
+    CloseDialog(hwndDialog, IDD_ALLDETAILS);
+    CHECK(WhichDetails() == IDM_VDETAILS);
+
+    Command(IDM_TREEONLY);
+    hwndDialog = OpenDialog(IDM_VOTHER);
+    Click(hwndDialog, IDD_TIME);
+    CloseDialog(hwndDialog, IDOK);
+    CHECK(WhichDetails() == IDM_VOTHER);
+    CHECK(!(GetMenuState(GetMenu(s_hwndFrame), IDM_VDETAILS, MF_BYCOMMAND) & MF_GRAYED));
+    Command(IDM_VDETAILS);
+    CHECK(WhichDetails() == IDM_VDETAILS);
+    Command(IDM_BOTH);
+    CHECK(WhichDetails() == IDM_VDETAILS);
+    CHECK(FindList(IDC_FILELIST) != NULL);
+    Command(uBefore);
+}
+
 static void split_is_a_slider_and_the_window_follows(void)
 {
     int cxBefore = WidthOfTree(), cxWider;
@@ -2172,6 +2233,7 @@ int main(void)
     RUN(saving_the_settings_keeps_the_drives_of_go_to);
     RUN(go_to_reads_the_folders_when_it_is_first_needed);
     RUN(the_drives_of_go_to_can_be_chosen);
+    RUN(partial_details_can_be_left_again);
     RUN(split_is_a_slider_and_the_window_follows);
     RUN(all_keys_are_listed_and_help_never_fails);
     RUN(ctrl_i_sorts_by_size_and_tab_does_not);

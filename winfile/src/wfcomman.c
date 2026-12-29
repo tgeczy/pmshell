@@ -1997,6 +1997,8 @@ ChangeDisplay:
           SetWindowLongPtr(hwndActive, GWL_VIEW, dwFlags);
           SendMessage(hwndSearch, FS_CHANGEDISPLAY, CD_VIEW, 0L);
 //        InvalidateRect(hwndActive, NULL, TRUE);
+       } else if (id == CD_VIEW) {
+          SetWindowLongPtr(hwndActive, GWL_VIEW, dwFlags);
        }
 
           break;

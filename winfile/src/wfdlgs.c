@@ -219,9 +219,17 @@ OtherDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
                   SendMessage(hwndActive, FS_CHANGEDISPLAY, CD_VIEW, 0L);
                   }
+                  else
+                      SetWindowLongPtr(hwndActive, GWL_VIEW, dwView);
 
                   break;
                   }
+
+              /* The way back from here: the same as All File Details on the menu. */
+              case IDD_ALLDETAILS:
+                  EndDialog(hDlg, FALSE);
+                  PostMessage(hwndFrame, WM_COMMAND, IDM_VDETAILS, 0L);
+                  break;
 
               default:
                   return FALSE;

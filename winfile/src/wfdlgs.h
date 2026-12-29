@@ -215,6 +215,7 @@
 
 #define IDD_GOTOSTATUS     395
 #define IDC_SPLITBAR       396
+#define IDD_ALLDETAILS     389
 #define IDC_GOTODRIVES     397
 
 #define IDD_ASSOCFIRST     100
