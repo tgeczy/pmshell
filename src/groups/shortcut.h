@@ -18,6 +18,9 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand);
 /* TRUE if both shortcuts start the same program, whatever they tell it. FALSE also if one of them cannot be read. */
 BOOL Shortcut_IsSameProgram(const WCHAR *pszLinkFile, const WCHAR *pszOther);
 
+/* The folder that the shortcut leads to. FALSE if it leads to something else, or the folder is not there. */
+BOOL Shortcut_GetFolder(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut);
+
 /* TRUE if the shortcut itself asks for its program to run as administrator. */
 BOOL Shortcut_IsForAdmin(const WCHAR *pszLinkFile);
 

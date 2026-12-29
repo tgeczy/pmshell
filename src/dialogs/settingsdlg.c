@@ -62,6 +62,7 @@ static const struct {
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
     { IDC_NETWORK,       &g_settings.nNetworkOpens,     IDS_NETWORK_LIST,   NETWORKOPENS_MENU + 1 },
     { IDC_DESKKEYS,      &g_settings.nDeskKeys,         IDS_DESKKEYS_NONE,  DESKKEYS_COUNT },
+    { IDC_ALTTAB,        &g_settings.nAltTab,           IDS_ALTTAB_WINDOWS, ALTTAB_COUNT },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
     { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
     { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },
@@ -86,7 +87,9 @@ static BOOL s_fMayForAll;
 
 static int GetChoice(HWND hwndDlg, int idList)
 {
-    return (int)SendDlgItemMessageW(hwndDlg, idList, CB_GETCURSEL, 0, 0);
+    HWND hwndList = GetDlgItem(hwndDlg, idList);
+
+    return (int)SendMessageW(hwndList, CB_GETITEMDATA, (WPARAM)SendMessageW(hwndList, CB_GETCURSEL, 0, 0), 0);
 }
 
 static BOOL IsExplorerChosen(HWND hwndDlg)
@@ -140,20 +143,29 @@ static void OnTabShown(HWND hwndDlg)
 static void FillLists(HWND hwndDlg)
 {
     WCHAR szName[MAX_PATH];
+    LRESULT iAdded;
     UINT i, iEntry;
 
     for (i = 0; i < ARRAYSIZE(c_aLists); i++)
     {
+        HWND hwndList = GetDlgItem(hwndDlg, c_aLists[i].idControl);
+
         for (iEntry = 0; iEntry < c_aLists[i].cEntries; iEntry++)
         {
+            /* This Windows may have none. */
+            if (c_aLists[i].ids + iEntry == IDS_ALTTAB_WINDOWS && !g_sysint.HasSwitcher())
+                continue;
+
             Str_Copy(szName, ARRAYSIZE(szName), Str_Load(c_aLists[i].ids + iEntry));
 
             /* It is called what this Windows calls it. */
             if (c_aLists[i].ids + iEntry == IDS_START_THISPC)
                 Places_GetName(PLACE_THISPC, szName, ARRAYSIZE(szName));
-            SendDlgItemMessageW(hwndDlg, c_aLists[i].idControl, CB_ADDSTRING, 0, (LPARAM)szName);
+            iAdded = SendMessageW(hwndList, CB_ADDSTRING, 0, (LPARAM)szName);
+            SendMessageW(hwndList, CB_SETITEMDATA, (WPARAM)iAdded, (LPARAM)iEntry);
+            if (iAdded == 0 || (int)iEntry == *c_aLists[i].pnSetting)
+                SendMessageW(hwndList, CB_SETCURSEL, (WPARAM)iAdded, 0);
         }
-        SendDlgItemMessageW(hwndDlg, c_aLists[i].idControl, CB_SETCURSEL, (WPARAM)*c_aLists[i].pnSetting, 0);
     }
 
     SendDlgItemMessageW(hwndDlg, IDC_STARTFOLDER, EM_LIMITTEXT, MAX_PATH - 1, 0);
@@ -429,6 +441,7 @@ static BOOL Apply(HWND hwndDlg)
     BOOL fHadApps = g_settings.fApps;
     BOOL fHadExplorer = g_settings.fFoldersInExplorer;
     BOOL fWasAdmin = g_settings.fAdmin;
+    int nHadAltTab = g_settings.nAltTab;
     BOOL fReload = FALSE;
     WCHAR szStart[MAX_PATH];
     int nForAll;
@@ -476,6 +489,8 @@ static BOOL Apply(HWND hwndDlg)
         Logon_TakeFolders();
 
     HotKeys_UpdateWinKey();
+    if (g_settings.nAltTab != nHadAltTab)
+        HotKeys_UpdateSwitcher();
     Desks_LimitTo((UINT)g_settings.nDesksMost);
     Desks_TakeKeys(g_sysint.IsShell());
     if (!Settings_SaveOptions())

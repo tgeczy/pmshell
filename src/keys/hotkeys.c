@@ -84,17 +84,51 @@ void HotKeys_TellHeld(const WCHAR *pszKeys)
     Notify_ShowToast(&note);
 }
 
+static void AddHeld(WCHAR *pszHeld, UINT cchHeld, UINT idsName)
+{
+    if (pszHeld[0] != L'\0')
+        Str_Cat(pszHeld, cchHeld, L", ");
+    Str_Cat(pszHeld, cchHeld, Str_Load(idsName));
+}
+
+/* TRUE if the list on Alt+Tab is ours: chosen so, or Windows has none. */
+static BOOL IsSwitcherOurs(void)
+{
+    return g_settings.nAltTab != ALTTAB_WINDOWS || !g_sysint.HasSwitcher();
+}
+
+void HotKeys_UpdateSwitcher(void)
+{
+    BOOL fTake = g_sysint.IsShell() && IsSwitcherOurs();
+    WCHAR szHeld[256] = L"";
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
+    {
+        if (!(c_aKeys[i].fModifiers & MOD_ALT))
+            continue;
+
+        /* We may have it already, and Windows gives it only once. */
+        g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, FALSE);
+        if (fTake && !g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, TRUE))
+            AddHeld(szHeld, ARRAYSIZE(szHeld), c_aKeys[i].idsName);
+    }
+
+    if (szHeld[0] != L'\0')
+        HotKeys_TellHeld(szHeld);
+}
+
 void HotKeys_Take(BOOL fTake)
 {
     WCHAR szHeld[256] = L"";
-    BOOL fHasSwitcher = g_sysint.HasSwitcher();
+    BOOL fSwitcher = IsSwitcherOurs();
     UINT i;
 
     s_fOwed = 0;
 
     for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
     {
-        if (fTake && (c_aKeys[i].fModifiers & MOD_ALT) && fHasSwitcher)
+        if (fTake && (c_aKeys[i].fModifiers & MOD_ALT) && !fSwitcher)
             continue;
 
         /* Windows 7 and older have no menu there. */
@@ -125,9 +159,7 @@ void HotKeys_Take(BOOL fTake)
         if (c_aKeys[i].idsName == 0)
             continue;
 
-        if (szHeld[0] != L'\0')
-            Str_Cat(szHeld, ARRAYSIZE(szHeld), L", ");
-        Str_Cat(szHeld, ARRAYSIZE(szHeld), Str_Load(c_aKeys[i].idsName));
+        AddHeld(szHeld, ARRAYSIZE(szHeld), c_aKeys[i].idsName);
     }
 
     if (szHeld[0] != L'\0')

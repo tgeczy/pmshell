@@ -58,6 +58,9 @@ void HotKeys_Retry(void);
 /* The setting for the Windows key may have changed. */
 void HotKeys_UpdateWinKey(void);
 
+/* What Alt+Tab shows has been chosen anew. */
+void HotKeys_UpdateSwitcher(void);
+
 /* Tells the user that another program has these keys. */
 void HotKeys_TellHeld(const WCHAR *pszKeys);
 

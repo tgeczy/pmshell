@@ -18,6 +18,7 @@
 #include "desktop.h"
 #include "dialogs.h"
 #include "group.h"
+#include "logon.h"
 #include "numberdlg.h"
 #include "numberkeys.h"
 #include "places.h"
@@ -126,10 +127,40 @@ static BOOL GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
 
 /* ---- Open ---- */
 
+/*
+ * As the shell: a folder, or a shortcut to one. Windows is not asked who opens
+ * it: for a shortcut it takes the command that stands first in the menu of a
+ * folder, and NordVPN puts its own there.
+ */
+static BOOL OpenFolder(const WCHAR *pszPath)
+{
+    WCHAR szManager[MAX_PATH];
+    WCHAR szFolder[MAX_PATH];
+    WCHAR szCommand[2 * MAX_PATH + 32];
+
+    if (!g_sysint.IsShell() || !Logon_HasFolders() || !Items_IsFileManagerChosen(szManager, ARRAYSIZE(szManager)))
+        return FALSE;
+
+    if (!Shortcut_GetFolder(pszPath, szFolder, ARRAYSIZE(szFolder)))
+    {
+        if (!PathIsDirectoryW(pszPath))
+            return FALSE;
+        Str_Copy(szFolder, ARRAYSIZE(szFolder), pszPath);
+    }
+
+    Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), szManager);
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\" /folder \"");
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), szFolder);
+    Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\"");
+    return g_sysint.StartCommand(szCommand);
+}
+
 BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
     /* Apps do not run as administrator. */
-    return Apps_OpenIfApp(pszPath) || g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
+    return Apps_OpenIfApp(pszPath) || (!fAsAdministrator && OpenFolder(pszPath)) ||
+        g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
 }
 
 void Items_Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)

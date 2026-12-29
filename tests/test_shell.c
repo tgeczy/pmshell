@@ -9,6 +9,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "shortcut.h"
 #include "explorerwin.h"
 #include "apphost.h"
 #include "appwatch.h"
@@ -511,6 +512,49 @@ static void show_in_folder_opens_what_is_chosen_on_f3(void)
         DeleteFileW(szFileManager);
 }
 
+/*
+ * Reported by a user with NordVPN: its command is the first in the menu of a
+ * folder, and Windows took it for a shortcut to one. So Windows is not asked.
+ */
+static void a_shortcut_to_a_folder_opens_in_file_manager(void)
+{
+    WCHAR szFileManager[MAX_PATH], szLink[MAX_PATH], szWanted[2 * MAX_PATH];
+    BOOL fMade;
+
+    MakeFileManager(szFileManager, &fMade);
+    Fixture_Reset();
+    lstrcpyW(szLink, Fixture_Path(L"Music.lnk"));
+    CHECK(Shortcut_Create(szLink, Fixture_Path(L"user")));
+    wnsprintfW(szWanted, ARRAYSIZE(szWanted), L"\\winfile.exe\" /folder \"%s\"", Fixture_Path(L"user"));
+
+    /* Beside Explorer it is for Windows to say. */
+    CHECK(Items_Start(NULL, szLink, FALSE));
+    CHECK_STR(g_outside.szLaunched, szLink);
+
+    g_outside.fIsShell = TRUE;
+    Logon_TakeFolders();
+    CHECK(Items_Start(NULL, szLink, FALSE));
+    CHECK(StrStrW(g_outside.szStarted, szWanted) != NULL);
+    g_outside.szStarted[0] = L'\0';
+    CHECK(Items_Start(NULL, Fixture_Path(L"user"), FALSE));
+    CHECK(StrStrW(g_outside.szStarted, szWanted) != NULL);
+    CHECK_INT(g_outside.cLaunches, 1);
+
+    /* A program, and a folder when Explorer is chosen for them. */
+    CHECK(Shortcut_Create(szLink, L"notepad.exe"));
+    CHECK(Items_Start(NULL, szLink, FALSE));
+    CHECK_INT(g_outside.cLaunches, 2);
+    g_settings.fFoldersInExplorer = TRUE;
+    Logon_TakeFolders();
+    CHECK(Items_Start(NULL, Fixture_Path(L"user"), FALSE));
+    CHECK_INT(g_outside.cLaunches, 3);
+
+    g_settings.fFoldersInExplorer = FALSE;
+    DeleteFileW(szLink);
+    if (fMade)
+        DeleteFileW(szFileManager);
+}
+
 static void TellOfNewWindow(HWND hwnd)
 {
     SendMessageW(g_hwndFrame, RegisterWindowMessageW(L"SHELLHOOK"), HSHELL_WINDOWCREATED, (LPARAM)hwnd);
@@ -755,6 +799,7 @@ void Tests_Shell(void)
     RUN(folders_open_in_file_manager_only_while_pmshell_is_the_shell);
     RUN(folders_open_in_what_is_chosen_on_f3_at_once);
     RUN(show_in_folder_opens_what_is_chosen_on_f3);
+    RUN(a_shortcut_to_a_folder_opens_in_file_manager);
     RUN(a_file_explorer_was_told_to_show_opens_in_file_manager);
     RUN(the_host_of_modern_apps_is_known_by_its_program);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);

@@ -606,6 +606,11 @@ void Frame_ForgetFocus(void)
     s_hwndLastFocus = NULL;
 }
 
+void Frame_SetFocusFor(HWND hwndControl)
+{
+    s_hwndLastFocus = hwndControl;
+}
+
 /*
  * A PMShell that does not answer is of no use to the user, who has just
  * started another. It makes way; there is nothing in it to be lost.

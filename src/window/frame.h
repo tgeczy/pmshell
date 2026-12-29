@@ -21,6 +21,9 @@ void Frame_Restart(void);
 /* On coming to the front the keyboard goes to the current group, not to where it was. */
 void Frame_ForgetFocus(void);
 
+/* Or to this control of the frame. */
+void Frame_SetFocusFor(HWND hwndControl);
+
 /* Makes the frame, hidden, with its bar and MDI client. */
 BOOL Frame_Create(void);
 

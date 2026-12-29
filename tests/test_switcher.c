@@ -325,6 +325,47 @@ static void a_list_that_windows_has_itself_is_left_alone(void)
     HotKeys_Take(FALSE);
 }
 
+/* Wished for by a user who has keys for PMShell and does not want to pass it on the way. */
+static void pmshell_can_be_left_out_of_alt_tab(void)
+{
+    OpenPrograms();
+    g_outside.fIsShell = TRUE;
+    g_outside.fHasSwitcher = TRUE;
+    g_settings.nAltTab = ALTTAB_WITHOUT;
+
+    /* Windows' own list would show it, so the keys are ours at once. */
+    HotKeys_UpdateSwitcher();
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], MOD_ALT);
+
+    /* From PMShell to the window used last, and with Shift to the one used longest ago. */
+    Press(HOTKEY_SWITCH);
+    Hold();
+    CHECK_INT(ListView_GetItemCount(List()), 2);
+    CHECK_STR(Selected(), L"Beta");
+    Press(HOTKEY_SWITCHCANCEL);
+    Press(HOTKEY_SWITCHBACK);
+    Hold();
+    CHECK_STR(Selected(), L"Alpha");
+    Press(HOTKEY_SWITCHCANCEL);
+
+    /* From another window to the one before it. */
+    SetActiveWindow(s_hwndBeta);
+    Press(HOTKEY_SWITCH);
+    Hold();
+    CHECK_STR(Selected(), L"Alpha");
+    Press(HOTKEY_SWITCHCANCEL);
+    ClosePrograms();
+
+    /* Alone it stays: the key must do something. */
+    Press(HOTKEY_TASKS);
+    CHECK_INT(ListView_GetItemCount(List()), 1);
+    Press(HOTKEY_SWITCHCANCEL);
+
+    g_settings.nAltTab = ALTTAB_WINDOWS;
+    HotKeys_UpdateSwitcher();
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], 0);
+}
+
 /* Its owner is not in the list, so nothing else would lead there. */
 static void a_dialog_of_a_window_that_is_not_listed_is(void)
 {
@@ -445,6 +486,7 @@ void Tests_Switcher(void)
     RUN(windows_e_opens_explorer_if_that_opens_folders);
     RUN(the_keys_are_taken_and_given_back);
     RUN(a_list_that_windows_has_itself_is_left_alone);
+    RUN(pmshell_can_be_left_out_of_alt_tab);
     RUN(a_dialog_of_a_window_that_is_not_listed_is);
     RUN(a_window_that_closed_meanwhile_leaves_you_where_you_were);
     RUN(a_dialog_of_a_dialog_is_not_listed);

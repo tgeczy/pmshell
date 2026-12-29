@@ -177,6 +177,7 @@
 #define IDC_NUMBERS             1080
 #define IDC_NUMBERSLABEL        1081
 #define IDC_NUMBERFREE          1082    /* no button: the Delete key */
+#define IDC_ALTTAB              1083
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -433,4 +434,7 @@
 #define IDS_ONLYYOURS           267
 #define IDS_YOURSOFTWO          268
 #define IDS_FOREVERYONE         269
+#define IDS_ALTTAB_WINDOWS      270     /* and the two after it, in the order of ALTTAB_* */
+#define IDS_ALTTAB_OURS         271
+#define IDS_ALTTAB_WITHOUT      272
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

@@ -34,6 +34,14 @@
 #define WINKEY_PROGRAMS     1   /* the program group that was open last */
 #define WINKEY_FIND         2   /* the Find box */
 
+/* What Alt+Tab shows as the shell, in the order of the list on F3. */
+enum {
+    ALTTAB_WINDOWS,         /* the list of Windows; from Windows 11 24H2 on there is none, and it is ours */
+    ALTTAB_OURS,
+    ALTTAB_WITHOUT,         /* ours, and PMShell itself is not in it */
+    ALTTAB_COUNT
+};
+
 enum { NETWORKOPENS_LIST, NETWORKOPENS_CONNECTIONS, NETWORKOPENS_MENU };
 
 typedef struct PMSETTINGS {
@@ -41,6 +49,7 @@ typedef struct PMSETTINGS {
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
     int  nWinKey;           /* the Windows key by itself: WINKEY_* */
     int  nNetworkOpens;     /* the network on Windows+B and Windows+X: NETWORKOPENS_* */
+    int  nAltTab;           /* ALTTAB_* */
     int  nDeskKeys;         /* DESKKEYS_*, see desks.h */
     int  nDesksMost;        /* so many desktops at one time, from 1 to DESKS_MAX */
     BOOL fNoteSound;        /* notifications have a sound, the one Windows is set to */

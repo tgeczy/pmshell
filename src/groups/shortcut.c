@@ -54,12 +54,13 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
 /* ---- What it starts ---- */
 
 /* FALSE too for what is no program or file, such as an app of the Store. */
-static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut)
+static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN32_FIND_DATAW *pfd)
 {
     IShellLinkW *pLink;
     IPersistFile *pFile;
 
     pszOut[0] = L'\0';
+    ZeroMemory(pfd, sizeof(*pfd));
     if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&pLink)))
         return FALSE;
 
@@ -67,7 +68,7 @@ static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut)
     {
         /* Not Resolve: that looks for a program that is gone, and may ask. */
         if (SUCCEEDED(IPersistFile_Load(pFile, pszLinkFile, STGM_READ)))
-            IShellLinkW_GetPath(pLink, pszOut, cchOut, NULL, 0);
+            IShellLinkW_GetPath(pLink, pszOut, cchOut, pfd, 0);
         IPersistFile_Release(pFile);
     }
 
@@ -78,9 +79,23 @@ static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut)
 BOOL Shortcut_IsSameProgram(const WCHAR *pszLinkFile, const WCHAR *pszOther)
 {
     WCHAR szFirst[MAX_PATH], szSecond[MAX_PATH];
+    WIN32_FIND_DATAW fd;
 
-    return ReadProgram(pszLinkFile, szFirst, ARRAYSIZE(szFirst)) &&
-        ReadProgram(pszOther, szSecond, ARRAYSIZE(szSecond)) && lstrcmpiW(szFirst, szSecond) == 0;
+    return ReadProgram(pszLinkFile, szFirst, ARRAYSIZE(szFirst), &fd) &&
+        ReadProgram(pszOther, szSecond, ARRAYSIZE(szSecond), &fd) && lstrcmpiW(szFirst, szSecond) == 0;
+}
+
+BOOL Shortcut_GetFolder(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut)
+{
+    WIN32_FIND_DATAW fd;
+
+    if (lstrcmpiW(PathFindExtensionW(pszLinkFile), L".lnk") != 0 || !ReadProgram(pszLinkFile, pszOut, cchOut, &fd))
+        return FALSE;
+
+    /* The shortcut knows what it was made for: no disk is asked about a program. */
+    if (fd.dwFileAttributes != 0 && !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return FALSE;
+    return PathIsDirectoryW(pszOut) != 0;
 }
 
 /* ---- What the file itself says; Microsoft has published how, as MS-SHLLINK ---- */

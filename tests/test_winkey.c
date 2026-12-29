@@ -167,6 +167,23 @@ static void it_can_go_to_the_find_box(void)
     g_settings.nWinKey = WINKEY_NOTHING;
 }
 
+/* Reported by a user: minimized when the program started, PMShell came back with the keyboard in the group. */
+static void it_goes_to_the_find_box_of_a_minimized_pmshell(void)
+{
+    Fixture_Reset();
+    g_settings.nWinKey = WINKEY_FIND;
+    ShowWindow(g_hwndFrame, SW_MINIMIZE);
+    Pump();
+    g_outside.fBehind = TRUE;
+    PressWinKey();
+    CHECK(!IsIconic(g_hwndFrame));
+    CHECK_STR(Focus(), L"find box");
+
+    ShowWindow(g_hwndFrame, SW_RESTORE);
+    Pump();
+    g_settings.nWinKey = WINKEY_NOTHING;
+}
+
 /* Pressed by accident, the key takes one back by itself, as Windows+D does. */
 static void once_more_it_goes_back_to_the_program_it_was_pressed_in(void)
 {
@@ -364,6 +381,7 @@ void Tests_WinKey(void)
     RUN(in_pmshell_it_goes_to_the_current_group);
     RUN(from_the_desktop_it_goes_to_the_programs_open_before);
     RUN(it_can_go_to_the_find_box);
+    RUN(it_goes_to_the_find_box_of_a_minimized_pmshell);
     RUN(once_more_it_goes_back_to_the_program_it_was_pressed_in);
     RUN(windows_m_brings_pmshell_forward_without_a_setting);
     RUN(windows_m_works_right_after_a_start_behind_another_program);

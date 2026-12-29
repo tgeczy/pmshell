@@ -12,6 +12,7 @@
 #include "attention.h"
 #include "desks.h"
 #include "hotkeys.h"
+#include "settings.h"
 #include "sysint.h"
 #include "tasks.h"
 #include "util.h"
@@ -51,6 +52,7 @@ static WNDPROC s_pfnListView;
 static WNDPROC s_pfnDesks;
 static HWND    s_ahwnd[TASKS_MAX];
 static UINT    s_cTasks;
+static BOOL    s_fFrontLeftOut;     /* PMShell is in front, and not in the list */
 
 /*
  * The item with the focus mark is the chosen one. It is not also selected:
@@ -498,6 +500,25 @@ static void Place(HWND hwnd)
 
 /* ---- The desktops ---- */
 
+/* PMShell itself, if the user wants it so; but with no other window the key would do nothing. */
+static void LeaveOutFrame(void)
+{
+    UINT i;
+
+    s_fFrontLeftOut = FALSE;
+    if (g_settings.nAltTab != ALTTAB_WITHOUT || !g_sysint.IsShell() || s_cTasks < 2)
+        return;
+
+    for (i = 0; i < s_cTasks && s_ahwnd[i] != g_hwndFrame; i++)
+        ;
+    if (i == s_cTasks)
+        return;
+
+    s_cTasks--;
+    MoveMemory(&s_ahwnd[i], &s_ahwnd[i + 1], (s_cTasks - i) * sizeof(s_ahwnd[0]));
+    s_fFrontLeftOut = (i == 0);
+}
+
 /* The windows of one: of this one those that are on the screen, of another one those that are hidden for it. */
 static void ListTasks(UINT nDesk)
 {
@@ -507,6 +528,7 @@ static void ListTasks(UINT nDesk)
     if (nDesk == Desks_Current())
     {
         s_cTasks = Tasks_List(s_ahwnd, TASKS_MAX);
+        LeaveOutFrame();
         return;
     }
 
@@ -691,7 +713,7 @@ void Switcher_Step(int nStep, BOOL fStays)
         return;
 
     /* From the window in front to the one used before it. */
-    iTask = Next(0, nStep);
+    iTask = Next(0, s_fFrontLeftOut && nStep > 0 ? nStep - 1 : nStep);
     s_fStays = fStays;
 
     /* A quick tap: Alt is up again, and there is nothing left to choose. */

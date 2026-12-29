@@ -23,6 +23,7 @@
 #include "pmshell.h"
 #include "search.h"
 #include "a11y.h"
+#include "frame.h"
 #include "group.h"
 #include "itemops.h"
 #include "sysint.h"
@@ -312,6 +313,16 @@ void Search_Focus(void)
 
 void Search_Show(void)
 {
+    /*
+     * Restored now: Windows does it for SwitchTo only once we have answered,
+     * after the message below, and the keyboard would end up in the group.
+     */
+    if (IsIconic(g_hwndFrame))
+    {
+        Frame_SetFocusFor(s_hwndBox);
+        ShowWindow(g_hwndFrame, SW_RESTORE);
+    }
+
     g_sysint.SwitchTo(g_hwndFrame);
 
     /* Later: coming to the front, the frame first gives the keyboard back to where it was. */

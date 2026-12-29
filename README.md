@@ -135,7 +135,9 @@ did:
   you hold Alt, and a window comes to the front only when you let go. So you can
   pass over a game that takes hold of the keyboard whenever it is in front. This
   is for Windows 11 24H2 and later. Older versions of Windows have a list of
-  their own that works without Explorer, and there it stays.
+  their own that works without Explorer, and there it stays, unless you choose
+  PMShell's on F3. PMShell can also leave itself out of its list, for who goes to
+  it by its own keys.
 - **Folders open in File Manager**: `c:\` typed in the Run dialog, or a folder
   another program asks Windows to open. F3 can leave them to Explorer's own
   windows instead. If you have set a file manager of your
@@ -347,7 +349,7 @@ In every program, when PMShell is in place of Explorer:
 
 | Key | What it does |
 |---|---|
-| Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
+| Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on, or if you choose so on F3: the list of open windows, also without PMShell in it. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
 | Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name. With more than one desktop it begins with a list of them: arrow keys go through it, Enter lists the windows of that one, and Tab goes between the two lists |
 | Windows+Ctrl+D | A new desktop, and you are on it. The windows that are open stay on the one before. Before Windows 10 it is Windows+Ctrl+Alt+F3 |
 | Windows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow | With more than one desktop: to the one before or after. It goes round. Before Windows 10 these are with Alt as well; F3 changes that, or turns the keys off |

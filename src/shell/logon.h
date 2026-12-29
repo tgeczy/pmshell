@@ -41,6 +41,9 @@ void Logon_TakeNames(void);
 /* As the shell only: has folders open in File Manager, or in Explorer if that is chosen on F3. */
 void Logon_TakeFolders(void);
 
+/* TRUE while that is File Manager: nothing of the user's own stood in the way. */
+BOOL Logon_HasFolders(void);
+
 /* The command line that starts this PMShell, as the shell or not. */
 BOOL Logon_GetCommand(BOOL fShell, WCHAR *pszOut, UINT cchOut);
 

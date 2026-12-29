@@ -98,12 +98,19 @@ BOOL Logon_SetShell(void)
     return Logon_GetCommand(TRUE, szCommand, ARRAYSIZE(szCommand)) && g_sysint.SetShell(szCommand);
 }
 
+static BOOL s_fHasFolders;
+
+BOOL Logon_HasFolders(void)
+{
+    return s_fHasFolders;
+}
+
 void Logon_TakeFolders(void)
 {
     WCHAR szFileManager[MAX_PATH];
     BOOL fOurs = Items_IsFileManagerChosen(szFileManager, ARRAYSIZE(szFileManager));
 
-    g_sysint.SetFolderOpener(fOurs ? szFileManager : NULL);
+    s_fHasFolders = g_sysint.SetFolderOpener(fOurs ? szFileManager : NULL) && fOurs;
 }
 
 void Logon_TakeNames(void)
@@ -160,6 +167,7 @@ BOOL Logon_SetChoice(LOGONCHOICE choice)
 
     /* As the shell, PMShell takes them once it is up. */
     g_sysint.SetFolderOpener(NULL);
+    s_fHasFolders = FALSE;
 
     if (choice == LOGON_EXPLORER)
         g_sysint.SetRunName(NULL);
