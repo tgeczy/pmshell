@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "toastxml.h"
+
 /* How long one is up while others wait, in milliseconds. The last has the time Windows is set to. */
 #define NOTE_TURN   3000
 
@@ -30,6 +32,7 @@ typedef struct NOTE {
     UINT  cButtons;         /* it has */
     UINT  idCommand;        /* of one of ours: the command of the frame it stands for, or 0 */
     WCHAR szOpen[8];        /* of one of ours: the drive to open, or "" */
+    WCHAR szSound[NOTE_SOUND];  /* the event of Windows whose sound a toast wants, or "" for the usual one */
 } NOTE;
 
 /*

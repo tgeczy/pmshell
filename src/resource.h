@@ -160,6 +160,7 @@
 #define IDC_SHELLFIRST          1073
 #define IDC_LOGONFIRST          1074
 #define IDC_NETWORK             1075
+#define IDC_NOTESOUND           1076
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1

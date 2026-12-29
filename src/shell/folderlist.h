@@ -21,7 +21,7 @@
 #include <exdisp.h>
 
 /* Keeps the list from now on, or no longer. pfnShow is given the full path of a file, soon after it was asked for. */
-void FolderList_Keep(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath));
+void FolderList_Keep(BOOL fKeep, BOOL (*pfnShow)(const WCHAR *pszPath));
 
 BOOL FolderList_IsKept(void);
 

@@ -14,18 +14,19 @@
 
 #pragma once
 
-/* To the frame: lParam is the full path of the selected file, freed with Mem_Free. */
+/* Sent to the frame: lParam is the full path of the selected file. TRUE if File Manager was started for it. */
 #define WM_EXPLORERFILE (WM_APP + 14)
 
 /* A window has come up in some program. */
 void ExplorerWin_OnNewWindow(HWND hwnd);
 
 /* WM_EXPLORERFILE. */
-void ExplorerWin_OnFile(WCHAR *pszPath);
+BOOL ExplorerWin_OnFile(const WCHAR *pszPath);
 
 /*
  * The part that reaches out, through g_sysint: waits, on a thread, until
  * the window has a file selected, tells the frame and closes the window.
- * After a second or two without one it is left as it is.
+ * After two seconds without one it is left as it is, and as soon as the
+ * user presses a key or a button: what is selected then may be theirs.
  */
 void ExplorerWin_Read(HWND hwnd);

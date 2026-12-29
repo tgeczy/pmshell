@@ -10,6 +10,7 @@
 
 #include "pmshell.h"
 #include "sysint.h"
+#include "aliassound.h"
 #include "frame.h"
 #include "hotkeys.h"
 #include "adminstart.h"
@@ -537,6 +538,7 @@ SYSINT g_sysint = {
     ExplorerWin_Read,
     FolderTalk_NameShared,
     StartSound_PlayIfNecessary,
+    AliasSound_Play,
     Places_Get,
     MediaKeys_Hear,
     Volume_Press,

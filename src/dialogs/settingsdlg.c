@@ -33,6 +33,7 @@ static const struct {
     { IDC_MINONRUN,   &g_settings.fMinOnRun },
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
     { IDC_APPS,       &g_settings.fApps },
+    { IDC_NOTESOUND,  &g_settings.fNoteSound },
     { IDC_OWNWINDOWS, &g_settings.fOwnWindows },
     { IDC_ADMIN,      &g_settings.fAdmin },
 };

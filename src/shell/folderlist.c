@@ -25,7 +25,7 @@ typedef struct PLACE {
 
 static PLACE    s_aPlaces[PLACES];
 static int      s_iNext;
-static void   (*s_pfnShow)(const WCHAR *);
+static BOOL   (*s_pfnShow)(const WCHAR *);
 static WCHAR    s_szShow[MAX_PATH];
 static UINT_PTR s_idTimer;
 static DWORD    s_dwClass;
@@ -259,7 +259,7 @@ static IClassFactoryVtbl s_vtblFactory = {
 
 static IClassFactory s_factory = { &s_vtblFactory };
 
-void FolderList_Keep(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath))
+void FolderList_Keep(BOOL fKeep, BOOL (*pfnShow)(const WCHAR *pszPath))
 {
     int i;
 

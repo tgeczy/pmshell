@@ -217,6 +217,7 @@ FONT 8, "MS Shell Dlg"
     COMBOBOX        IDC_NETWORK, 14, 74, 240, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 14, 98, 206, 8
     EDITTEXT        IDC_NOTEMINUTES, 224, 95, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Play a soun&d with notifications", IDC_NOTESOUND, 14, 114, 240, 10
 
     GROUPBOX        "When I sign in to Windows, start:", IDC_LOGONFIRST, 14, 28, 240, 72
     AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 21, 40, 226, 10, WS_GROUP | WS_TABSTOP

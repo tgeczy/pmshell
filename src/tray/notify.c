@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "notify.h"
+#include "aliassound.h"
 #include "settings.h"
 #include "sysint.h"
 #include "toastxml.h"
@@ -200,6 +201,16 @@ static BOOL MakeTip(const NOTE *pn)
     return TRUE;
 }
 
+/* Explorer's part, and nobody else plays one. */
+static void PlayFor(const NOTE *pn)
+{
+    if (!g_settings.fNoteSound || (pn->dwFlags & NIIF_NOSOUND))
+        return;
+
+    g_sysint.PlayEvent(pn->szSound[0] != L'\0' ? pn->szSound :
+        Windows_IsAtLeast(6, 2) ? SOUND_TOAST : SOUND_BALLOON);
+}
+
 /* Shows the balloon, and the next time takes it away. */
 static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
 {
@@ -219,6 +230,7 @@ static VOID CALLBACK TipTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD 
     if (pn != NULL && MakeTip(pn))
     {
         s_dwUp = GetTickCount();
+        PlayFor(pn);
         SetTurn();
         Tell(pn, TRAY_BALLOONSHOWN);
     }

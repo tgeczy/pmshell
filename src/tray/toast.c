@@ -182,6 +182,9 @@ static void GetFromDb(const TOASTROW *pRow, NOTE *pn)
     if (pt != NULL && ToastAct_Get(pRow->szApp, pRow->uId, pt))
     {
         Str_Copy(pn->szText, ARRAYSIZE(pn->szText), pt->szText);
+        Str_Copy(pn->szSound, ARRAYSIZE(pn->szSound), pt->szSound);
+        if (pt->fSilent)
+            pn->dwFlags |= NIIF_NOSOUND;
         pn->cButtons = pt->cButtons;
         pn->idToast = pRow->uId;
     }

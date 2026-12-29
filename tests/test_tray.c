@@ -354,6 +354,43 @@ static void Toast(const WCHAR *pszApp, const WCHAR *pszTitle, const WCHAR *pszTe
     Pump();
 }
 
+/* Explorer plays it, and nobody does in its place: up to 0.5.3 balloons and toasts were silent. */
+static void a_notification_has_the_sound_windows_is_set_to(void)
+{
+    NOTE note;
+
+    Begin();
+    Notify_Show(0, L"Mail", L"From Bela", NIIF_INFO);
+    CHECK_INT(g_outside.cEventSounds, 0);
+    WaitForTip();
+    CHECK_INT(g_outside.cEventSounds, 1);
+    CHECK_STR(g_outside.szEventSound, Windows_IsAtLeast(6, 2) ? L"Notification.Default" : L"SystemNotification");
+    Notify_Stop();
+
+    /* A toast may want another one. */
+    ZeroMemory(&note, sizeof(note));
+    lstrcpyW(note.szText, L"Lunch?");
+    lstrcpyW(note.szSound, L"Notification.IM");
+    Notify_ShowToast(&note);
+    WaitForTip();
+    CHECK_STR(g_outside.szEventSound, L"Notification.IM");
+    Notify_Stop();
+
+    /* Its program wants none, and then the user. */
+    g_outside.cEventSounds = 0;
+    Notify_Show(0, L"Mail", L"From Cleo", NIIF_INFO | NIIF_NOSOUND);
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    Notify_Stop();
+    g_settings.fNoteSound = FALSE;
+    Notify_Show(0, L"Mail", L"From Dora", NIIF_INFO);
+    WaitForTip();
+    CHECK(Tip() != NULL);
+    CHECK_INT(g_outside.cEventSounds, 0);
+    g_settings.fNoteSound = TRUE;
+    End();
+}
+
 static void a_toast_is_shown_and_enter_opens_its_app(void)
 {
     Begin();
@@ -595,6 +632,7 @@ static BOOL CanReadXml(void)
 static void a_toast_is_read_with_its_buttons(void)
 {
     static const char c_szWith[] = "<toast><visual><binding template='ToastGeneric'><text>{who}</text></binding></visual></toast>";
+    static const char c_szHeard[] = "<toast><audio src='ms-winsoundevent:Notification.IM' silent='true'/></toast>";
     TOAST *pt = Mem_Alloc(sizeof(*pt));
 
     if (CanReadXml())
@@ -614,7 +652,12 @@ static void a_toast_is_read_with_its_buttons(void)
         CHECK(ToastXml_Read(c_szWith, sizeof(c_szWith) - 1, pt, NULL, NULL));
         CHECK_STR(pt->szText, L"{who}");
         CHECK_INT(pt->cButtons, 0);
+        CHECK_STR(pt->szSound, L"");
+        CHECK(!pt->fSilent);
         CHECK(!ToastXml_Read("<toast><visual>", 15, pt, NULL, NULL));
+        CHECK(ToastXml_Read(c_szHeard, sizeof(c_szHeard) - 1, pt, NULL, NULL));
+        CHECK_STR(pt->szSound, L"Notification.IM");
+        CHECK(pt->fSilent);
     }
     Mem_Free(pt);
 }
@@ -844,6 +887,7 @@ void Tests_Tray(void)
     RUN(windows_b_lists_the_icons_and_enter_clicks);
     RUN(the_applications_key_asks_for_the_icons_menu);
     RUN(a_balloon_is_shown_and_can_be_read_again);
+    RUN(a_notification_has_the_sound_windows_is_set_to);
     RUN(a_toast_is_shown_and_enter_opens_its_app);
     RUN(a_toast_goes_away_like_a_balloon);
     RUN(notifications_that_come_together_each_have_their_turn);

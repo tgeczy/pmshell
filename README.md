@@ -137,6 +137,8 @@ did:
 - **Balloons** come up in the corner of the screen, and a screen reader reads
   them out. Several that come together take turns. The last twenty can be read
   again with Windows+N; F3 can have them cleared after some minutes.
+  They have the sound that Windows is set to for notifications, and F3 can turn
+  it off.
 - **Toasts**, the newer kind of notification, come up the same way, with the
   name of the app that sent them, and are in the same list. This is for Windows
   10 version 1607 and later, where a program may read them. Windows 8 and 8.1
@@ -507,6 +509,7 @@ thing:
 | `logon.c` | What starts when the user signs in |
 | `logonreg.c` | What the registry holds about signing in |
 | `startup.c` | Starting the programs that start with Windows |
+| `aliassound.c` | Plays the sound Windows is set to for an event, such as a notification |
 | `startsound.c` | The sound of Windows starting, when it is left to the shell |
 | `folderlist.c` | Windows 7 and older: the list of folder windows, for "Show in folder" |
 | `explorerwin.c` | A file that Explorer was told to show opens in File Manager |

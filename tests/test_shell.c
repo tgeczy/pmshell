@@ -487,6 +487,10 @@ static void F3AndChooseOpener(int iOpener, int idLogon)
 /* On Windows 7 nobody but the shell can be asked, and up to 0.5.3 nothing happened at all. */
 static void show_in_folder_opens_what_is_chosen_on_f3(void)
 {
+    WCHAR szFileManager[MAX_PATH];
+    BOOL fMade;
+
+    MakeFileManager(szFileManager, &fMade);
     Fixture_Reset();
     Shell_Arrived();
     CHECK(g_outside.pfnShowInFolder != NULL);
@@ -503,6 +507,8 @@ static void show_in_folder_opens_what_is_chosen_on_f3(void)
     Shell_WantRestart();
     CHECK(Shell_RestartIfWanted());
     CHECK(g_outside.pfnShowInFolder == NULL);
+    if (fMade)
+        DeleteFileW(szFileManager);
 }
 
 static void TellOfNewWindow(HWND hwnd)
@@ -515,9 +521,11 @@ static void a_file_explorer_was_told_to_show_opens_in_file_manager(void)
 {
     static const WCHAR c_szFile[] = L"C:\\Down loads\\a, b.zip";
     WNDCLASSW wc;
-    WCHAR *pszPath;
+    WCHAR szFileManager[MAX_PATH];
+    BOOL fMade;
     HWND hwnd;
 
+    MakeFileManager(szFileManager, &fMade);
     Fixture_Reset();
     g_outside.fIsShell = TRUE;
     ZeroMemory(&wc, sizeof(wc));
@@ -533,13 +541,12 @@ static void a_file_explorer_was_told_to_show_opens_in_file_manager(void)
     TellOfNewWindow(hwnd);
     CHECK_INT(g_outside.cExplorersRead, 1);
 
-    pszPath = (WCHAR *)Mem_Alloc(sizeof(c_szFile));
-    lstrcpyW(pszPath, c_szFile);
-    SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)pszPath);
+    CHECK(SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)c_szFile));
     CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /select \"C:\\Down loads\\a, b.zip\"") != NULL);
 
     g_settings.fFoldersInExplorer = TRUE;
     TellOfNewWindow(hwnd);
+    CHECK(!SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)c_szFile));
     g_settings.fFoldersInExplorer = FALSE;
     g_outside.fIsShell = FALSE;
     TellOfNewWindow(hwnd);
@@ -547,6 +554,8 @@ static void a_file_explorer_was_told_to_show_opens_in_file_manager(void)
 
     DestroyWindow(hwnd);
     UnregisterClassW(L"CabinetWClass", g_hInst);
+    if (fMade)
+        DeleteFileW(szFileManager);
 }
 
 static void folders_open_in_what_is_chosen_on_f3_at_once(void)

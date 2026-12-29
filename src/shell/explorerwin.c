@@ -21,24 +21,31 @@
 #define LOOK_MS         100
 #define LOOKS           20
 
+/* The key that asked for the window may still be on its way up when it is there. */
+#define KEY_UP_MS       300
+
 /* Theirs closes when ours has come to the front, or what is behind both would come there in between. */
-#define CLOSE_MS        1500
+#define CLOSE_MS        3000
+
+#define OLD_MAX         64
+
+static const WCHAR c_szFileManager[] = L"WFS_Frame";
 
 void ExplorerWin_OnNewWindow(HWND hwnd)
 {
     WCHAR szClass[32];
 
-    if (g_settings.fFoldersInExplorer || !g_sysint.IsShell())
+    if (!g_sysint.IsShell() || !Items_IsFileManagerChosen(NULL, 0))
         return;
 
     if (GetClassNameW(hwnd, szClass, ARRAYSIZE(szClass)) != 0 && lstrcmpiW(szClass, L"CabinetWClass") == 0)
         g_sysint.ReadExplorer(hwnd);
 }
 
-void ExplorerWin_OnFile(WCHAR *pszPath)
+BOOL ExplorerWin_OnFile(const WCHAR *pszPath)
 {
-    Items_ShowInFolder(pszPath);
-    Mem_Free(pszPath);
+    /* Never back to Explorer: its window would come here again. */
+    return Items_IsFileManagerChosen(NULL, 0) && Items_ShowInFolder(pszPath);
 }
 
 /* The window as the list of folder windows has it. */
@@ -116,22 +123,57 @@ static BOOL ReadSelected(IWebBrowserApp *pApp, WCHAR *pszOut, UINT cchOut)
     return pszOut[0] != L'\0' && !PathIsRelativeW(pszOut) && PathFileExistsW(pszOut);
 }
 
-static void Replace(IWebBrowserApp *pApp, const WCHAR *pszPath)
+/* The window of File Manager's that has come up since, or NULL. */
+static HWND FindNew(const HWND *phwndOld, UINT cOld)
 {
-    UINT cch = (UINT)lstrlenW(pszPath) + 1;
-    WCHAR *psz = (WCHAR *)Mem_Alloc(cch * sizeof(WCHAR));
+    HWND hwnd = NULL;
+    UINT i;
 
-    if (psz == NULL)
-        return;
-
-    Str_Copy(psz, cch, pszPath);
-    if (!PostMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)psz))
+    while ((hwnd = FindWindowExW(NULL, hwnd, c_szFileManager, NULL)) != NULL)
     {
-        Mem_Free(psz);
-        return;
+        for (i = 0; i < cOld && phwndOld[i] != hwnd; i++)
+            ;
+        if (i == cOld && IsWindowVisible(hwnd))
+            break;
     }
 
-    Sleep(CLOSE_MS);
+    return hwnd;
+}
+
+static BOOL HasUserTouched(DWORD dwSince)
+{
+    LASTINPUTINFO lii;
+
+    lii.cbSize = sizeof(lii);
+    return GetLastInputInfo(&lii) && (LONG)(lii.dwTime - dwSince) > KEY_UP_MS;
+}
+
+static void Replace(IWebBrowserApp *pApp, HWND hwnd, const WCHAR *pszPath)
+{
+    DWORD dwStart = GetTickCount();
+    HWND ahwndOld[OLD_MAX];
+    HWND hwndNew = NULL;
+    UINT cOld = 0;
+
+    while (cOld < OLD_MAX && (hwndNew = FindWindowExW(NULL, hwndNew, c_szFileManager, NULL)) != NULL)
+        ahwndOld[cOld++] = hwndNew;
+
+    if (!SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)pszPath))
+        return;
+
+    do
+    {
+        Sleep(LOOK_MS);
+        hwndNew = FindNew(ahwndOld, cOld);
+    }
+    while (hwndNew == NULL && GetTickCount() - dwStart < CLOSE_MS);
+
+    /* The program that asked has the right to the front, and PMShell has not. If the user is elsewhere by now, so be it. */
+    if (hwndNew != NULL && GetForegroundWindow() == hwnd)
+    {
+        g_sysint.SwitchTo(hwndNew);
+        Sleep(LOOK_MS);
+    }
     IWebBrowserApp_Quit(pApp);
 }
 
@@ -140,19 +182,21 @@ static DWORD WINAPI ReadThread(LPVOID pv)
     HWND hwnd = (HWND)pv;
     IWebBrowserApp *pApp = NULL;
     WCHAR szPath[MAX_PATH];
+    DWORD dwStart = GetTickCount();
     int i;
 
     if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)))
         return 0;
 
-    for (i = 0; i < LOOKS && IsWindow(hwnd); i++)
+    for (i = 0; i < LOOKS && IsWindow(hwnd) && !HasUserTouched(dwStart); i++)
     {
         Sleep(LOOK_MS);
         if (pApp == NULL)
             pApp = FolderList_IsKept() ? FolderList_Take(hwnd) : FindOnList(hwnd);
         if (pApp != NULL && ReadSelected(pApp, szPath, ARRAYSIZE(szPath)))
         {
-            Replace(pApp, szPath);
+            if (!HasUserTouched(dwStart))
+                Replace(pApp, hwnd, szPath);
             break;
         }
     }

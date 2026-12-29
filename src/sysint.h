@@ -191,7 +191,7 @@ typedef struct SYSINT {
     void (*TakeShellPlace)(BOOL fTake);
 
     /* The list of folder windows on Windows 7 and older, see folderlist.h. */
-    void (*KeepFolderList)(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath));
+    void (*KeepFolderList)(BOOL fKeep, BOOL (*pfnShow)(const WCHAR *pszPath));
 
     /* Tells the frame of the file that is selected in this window of Explorer's, and closes it, see explorerwin.h. */
     void (*ReadExplorer)(HWND hwnd);
@@ -201,6 +201,9 @@ typedef struct SYSINT {
 
     /* The sound of Windows starting, if it is the shell's turn; see startsound.h. */
     void (*PlayStartSound)(void);
+
+    /* The sound of an event of Windows, see aliassound.h. */
+    void (*PlayEvent)(const WCHAR *pszEvent);
 
     /* What is on the desktop without being a file there; see places.h. */
     BOOL (*GetPlace)(UINT iPlace, WCHAR *pszName, UINT cchName, WCHAR *pszPath, UINT cchPath);

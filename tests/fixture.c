@@ -806,9 +806,15 @@ static void StandInTakeShellPlace(BOOL fTake)
     g_outside.cStartedAtPlace = g_outside.cStarted;
 }
 
-static void StandInKeepFolderList(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath))
+static void StandInKeepFolderList(BOOL fKeep, BOOL (*pfnShow)(const WCHAR *pszPath))
 {
     g_outside.pfnShowInFolder = fKeep ? pfnShow : NULL;
+}
+
+static void StandInPlayEvent(const WCHAR *pszEvent)
+{
+    g_outside.cEventSounds++;
+    lstrcpynW(g_outside.szEventSound, pszEvent, ARRAYSIZE(g_outside.szEventSound));
 }
 
 static void StandInReadExplorer(HWND hwnd)
@@ -1261,6 +1267,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInReadExplorer,
         StandInNameSharedFolder,
         StandInPlayStartSound,
+        StandInPlayEvent,
         StandInGetPlace,
         StandInHearMediaKeys,
         StandInPressVolumeKey,

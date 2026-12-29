@@ -7,14 +7,13 @@
  */
 
 #include "pmshell.h"
-#include <mmsystem.h>
 #include "startsound.h"
+#include "aliassound.h"
 #include "util.h"
 
 /* Who asks: the sign-in screen is 0. */
 #define ASKED_BY_SHELL  1
 
-typedef BOOL (WINAPI *PLAYSOUNDPROC)(LPCWSTR pszSound, HMODULE hmod, DWORD fdwSound);
 typedef BOOL (WINAPI *ISWOW64PROCESSPROC)(HANDLE hProcess, BOOL *pfWow64);
 
 typedef struct LOGONSOUND LOGONSOUND;
@@ -83,20 +82,11 @@ static BOOL AskWindows(void)
     return hr == S_OK;
 }
 
-static void PlaySignInSound(void)
-{
-    HMODULE hWinmm = LoadSystem(L"winmm.dll");
-    PLAYSOUNDPROC pfn = hWinmm ? (PLAYSOUNDPROC)(void *)GetProcAddress(hWinmm, "PlaySoundW") : NULL;
-
-    if (pfn != NULL)
-        pfn(L"WindowsLogon", NULL, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
-}
-
 void StartSound_PlayIfNecessary(void)
 {
     if (!Windows_IsAtLeast(6, 0) || IsHalfBlind())
         return;
 
     if (!AskWindows() && !Windows_IsAtLeast(6, 2))
-        PlaySignInSound();
+        AliasSound_Play(L"WindowsLogon");
 }

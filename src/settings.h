@@ -41,6 +41,7 @@ typedef struct PMSETTINGS {
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
     int  nWinKey;           /* the Windows key by itself: WINKEY_* */
     int  nNetworkOpens;     /* the network on Windows+B and Windows+X: NETWORKOPENS_* */
+    BOOL fNoteSound;        /* notifications have a sound, the one Windows is set to */
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
     BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */

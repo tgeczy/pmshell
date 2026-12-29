@@ -94,6 +94,18 @@ static void ReadChoice(READING *pr)
         pr->pInput->cChoices++;
 }
 
+/* A file of the app's own is not played; the usual sound is, instead. */
+static void ReadSound(READING *pr)
+{
+    static const WCHAR c_szEvent[] = L"ms-winsoundevent:";
+    WCHAR szSource[ARRAYSIZE(c_szEvent) + NOTE_SOUND];
+
+    pr->pt->fSilent = Xml_IsAttribute(pr->pReader, L"silent", L"true");
+    if (Xml_GetAttribute(pr->pReader, L"src", szSource, ARRAYSIZE(szSource)) &&
+        StrCmpNIW(szSource, c_szEvent, ARRAYSIZE(c_szEvent) - 1) == 0)
+        Str_Copy(pr->pt->szSound, ARRAYSIZE(pr->pt->szSound), szSource + ARRAYSIZE(c_szEvent) - 1);
+}
+
 static void ReadElement(READING *pr, const WCHAR *pszName)
 {
     BOOL fEmpty = IXmlReader_IsEmptyElement(pr->pReader);
@@ -106,6 +118,8 @@ static void ReadElement(READING *pr, const WCHAR *pszName)
         ReadInput(pr);
     else if (lstrcmpiW(pszName, L"selection") == 0)
         ReadChoice(pr);
+    else if (lstrcmpiW(pszName, L"audio") == 0)
+        ReadSound(pr);
     else if (lstrcmpiW(pszName, L"text") == 0)
         pr->fText = pr->fLine = pr->fBinding && !fEmpty;
     else if (lstrcmpiW(pszName, L"binding") == 0 && !fEmpty &&

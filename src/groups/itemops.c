@@ -219,13 +219,25 @@ static BOOL OpenAtStart(void)
     return g_sysint.StartCommand(szCommand);
 }
 
+BOOL Items_IsFileManagerChosen(WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szPath[MAX_PATH];
+
+    if (g_settings.fFoldersInExplorer || !Items_GetFileManager(szPath, ARRAYSIZE(szPath)) || !PathFileExistsW(szPath))
+        return FALSE;
+
+    if (pszOut != NULL)
+        Str_Copy(pszOut, cchOut, szPath);
+    return TRUE;
+}
+
 /* In quotes, a path can have spaces; it cannot have a quote. */
-void Items_ShowInFolder(const WCHAR *pszPath)
+BOOL Items_ShowInFolder(const WCHAR *pszPath)
 {
     WCHAR szManager[MAX_PATH];
     WCHAR szCommand[2 * MAX_PATH + 32];
 
-    if (!g_settings.fFoldersInExplorer && Items_GetFileManager(szManager, ARRAYSIZE(szManager)))
+    if (Items_IsFileManagerChosen(szManager, ARRAYSIZE(szManager)))
     {
         Str_Copy(szCommand, ARRAYSIZE(szCommand), L"\"");
         Str_Cat(szCommand, ARRAYSIZE(szCommand), szManager);
@@ -235,7 +247,7 @@ void Items_ShowInFolder(const WCHAR *pszPath)
         Str_Copy(szCommand, ARRAYSIZE(szCommand), L"explorer.exe /select,\"");
     Str_Cat(szCommand, ARRAYSIZE(szCommand), pszPath);
     Str_Cat(szCommand, ARRAYSIZE(szCommand), L"\"");
-    g_sysint.StartCommand(szCommand);
+    return g_sysint.StartCommand(szCommand);
 }
 
 void Items_OpenFolders(HWND hwndOwner)

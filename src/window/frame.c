@@ -504,8 +504,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_EXPLORERFILE:
-        ExplorerWin_OnFile((WCHAR *)lParam);
-        return 0;
+        return ExplorerWin_OnFile((const WCHAR *)lParam);
 
     case WM_OPENWIFI:
         WifiDlg_Show();

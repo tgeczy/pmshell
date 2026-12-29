@@ -16,6 +16,9 @@
 #define TOAST_NAME          64
 #define TOAST_ARGS          5200
 
+/* The name of an event of Windows that has a sound, such as "Notification.Mail". */
+#define NOTE_SOUND          40
+
 /* Who is told of a click, and how. */
 enum {
     TOAST_PROGRAM,      /* the program that sent it, which comes to the front */
@@ -54,6 +57,8 @@ typedef struct TOAST {
     UINT        cButtons;
     TOASTINPUT  type;               /* the first of each; programs have one, if any */
     TOASTINPUT  choose;
+    WCHAR       szSound[NOTE_SOUND];    /* the event of Windows whose sound it wants, or "" */
+    BOOL        fSilent;
 } TOAST;
 
 /* The text for a name in braces: a program may send that later than the toast. FALSE if there is none. */

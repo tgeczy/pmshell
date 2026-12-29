@@ -26,8 +26,11 @@ void Items_OpenFileManager(HWND hwndOwner);
 /* Windows+E: File Manager, or Explorer where the user wants it to start, if it opens the folders. */
 void Items_OpenFolders(HWND hwndOwner);
 
+/* TRUE if folders are to open in File Manager, and it is there; pszOut gets the path of its program, or is NULL. */
+BOOL Items_IsFileManagerChosen(WCHAR *pszOut, UINT cchOut);
+
 /* Another program wants this file shown in its folder: it opens where folders open, with the file selected. */
-void Items_ShowInFolder(const WCHAR *pszPath);
+BOOL Items_ShowInFolder(const WCHAR *pszPath);
 
 /* Where that is. */
 BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut);

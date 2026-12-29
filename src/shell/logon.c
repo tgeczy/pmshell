@@ -101,8 +101,7 @@ BOOL Logon_SetShell(void)
 void Logon_TakeFolders(void)
 {
     WCHAR szFileManager[MAX_PATH];
-    BOOL fOurs = !g_settings.fFoldersInExplorer &&
-        Items_GetFileManager(szFileManager, ARRAYSIZE(szFileManager)) && PathFileExistsW(szFileManager);
+    BOOL fOurs = Items_IsFileManagerChosen(szFileManager, ARRAYSIZE(szFileManager));
 
     g_sysint.SetFolderOpener(fOurs ? szFileManager : NULL);
 }
