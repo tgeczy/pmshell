@@ -14,6 +14,7 @@
 #include "crash.h"
 #include "handover.h"
 #include "hotkeys.h"
+#include "itemops.h"
 #include "install.h"
 #include "logon.h"
 #include "shortcutkeys.h"
@@ -75,6 +76,7 @@ void Shell_Arrived(void)
 
     /* Before anything can start Explorer. */
     g_sysint.TakeShellPlace(TRUE);
+    g_sysint.KeepFolderList(TRUE, Items_ShowInFolder);
 
     /* Explorer asks for it before it says that it is there. */
     if (fFirstTime)
@@ -170,6 +172,7 @@ BOOL Shell_RestartIfWanted(void)
 
     s_fRestart = FALSE;
     g_sysint.TakeShellPlace(FALSE);     /* for the next one */
+    g_sysint.KeepFolderList(FALSE, NULL);
     fStarted = Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) &&
         (Install_IsDone() ? StartNewVersion(szCommand, fShell) : g_sysint.StartCommand(szCommand));
     if (!fStarted && fShell)

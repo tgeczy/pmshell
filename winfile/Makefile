@@ -15,8 +15,9 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/frontpass.o $(OBJ)/wfgoto.o $(OBJ)/res.o
-HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/apps/frontpass.h
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/frontpass.o $(OBJ)/standin.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/apps/frontpass.h \
+          $(SHARED)/apps/standin.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
 OUR_FILES = wfa11y wfapps wfbook wfcolumns wfgotoset wfheads wflabels wfmenu wfrecycle wfshow wfsort wfsplit wfxp
@@ -47,6 +48,9 @@ $(OBJ)/viewer.o: $(SHARED)/dialogs/viewer.c $(SHARED)/dialogs/viewer.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/frontpass.o: $(SHARED)/apps/frontpass.c $(SHARED)/apps/frontpass.h | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/standin.o: $(SHARED)/apps/standin.c $(SHARED)/apps/standin.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)

@@ -806,6 +806,11 @@ static void StandInTakeShellPlace(BOOL fTake)
     g_outside.cStartedAtPlace = g_outside.cStarted;
 }
 
+static void StandInKeepFolderList(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath))
+{
+    g_outside.pfnShowInFolder = fKeep ? pfnShow : NULL;
+}
+
 /* ---- Dialogs ---- */
 
 static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
@@ -1246,6 +1251,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInSetFolderOpener,
         StandInSetRunName,
         StandInTakeShellPlace,
+        StandInKeepFolderList,
         StandInNameSharedFolder,
         StandInPlayStartSound,
         StandInGetPlace,

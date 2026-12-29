@@ -483,6 +483,27 @@ static void F3AndChooseOpener(int iOpener, int idLogon)
     CHECK(DialogCameUp());
 }
 
+/* On Windows 7 nobody but the shell can be asked, and up to 0.5.3 nothing happened at all. */
+static void show_in_folder_opens_what_is_chosen_on_f3(void)
+{
+    Fixture_Reset();
+    Shell_Arrived();
+    CHECK(g_outside.pfnShowInFolder != NULL);
+
+    g_outside.pfnShowInFolder(L"C:\\Down loads\\a, b.zip");
+    CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /select \"C:\\Down loads\\a, b.zip\"") != NULL);
+
+    g_settings.fFoldersInExplorer = TRUE;
+    g_outside.pfnShowInFolder(L"C:\\Down loads\\a, b.zip");
+    CHECK_STR(g_outside.szStarted, L"explorer.exe /select,\"C:\\Down loads\\a, b.zip\"");
+    g_settings.fFoldersInExplorer = FALSE;
+    /* The next PMShell keeps it. */
+    g_outside.fIsShell = TRUE;
+    Shell_WantRestart();
+    CHECK(Shell_RestartIfWanted());
+    CHECK(g_outside.pfnShowInFolder == NULL);
+}
+
 static void folders_open_in_what_is_chosen_on_f3_at_once(void)
 {
     WCHAR szFileManager[MAX_PATH];
@@ -679,6 +700,7 @@ void Tests_Shell(void)
     RUN(a_restart_keeps_what_was_chosen_on_f3_since);
     RUN(folders_open_in_file_manager_only_while_pmshell_is_the_shell);
     RUN(folders_open_in_what_is_chosen_on_f3_at_once);
+    RUN(show_in_folder_opens_what_is_chosen_on_f3);
     RUN(the_host_of_modern_apps_is_known_by_its_program);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
     RUN(choosing_it_explains_first);

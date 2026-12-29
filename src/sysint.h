@@ -190,6 +190,9 @@ typedef struct SYSINT {
     /* Keeps Explorer from becoming the shell beside PMShell; see shellplace.h. */
     void (*TakeShellPlace)(BOOL fTake);
 
+    /* The list of folder windows on Windows 7 and older, see folderlist.h. */
+    void (*KeepFolderList)(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath));
+
     /* The name of a place that another program shares; see foldertalk.h. */
     BOOL (*NameSharedFolder)(const WCHAR *pszShared, WCHAR *pszOut, UINT cchOut);
 

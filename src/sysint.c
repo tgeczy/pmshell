@@ -18,6 +18,7 @@
 #include "appwait.h"
 #include "apphost.h"
 #include "apps.h"
+#include "folderlist.h"
 #include "foldertalk.h"
 #include "launchkeys.h"
 #include "logonreg.h"
@@ -531,6 +532,7 @@ SYSINT g_sysint = {
     OpenReg_SetFolderOpener,
     OpenReg_SetRunName,
     ShellPlace_Take,
+    FolderList_Keep,
     FolderTalk_NameShared,
     StartSound_PlayIfNecessary,
     Places_Get,
