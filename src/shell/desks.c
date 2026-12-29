@@ -19,7 +19,7 @@
 #include "util.h"
 #include "volumebox.h"
 
-#define WINDOWS_MAX     256
+#define WINDOWS_FIRST   64      /* room for so many at first */
 #define SHOWN_MS        300     /* a program that does not answer is not waited for */
 #define HIDING_MS       500     /* so long after a change nobody but us decides what is in front */
 #define SETTLE_MS       2000    /* what comes to the front so soon after a change belongs to the change */
@@ -31,9 +31,11 @@
 
 static const WCHAR c_szMark[] = L"PMShell.Desk";
 
+/* As long as it has to be: a window that is not in it would never be shown again. */
 typedef struct WINLIST {
-    HWND ahwnd[WINDOWS_MAX];
+    HWND *phwnd;
     UINT c;
+    UINT cRoom;
 } WINLIST;
 
 static UINT  s_cDesks = 1;
@@ -83,6 +85,25 @@ static BOOL BelongsToTask(HWND hwnd)
     return FALSE;
 }
 
+/* FALSE if there is no memory left. */
+static BOOL Add(WINLIST *pl, HWND hwnd)
+{
+    UINT cRoom = pl->cRoom != 0 ? pl->cRoom * 2 : WINDOWS_FIRST;
+    HWND *phwnd;
+
+    if (pl->c == pl->cRoom)
+    {
+        phwnd = (HWND *)Mem_Realloc(pl->phwnd, cRoom * sizeof(*phwnd));
+        if (phwnd == NULL)
+            return FALSE;
+        pl->phwnd = phwnd;
+        pl->cRoom = cRoom;
+    }
+
+    pl->phwnd[pl->c++] = hwnd;
+    return TRUE;
+}
+
 /* One with a mark that is still to be seen is only slow to hide, unless it has had the time. */
 static BOOL CALLBACK AddHere(HWND hwnd, LPARAM lParam)
 {
@@ -92,8 +113,8 @@ static BOOL CALLBACK AddHere(HWND hwnd, LPARAM lParam)
         return TRUE;
 
     if (IsWindowVisible(hwnd) && GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId() && BelongsToTask(hwnd))
-        pl->ahwnd[pl->c++] = hwnd;
-    return pl->c < WINDOWS_MAX;
+        return Add(pl, hwnd);
+    return TRUE;
 }
 
 /* The one that is on its way elsewhere is not one of those that stay here. */
@@ -104,8 +125,8 @@ static void Drop(WINLIST *pl, HWND hwnd)
 
     for (i = 0; i < pl->c; i++)
     {
-        if (pl->ahwnd[i] != hwnd)
-            pl->ahwnd[c++] = pl->ahwnd[i];
+        if (pl->phwnd[i] != hwnd)
+            pl->phwnd[c++] = pl->phwnd[i];
     }
     pl->c = c;
 }
@@ -115,15 +136,20 @@ static BOOL CALLBACK AddMarked(HWND hwnd, LPARAM lParam)
     WINLIST *pl = (WINLIST *)lParam;
 
     if (GetMark(hwnd) != 0)
-        pl->ahwnd[pl->c++] = hwnd;
-    return pl->c < WINDOWS_MAX;
+        return Add(pl, hwnd);
+    return TRUE;
 }
 
-/* The uppermost first. Hidden windows keep their place among the others. */
+/* The uppermost first. Hidden windows keep their place among the others. To be let go with Forget. */
 static void List(WINLIST *pl, WNDENUMPROC pfn)
 {
-    pl->c = 0;
+    ZeroMemory(pl, sizeof(*pl));
     EnumWindows(pfn, (LPARAM)pl);
+}
+
+static void Forget(WINLIST *pl)
+{
+    Mem_Free(pl->phwnd);
 }
 
 /*
@@ -136,17 +162,17 @@ static void Hide(WINLIST *pl, UINT nDesk, HWND hwndFront)
 
     for (i = 0; i < pl->c; i++)
     {
-        UINT uMark = nDesk | (Tasks_IsTask(pl->ahwnd[i]) ? MARK_TASK : 0) |
-            (pl->ahwnd[i] == hwndFront ? MARK_FRONT : 0);
+        UINT uMark = nDesk | (Tasks_IsTask(pl->phwnd[i]) ? MARK_TASK : 0) |
+            (pl->phwnd[i] == hwndFront ? MARK_FRONT : 0);
 
-        if (!SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)uMark))
-            pl->ahwnd[i] = NULL;
+        if (!SetPropW(pl->phwnd[i], c_szMark, (HANDLE)(UINT_PTR)uMark))
+            pl->phwnd[i] = NULL;
     }
 
     for (i = pl->c; i-- > 0;)
     {
-        if (pl->ahwnd[i] != NULL && !g_sysint.ShowOther(pl->ahwnd[i], FALSE))
-            RemovePropW(pl->ahwnd[i], c_szMark);
+        if (pl->phwnd[i] != NULL && !g_sysint.ShowOther(pl->phwnd[i], FALSE))
+            RemovePropW(pl->phwnd[i], c_szMark);
     }
 }
 
@@ -156,19 +182,16 @@ static void Hide(WINLIST *pl, UINT nDesk, HWND hwndFront)
  */
 static HWND Show(UINT nDesk)
 {
-    WINLIST *pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
+    WINLIST list;
     HWND hwndTop = NULL;
     HWND hwndAny = NULL;
     HWND hwndFront = NULL;
     UINT i;
 
-    if (pl == NULL)
-        return NULL;
-
-    List(pl, AddMarked);
-    for (i = pl->c; i-- > 0;)
+    List(&list, AddMarked);
+    for (i = list.c; i-- > 0;)
     {
-        HWND hwnd = pl->ahwnd[i];
+        HWND hwnd = list.phwnd[i];
         UINT uMark = GetMark(hwnd);
 
         if (nDesk != 0 && (uMark & MARK_DESK) != nDesk)
@@ -186,7 +209,7 @@ static HWND Show(UINT nDesk)
         }
     }
 
-    Mem_Free(pl);
+    Forget(&list);
     if (hwndFront != NULL)
         return hwndFront;
     return hwndTop != NULL ? hwndTop : hwndAny;
@@ -237,7 +260,7 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
 
 void Desks_GoFrom(HWND hwndFront, UINT nDesk, HWND hwnd)
 {
-    WINLIST *pl;
+    WINLIST list;
     HWND hwndTop;
 
     if (nDesk == 0 || nDesk > s_cDesks)
@@ -249,22 +272,18 @@ void Desks_GoFrom(HWND hwndFront, UINT nDesk, HWND hwnd)
         return;
     }
 
-    pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
-    if (pl == NULL)
-        return;
-
     /* The new ones first, or Windows would bring one of the old ones to the front after the other. */
     s_fSettled = GetTickCount() - s_dwChanged > SETTLE_MS;
     s_dwChanged = GetTickCount();
-    List(pl, AddHere);
-    Drop(pl, hwnd);
+    List(&list, AddHere);
+    Drop(&list, hwnd);
     hwndTop = Show(nDesk);
     if (hwnd == NULL || !IsWindow(hwnd))
         hwnd = hwndTop != NULL ? hwndTop : g_hwndFrame;
     s_hwndTarget = hwnd;
     BringToFront(hwnd);
-    Hide(pl, s_nCurrent, hwndFront);
-    Mem_Free(pl);
+    Hide(&list, s_nCurrent, hwndFront);
+    Forget(&list);
     s_dwChanged = GetTickCount();
 
     s_nCurrent = nDesk;
@@ -304,7 +323,7 @@ void Desks_Step(int nStep)
 /* The windows of this one stay where they are, and those of the other one come to them. */
 void Desks_Close(void)
 {
-    WINLIST *pl;
+    WINLIST list;
     UINT uMark;
     UINT i;
 
@@ -317,18 +336,14 @@ void Desks_Close(void)
         Show(s_nCurrent > 1 ? s_nCurrent - 1 : 2);
 
         /* Those after it move up. */
-        pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
-        if (pl != NULL)
+        List(&list, AddMarked);
+        for (i = 0; i < list.c; i++)
         {
-            List(pl, AddMarked);
-            for (i = 0; i < pl->c; i++)
-            {
-                uMark = GetMark(pl->ahwnd[i]);
-                if ((uMark & MARK_DESK) > s_nCurrent)
-                    SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)(uMark - 1));
-            }
-            Mem_Free(pl);
+            uMark = GetMark(list.phwnd[i]);
+            if ((uMark & MARK_DESK) > s_nCurrent)
+                SetPropW(list.phwnd[i], c_szMark, (HANDLE)(UINT_PTR)(uMark - 1));
         }
+        Forget(&list);
 
         s_cDesks--;
         if (s_nCurrent > 1)
@@ -341,21 +356,21 @@ void Desks_Close(void)
 
 void Desks_LimitTo(UINT cMost)
 {
-    WINLIST *pl;
+    WINLIST list;
     UINT i;
 
-    if (cMost == 0 || s_cDesks <= cMost || (pl = (WINLIST *)Mem_Alloc(sizeof(*pl))) == NULL)
+    if (cMost == 0 || s_cDesks <= cMost)
         return;
 
-    List(pl, AddMarked);
-    for (i = 0; i < pl->c; i++)
+    List(&list, AddMarked);
+    for (i = 0; i < list.c; i++)
     {
-        UINT uMark = GetMark(pl->ahwnd[i]);
+        UINT uMark = GetMark(list.phwnd[i]);
 
         if ((uMark & MARK_DESK) > cMost)
-            SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)((uMark & MARK_TASK) | cMost));
+            SetPropW(list.phwnd[i], c_szMark, (HANDLE)(UINT_PTR)((uMark & MARK_TASK) | cMost));
     }
-    Mem_Free(pl);
+    Forget(&list);
 
     s_cDesks = cMost;
     s_nCurrent = min(s_nCurrent, cMost);
@@ -381,25 +396,25 @@ void Desks_ShowAll(void)
 
 UINT Desks_ListAway(HWND *phwnd, UINT cMax)
 {
-    WINLIST *pl;
+    WINLIST list;
     UINT c = 0;
     UINT nDesk;
     UINT i;
 
-    if (s_cDesks < 2 || (pl = (WINLIST *)Mem_Alloc(sizeof(*pl))) == NULL)
+    if (s_cDesks < 2)
         return 0;
 
-    List(pl, AddMarked);
+    List(&list, AddMarked);
     for (nDesk = 1; nDesk <= s_cDesks; nDesk++)
     {
-        for (i = 0; i < pl->c && c < cMax; i++)
+        for (i = 0; i < list.c && c < cMax; i++)
         {
-            if (Desks_GetOf(pl->ahwnd[i]) == nDesk && (GetMark(pl->ahwnd[i]) & MARK_TASK))
-                phwnd[c++] = pl->ahwnd[i];
+            if (Desks_GetOf(list.phwnd[i]) == nDesk && (GetMark(list.phwnd[i]) & MARK_TASK))
+                phwnd[c++] = list.phwnd[i];
         }
     }
 
-    Mem_Free(pl);
+    Forget(&list);
     return c;
 }
 
@@ -557,13 +572,14 @@ enum { MENU_NEW = 100, MENU_CLOSE, MENU_TASKS };
 
 void Desks_GetLine(UINT nDesk, WCHAR *pszOut, UINT cchOut)
 {
-    HWND ahwnd[WINDOWS_MAX];
-    UINT cAway = Desks_ListAway(ahwnd, WINDOWS_MAX);
+    WINLIST list;
     UINT c = 0;
     UINT i;
 
-    for (i = 0; i < cAway; i++)
-        c += Desks_GetOf(ahwnd[i]) == nDesk;
+    List(&list, AddMarked);
+    for (i = 0; i < list.c; i++)
+        c += Desks_GetOf(list.phwnd[i]) == nDesk && (GetMark(list.phwnd[i]) & MARK_TASK);
+    Forget(&list);
 
     if (nDesk == s_nCurrent)
         wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_DESKHERE), nDesk);

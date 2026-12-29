@@ -21,7 +21,11 @@
 
 enum { ALPHA, ALPHA_DIALOG, BETA, ASLEEP, GAMMA, WINDOWS };
 
+#define CROWD 300                       /* more than anybody has open, one would think */
+
 static HWND   s_ahwnd[WINDOWS];
+static HWND   s_ahwndCrowd[CROWD];
+static BOOL   s_fCrowd;
 static HANDLE s_hReady, s_hThread;
 static DWORD  s_idThread;
 
@@ -48,12 +52,16 @@ static DWORD WINAPI ProgramThread(void *pv)
     s_ahwnd[BETA] = OpenWindow(L"Beta", NULL, TRUE);
     s_ahwnd[ASLEEP] = OpenWindow(L"In the tray", NULL, FALSE);
     s_ahwnd[GAMMA] = OpenWindow(L"Gamma", NULL, FALSE);
+    for (i = 0; s_fCrowd && i < CROWD; i++)
+        s_ahwndCrowd[i] = OpenWindow(L"One of many", NULL, TRUE);
     PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);
     SetEvent(s_hReady);
 
     while (GetMessageW(&msg, NULL, 0, 0) > 0)
         DispatchMessageW(&msg);
 
+    for (i = 0; s_fCrowd && i < CROWD; i++)
+        DestroyWindow(s_ahwndCrowd[i]);
     for (i = WINDOWS; i-- > 0;)
         DestroyWindow(s_ahwnd[i]);
     return 0;
@@ -129,6 +137,42 @@ static int FindLine(const WCHAR *pszText)
             return i;
     }
     return -1;
+}
+
+static int CountCrowd(BOOL fShown)
+{
+    int c = 0;
+    int i;
+
+    for (i = 0; i < CROWD; i++)
+        c += IsWindowVisible(s_ahwndCrowd[i]) == fShown;
+    return c;
+}
+
+static BOOL IsCrowdShown(BOOL fShown)
+{
+    int i;
+
+    for (i = 0; i < 200 && CountCrowd(fShown) < CROWD; i++)
+        Sleep(10);
+    return CountCrowd(fShown) == CROWD;
+}
+
+static void however_many_windows_there_are_all_of_them_come_back(void)
+{
+    s_fCrowd = TRUE;
+    Begin();
+    CHECK(IsCrowdShown(TRUE));
+
+    Press(HOTKEY_DESKNEW);
+    CHECK(IsCrowdShown(FALSE));
+    CHECK(IsShown(ALPHA, FALSE));
+    Press(HOTKEY_DESKLEFT);
+    CHECK(IsCrowdShown(TRUE));
+    CHECK(IsShown(ALPHA, TRUE));
+
+    End();
+    s_fCrowd = FALSE;
 }
 
 static void a_new_desktop_is_empty_and_the_windows_are_on_the_one_before(void)
@@ -637,6 +681,7 @@ void Tests_Desks(void)
 {
     Test_Suite("More than one desktop");
     RUN(a_new_desktop_is_empty_and_the_windows_are_on_the_one_before);
+    RUN(however_many_windows_there_are_all_of_them_come_back);
     RUN(going_back_leads_to_the_window_that_was_in_front);
     RUN(a_program_that_is_slow_to_hide_stays_on_its_desktop);
     RUN(the_list_that_stays_begins_with_the_desktops);

@@ -16,7 +16,7 @@
 #include "tasks.h"
 #include "util.h"
 
-#define TASKS_MAX       128
+#define TASKS_MAX       1024
 #define ROWS_MAX        20
 #define LIST_CX         480
 #define DESKS_GAP       6
