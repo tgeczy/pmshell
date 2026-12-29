@@ -17,6 +17,7 @@
 #include "settings.h"
 #include "sysint.h"
 #include "util.h"
+#include "wayback.h"
 #include "workspace.h"
 
 #include <tlhelp32.h>
@@ -247,6 +248,10 @@ static void GoToPrograms(void)
         return;
     }
 
+    if (fHere && pg == Workspace_GetActive() && WayBack_Go())
+        return;
+    WayBack_Note();
+
     if (fHere)
         EndMenu();
 
@@ -268,11 +273,15 @@ void WinKey_OnTap(void)
         break;
 
     case WINKEY_FIND:
-        /* In the box already: then on to the programs, so that the key always does something. */
+        /* In the box already: back to where the key was pressed, or else to the programs, so that it always does something. */
         if (IsHere() && Search_HasFocus())
-            GoToPrograms();
+        {
+            if (!WayBack_Go())
+                GoToPrograms();
+        }
         else
         {
+            WayBack_Note();
             EndMenu();
             Search_Show();
         }

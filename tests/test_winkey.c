@@ -156,6 +156,43 @@ static void it_can_go_to_the_find_box(void)
     g_settings.nWinKey = WINKEY_NOTHING;
 }
 
+/* Pressed by accident, the key takes one back by itself, as Windows+D does. */
+static void once_more_it_goes_back_to_the_program_it_was_pressed_in(void)
+{
+    static const int c_anChoices[] = { WINKEY_PROGRAMS, WINKEY_FIND };
+    HWND hwndOther = CreateWindowW(L"STATIC", L"Other", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_anChoices); i++)
+    {
+        Fixture_Reset();
+        g_settings.nWinKey = c_anChoices[i];
+        SetActiveWindow(g_hwndFrame);
+        g_outside.hwndFront = hwndOther;
+        g_outside.fBehind = TRUE;
+        PressWinKey();
+        CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+
+        g_outside.hwndFront = g_hwndFrame;
+        g_outside.fBehind = FALSE;
+        PressWinKey();
+        CHECK(g_outside.hwndSwitchedTo == hwndOther);
+        CHECK_INT(g_outside.cSwitches, 2);
+
+        /* Who went on to another program and came back by other means stays. */
+        g_outside.hwndFront = hwndOther;
+        g_outside.fBehind = TRUE;
+        PressWinKey();
+        SendMessageW(g_hwndFrame, WM_ACTIVATEAPP, FALSE, 0);
+        g_outside.fBehind = FALSE;
+        PressWinKey();
+        CHECK_INT(g_outside.cSwitches, 3);
+    }
+
+    DestroyWindow(hwndOther);
+    g_settings.nWinKey = WINKEY_NOTHING;
+}
+
 /* For who leaves the setting off. In Explorer it cleared the way to the desktop. */
 /* Started behind another program, PMShell has an active window all the same, but not in front. */
 static void windows_m_works_right_after_a_start_behind_another_program(void)
@@ -315,6 +352,7 @@ void Tests_WinKey(void)
     RUN(in_pmshell_it_goes_to_the_current_group);
     RUN(from_the_desktop_it_goes_to_the_programs_open_before);
     RUN(it_can_go_to_the_find_box);
+    RUN(once_more_it_goes_back_to_the_program_it_was_pressed_in);
     RUN(windows_m_brings_pmshell_forward_without_a_setting);
     RUN(windows_m_works_right_after_a_start_behind_another_program);
     RUN(where_apps_can_run_the_key_never_opens_microsofts_start);

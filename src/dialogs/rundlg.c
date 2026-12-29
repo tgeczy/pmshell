@@ -7,6 +7,7 @@
  */
 
 #include "pmshell.h"
+#include <shlobj.h>
 #include "rundlg.h"
 #include "apps.h"
 #include "util.h"
@@ -75,8 +76,10 @@ static HWND CreateOwner(void)
     return CreateWindowExW(WS_EX_TOOLWINDOW, c_szOwnerClass, NULL, WS_POPUP, 0, 0, 0, 0, NULL, NULL, g_hInst, NULL);
 }
 
+/* It starts from the user's own folder, as Explorer's does: a folder there is found by its name alone, before a command. */
 void RunDlg_Show(HWND hwndOwner)
 {
+    WCHAR szFolder[MAX_PATH];
     HMODULE hShell32 = LoadLibraryW(L"shell32.dll");
     RUNFILEDLGPROC pfnRunFileDlg;
     HWND hwndOwn = hwndOwner == NULL ? CreateOwner() : NULL;
@@ -84,9 +87,15 @@ void RunDlg_Show(HWND hwndOwner)
     if (hShell32 == NULL)
         return;
 
+    if (FAILED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szFolder)))
+        szFolder[0] = L'\0';
+
     pfnRunFileDlg = (RUNFILEDLGPROC)(void *)GetProcAddress(hShell32, MAKEINTRESOURCEA(SHELL32_RUNFILEDLG));
     if (pfnRunFileDlg != NULL)
-        pfnRunFileDlg(hwndOwner != NULL ? hwndOwner : hwndOwn, NULL, NULL, NULL, NULL, RFF_CALCDIRECTORY);
+    {
+        pfnRunFileDlg(hwndOwner != NULL ? hwndOwner : hwndOwn, NULL, szFolder[0] != L'\0' ? szFolder : NULL,
+            NULL, NULL, RFF_CALCDIRECTORY);
+    }
 
     if (hwndOwn != NULL)
         DestroyWindow(hwndOwn);

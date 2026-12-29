@@ -12,6 +12,7 @@
 #include "startmenu.h"
 #include "sysint.h"
 #include "util.h"
+#include "wayback.h"
 #include "workspace.h"
 
 enum { FOLDER_USER, FOLDER_COMMON, FOLDER_COUNT };
@@ -24,7 +25,6 @@ static const WCHAR c_szRel[] = L"?Desktop";
 static WCHAR    s_szFolders[FOLDER_COUNT][MAX_PATH];
 static FILETIME s_aftRead[FOLDER_COUNT];    /* when the folders had last changed, as they were read */
 static BOOL     s_fReadAgain;               /* and whether that says enough, see IsJustChanged */
-static HWND     s_hwndCameFrom;             /* the window Windows+D was pressed in */
 
 void Desktop_SetFolders(const WCHAR *pszUser, const WCHAR *pszCommon)
 {
@@ -180,15 +180,12 @@ BOOL Desktop_Show(void)
 
     if (fHere && pg == Workspace_GetActive() && pg->hwnd != NULL && !IsIconic(pg->hwnd))
     {
-        if (s_hwndCameFrom != NULL && IsWindow(s_hwndCameFrom) && IsWindowVisible(s_hwndCameFrom))
-            g_sysint.SwitchTo(s_hwndCameFrom);
-        else
+        if (!WayBack_Go())
             Workspace_FocusActive();
-        s_hwndCameFrom = NULL;
         return TRUE;
     }
 
-    s_hwndCameFrom = g_sysint.IsInFront() ? NULL : hwndFront;
+    WayBack_Note();
 
     /* An open menu would keep the keyboard. */
     if (fHere)

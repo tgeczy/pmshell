@@ -359,7 +359,7 @@ In every program, when PMShell is in place of Explorer:
 | Play, Next, Previous, Stop | For the program that plays something. From Windows 10 1809 on PMShell passes these on; before that the players listen for them by themselves |
 | Browser, Mail, Music, My Computer, Calculator, Search | On keyboards that have such keys: the program you use for it, File Manager, or the Find box |
 | The key of a shortcut | The one its properties show, such as Ctrl+Alt+N for NVDA: for every shortcut in the Start Menu and on the Desktop |
-| The Windows key by itself | What you choose in the settings (F3): nothing, as it is at first; the programs of the group you opened last, also when the Desktop is open now; or the Find box, and once more to the programs. The settings tell you if another program, such as Open-Shell, has the key |
+| The Windows key by itself | What you choose in the settings (F3): nothing, as it is at first; the programs of the group you opened last, also when the Desktop is open now; or the Find box. Pressed once more, it goes back to the program you were in; if you were in PMShell already, it goes from the Find box to the programs. The settings tell you if another program, such as Open-Shell, has the key |
 
 ## Building
 
@@ -389,7 +389,7 @@ both again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 453 tests of PMShell's logic
+Either builds one plain C program and runs it: 454 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -419,6 +419,7 @@ thing:
 | File | What it does |
 |---|---|
 | `frame.c` | The main window and where every command arrives |
+| `wayback.c` | Back to the program in which Windows+D or the Windows key was pressed |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
 | `clock.c` | The clock at the end of the bar |

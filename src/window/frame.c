@@ -50,6 +50,7 @@
 #include "traydlg.h"
 #include "update.h"
 #include "util.h"
+#include "wayback.h"
 #include "winkey.h"
 #include "workspace.h"
 
@@ -396,7 +397,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (wParam && s_cCommands == 0 && IsWindowEnabled(hwnd))
             Items_UpdateDesktop();
         if (!wParam)
+        {
             Follow_OnLeave();
+            WayBack_Forget();
+        }
         break;
 
     case WM_DISKCHANGED:
