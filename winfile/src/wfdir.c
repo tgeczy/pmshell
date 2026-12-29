@@ -1936,9 +1936,9 @@ PutSize(
     NUMBERFMT NumFmt;
 
     /*
-     *  Convert it into a string.
+     *  Convert it into a string. The wsprintf of Windows 2000 does not know numbers this wide.
      */
-    wsprintf(szBuffer, TEXT("%I64u"), pqSize->QuadPart);
+    _ui64tow(pqSize->QuadPart, szBuffer, 10);
 
     /*
      *  Format the string.

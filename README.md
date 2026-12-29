@@ -380,9 +380,8 @@ XP offers, so that it can be built for old versions of Windows as well; so
 far it has been run on Windows XP, 7 and 11.
 
 The 32-bit version also starts on Windows 2000 with Service Pack 4: PMShell beside
-Explorer, and File Manager. JAWS 9 reads them there. In place of Explorer PMShell has not been tried
-on it. The names that only a screen reader is told, such as "folder" or "3 of 20", are missing,
-as Windows 2000 does not have the service for them.
+Explorer, and File Manager. Both have their names for screen readers there too, and JAWS 9 reads them.
+In place of Explorer PMShell has not been tried on it.
 
 With Microsoft's compiler, from a Developer Command Prompt:
 
@@ -428,6 +427,7 @@ thing:
 | `util.c` | Memory, strings, paths, windows, message boxes |
 | `xml.c` | Reads XML with the reader of Windows |
 | `win2000.c` | What Windows 2000 does not have; in the 32-bit version, and File Manager uses it too |
+| `names2000.c` | The names for screen readers on Windows 2000, which has no service for them |
 | `nocrt.c` | The few routines a compiler needs when there is no C runtime |
 | `lang\en-US.rc` | Every word the program shows |
 

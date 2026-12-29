@@ -23,6 +23,8 @@
 #define COBJMACROS
 #include <windows.h>
 #include <shlobj.h>
+#include <oleacc.h>
+#include "names2000.h"
 
 /* The pointer that the linker looks for; cb is the size of all arguments. */
 #define TAKES_PLACE_OF(name, cb) \
@@ -184,6 +186,21 @@ static LANGID WINAPI MySetThreadUILanguage(LANGID wLanguage)
 TAKES_PLACE_OF(GetNativeSystemInfo, 4);
 TAKES_PLACE_OF(GetModuleHandleExW, 12);
 TAKES_PLACE_OF(SetThreadUILanguage, 4);
+
+/* ---- The names for screen readers ---- */
+
+static HRESULT WINAPI MyCoCreateInstance(REFCLSID rclsid, IUnknown *pOuter, DWORD dwContext, REFIID riid, void **ppv)
+{
+    HRESULT (WINAPI *pfn)(REFCLSID, IUnknown *, DWORD, REFIID, void **) =
+        Find(L"ole32.dll", "CoCreateInstance", NO_NUMBER);
+    HRESULT hr = pfn ? pfn(rclsid, pOuter, dwContext, riid, ppv) : E_FAIL;
+
+    if (hr == REGDB_E_CLASSNOTREG && IsEqualCLSID(rclsid, &CLSID_AccPropServices))
+        hr = Names2000_Get(ppv);
+    return hr;
+}
+
+TAKES_PLACE_OF(CoCreateInstance, 20);
 
 #else
 

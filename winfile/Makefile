@@ -15,7 +15,7 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/frontpass.o $(OBJ)/standin.o $(OBJ)/win2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/frontpass.o $(OBJ)/standin.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
 HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/textdlg.h $(SHARED)/apps/frontpass.h \
           $(SHARED)/apps/standin.h
 
@@ -57,6 +57,9 @@ $(OBJ)/standin.o: $(SHARED)/apps/standin.c $(SHARED)/apps/standin.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/win2000.o: $(SHARED)/win2000.c | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/names2000.o: $(SHARED)/names2000.c $(SHARED)/names2000.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/%.o: $(SRC)/%.c $(HEADERS) | $(OBJ)
