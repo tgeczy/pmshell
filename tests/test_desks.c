@@ -165,6 +165,23 @@ static void a_new_desktop_is_empty_and_the_windows_are_on_the_one_before(void)
     End();
 }
 
+/* Not the uppermost: Windows puts the window of an app further down when it is hidden. */
+static void going_back_leads_to_the_window_that_was_in_front(void)
+{
+    Begin();
+    g_outside.hwndFront = s_ahwnd[ALPHA];
+    Press(HOTKEY_DESKNEW);
+    g_outside.hwndFront = g_hwndFrame;
+    Press(HOTKEY_DESKLEFT);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
+
+    /* Only once: the next time it was PMShell itself. */
+    Press(HOTKEY_DESKRIGHT);
+    Press(HOTKEY_DESKLEFT);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[BETA]);
+    End();
+}
+
 static HWND DeskList(void)
 {
     HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
@@ -527,6 +544,7 @@ void Tests_Desks(void)
 {
     Test_Suite("More than one desktop");
     RUN(a_new_desktop_is_empty_and_the_windows_are_on_the_one_before);
+    RUN(going_back_leads_to_the_window_that_was_in_front);
     RUN(the_list_that_stays_begins_with_the_desktops);
     RUN(the_windows_of_a_closed_desktop_stay_open);
     RUN(no_window_is_lost_when_pmshell_crashes_or_ends);

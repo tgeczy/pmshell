@@ -26,6 +26,7 @@
 /* The mark: the number of the desktop, and whether the window belongs in a list of open windows. */
 #define MARK_DESK       0xFF
 #define MARK_TASK       0x100
+#define MARK_FRONT      0x200       /* it was in front when the user left */
 
 static const WCHAR c_szMark[] = L"PMShell.Desk";
 
@@ -123,13 +124,14 @@ static void List(WINLIST *pl, WNDENUMPROC pfn)
  * The marks come first: whatever happens then, the windows can be found.
  * And a dialog is known by the window it belongs to, while that is there.
  */
-static void Hide(WINLIST *pl, UINT nDesk)
+static void Hide(WINLIST *pl, UINT nDesk, HWND hwndFront)
 {
     UINT i;
 
     for (i = 0; i < pl->c; i++)
     {
-        UINT uMark = nDesk | (Tasks_IsTask(pl->ahwnd[i]) ? MARK_TASK : 0);
+        UINT uMark = nDesk | (Tasks_IsTask(pl->ahwnd[i]) ? MARK_TASK : 0) |
+            (pl->ahwnd[i] == hwndFront ? MARK_FRONT : 0);
 
         if (!SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)uMark))
             pl->ahwnd[i] = NULL;
@@ -142,12 +144,16 @@ static void Hide(WINLIST *pl, UINT nDesk)
     }
 }
 
-/* nDesk is 0 for all of them. Returns the uppermost one that is not minimized, or any, or NULL. */
+/*
+ * nDesk is 0 for all of them. Returns the one that was in front, or else
+ * the uppermost that is not minimized, or any, or NULL.
+ */
 static HWND Show(UINT nDesk)
 {
     WINLIST *pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
     HWND hwndTop = NULL;
     HWND hwndAny = NULL;
+    HWND hwndFront = NULL;
     UINT i;
 
     if (pl == NULL)
@@ -164,6 +170,8 @@ static HWND Show(UINT nDesk)
 
         g_sysint.ShowOther(hwnd, TRUE);
         RemovePropW(hwnd, c_szMark);
+        if (uMark & MARK_FRONT)
+            hwndFront = hwnd;
         if (uMark & MARK_TASK)
         {
             hwndAny = hwnd;
@@ -173,6 +181,8 @@ static HWND Show(UINT nDesk)
     }
 
     Mem_Free(pl);
+    if (hwndFront != NULL)
+        return hwndFront;
     return hwndTop != NULL ? hwndTop : hwndAny;
 }
 
@@ -214,6 +224,7 @@ static void Update(void)
 void Desks_GoTo(UINT nDesk, HWND hwnd)
 {
     WINLIST *pl;
+    HWND hwndFront = g_sysint.GetFront();
     HWND hwndTop;
 
     if (nDesk == 0 || nDesk > s_cDesks)
@@ -238,7 +249,7 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
         hwnd = hwndTop != NULL ? hwndTop : g_hwndFrame;
     s_hwndTarget = hwnd;
     BringToFront(hwnd);
-    Hide(pl, s_nCurrent);
+    Hide(pl, s_nCurrent, hwndFront);
     Mem_Free(pl);
     s_dwChanged = GetTickCount();
 
