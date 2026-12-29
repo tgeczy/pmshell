@@ -166,6 +166,9 @@ BOOL Dialog_SelectEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry);
 /* The text of the selected list entry, and the number of entries. */
 const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList);
 int  Dialog_EntryCount(HWND hwndDlg, int idList);
+
+/* As an arrow key on the row of tabs does. */
+void Dialog_ChooseTab(HWND hwndDlg, int idTabs, int iTab);
 BOOL Dialog_HasEntry(HWND hwndDlg, int idList, const WCHAR *pszEntry);
 
 /* ---- What PMShell asked of the outside ---- */

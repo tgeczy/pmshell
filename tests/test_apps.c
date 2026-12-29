@@ -42,6 +42,7 @@ static void Look(HWND hwndDlg)
 {
     HWND hwndBox = GetDlgItem(hwndDlg, IDC_APPS);
 
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, 1);     /* Groups */
     s_fShown = IsWindowEnabled(hwndBox) && (GetWindowLongW(hwndBox, GWL_STYLE) & WS_VISIBLE);
     s_fTicked = IsDlgButtonChecked(hwndDlg, IDC_APPS) == BST_CHECKED;
     Dialog_Press(hwndDlg, IDCANCEL);

@@ -947,6 +947,7 @@ static const WCHAR *SelectedLine(HWND hwndList)
 {
     WCHAR *pszEntry = NextBuffer();
     WCHAR szColumn[TEXT_BUFFER_CCH];
+    int iLine = ListView_GetNextItem(hwndList, -1, LVNI_SELECTED);
     LVITEMW lvi;
 
     ZeroMemory(&lvi, sizeof(lvi));
@@ -955,7 +956,7 @@ static const WCHAR *SelectedLine(HWND hwndList)
         szColumn[0] = L'\0';
         lvi.pszText = szColumn;
         lvi.cchTextMax = ARRAYSIZE(szColumn);
-        SendMessageW(hwndList, LVM_GETITEMTEXTW, (WPARAM)ListView_GetNextItem(hwndList, -1, LVNI_SELECTED), (LPARAM)&lvi);
+        SendMessageW(hwndList, LVM_GETITEMTEXTW, (WPARAM)iLine, (LPARAM)&lvi);
         if (szColumn[0] != L'\0' && pszEntry[0] != L'\0')
             StrCatBuffW(pszEntry, L"; ", TEXT_BUFFER_CCH);
         StrCatBuffW(pszEntry, szColumn, TEXT_BUFFER_CCH);
@@ -980,7 +981,21 @@ const WCHAR *Dialog_SelectedEntry(HWND hwndDlg, int idList)
 
 int Dialog_EntryCount(HWND hwndDlg, int idList)
 {
-    return (int)SendDlgItemMessageW(hwndDlg, idList, IsListView(hwndDlg, idList) ? LVM_GETITEMCOUNT : LB_GETCOUNT, 0, 0);
+    UINT uMsg = IsListView(hwndDlg, idList) ? LVM_GETITEMCOUNT : LB_GETCOUNT;
+
+    return (int)SendDlgItemMessageW(hwndDlg, idList, uMsg, 0, 0);
+}
+
+/* As an arrow key on the row of tabs does. */
+void Dialog_ChooseTab(HWND hwndDlg, int idTabs, int iTab)
+{
+    NMHDR nm;
+
+    nm.hwndFrom = GetDlgItem(hwndDlg, idTabs);
+    nm.idFrom = idTabs;
+    nm.code = TCN_SELCHANGE;
+    TabCtrl_SetCurSel(nm.hwndFrom, iTab);
+    SendMessageW(hwndDlg, WM_NOTIFY, nm.idFrom, (LPARAM)&nm);
 }
 
 /* ---- The keyboard ---- */

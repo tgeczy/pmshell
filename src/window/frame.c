@@ -490,6 +490,11 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_COPYDATA:
         return OnCopyData((const COPYDATASTRUCT *)lParam);
 
+    case WM_QUERYENDSESSION:
+        /* However it ends: a program may ask whether to save, and has to be seen for that. */
+        Desks_ShowAll();
+        break;
+
     case WM_ENDSESSION:
         if (wParam && g_settings.fSaveOnExit)
             SaveWindows(hwnd);

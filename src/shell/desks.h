@@ -57,8 +57,8 @@ UINT Desks_GetOf(HWND hwnd);
 /* The windows of the other desktops that a list of open windows would show, one desktop after the other. */
 UINT Desks_ListAway(HWND *phwnd, UINT cMax);
 
-/* A window has come to the front, maybe by itself: if it was on another desktop, it is on this one now. */
-void Desks_OnActivated(HWND hwnd);
+/* A window has come to the front, maybe by itself: if it is hidden on another desktop, we go there. */
+void Desks_OnFront(HWND hwnd);
 
 /* The keys are taken or given back; again after the setting has changed. */
 void Desks_TakeKeys(BOOL fTake);

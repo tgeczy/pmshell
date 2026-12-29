@@ -19,17 +19,6 @@ static BOOL s_fMinOnRun, s_fExplorer, s_fPMShell;
 
 enum { TAB_GENERAL, TAB_GROUPS, TAB_FILES, TAB_SHELL, TAB_STARTUP, TABS };
 
-/* As an arrow key on the row of tabs does. */
-static void ChooseTab(HWND hwndDlg, int iTab)
-{
-    NMHDR nm;
-
-    nm.hwndFrom = GetDlgItem(hwndDlg, IDC_SETTINGSTABS);
-    nm.idFrom = IDC_SETTINGSTABS;
-    nm.code = TCN_SELCHANGE;
-    TabCtrl_SetCurSel(nm.hwndFrom, iTab);
-    SendMessageW(hwndDlg, WM_NOTIFY, nm.idFrom, (LPARAM)&nm);
-}
 static int  s_idFocus;
 
 static void Look(HWND hwndDlg)
@@ -227,7 +216,7 @@ static void ChooseExplorerForFolders(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_FOLDERS);
 
-    ChooseTab(hwndDlg, TAB_FILES);
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, TAB_FILES);
     s_iFolders = (int)SendMessageW(hwndList, CB_GETCURSEL, 0, 0);
     SendMessageW(hwndList, CB_GETLBTEXT, 0, (LPARAM)s_aszFolders[0]);
     SendMessageW(hwndList, CB_GETLBTEXT, 1, (LPARAM)s_aszFolders[1]);
@@ -278,7 +267,7 @@ static void ChooseStartFolder(HWND hwndDlg)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_FILEMANSTART);
     HWND hwndFolder = GetDlgItem(hwndDlg, IDC_STARTFOLDER);
 
-    ChooseTab(hwndDlg, TAB_FILES);
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, TAB_FILES);
     SetFocus(hwndList);
     s_fFolderShown[0] = IsWindowVisible(hwndFolder);
     SendMessageW(hwndList, WM_KEYDOWN, VK_END, 0);
@@ -286,7 +275,7 @@ static void ChooseStartFolder(HWND hwndDlg)
 
     /* A name that does not exist is told, and the keyboard is where it can be put right, on whichever tab one was. */
     SetWindowTextW(hwndFolder, L"X:\\not there");
-    ChooseTab(hwndDlg, TAB_GROUPS);
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, TAB_GROUPS);
     CHECK(!IsWindowVisible(hwndFolder));
     SendMessageW(hwndDlg, WM_COMMAND, IDOK, 0);
     s_fBackInFolder = GetFocus() == hwndFolder && IsWindowVisible(hwndFolder);
@@ -329,7 +318,7 @@ static void ChooseStartFolderForExplorer(HWND hwndDlg)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_EXPLORERSTART);
     HWND hwndFolder = GetDlgItem(hwndDlg, IDC_STARTFOLDER);
 
-    ChooseTab(hwndDlg, TAB_FILES);
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, TAB_FILES);
     SetFocus(GetDlgItem(hwndDlg, IDC_FOLDERS));
     SendDlgItemMessageW(hwndDlg, IDC_FOLDERS, WM_KEYDOWN, VK_END, 0);
     SetFocus(hwndList);
@@ -342,7 +331,7 @@ static void ChooseStartFolderForExplorer(HWND hwndDlg)
 
 static void LookAtStartFolder(HWND hwndDlg)
 {
-    ChooseTab(hwndDlg, TAB_FILES);
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, TAB_FILES);
     GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, s_szTyped, MAX_PATH);
     s_fKept = IsWindowVisible(GetDlgItem(hwndDlg, IDC_STARTFOLDER)) &&
         SendDlgItemMessageW(hwndDlg, IDC_EXPLORERSTART, CB_GETCURSEL, 0, 0) == EXPLORER_FOLDER;
@@ -679,12 +668,12 @@ static void LookAtLetters(HWND hwndDlg)
     s_cSeen = 0;
     for (iTab = 0; iTab < TABS; iTab++)
     {
-        ChooseTab(hwndDlg, iTab);
+        Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, iTab);
         LookAtLettersOfTab(hwndDlg);
     }
 
     /* Two lists have the same label; the letter goes to the one that is there. */
-    ChooseTab(hwndDlg, TAB_FILES);
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, TAB_FILES);
     for (i = 0; i < 2; i++)
     {
         HWND hwndStart = GetDlgItem(hwndDlg, i == 0 ? IDC_FILEMANSTART : IDC_EXPLORERSTART);

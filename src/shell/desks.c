@@ -35,6 +35,7 @@ typedef struct WINLIST {
 static UINT  s_cDesks = 1;
 static UINT  s_nCurrent = 1;
 static DWORD s_dwChanged;
+static BOOL  s_fKeys;            /* the keys are ours to take */
 
 UINT Desks_Count(void)
 {
@@ -82,6 +83,20 @@ static BOOL CALLBACK AddHere(HWND hwnd, LPARAM lParam)
     if (IsWindowVisible(hwnd) && GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId() && BelongsToTask(hwnd))
         pl->ahwnd[pl->c++] = hwnd;
     return pl->c < WINDOWS_MAX;
+}
+
+/* The one that is on its way elsewhere is not one of those that stay here. */
+static void Drop(WINLIST *pl, HWND hwnd)
+{
+    UINT i;
+    UINT c = 0;
+
+    for (i = 0; i < pl->c; i++)
+    {
+        if (pl->ahwnd[i] != hwnd)
+            pl->ahwnd[c++] = pl->ahwnd[i];
+    }
+    pl->c = c;
 }
 
 static BOOL CALLBACK AddMarked(HWND hwnd, LPARAM lParam)
@@ -167,6 +182,8 @@ static void BringToFront(HWND hwnd)
     g_sysint.SwitchTo(hwnd);
 }
 
+static void WatchFront(BOOL fWatch);
+
 /* ---- Changing ---- */
 
 static void Tell(void)
@@ -177,10 +194,11 @@ static void Tell(void)
     VolumeBox_ShowWords(Str_Load(IDS_DESKWORD), szHow);
 }
 
-/* A number has changed: the keys and the button are there only with more than one. */
+/* There are more or fewer: the keys, the button and the watching are there only with more than one. */
 static void Update(void)
 {
-    Desks_TakeKeys(TRUE);
+    WatchFront(s_cDesks > 1);
+    Desks_TakeKeys(s_fKeys);
     Actions_UpdateDesks();
 }
 
@@ -205,6 +223,7 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
     /* The new ones first, or Windows would bring one of the old ones to the front after the other. */
     s_dwChanged = GetTickCount();
     List(pl, AddHere);
+    Drop(pl, hwnd);
     hwndTop = Show(nDesk);
     if (hwnd == NULL || !IsWindow(hwnd))
         hwnd = hwndTop != NULL ? hwndTop : g_hwndFrame;
@@ -316,11 +335,55 @@ UINT Desks_ListAway(HWND *phwnd, UINT cMax)
     return c;
 }
 
-void Desks_OnActivated(HWND hwnd)
+/*
+ * Settings, or a program that is started a second time, brings the window it
+ * has to the front, and does not know that it is hidden: the keyboard would
+ * be in a window nobody sees. A question of a hidden window, whether to save
+ * for example, shows itself, but belongs over there.
+ */
+void Desks_OnFront(HWND hwnd)
 {
-    if (s_cDesks > 1 && GetTickCount() - s_dwChanged > SETTLE_MS && hwnd != NULL && IsWindowVisible(hwnd) &&
-        !IsHungAppWindow(hwnd))
+    HWND hwndAway;
+
+    /* It is told of later, and may be out of date. */
+    if (s_cDesks < 2 || hwnd == NULL || hwnd != g_sysint.GetFront())
+        return;
+
+    for (hwndAway = hwnd; hwndAway != NULL; hwndAway = GetWindow(hwndAway, GW_OWNER))
+    {
+        if (Desks_GetOf(hwndAway) != 0)
+        {
+            Desks_GoTo(Desks_GetOf(hwndAway), hwnd);
+            return;
+        }
+    }
+
+    /* One that has shown itself is on this desktop now. */
+    if (GetTickCount() - s_dwChanged > SETTLE_MS && IsWindowVisible(hwnd))
         RemovePropW(hwnd, c_szMark);
+}
+
+static void CALLBACK FrontProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
+    DWORD idThread, DWORD dwTime)
+{
+    (void)hHook; (void)dwEvent; (void)idObject; (void)idChild; (void)idThread; (void)dwTime;
+    Desks_OnFront(hwnd);
+}
+
+static void WatchFront(BOOL fWatch)
+{
+    static HWINEVENTHOOK s_hHook;
+
+    if (fWatch && s_hHook == NULL)
+    {
+        s_hHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, FrontProc, 0, 0,
+            WINEVENT_OUTOFCONTEXT);
+    }
+    else if (!fWatch && s_hHook != NULL)
+    {
+        UnhookWinEvent(s_hHook);
+        s_hHook = NULL;
+    }
 }
 
 /* ---- The keys ---- */
@@ -367,6 +430,7 @@ void Desks_TakeKeys(BOOL fTake)
     int nKeys = fTake ? g_settings.nDeskKeys : DESKKEYS_NONE;
     UINT i;
 
+    s_fKeys = fTake;
     for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
     {
         BOOL fWanted = nKeys != DESKKEYS_NONE && (c_aKeys[i].fAlways || s_cDesks > 1);

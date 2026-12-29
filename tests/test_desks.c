@@ -243,6 +243,43 @@ static void no_window_is_lost_when_pmshell_crashes_or_ends(void)
     Shell_GiveUp();
     CHECK(IsShown(ALPHA, TRUE));
     CHECK_INT(Desks_Count(), 1);
+
+    /* The keys are Explorer's then. */
+    Press(HOTKEY_DESKNEW);
+    HotKeys_Take(FALSE);
+    Shell_GiveUp();
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKNEW] == 0);
+    End();
+}
+
+/* As Settings does it, or a program that is started a second time. */
+static void a_hidden_window_that_comes_to_the_front_is_gone_to(void)
+{
+    Begin();
+    Press(HOTKEY_DESKNEW);
+    OpenGamma();
+    CHECK(IsShown(ALPHA_DIALOG, FALSE));
+
+    g_outside.hwndFront = s_ahwnd[BETA];
+    Desks_OnFront(s_ahwnd[ALPHA]);          /* out of date */
+    CHECK_INT(Desks_Current(), 2);
+    Desks_OnFront(s_ahwnd[BETA]);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(IsShown(BETA, TRUE));
+    CHECK(IsShown(GAMMA, FALSE));
+
+    /* A question of a hidden window comes up by itself. */
+    Press(HOTKEY_DESKRIGHT);
+    CHECK(IsShown(ALPHA_DIALOG, FALSE));
+    RemovePropW(s_ahwnd[ALPHA_DIALOG], L"PMShell.Desk");
+    ShowWindowAsync(s_ahwnd[ALPHA_DIALOG], SW_SHOWNA);
+    CHECK(IsShown(ALPHA_DIALOG, TRUE));
+    g_outside.hwndFront = s_ahwnd[ALPHA_DIALOG];
+    Desks_OnFront(s_ahwnd[ALPHA_DIALOG]);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(IsShown(ALPHA, TRUE));
+    CHECK(IsShown(ALPHA_DIALOG, TRUE));
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA_DIALOG]);
     End();
 }
 
@@ -322,6 +359,7 @@ void Tests_Desks(void)
     RUN(the_list_that_stays_has_the_windows_of_all_desktops);
     RUN(the_windows_of_a_closed_desktop_stay_open);
     RUN(no_window_is_lost_when_pmshell_crashes_or_ends);
+    RUN(a_hidden_window_that_comes_to_the_front_is_gone_to);
     RUN(a_window_that_cannot_be_hidden_is_on_every_desktop);
     RUN(the_arrows_are_taken_only_with_a_second_desktop);
     RUN(there_is_a_button_with_a_second_desktop);
