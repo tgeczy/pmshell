@@ -163,16 +163,22 @@ void Window_LetEveryoneIn(HWND hwnd)
         pfnChangeFilter(hwnd, WM_COPYDATA, ALLOW_MESSAGE, NULL);
 }
 
-int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags)
+int Msg_ShowThree(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, const WCHAR *pszArg3,
+    UINT uFlags)
 {
     static WCHAR s_szText[STR_BUFFER_CCH + 2 * MAX_PATH];
     const WCHAR *pszFormat = Str_Load(idsText);
     const WCHAR *pszTitle = Str_Load(IDS_APPTITLE);
 
     wnsprintfW(s_szText, ARRAYSIZE(s_szText), pszFormat,
-        pszArg1 ? pszArg1 : L"", pszArg2 ? pszArg2 : L"");
+        pszArg1 ? pszArg1 : L"", pszArg2 ? pszArg2 : L"", pszArg3 ? pszArg3 : L"");
 
     return g_sysint.ShowMessage(hwndOwner, s_szText, pszTitle, uFlags);
+}
+
+int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags)
+{
+    return Msg_ShowThree(hwndOwner, idsText, pszArg1, pszArg2, NULL, uFlags);
 }
 
 BOOL Windows_IsAtLeast(DWORD dwMajor, DWORD dwMinor)

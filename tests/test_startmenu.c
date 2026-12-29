@@ -9,6 +9,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "shortcut.h"
 #include "startmenu.h"
 
 static PMMODEL s_model;
@@ -81,6 +82,38 @@ static void the_same_folder_in_both_start_menus_is_one_group(void)
     CHECK_INT(pg->cItems, 4);
     CHECK_STR(pg->pItems[0].pszName, L"Character Map");
     CHECK_STR(pg->pItems[3].pszName, L"Wordpad");
+}
+
+/* Found by ear: an installer had made the same shortcut for the user and for all users. */
+static void a_shortcut_in_both_start_menus_is_one_item(void)
+{
+    PMGROUP *pg;
+    int cSame = 0, cOther = 0;
+    UINT i;
+
+    /* PMShell has done this long before it reads the Start Menu. */
+    CHECK(SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)));
+    Model_Free(&s_model);
+    Fixture_BuildStartMenu();
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Twice.lnk"), L"notepad.exe mine.txt"));
+    CHECK(Shortcut_Create(Fixture_Path(L"common\\Twice.lnk"), L"notepad.exe"));
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Other.lnk"), L"notepad.exe"));
+    CHECK(Shortcut_Create(Fixture_Path(L"common\\Other.lnk"), L"cmd.exe"));
+    StartMenu_Scan(&s_model);
+    pg = Find(L"Main");
+
+    CHECK(pg != NULL);
+    for (i = 0; pg != NULL && i < pg->cItems; i++)
+    {
+        cOther += lstrcmpW(pg->pItems[i].pszName, L"Other") == 0;
+        if (lstrcmpW(pg->pItems[i].pszName, L"Twice") != 0)
+            continue;
+        cSame++;
+        CHECK_STR(pg->pItems[i].pszPath, Fixture_Path(L"user\\Twice.lnk"));
+    }
+    CHECK_INT(cSame, 1);
+    CHECK_INT(cOther, 2);
+    CoUninitialize();
 }
 
 static void a_hidden_file_is_not_an_item(void)
@@ -216,6 +249,7 @@ void Tests_StartMenu(void)
     RUN(every_folder_is_a_group_and_main_comes_first);
     RUN(loose_shortcuts_of_both_start_menus_make_up_main);
     RUN(the_same_folder_in_both_start_menus_is_one_group);
+    RUN(a_shortcut_in_both_start_menus_is_one_item);
     RUN(a_hidden_file_is_not_an_item);
     RUN(a_folder_of_folders_is_no_group_but_its_folders_are);
     RUN(an_empty_folder_is_an_empty_group);

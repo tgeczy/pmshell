@@ -51,6 +51,38 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
     return fDone;
 }
 
+/* ---- What it starts ---- */
+
+/* FALSE too for what is no program or file, such as an app of the Store. */
+static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut)
+{
+    IShellLinkW *pLink;
+    IPersistFile *pFile;
+
+    pszOut[0] = L'\0';
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&pLink)))
+        return FALSE;
+
+    if (SUCCEEDED(IShellLinkW_QueryInterface(pLink, &IID_IPersistFile, (void **)&pFile)))
+    {
+        /* Not Resolve: that looks for a program that is gone, and may ask. */
+        if (SUCCEEDED(IPersistFile_Load(pFile, pszLinkFile, STGM_READ)))
+            IShellLinkW_GetPath(pLink, pszOut, cchOut, NULL, 0);
+        IPersistFile_Release(pFile);
+    }
+
+    IShellLinkW_Release(pLink);
+    return pszOut[0] != L'\0';
+}
+
+BOOL Shortcut_IsSameProgram(const WCHAR *pszLinkFile, const WCHAR *pszOther)
+{
+    WCHAR szFirst[MAX_PATH], szSecond[MAX_PATH];
+
+    return ReadProgram(pszLinkFile, szFirst, ARRAYSIZE(szFirst)) &&
+        ReadProgram(pszOther, szSecond, ARRAYSIZE(szSecond)) && lstrcmpiW(szFirst, szSecond) == 0;
+}
+
 /* ---- What the file itself says; Microsoft has published how, as MS-SHLLINK ---- */
 
 #define HEADER_CB       76

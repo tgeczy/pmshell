@@ -12,6 +12,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "shortcut.h"
 #include "sysint.h"
 #include "workspace.h"
 
@@ -202,6 +203,35 @@ static void shift_delete_deletes_the_item_for_good(void)
     CHECK(StrStrW(g_outside.szMessage, L"cannot be brought back") != NULL);
     CHECK_INT(g_outside.nOperation, FILEOP_DESTROY);
     CHECK(!Fixture_Exists(L"user\\Calculator.lnk"));
+}
+
+/* An item of all users goes for everyone, and one that is there twice comes back as theirs. */
+static void deleting_says_whose_start_menu_changes(void)
+{
+    Fixture_Reset();
+    g_outside.nAnswer = IDCANCEL;
+    Key(VK_DELETE, 0);
+    CHECK(StrStrW(g_outside.szMessage, L"only your own") != NULL);
+    CHECK(StrStrW(g_outside.szMessage, L"all users") == NULL);
+
+    CHECK_STR(ListItem(Group(L"Main"), 1), L"Common Pad");
+    Key(VK_RIGHT, 0);
+    g_outside.nAnswer = IDCANCEL;
+    Key(VK_DELETE, 0);
+    CHECK(StrStrW(g_outside.szMessage, L"Common Pad") != NULL);
+    CHECK(StrStrW(g_outside.szMessage, L"of everyone") != NULL);
+
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Calculator.lnk"), L"notepad.exe"));
+    CHECK(Shortcut_Create(Fixture_Path(L"common\\Calculator.lnk"), L"notepad.exe"));
+    Workspace_Reload(NULL, FALSE);
+    CHECK_INT(ListCount(Group(L"Main")), 4);
+    Workspace_OpenGroup(Group(L"Main"), 0);
+    g_outside.nAnswer = IDOK;
+    Key(VK_DELETE, 0);
+    CHECK(StrStrW(g_outside.szMessage, L"another one for all users") != NULL);
+    CHECK(!Fixture_Exists(L"user\\Calculator.lnk"));
+    CHECK_INT(ListCount(Group(L"Main")), 4);
+    CHECK_STR(ListItem(Group(L"Main"), 0), L"Calculator");
 }
 
 static void NameItZebra(HWND hwndDlg)
@@ -430,6 +460,7 @@ void Tests_Lists(void)
     RUN(delete_asks_first_and_cancel_keeps_the_item);
     RUN(delete_with_ok_removes_the_item_and_the_list_follows);
     RUN(shift_delete_deletes_the_item_for_good);
+    RUN(deleting_says_whose_start_menu_changes);
     RUN(f2_renames_the_item_and_stays_on_it);
     RUN(an_item_does_not_take_the_name_of_another_but_capitals_may_change);
     RUN(f2_and_shift_delete_in_the_find_box_leave_the_items_alone);

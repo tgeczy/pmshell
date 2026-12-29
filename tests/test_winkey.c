@@ -60,6 +60,17 @@ static void a_release_that_was_missed_does_no_harm(void)
     CHECK(Up(VK_LWIN));
 }
 
+/* Reported by a user: with NVDA controlling another computer, the key opened PMShell on this one too. */
+static void a_key_that_another_program_kept_does_not_count(void)
+{
+    /* Windows was never told that it is down, so it is not down when it is let go. */
+    Down(VK_LWIN);
+    CHECK(!WinKey_IsTap(VK_LWIN, FALSE, FALSE, FALSE));
+
+    Down(VK_LWIN);
+    CHECK(Up(VK_LWIN));
+}
+
 static void PressWinKey(void)
 {
     SendMessageW(g_hwndFrame, WM_WINKEY, 0, 0);
@@ -348,6 +359,7 @@ void Tests_WinKey(void)
     RUN(the_windows_key_counts_when_it_is_let_go_alone);
     RUN(with_another_key_it_does_not_count);
     RUN(a_release_that_was_missed_does_no_harm);
+    RUN(a_key_that_another_program_kept_does_not_count);
     RUN(it_brings_pmshell_forward);
     RUN(in_pmshell_it_goes_to_the_current_group);
     RUN(from_the_desktop_it_goes_to_the_programs_open_before);

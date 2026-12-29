@@ -426,6 +426,21 @@ void Items_ChooseNumber(HWND hwndOwner)
     NumberDlg_Show(hwndOwner, szPath, szName);
 }
 
+/* Who will miss the item: "This changes only your own Start Menu. " */
+static const WCHAR *TellWhose(const WCHAR *pszPath)
+{
+    switch (StartMenu_WhoseIs(pszPath))
+    {
+    case WHOSE_YOURS:
+        return Str_Load(IDS_ONLYYOURS);
+    case WHOSE_BOTH:
+        return Str_Load(IDS_YOURSOFTWO);
+    case WHOSE_EVERYONES:
+        return Str_Load(IDS_FOREVERYONE);
+    }
+    return NULL;
+}
+
 void Items_Delete(HWND hwndOwner, BOOL fForever)
 {
     SELECTION sel;
@@ -438,8 +453,8 @@ void Items_Delete(HWND hwndOwner, BOOL fForever)
      * a word. OK and Cancel rather than Yes and No, because a box with no
      * Cancel button does not close on Escape.
      */
-    if (Msg_Show(hwndOwner, fForever ? IDS_DESTROYITEM : IDS_CONFIRMDELETE, sel.pi->pszName, sel.pgHome->pszName,
-        MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
+    if (Msg_ShowThree(hwndOwner, fForever ? IDS_DESTROYITEM : IDS_CONFIRMDELETE, sel.pi->pszName, sel.pgHome->pszName,
+        TellWhose(sel.pi->pszPath), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
 
     g_sysint.FileOperation(hwndOwner, fForever ? FILEOP_DESTROY : FILEOP_DELETE, sel.pi->pszPath, NULL);

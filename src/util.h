@@ -51,6 +51,8 @@ void   Window_LetEveryoneIn(HWND hwnd);
  * one or two %s; pszArg1 and pszArg2 fill them.
  */
 int    Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, UINT uFlags);
+int    Msg_ShowThree(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, const WCHAR *pszArg3,
+    UINT uFlags);
 
 /* As Windows tells it to a program without a manifest for it: never more than 6.2. */
 BOOL Windows_IsAtLeast(DWORD dwMajor, DWORD dwMinor);

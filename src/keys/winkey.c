@@ -42,7 +42,7 @@ static DWORD  s_idThread;
 
 /* ---- Which key was it ---- */
 
-BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fRepeat, BOOL fModifiers)
+BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fHeld, BOOL fModifiers)
 {
     static UINT s_vkAlone;      /* the Windows key that is down, with nothing after it */
     BOOL fTap = FALSE;
@@ -51,10 +51,15 @@ BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fRepeat, BOOL fModifiers)
     {
         if (!fDown)
         {
-            fTap = (s_vkAlone == vkKey);
+            /*
+             * We may be told before a program that keeps the key for itself,
+             * as NVDA does to send it to another computer. Then Windows never
+             * got it, and it is not ours either.
+             */
+            fTap = (fHeld && s_vkAlone == vkKey);
             s_vkAlone = 0;
         }
-        else if (!fRepeat)
+        else if (!fHeld)
             s_vkAlone = fModifiers ? 0 : vkKey;
     }
     else if (fDown)

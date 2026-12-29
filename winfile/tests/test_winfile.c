@@ -1536,6 +1536,21 @@ static BOOL CALLBACK CountFolderWindow(HWND hwnd, LPARAM lParam)
 }
 
 /* The first and the third of three, folders all: a test starts no other programs. */
+/* By the box on F3, which must show that it is the other way round so far. */
+static void SwitchSeveralFiles(BOOL fOn)
+{
+    HWND hwndDialog;
+
+    Key(VK_F3);
+    hwndDialog = GetLastActivePopup(s_hwndFrame);
+    CHECK(hwndDialog != s_hwndFrame && IsDlgButtonChecked(hwndDialog, IDC_SEVERAL) == (UINT)!fOn);
+    if (hwndDialog == s_hwndFrame)
+        return;
+    SendDlgItemMessageW(hwndDialog, IDC_SEVERAL, BM_CLICK, 0, 0);
+    CloseDialog(hwndDialog, IDOK);
+    CHECK_STR(Setting(L"SeveralFiles"), fOn ? L"1" : L"0");
+}
+
 static void ctrl_space_marks_and_enter_opens_all(void)
 {
     HWND hwndFiles, hwndMDI, hwnd;
@@ -1554,14 +1569,7 @@ static void ctrl_space_marks_and_enter_opens_all(void)
     Key(VK_HOME);
     CtrlKey(VK_DOWN);
     CHECK(SendMessageW(hwndFiles, LB_GETSEL, 0, 0) == 0);
-    Key(VK_F3);
-    hwnd = GetLastActivePopup(s_hwndFrame);
-    CHECK(hwnd != s_hwndFrame && IsDlgButtonChecked(hwnd, IDC_SEVERAL) == BST_UNCHECKED);
-    if (hwnd == s_hwndFrame)
-        return;
-    SendDlgItemMessageW(hwnd, IDC_SEVERAL, BM_CLICK, 0, 0);
-    CloseDialog(hwnd, IDOK);
-    CHECK_STR(Setting(L"SeveralFiles"), L"1");
+    SwitchSeveralFiles(TRUE);
 
     Key(VK_HOME);
     Key(VK_DOWN);
@@ -1587,6 +1595,9 @@ static void ctrl_space_marks_and_enter_opens_all(void)
         SendMessageW(hwndMDI, WM_MDIDESTROY, (WPARAM)hwnd, 0);
         Settle();
     }
+
+    /* Windows XP keeps the settings for the next run too. */
+    SwitchSeveralFiles(FALSE);
 }
 
 /* A file that was last written on the first of January of that year. */

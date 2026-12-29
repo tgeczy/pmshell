@@ -14,10 +14,10 @@
 
 /*
  * Told of every key, in order; TRUE when a Windows key has been let go
- * and nothing else was pressed meanwhile. fRepeat: the key was down
- * already. fModifiers: Ctrl, Alt or Shift is down.
+ * and nothing else was pressed meanwhile. fHeld: for Windows the key was
+ * down already. fModifiers: Ctrl, Alt or Shift is down.
  */
-BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fRepeat, BOOL fModifiers);
+BOOL WinKey_IsTap(UINT vkKey, BOOL fDown, BOOL fHeld, BOOL fModifiers);
 
 /* Brings PMShell to the front; there already, goes to the current group. */
 void WinKey_On(void);

@@ -430,4 +430,7 @@
 #define IDS_NUMBERFREE          264
 #define IDS_NUMBERLABEL         265
 #define IDS_NUMBERHAS           266
+#define IDS_ONLYYOURS           267
+#define IDS_YOURSOFTWO          268
+#define IDS_FOREVERYONE         269
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

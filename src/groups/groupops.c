@@ -254,7 +254,7 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
     else
         idsQuestion = fShared ? IDS_DELETESHARED : IDS_DELETEGROUP;
 
-    if (Msg_Show(hwndOwner, idsQuestion, pg->pszName, NULL,
+    if (Msg_Show(hwndOwner, idsQuestion, pg->pszName, fShared ? NULL : Str_Load(IDS_ONLYYOURS),
         MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
 

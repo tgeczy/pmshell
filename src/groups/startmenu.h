@@ -60,6 +60,13 @@ BOOL StartMenu_CreateGroupFolder(const WCHAR *pszRel);
  */
 BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT cchOut);
 
+/* Whose Start Menu a file is in. */
+#define WHOSE_NOBODYS   0   /* it is somewhere else, such as on the desktop */
+#define WHOSE_YOURS     1
+#define WHOSE_BOTH      2   /* the user's, and the same one is there for all users, unseen; see IsThereAlready */
+#define WHOSE_EVERYONES 3
+int  StartMenu_WhoseIs(const WCHAR *pszPath);
+
 /* A folder inside the group's own, as it is on disk now, by the name its group has or would have. */
 #define INSIDE_NOTHING  0
 #define INSIDE_GROUP    1

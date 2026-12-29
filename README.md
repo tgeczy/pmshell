@@ -41,6 +41,8 @@ legacy long forgotten, and it is still a good one to build on.
 - Reads the user's Start Menu and the Start Menu shared by all users as one
   set of groups. A group and its items are real folders and shortcut files,
   so what you change here changes the Start Menu, and the other way round.
+  A program with the same shortcut in both is shown once, and the user's own
+  shortcut is the one that counts.
 - Each group is an MDI window that holds a standard list of its items. The
   keyboard always rests on the list, each list has a name, and an item is
   always selected, so a screen reader reads the group and the item when you

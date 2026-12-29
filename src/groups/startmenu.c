@@ -7,6 +7,7 @@
  */
 
 #include "pmshell.h"
+#include "shortcut.h"
 #include "startmenu.h"
 #include "util.h"
 
@@ -92,12 +93,35 @@ static void GetDisplayName(const WCHAR *pszPath, const WCHAR *pszFallback, WCHAR
         Str_Copy(pszOut, cchOut, pszFallback);
 }
 
+/*
+ * Some installers put the same shortcut in the user's own Start Menu and
+ * in that of all users. One is enough: the user's, which comes first, also
+ * if the user has changed it since.
+ */
+static BOOL IsThereAlready(const PMGROUP *pg, const WCHAR *pszPath, const WCHAR *pszFile)
+{
+    UINT i;
+
+    if (lstrcmpiW(PathFindExtensionW(pszFile), L".lnk") != 0)
+        return FALSE;
+
+    for (i = 0; i < pg->cItems; i++)
+    {
+        const WCHAR *pszOther = pg->pItems[i].pszPath;
+
+        if (lstrcmpiW(PathFindFileNameW(pszOther), pszFile) == 0 && Shortcut_IsSameProgram(pszPath, pszOther))
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
 static void AddItemFile(PMGROUP *pg, const WCHAR *pszDir, const WCHAR *pszFile, BOOL fWholeName)
 {
     WCHAR szPath[MAX_PATH];
     WCHAR szName[NAME_CCH];
 
-    if (!Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFile))
+    if (!Path_Join(szPath, ARRAYSIZE(szPath), pszDir, pszFile) || IsThereAlready(pg, szPath, pszFile))
         return;
 
     if (fWholeName)
@@ -301,6 +325,28 @@ BOOL StartMenu_FindFolder(const WCHAR *pszRel, BOOL fCommon, WCHAR *pszOut, UINT
 
     /* Cut short, it could be the path of another folder. */
     return Path_Join(pszOut, cchOut, pszRoot, pszRel) && PathIsDirectoryW(pszOut);
+}
+
+/* What comes after the folder in the path, or NULL if the file is not in it. */
+static const WCHAR *PartBelow(const WCHAR *pszPath, const WCHAR *pszRoot)
+{
+    int cch = lstrlenW(pszRoot);
+
+    return cch > 0 && StrCmpNIW(pszPath, pszRoot, cch) == 0 && pszPath[cch] == L'\\' ? pszPath + cch + 1 : NULL;
+}
+
+int StartMenu_WhoseIs(const WCHAR *pszPath)
+{
+    WCHAR szOther[MAX_PATH];
+    const WCHAR *pszRel = PartBelow(pszPath, s_szRoots[ROOT_USER]);
+
+    if (pszRel == NULL)
+        return PartBelow(pszPath, s_szRoots[ROOT_COMMON]) != NULL ? WHOSE_EVERYONES : WHOSE_NOBODYS;
+
+    if (s_szRoots[ROOT_COMMON][0] == L'\0' || !Path_Join(szOther, ARRAYSIZE(szOther), s_szRoots[ROOT_COMMON], pszRel))
+        return WHOSE_YOURS;
+
+    return Shortcut_IsSameProgram(pszPath, szOther) ? WHOSE_BOTH : WHOSE_YOURS;
 }
 
 int StartMenu_LookInside(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
