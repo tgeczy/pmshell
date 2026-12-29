@@ -76,7 +76,7 @@ TEST_EXE  = $(OUT)/winfile_tests.exe
 test: $(TEST_EXE) $(EXE)
 	$(TEST_EXE) --exe $(EXE) --work $(TEST_WORK)
 
-$(TEST_EXE): tests/test_winfile.c $(SRC)/res.h | $(OBJ)
+$(TEST_EXE): tests/test_winfile.c $(HEADERS) | $(OBJ)
 	$(CC) -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -mconsole -o $@ $< \
 		-lshell32 -lshlwapi -lole32 -loleaut32 -loleacc -luuid
 
