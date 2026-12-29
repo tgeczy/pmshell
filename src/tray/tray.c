@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "tray.h"
+#include "minimized.h"
 #include "notify.h"
 #include "sysint.h"
 #include "util.h"
@@ -252,7 +253,8 @@ BOOL Tray_Start(void)
         return FALSE;
 
     Window_LetEveryoneIn(s_hwndTray);
-    g_sysint.ShowMinimized(s_hwndTray);
+    g_sysint.HideMinimized(s_hwndTray);
+    Minimized_Start();
     g_sysint.WatchToasts(TRUE);
     SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
     return TRUE;
@@ -262,12 +264,10 @@ void Tray_Stop(void)
 {
     g_sysint.WatchToasts(FALSE);
     Notify_Stop();
+    Minimized_Stop();
 
     if (s_hwndTray != NULL)
-    {
-        g_sysint.ShowMinimized(NULL);
         DestroyWindow(s_hwndTray);
-    }
 
     s_hwndTray = NULL;
     Mem_Free(s_pIcons);

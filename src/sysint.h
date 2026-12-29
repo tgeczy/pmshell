@@ -178,10 +178,10 @@ typedef struct SYSINT {
     void (*CloseWindow)(HWND hwnd);
 
     /*
-     * Minimized windows stand along the bottom of the screen, as in Windows 3.1. hwndBar is the window of the
-     * shell; with NULL they are hidden, as Explorer wants it.
+     * Minimized windows are not to stand at the bottom of the screen as small bars; hwndBar is of the shell that lists
+     * them. Without this Windows sends that shell no messages: no volume keys, no new windows, none that blink.
      */
-    void (*ShowMinimized)(HWND hwndBar);
+    void (*HideMinimized)(HWND hwndBar);
 
     /* What programs are started with, PATH and the like, is to follow a change of it. The first call only takes note. */
     void (*UpdateEnvironment)(void);

@@ -10,6 +10,7 @@
 #include "desks.h"
 #include "actions.h"
 #include "hotkeys.h"
+#include "minimized.h"
 #include "resource.h"
 #include "settings.h"
 #include "switcher.h"
@@ -219,6 +220,7 @@ static void Update(void)
     WatchFront(s_cDesks > 1);
     Desks_TakeKeys(s_fKeys);
     Actions_UpdateDesks();
+    Minimized_LookSoon();
 }
 
 void Desks_GoTo(UINT nDesk, HWND hwnd)
@@ -255,6 +257,7 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
 
     s_nCurrent = nDesk;
     Actions_UpdateDesks();
+    Minimized_LookSoon();
     Tell();
 }
 

@@ -17,6 +17,7 @@
 #include "settings.h"
 #include "shell.h"
 #include "tasks.h"
+#include "tray.h"
 
 enum { ALPHA, ALPHA_DIALOG, BETA, ASLEEP, GAMMA, WINDOWS };
 
@@ -441,7 +442,58 @@ static void settings_open_on_another_desktop_are_gone_to(void)
     End();
 }
 
-/* Four buttons, as ever, for whoever has one desktop. */
+/* As wide as c icons, after a moment; 0 is nothing to be seen. */
+static BOOL HasIcons(int c)
+{
+    HWND hwnd = FindWindowW(L"PMShellMinimized", NULL);
+    RECT rc;
+    int cx = 0;
+    int i;
+
+    for (i = 0; i < 100; i++)
+    {
+        Pump();
+        GetClientRect(hwnd, &rc);
+        cx = IsWindowVisible(hwnd) ? rc.right : 0;
+        if (cx / max(GetSystemMetrics(SM_CXICONSPACING), 1) == c)
+            return TRUE;
+        Sleep(20);
+    }
+
+    return FALSE;
+}
+
+static void minimized_windows_stand_along_the_bottom(void)
+{
+    HWND hwnd;
+
+    Begin();
+    Tray_Start();
+    hwnd = FindWindowW(L"PMShellMinimized", NULL);
+    CHECK(hwnd != NULL && HasIcons(0));
+    ShowWindowAsync(s_ahwnd[ALPHA], SW_SHOWMINNOACTIVE);
+    CHECK(HasIcons(1));
+    ShowWindowAsync(s_ahwnd[BETA], SW_SHOWMINNOACTIVE);
+    CHECK(HasIcons(2));
+
+    /* Nobody gets there with the keyboard. A double click opens the one it is on: the first is the first minimized. */
+    CHECK(SendMessageW(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
+    SendMessageW(hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(10, 10));
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
+
+    /* Those of another desktop are there. */
+    Press(HOTKEY_DESKNEW);
+    CHECK(HasIcons(0));
+    Press(HOTKEY_DESKLEFT);
+    CHECK(HasIcons(2));
+    ShowWindowAsync(s_ahwnd[ALPHA], SW_SHOWNOACTIVATE);
+    CHECK(HasIcons(1));
+    Tray_Stop();
+    CHECK(FindWindowW(L"PMShellMinimized", NULL) == NULL);
+    End();
+}
+
+/* One button more, only while there is a second desktop. */
 static void there_is_a_button_with_a_second_desktop(void)
 {
     HWND hwndBar = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
@@ -553,6 +605,7 @@ void Tests_Desks(void)
     RUN(the_arrows_are_taken_only_with_a_second_desktop);
     RUN(the_arrows_are_taken_before_the_host_of_apps_starts);
     RUN(settings_open_on_another_desktop_are_gone_to);
+    RUN(minimized_windows_stand_along_the_bottom);
     RUN(there_is_a_button_with_a_second_desktop);
     RUN(fewer_desktops_allowed_puts_their_windows_on_the_last);
 }

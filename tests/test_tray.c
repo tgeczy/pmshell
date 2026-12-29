@@ -88,7 +88,7 @@ static void Begin(void)
     Fixture_Reset();
     Tray_Stop();
     CHECK(Tray_Start());
-    CHECK(g_outside.cShownMinimized > 0);
+    CHECK(g_outside.cHidden > 0);
 
     if (!s_fRegistered)
     {

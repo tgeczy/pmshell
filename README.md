@@ -138,6 +138,9 @@ did:
   has the windows of each of them. F3 changes the keys and says
   how many there can be; 1 turns it off. With one desktop nothing is different and
   nothing extra runs.
+- **Minimized windows** stand along the bottom of the screen, each an icon with its
+  name, as in Windows 3.1; a double click opens one again. The Task List button on
+  the toolbar has all open windows, for whoever would rather use the mouse.
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads
@@ -533,6 +536,7 @@ thing:
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
 | `desks.c` | More than one desktop |
+| `minimized.c` | The minimized windows along the bottom of the screen |
 | `attention.c` | Which of them want attention |
 
 `src\update`: looking for a new version, and installing it.
@@ -554,7 +558,6 @@ thing:
   key combinations.
 - Installers from the time of Windows 3.1 that ask Program Manager itself for a
   group (DDE) get no answer.
-- "Show in folder" in some programs calls Explorer by name and still gets it.
 - The dialogs of File Manager have not been gone through with a screen reader,
   and what it tells one is in English only.
 

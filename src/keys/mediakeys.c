@@ -13,6 +13,7 @@
 #include "launchkeys.h"
 #include "explorerwin.h"
 #include "media.h"
+#include "minimized.h"
 #include "sysint.h"
 #include "volume.h"
 #include "volumebox.h"
@@ -71,7 +72,10 @@ BOOL MediaKeys_OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
         return TRUE;
 
     if (wParam != HSHELL_APPCOMMAND)
+    {
         Attention_OnShellHook(wParam, (HWND)lParam);
+        Minimized_OnShellHook(wParam, (HWND)lParam);
+    }
     if (wParam == HSHELL_WINDOWCREATED)
         ExplorerWin_OnNewWindow((HWND)lParam);
 
