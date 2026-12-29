@@ -1938,8 +1938,10 @@ static void a_program_shows_a_file_in_its_folder(void)
 {
     WCHAR szArguments[MAX_PATH + 16];
     PROCESS_INFORMATION pi;
-    IUnknown *punkWindows;
+    IShellWindows *psw;
     LPITEMIDLIST pidl;
+    BOOL fList;
+    long c;
     HWND hwndFocus, hwndFrame;
     DWORD dwStart;
 
@@ -1948,10 +1950,13 @@ static void a_program_shows_a_file_in_its_folder(void)
     CheckOnlyChosen(hwndFocus, L"second.txt");
     StopSecond(hwndFrame, &pi);
 
-    /* Windows 7 keeps no list of the folder windows without Explorer, so nobody could ask. */
-    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL, &IID_IUnknown, (void **)&punkWindows)))
+    /* Windows 7 keeps no list of the folder windows without Explorer. PMShell's own there takes none, and cannot count. */
+    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL, &IID_IShellWindows, (void **)&psw)))
         return;
-    IUnknown_Release(punkWindows);
+    fList = SUCCEEDED(IShellWindows_get_Count(psw, &c));
+    IShellWindows_Release(psw);
+    if (!fList)
+        return;
 
     wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/folder \"%s\"", InRoot(L"files"));
     hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);

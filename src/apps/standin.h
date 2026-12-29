@@ -20,6 +20,7 @@
 #include <shlobj.h>
 #include <exdisp.h>
 #include <servprov.h>
+#include <shldisp.h>
 
 typedef struct STANDIN STANDIN;
 
@@ -27,6 +28,7 @@ struct STANDIN {
     IWebBrowserApp   web;
     IServiceProvider prov;
     IShellView       view;
+    IShellFolderViewDual dual;      /* Windows XP selects through this one */
     LONG             cRefs;
     HWND             hwnd;
     void           (*pfnSelected)(STANDIN *ps, LPCITEMIDLIST pidlItem);
@@ -38,6 +40,9 @@ struct STANDIN {
  * folder; it is to be quick.
  */
 void StandIn_Init(STANDIN *ps, HWND hwnd, void (*pfnSelected)(STANDIN *, LPCITEMIDLIST));
+
+/* A folder or a file as these calls hand it over, in an array of bytes; NULL if it is not that. For ILFree. */
+LPITEMIDLIST StandIn_ReadIdList(const VARIANT *pv);
 
 /* What the list of the folder windows takes. */
 IDispatch *StandIn_GetDispatch(STANDIN *ps);

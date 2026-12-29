@@ -148,11 +148,13 @@ static BOOL HasUserTouched(DWORD dwSince)
     return GetLastInputInfo(&lii) && (LONG)(lii.dwTime - dwSince) > KEY_UP_MS;
 }
 
-static void Replace(IWebBrowserApp *pApp, HWND hwnd, const WCHAR *pszPath)
+/* hwndBefore was in front when the window came up. */
+static void Replace(IWebBrowserApp *pApp, HWND hwnd, HWND hwndBefore, const WCHAR *pszPath)
 {
     DWORD dwStart = GetTickCount();
     HWND ahwndOld[OLD_MAX];
     HWND hwndNew = NULL;
+    HWND hwndFront;
     UINT cOld = 0;
 
     while (cOld < OLD_MAX && (hwndNew = FindWindowExW(NULL, hwndNew, c_szFileManager, NULL)) != NULL)
@@ -168,8 +170,13 @@ static void Replace(IWebBrowserApp *pApp, HWND hwnd, const WCHAR *pszPath)
     }
     while (hwndNew == NULL && GetTickCount() - dwStart < CLOSE_MS);
 
-    /* The program that asked has the right to the front, and PMShell has not. If the user is elsewhere by now, so be it. */
-    if (hwndNew != NULL && GetForegroundWindow() == hwnd)
+    /*
+     * The program that asked has the right to the front, and PMShell has
+     * not. After a key at the wrong moment Explorer's own window stays
+     * behind as well. If the user is elsewhere by now, so be it.
+     */
+    hwndFront = GetForegroundWindow();
+    if (hwndNew != NULL && (hwndFront == hwnd || hwndFront == hwndBefore))
     {
         g_sysint.SwitchTo(hwndNew);
         Sleep(LOOK_MS);
@@ -180,6 +187,7 @@ static void Replace(IWebBrowserApp *pApp, HWND hwnd, const WCHAR *pszPath)
 static DWORD WINAPI ReadThread(LPVOID pv)
 {
     HWND hwnd = (HWND)pv;
+    HWND hwndBefore = GetForegroundWindow();
     IWebBrowserApp *pApp = NULL;
     WCHAR szPath[MAX_PATH];
     DWORD dwStart = GetTickCount();
@@ -196,7 +204,7 @@ static DWORD WINAPI ReadThread(LPVOID pv)
         if (pApp != NULL && ReadSelected(pApp, szPath, ARRAYSIZE(szPath)))
         {
             if (!HasUserTouched(dwStart))
-                Replace(pApp, hwnd, szPath);
+                Replace(pApp, hwnd, hwndBefore, szPath);
             break;
         }
     }

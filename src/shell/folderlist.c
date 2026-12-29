@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "folderlist.h"
+#include "comcaller.h"
 #include "standin.h"
 #include "util.h"
 
@@ -60,20 +61,6 @@ static void OnSelected(STANDIN *ps, LPCITEMIDLIST pidlItem)
     if (pidl != NULL && SHGetPathFromIDListW(pidl, s_szShow))
         s_idTimer = SetTimer(NULL, 0, SHOW_MS, OnShow);
     ILFree(pidl);
-}
-
-/* The folder comes as an array of bytes. */
-static LPITEMIDLIST ReadFolder(const VARIANT *pv)
-{
-    SAFEARRAY *psa;
-
-    if (pv == NULL || (V_VT(pv) & ~VT_BYREF) != (VT_ARRAY | VT_UI1))
-        return NULL;
-
-    psa = (V_VT(pv) & VT_BYREF) ? *V_ARRAYREF(pv) : V_ARRAY(pv);
-    if (psa == NULL || psa->cDims != 1 || psa->rgsabound[0].cElements < sizeof(USHORT))
-        return NULL;
-    return ILClone((LPCITEMIDLIST)psa->pvData);
 }
 
 static HRESULT STDMETHODCALLTYPE List_QueryInterface(IShellWindows *p, REFIID riid, void **ppv)
@@ -130,7 +117,7 @@ static HRESULT STDMETHODCALLTYPE List_FindWindowSW(IShellWindows *p, VARIANT *pv
     long *phwnd, int nOptions, IDispatch **ppdisp)
 {
     PLACE *pp = &s_aPlaces[s_iNext];
-    LPITEMIDLIST pidl = ReadFolder(pvFolder);
+    LPITEMIDLIST pidl = StandIn_ReadIdList(pvFolder);
 
     (void)p;
     (void)pvRoot;
@@ -138,7 +125,9 @@ static HRESULT STDMETHODCALLTYPE List_FindWindowSW(IShellWindows *p, VARIANT *pv
 
     *phwnd = 0;
     *ppdisp = NULL;
-    if (pidl == NULL || !(nOptions & SWFO_NEEDDISPATCH))
+
+    /* On Windows XP Explorer looks here too before it opens a window, and would open none. */
+    if (pidl == NULL || !(nOptions & SWFO_NEEDDISPATCH) || ComCaller_IsExplorer())
     {
         ILFree(pidl);
         return S_FALSE;
@@ -175,7 +164,10 @@ static HRESULT STDMETHODCALLTYPE List_OnNavigate(IShellWindows *p, long lCookie,
     return S_OK;
 }
 
-/* Explorer's own window. It is for another thread, and has to be packed for that. */
+/*
+ * Explorer's own window. It is for another thread, and has to be packed for
+ * that. On Windows XP there is none, and its window stays.
+ */
 static HRESULT STDMETHODCALLTYPE List_Register(IShellWindows *p, IDispatch *pdisp, long hwnd, int nClass,
     long *plCookie)
 {
@@ -270,10 +262,12 @@ void FolderList_Keep(BOOL fKeep, BOOL (*pfnShow)(const WCHAR *pszPath))
             StandIn_Init(&s_aPlaces[i].standin, g_hwndFrame, OnSelected);
         s_fKept = SUCCEEDED(CoRegisterClassObject(&CLSID_ShellWindows, (IUnknown *)&s_factory, CLSCTX_LOCAL_SERVER,
             REGCLS_MULTIPLEUSE, &s_dwClass));
+        ComCaller_Watch(s_fKept);
     }
     else if (!fKeep && s_fKept)
     {
         CoRevokeClassObject(s_dwClass);
+        ComCaller_Watch(FALSE);
         DropWindow();
         s_fKept = FALSE;
     }

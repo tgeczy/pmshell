@@ -512,6 +512,7 @@ thing:
 | `aliassound.c` | Plays the sound Windows is set to for an event, such as a notification |
 | `startsound.c` | The sound of Windows starting, when it is left to the shell |
 | `folderlist.c` | Windows 7 and older: the list of folder windows, for "Show in folder" |
+| `comcaller.c` | Which program is calling, when another one uses an object of ours |
 | `explorerwin.c` | A file that Explorer was told to show opens in File Manager |
 | `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell`; and whether Explorer opens its windows in a program of their own |
 | `foldertalk.c` | Windows XP: opens folders in Explorer when other programs ask the shell for it |
