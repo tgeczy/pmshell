@@ -764,6 +764,8 @@ static HWND StandInGetFront(void)
 /* The windows of the tests are on the hidden desktop. */
 static BOOL StandInShowOther(HWND hwnd, BOOL fShow)
 {
+    if (hwnd == g_outside.hwndSlow)
+        return TRUE;
     return hwnd != g_outside.hwndCannotHide && ShowWindowAsync(hwnd, fShow ? SW_SHOWNA : SW_HIDE);
 }
 

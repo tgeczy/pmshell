@@ -56,7 +56,7 @@ WIFINET *Wifi_List(UINT *pcNets, BOOL *pfDenied);
 /* FALSE if it cannot even be tried; else WIFI_JOINED or WIFI_REFUSED comes. pszPassword: NULL for one that is known. */
 BOOL Wifi_Join(const WIFINET *pn, const WCHAR *pszPassword);
 
-/* After WIFI_REFUSED: a network that was not known before is forgotten again. */
+/* After WIFI_REFUSED: a network that was not known before is forgotten again, and one that was has its old password back. */
 void Wifi_DropNew(void);
 
 BOOL Wifi_Leave(void);

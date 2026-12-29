@@ -21,7 +21,7 @@
 static const char *const c_apszNames[] = {
     "WlanOpenHandle", "WlanCloseHandle", "WlanEnumInterfaces", "WlanFreeMemory", "WlanScan",
     "WlanGetAvailableNetworkList", "WlanSetProfile", "WlanDeleteProfile", "WlanConnect", "WlanDisconnect",
-    "WlanRegisterNotification"
+    "WlanRegisterNotification", "WlanGetProfile"
 };
 
 static union {
@@ -40,6 +40,8 @@ static union {
         DWORD (WINAPI *Disconnect)(HANDLE h, const GUID *pg, void *pv);
         DWORD (WINAPI *Notify)(HANDLE h, DWORD dwSource, BOOL fIgnoreSame, WLAN_NOTIFICATION_CALLBACK pfn,
             void *pvContext, void *pv, DWORD *pdwBefore);
+        DWORD (WINAPI *GetProfile)(HANDLE h, const GUID *pg, const WCHAR *pszName, void *pv, WCHAR **ppszXml,
+            DWORD *pf, DWORD *pdwAccess);
     } fn;
 } s_wlan;
 
@@ -47,6 +49,8 @@ static HANDLE s_hWlan;
 static GUID   s_guidCard;
 static HWND   s_hwndTold;
 static WCHAR  s_szNew[256];         /* the profile made for the network that is being joined; "" if it was there */
+static WCHAR *s_pszBefore;          /* the profile that a new password has replaced, as Windows gave it, or NULL */
+static DWORD  s_fBefore;
 static volatile LONG s_fJoining;
 
 static BOOL Load(void)
@@ -160,8 +164,26 @@ BOOL Wifi_Begin(HWND hwndTold)
     return TRUE;
 }
 
+static void ForgetBefore(void)
+{
+    if (s_pszBefore != NULL)
+        s_wlan.fn.Free(s_pszBefore);
+    s_pszBefore = NULL;
+}
+
+/* The key in it is encrypted, but on Windows XP. */
+static void KeepBefore(const WCHAR *pszProfile)
+{
+    ForgetBefore();
+    s_fBefore = 0;
+    if (s_wlan.fn.GetProfile(s_hWlan, &s_guidCard, pszProfile, NULL, &s_pszBefore,
+        Windows_IsAtLeast(6, 0) ? &s_fBefore : NULL, NULL) != ERROR_SUCCESS)
+        s_pszBefore = NULL;
+}
+
 void Wifi_End(void)
 {
+    ForgetBefore();
     if (s_hWlan != NULL)
         s_wlan.fn.Close(s_hWlan, NULL);
     s_hWlan = NULL;
@@ -414,7 +436,13 @@ BOOL Wifi_Join(const WIFINET *pn, const WCHAR *pszPassword)
     WLAN_CONNECTION_PARAMETERS params;
     BOOL fNew = pn->szProfile[0] == L'\0' || pszPassword != NULL;
 
-    if (s_hWlan == NULL || (fNew && (pn->nAsks == WIFI_ASKS_MORE || !AddProfile(pn, pszPassword))))
+    if (s_hWlan == NULL)
+        return FALSE;
+
+    ForgetBefore();
+    if (pn->szProfile[0] != L'\0' && pszPassword != NULL)
+        KeepBefore(pn->szProfile);
+    if (fNew && (pn->nAsks == WIFI_ASKS_MORE || !AddProfile(pn, pszPassword)))
         return FALSE;
 
     ZeroMemory(&params, sizeof(params));
@@ -435,6 +463,14 @@ BOOL Wifi_Join(const WIFINET *pn, const WCHAR *pszPassword)
 /* Else Windows would go on trying with the wrong password. */
 void Wifi_DropNew(void)
 {
+    DWORD dwReason;
+
+    /* The one that was there comes back: it may well have worked. */
+    if (s_hWlan != NULL && s_pszBefore != NULL)
+        s_wlan.fn.SetProfile(s_hWlan, &s_guidCard, s_fBefore & WLAN_PROFILE_USER, s_pszBefore, NULL, TRUE, NULL,
+            &dwReason);
+    ForgetBefore();
+
     if (s_hWlan != NULL && s_szNew[0] != L'\0')
         s_wlan.fn.DeleteProfile(s_hWlan, &s_guidCard, s_szNew, NULL);
     s_szNew[0] = L'\0';

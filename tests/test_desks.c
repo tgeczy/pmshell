@@ -166,6 +166,19 @@ static void a_new_desktop_is_empty_and_the_windows_are_on_the_one_before(void)
     End();
 }
 
+static HWND DeskList(void)
+{
+    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
+
+    return hwnd ? FindWindowExW(hwnd, NULL, WC_LISTVIEWW, NULL) : NULL;
+}
+
+static void PressIn(HWND hwnd, UINT vkKey)
+{
+    SendMessageW(hwnd, WM_KEYDOWN, vkKey, 0);
+    Pump();
+}
+
 /* Not the uppermost: Windows puts the window of an app further down when it is hidden. */
 static void going_back_leads_to_the_window_that_was_in_front(void)
 {
@@ -180,25 +193,36 @@ static void going_back_leads_to_the_window_that_was_in_front(void)
     Press(HOTKEY_DESKRIGHT);
     Press(HOTKEY_DESKLEFT);
     CHECK(g_outside.hwndSwitchedTo == s_ahwnd[BETA]);
+
+    /* The same for whoever leaves by way of the list. */
+    g_outside.hwndFront = s_ahwnd[ALPHA];
+    Press(HOTKEY_TASKS);
+    g_outside.hwndFront = FindWindowW(L"PMShellSwitcher", NULL);
+    PressIn(DeskList(), VK_RIGHT);
+    PressIn(DeskList(), VK_RETURN);
+    CHECK_INT(Desks_Current(), 2);
+    g_outside.hwndFront = g_hwndFrame;
+    Press(HOTKEY_DESKLEFT);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
     End();
 }
 
-static HWND DeskList(void)
+/* It is still to be seen when the user is back already, and does not go to the other desktop for that. */
+static void a_program_that_is_slow_to_hide_stays_on_its_desktop(void)
 {
-    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
-
-    return hwnd ? FindWindowExW(hwnd, NULL, WC_LISTVIEWW, NULL) : NULL;
+    Begin();
+    g_outside.hwndSlow = s_ahwnd[ALPHA];
+    Press(HOTKEY_DESKNEW);
+    CHECK(GetPropW(s_ahwnd[ALPHA], L"PMShell.Desk") != NULL);
+    Press(HOTKEY_DESKLEFT);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(GetPropW(s_ahwnd[ALPHA], L"PMShell.Desk") == NULL);
+    End();
 }
 
 static BOOL IsDesk(int iDesk, UINT fState)
 {
     return (ListView_GetItemState(DeskList(), iDesk, fState) & fState) == fState;
-}
-
-static void PressIn(HWND hwnd, UINT vkKey)
-{
-    SendMessageW(hwnd, WM_KEYDOWN, vkKey, 0);
-    Pump();
 }
 
 static void the_list_that_stays_begins_with_the_desktops(void)
@@ -274,6 +298,23 @@ static void the_list_that_stays_begins_with_the_desktops(void)
     PressIn(DeskList(), VK_RETURN);
     CHECK(List() == NULL);
     CHECK_INT(Desks_Current(), 3);
+
+    /* Also if its windows have gone while they were listed. */
+    Press(HOTKEY_TASKS);
+    PressIn(DeskList(), VK_LEFT);
+    PressIn(DeskList(), VK_RETURN);
+    CHECK(GetFocus() == List());
+    PostMessageW(s_ahwnd[GAMMA], WM_CLOSE, 0, 0);
+    Sleep(150);
+    Pump();
+    CHECK(GetFocus() == DeskList());
+    PressIn(DeskList(), VK_RETURN);
+    CHECK_INT(Desks_Current(), 2);
+
+    /* A list of three desktops is out of date when one is closed. */
+    Press(HOTKEY_TASKS);
+    Press(HOTKEY_DESKCLOSE);
+    CHECK(DeskList() == NULL);
     End();
 }
 
@@ -597,6 +638,7 @@ void Tests_Desks(void)
     Test_Suite("More than one desktop");
     RUN(a_new_desktop_is_empty_and_the_windows_are_on_the_one_before);
     RUN(going_back_leads_to_the_window_that_was_in_front);
+    RUN(a_program_that_is_slow_to_hide_stays_on_its_desktop);
     RUN(the_list_that_stays_begins_with_the_desktops);
     RUN(the_windows_of_a_closed_desktop_stay_open);
     RUN(no_window_is_lost_when_pmshell_crashes_or_ends);

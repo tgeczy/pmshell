@@ -180,7 +180,10 @@ static BOOL Fill(HWND hwndDlg)
 static void Refresh(HWND hwndDlg)
 {
     if (Fill(hwndDlg))
+    {
+        LineList_TakeKeyboard(GetDlgItem(hwndDlg, IDC_WIFILIST));
         ShowChosen(hwndDlg);
+    }
 }
 
 /* Filled before the keyboard goes there, it is read once; and only then may the password go away. */

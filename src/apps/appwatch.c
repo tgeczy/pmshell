@@ -156,6 +156,12 @@ static void BringToFront(void)
         Desks_SwitchTo(hwndApp);
 }
 
+/* Not to one that the user has just minimized, or that has hidden itself. */
+static BOOL CanGoBackTo(HWND hwnd)
+{
+    return hwnd != NULL && IsWindow(hwnd) && !IsIconic(hwnd) && (IsWindowVisible(hwnd) || Desks_GetOf(hwnd) != 0);
+}
+
 /* An app that is slow, or never shows a window, leaves the user on the host's empty desktop. */
 static void LeaveHost(void)
 {
@@ -164,7 +170,7 @@ static void LeaveHost(void)
     if (!g_sysint.IsAppHostInFront())
         s_hwndLast = g_sysint.GetFront();
     else if (!g_sysint.IsAppComing())
-        Desks_SwitchTo(s_hwndLast != NULL && IsWindow(s_hwndLast) ? s_hwndLast : g_hwndFrame);
+        Desks_SwitchTo(CanGoBackTo(s_hwndLast) ? s_hwndLast : g_hwndFrame);
 }
 
 static void EndHost(void)

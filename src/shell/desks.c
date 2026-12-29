@@ -38,6 +38,7 @@ typedef struct WINLIST {
 
 static UINT  s_cDesks = 1;
 static UINT  s_nCurrent = 1;
+static BOOL  s_fSettled;         /* the change before this one was a while ago */
 static DWORD s_dwChanged;
 static HWND  s_hwndTarget;       /* what came to the front then */
 static BOOL  s_fKeys;            /* the keys are ours to take */
@@ -82,9 +83,13 @@ static BOOL BelongsToTask(HWND hwnd)
     return FALSE;
 }
 
+/* One with a mark that is still to be seen is only slow to hide, unless it has had the time. */
 static BOOL CALLBACK AddHere(HWND hwnd, LPARAM lParam)
 {
     WINLIST *pl = (WINLIST *)lParam;
+
+    if (GetMark(hwnd) != 0 && !s_fSettled)
+        return TRUE;
 
     if (IsWindowVisible(hwnd) && GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId() && BelongsToTask(hwnd))
         pl->ahwnd[pl->c++] = hwnd;
@@ -192,7 +197,9 @@ static void BringToFront(HWND hwnd)
 {
     DWORD dwStart = GetTickCount();
 
-    while (!IsWindowVisible(hwnd) && GetTickCount() - dwStart < SHOWN_MS)
+    /* If a dialog keeps it from being used, that is what gets the keyboard. */
+    while ((!IsWindowVisible(hwnd) || (!IsWindowEnabled(hwnd) && !IsWindowVisible(GetLastActivePopup(hwnd)))) &&
+        GetTickCount() - dwStart < SHOWN_MS)
         Sleep(5);
     g_sysint.SwitchTo(hwnd);
 }
@@ -225,8 +232,12 @@ static void Update(void)
 
 void Desks_GoTo(UINT nDesk, HWND hwnd)
 {
+    Desks_GoFrom(g_sysint.GetFront(), nDesk, hwnd);
+}
+
+void Desks_GoFrom(HWND hwndFront, UINT nDesk, HWND hwnd)
+{
     WINLIST *pl;
-    HWND hwndFront = g_sysint.GetFront();
     HWND hwndTop;
 
     if (nDesk == 0 || nDesk > s_cDesks)
@@ -243,6 +254,7 @@ void Desks_GoTo(UINT nDesk, HWND hwnd)
         return;
 
     /* The new ones first, or Windows would bring one of the old ones to the front after the other. */
+    s_fSettled = GetTickCount() - s_dwChanged > SETTLE_MS;
     s_dwChanged = GetTickCount();
     List(pl, AddHere);
     Drop(pl, hwnd);
@@ -295,6 +307,9 @@ void Desks_Close(void)
     WINLIST *pl;
     UINT uMark;
     UINT i;
+
+    /* Its list of the desktops would be out of date. */
+    Switcher_Cancel();
 
     if (s_cDesks > 1)
     {

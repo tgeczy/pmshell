@@ -127,8 +127,28 @@ static BOOL BringUp(LINEFILL *pf, DWORD_PTR id)
 
 void LineList_Keep(LINEFILL *pf, DWORD_PTR id)
 {
-    if (BringUp(pf, id))
-        pf->iNext++;
+    int iLine = FindId(pf->hwndList, pf->iNext, id);
+
+    /* Not by BringUp, which may take it out for LineList_Add to put in again. What comes before it is gone. */
+    if (iLine < 0)
+        return;
+
+    for (; iLine > pf->iNext; iLine--)
+    {
+        ListView_DeleteItem(pf->hwndList, pf->iNext);
+        pf->fMoved = TRUE;
+    }
+    pf->iNext++;
+}
+
+void LineList_TakeKeyboard(HWND hwndList)
+{
+    HWND hwndDlg = GetParent(hwndList);
+    HWND hwndFocus = GetFocus();
+
+    if (hwndFocus != NULL && IsChild(hwndDlg, hwndFocus) && hwndFocus != hwndList &&
+        hwndFocus != GetDlgItem(hwndDlg, IDOK) && hwndFocus != GetDlgItem(hwndDlg, IDCANCEL))
+        SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 }
 
 void LineList_Add(LINEFILL *pf, DWORD_PTR id, const WCHAR *pszFirst, const WCHAR *pszSecond, const WCHAR *pszThird)

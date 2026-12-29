@@ -42,6 +42,9 @@ void Desks_Step(int nStep);
 /* To this one. hwnd comes to the front there, or if it is NULL the window that was used last. */
 void Desks_GoTo(UINT nDesk, HWND hwnd);
 
+/* The same, for a list that is in front itself: hwndFront was before it, and is gone back to later. */
+void Desks_GoFrom(HWND hwndFront, UINT nDesk, HWND hwnd);
+
 /* Brings a window to the front, wherever it is. */
 void Desks_SwitchTo(HWND hwnd);
 

@@ -19,6 +19,7 @@
 #include "status.h"
 #include "sysint.h"
 #include "util.h"
+#include "wifidlg.h"
 
 #define ENTRIES_MAX     64
 #define NAME_CCH        128
@@ -429,6 +430,8 @@ static HMENU MakeMenu(const ENTRYLIST *pel)
 /* The owner is for the question Windows may ask before a program runs as administrator. */
 static void Do(HWND hwndOwner, const ENTRY *pe)
 {
+    MSG msg;
+
     switch (pe->nDo)
     {
     case DO_START:       g_sysint.Launch(hwndOwner, pe->szPath, pe->fAdmin);  break;
@@ -439,7 +442,13 @@ static void Do(HWND hwndOwner, const ENTRY *pe)
         break;
 
     case DO_SETTINGS:    AppWatch_Open(pe->pszPage);                       break;
-    case DO_NETWORK:     Status_Open(STATUS_NETWORK, FALSE);                break;
+    case DO_NETWORK:
+        /* The list of networks at once, while we are in front: later it would open behind the program before. */
+        Status_Open(STATUS_NETWORK, FALSE);
+        if (PeekMessageW(&msg, g_hwndFrame, WM_OPENWIFI, WM_OPENWIFI, PM_REMOVE))
+            WifiDlg_Show();
+        break;
+
     case DO_RUN:         g_sysint.ShowRunDialog(NULL);                        break;
     case DO_FILEMANAGER: Items_OpenFolders(g_hwndFrame);                      break;
     case DO_DESKTOP:

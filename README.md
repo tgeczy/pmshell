@@ -301,7 +301,7 @@ Groups:
 |---|---|
 | F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Move Up and Move Down buttons, or Ctrl+Up and Ctrl+Down, put the groups in an order of your own; the Sort button goes back to that by name, or to those you open most often first. OK or Apply keeps the new order, and Cancel leaves the groups as they were. F2 or the Rename button gives the chosen group another name; Delete or the Delete button deletes it, and Shift+Delete deletes it for good |
 | Ctrl+F2 | Give the group you are in another name |
-| Tab, Shift+Tab | From the group to the "Manage groups" button, to the actions, to the Find box, and back. On the actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, Show Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
+| Tab, Shift+Tab | From the group to the "Manage groups" button, to the actions, to the Find box, and back. On the actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, the Task List, Show Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
 | Ctrl+Tab, Ctrl+Shift+Tab | Between the windows that are open, first to the one you were in before. With no other open: to the names of the minimized groups. If F3 says that groups take each other\'s place, the same as Ctrl+F6 and Shift+F6 |
 | Ctrl+F6 | To the list of the next group, open or not, in the order of F6. A minimized group is open only while you are on it |
 | Shift+F6, Ctrl+Shift+F6 | To the list of the previous group |

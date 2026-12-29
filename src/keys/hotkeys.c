@@ -30,6 +30,7 @@
 
 /* For keys whose second press takes the first one back: held down a moment longer, they would do that by themselves. */
 #define ONCE_MODIFIERS  (MOD_WIN | MOD_NOREPEAT)
+#define HELD_MS         1000    /* the longest a key waits before it comes again */
 
 /* idsName is what the user hears if another program has it; 0 where that may be Windows itself, which then answers. */
 static const struct {
@@ -172,6 +173,17 @@ static void ShowNextLanguage(void)
         VolumeBox_ShowWords(Str_Load(IDS_KEYBOARD), szName);
 }
 
+/* Before Windows 7 a key that is held down comes again and again. */
+static void OnNewDesk(void)
+{
+    static DWORD s_dwLast;
+    BOOL fHeld = !Windows_IsAtLeast(6, 1) && s_dwLast != 0 && GetTickCount() - s_dwLast < HELD_MS;
+
+    s_dwLast = GetTickCount();
+    if (!fHeld)
+        Desks_New();
+}
+
 void HotKeys_On(int idHotKey)
 {
     switch (idHotKey)
@@ -204,7 +216,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_DESKTOP:      Desktop_Show();                      break;
     case HOTKEY_SCREENS:      ScreensDlg_Show();                   break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
-    case HOTKEY_DESKNEW:      Desks_New();                         break;
+    case HOTKEY_DESKNEW:      OnNewDesk();                         break;
     case HOTKEY_DESKLEFT:     Desks_Step(-1);                      break;
     case HOTKEY_DESKRIGHT:    Desks_Step(1);                       break;
     case HOTKEY_DESKCLOSE:    Desks_Close();                       break;

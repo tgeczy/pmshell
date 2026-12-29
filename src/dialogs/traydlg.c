@@ -128,7 +128,10 @@ static void Fill(HWND hwndDlg, BOOL fQuiet)
     else
         FillWithIcons(&fill);
     if (LineList_End(&fill) && s_fNotes)
+    {
+        LineList_TakeKeyboard(hwndList);
         NoteBox_Choose(hwndDlg, (DWORD)LineList_GetChosen(hwndList));
+    }
     if (s_fNotes)
         NoteBox_Place(hwndDlg);
     s_fFilling = FALSE;

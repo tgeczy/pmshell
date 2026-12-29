@@ -7,6 +7,7 @@
  */
 
 #include "pmshell.h"
+#include "desks.h"
 #include "adminjob.h"
 #include "adminstart.h"
 #include "app.h"
@@ -67,6 +68,9 @@ static int Run(void)
     /* One PMShell is enough: a second start brings the first forward. */
     if (Frame_ActivatePrevious())
         return 0;
+
+    /* One that was ended from outside may have left windows hidden, and whoever starts next may not know of them. */
+    Desks_ShowAll();
 
     Settings_Load();
     if (nCrash == CRASH_NONE && AdminStart_Switch(fShell))

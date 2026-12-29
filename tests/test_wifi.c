@@ -161,6 +161,24 @@ static void open_known_and_office_networks_each_go_their_way(void)
     Open(JoinOthers);
 }
 
+static void TypeWhileItGoes(HWND hwndDlg)
+{
+    Dialog_Press(hwndDlg, IDOK);
+    CHECK(IsOn(hwndDlg, IDC_WIFIPASSWORD));
+    g_outside.pNets = s_aNets + 1;
+    g_outside.cNets = 3;
+    SendMessageW(hwndDlg, WM_WIFI, WIFI_LOOKED, 0);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WIFILIST), L"Cafe, open to everyone, signal 80%");
+    CHECK(IsOn(hwndDlg, IDC_WIFILIST));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void a_network_that_goes_while_its_password_is_typed_leaves_the_keyboard_on_the_list(void)
+{
+    Begin();
+    Open(TypeWhileItGoes);
+}
+
 static void LookAtDenied(HWND hwndDlg)
 {
     CHECK(StrStrW(Dialog_SelectedEntry(hwndDlg, IDC_WIFILIST), L"location") != NULL);
@@ -203,6 +221,7 @@ void Tests_Wifi(void)
     Test_Suite("Wireless networks");
     RUN(a_network_is_joined_with_its_password_and_left_again);
     RUN(open_known_and_office_networks_each_go_their_way);
+    RUN(a_network_that_goes_while_its_password_is_typed_leaves_the_keyboard_on_the_list);
     RUN(where_windows_shows_no_networks_the_way_to_allow_it_is_open);
     RUN(a_profile_holds_any_name_and_password);
 }

@@ -42,6 +42,13 @@ void LineList_Keep(LINEFILL *pf, DWORD_PTR id);
 /* TRUE if the user is on another line now, because theirs is gone or there was none. */
 BOOL LineList_End(LINEFILL *pf);
 
+/*
+ * The keyboard goes to the list, unless it is there or on OK or Cancel. For
+ * when the user's line is gone, before what belonged to it is hidden or
+ * disabled: Windows takes the keyboard away from such a control.
+ */
+void LineList_TakeKeyboard(HWND hwndList);
+
 /* The line the user is on, or 0. */
 DWORD_PTR LineList_GetChosen(HWND hwndList);
 

@@ -59,8 +59,9 @@ static void ReadButton(READING *pr)
 
     /* These may come without a word of their own: Windows has them in its language. */
     if (pa->szText[0] == L'\0' && (pa->nKind == TOAST_SNOOZE || pa->nKind == TOAST_DISMISS))
-        Str_Copy(pa->szText, ARRAYSIZE(pa->szText),
-            Str_Load(pa->nKind == TOAST_SNOOZE ? IDS_TOAST_SNOOZE : IDS_TOAST_DISMISS));
+        /* Not Str_Load: this is on a thread of its own. */
+        LoadStringW(g_hInst, pa->nKind == TOAST_SNOOZE ? IDS_TOAST_SNOOZE : IDS_TOAST_DISMISS, pa->szText,
+            ARRAYSIZE(pa->szText));
     if (pa->szText[0] != L'\0')
         pr->pt->cButtons++;
 }

@@ -106,8 +106,10 @@ static void CloseAndGo(HWND hwndTarget)
     if (hwndTarget != NULL && !IsWindow(hwndTarget))
         hwndTarget = IsWindow(s_hwndBefore) ? s_hwndBefore : s_ahwnd[0];
 
-    if (hwndTarget != NULL && IsWindow(hwndTarget))
-        Desks_SwitchTo(hwndTarget);
+    if (hwndTarget != NULL && Desks_GetOf(hwndTarget) != 0)
+        Desks_GoFrom(s_hwndBefore, Desks_GetOf(hwndTarget), hwndTarget);
+    else if (hwndTarget != NULL && IsWindow(hwndTarget))
+        g_sysint.SwitchTo(hwndTarget);
 
     if (hwnd != NULL)
         DestroyWindow(hwnd);
@@ -520,13 +522,13 @@ static void ListTasks(UINT nDesk)
 /* The list below is that of this one now, and the keyboard goes there. With nothing in it one can only go to it. */
 static void ShowDesk(UINT nDesk)
 {
-    if (nDesk != s_nDesk)
+    if (nDesk != s_nDesk || s_cTasks == 0)
     {
         ListTasks(nDesk);
         if (s_cTasks == 0)
         {
             CloseAndGo(NULL);
-            Desks_GoTo(nDesk, NULL);
+            Desks_GoFrom(s_hwndBefore, nDesk, NULL);
             return;
         }
 
@@ -681,7 +683,7 @@ void Switcher_Step(int nStep, BOOL fStays)
         return;
     }
 
-    s_hwndBefore = GetForegroundWindow();
+    s_hwndBefore = g_sysint.GetFront();
 
     /* Alt+Tab is for this desktop; the list that stays has the others too. */
     ListTasks(Desks_Current());

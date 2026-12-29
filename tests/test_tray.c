@@ -908,6 +908,31 @@ static void a_notification_that_comes_while_the_list_is_open_is_in_it(void)
     End();
 }
 
+static void WriteWhileItGoes(HWND hwndDlg)
+{
+    UINT i;
+
+    SetFocus(GetDlgItem(hwndDlg, IDC_NOTETYPE));
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_NOTETYPE));
+    for (i = 0; i < 20; i++)
+        Notify_Show(0, L"Others", L"Many", NIIF_INFO);
+    SendMessageW(hwndDlg, WM_TIMER, 1, 0);
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_TRAYLIST));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* The box for the reply goes with it, and would take the keyboard along. */
+static void a_notification_that_goes_while_it_is_answered_leaves_the_keyboard_on_the_list(void)
+{
+    if (!CanReadXml())
+        return;
+
+    Begin();
+    ToastWithButtons(c_szChat, 5);
+    Open(HOTKEY_TRAYNOTES, WriteWhileItGoes);
+    End();
+}
+
 static void QuitWhileListed(HWND hwndDlg)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
@@ -926,6 +951,7 @@ static void QuitWhileListed(HWND hwndDlg)
 static void an_icon_that_goes_while_the_list_is_open_is_not_in_it(void)
 {
     Begin();
+    g_outside.fHasTouch = TRUE;
     CHECK(Ask(NIM_ADD, 1, L"Mail"));
     Open(HOTKEY_TRAYICONS, QuitWhileListed);
     CHECK_INT(s_acLines[1], s_acLines[0] - 1);
@@ -965,4 +991,5 @@ void Tests_Tray(void)
     RUN(the_last_list_asked_for_is_the_one_that_opens);
     RUN(a_notification_that_comes_while_the_list_is_open_is_in_it);
     RUN(an_icon_that_goes_while_the_list_is_open_is_not_in_it);
+    RUN(a_notification_that_goes_while_it_is_answered_leaves_the_keyboard_on_the_list);
 }
