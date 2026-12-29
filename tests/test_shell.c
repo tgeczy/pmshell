@@ -9,6 +9,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "explorerwin.h"
 #include "apphost.h"
 #include "appwatch.h"
 #include "crash.h"
@@ -504,6 +505,50 @@ static void show_in_folder_opens_what_is_chosen_on_f3(void)
     CHECK(g_outside.pfnShowInFolder == NULL);
 }
 
+static void TellOfNewWindow(HWND hwnd)
+{
+    SendMessageW(g_hwndFrame, RegisterWindowMessageW(L"SHELLHOOK"), HSHELL_WINDOWCREATED, (LPARAM)hwnd);
+}
+
+/* "explorer.exe /select," asks nobody. Its window is Explorer's to show if folders are. */
+static void a_file_explorer_was_told_to_show_opens_in_file_manager(void)
+{
+    static const WCHAR c_szFile[] = L"C:\\Down loads\\a, b.zip";
+    WNDCLASSW wc;
+    WCHAR *pszPath;
+    HWND hwnd;
+
+    Fixture_Reset();
+    g_outside.fIsShell = TRUE;
+    ZeroMemory(&wc, sizeof(wc));
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = g_hInst;
+    wc.lpszClassName = L"CabinetWClass";
+    RegisterClassW(&wc);
+    hwnd = CreateWindowW(L"CabinetWClass", L"", WS_POPUP, 0, 0, 0, 0, NULL, NULL, g_hInst, NULL);
+    CHECK(hwnd != NULL);
+
+    TellOfNewWindow(g_hwndFrame);
+    CHECK_INT(g_outside.cExplorersRead, 0);
+    TellOfNewWindow(hwnd);
+    CHECK_INT(g_outside.cExplorersRead, 1);
+
+    pszPath = (WCHAR *)Mem_Alloc(sizeof(c_szFile));
+    lstrcpyW(pszPath, c_szFile);
+    SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)pszPath);
+    CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /select \"C:\\Down loads\\a, b.zip\"") != NULL);
+
+    g_settings.fFoldersInExplorer = TRUE;
+    TellOfNewWindow(hwnd);
+    g_settings.fFoldersInExplorer = FALSE;
+    g_outside.fIsShell = FALSE;
+    TellOfNewWindow(hwnd);
+    CHECK_INT(g_outside.cExplorersRead, 1);
+
+    DestroyWindow(hwnd);
+    UnregisterClassW(L"CabinetWClass", g_hInst);
+}
+
 static void folders_open_in_what_is_chosen_on_f3_at_once(void)
 {
     WCHAR szFileManager[MAX_PATH];
@@ -701,6 +746,7 @@ void Tests_Shell(void)
     RUN(folders_open_in_file_manager_only_while_pmshell_is_the_shell);
     RUN(folders_open_in_what_is_chosen_on_f3_at_once);
     RUN(show_in_folder_opens_what_is_chosen_on_f3);
+    RUN(a_file_explorer_was_told_to_show_opens_in_file_manager);
     RUN(the_host_of_modern_apps_is_known_by_its_program);
     RUN(alt_f4_on_the_shell_asks_to_exit_windows);
     RUN(choosing_it_explains_first);

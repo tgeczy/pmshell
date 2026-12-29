@@ -277,6 +277,7 @@ typedef struct OUTSIDE {
     int   cStartSoundsAtReady;      /* when PMShell said that it is there */
     BOOL  fHasPlace;                /* PMShell holds the shell's place */
     void (*pfnShowInFolder)(const WCHAR *pszPath); /* what PMShell does for "Show in folder" while it keeps the list */
+    int   cExplorersRead;           /* windows of Explorer's that were looked into for a selected file */
     int   cStartedAtPlace;          /* and what had been started when it took or gave it */
     WCHAR szRunName[MAX_PATH];      /* what "pmshell" starts, "" for nothing */
 

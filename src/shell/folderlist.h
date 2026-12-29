@@ -18,5 +18,12 @@
 
 #pragma once
 
+#include <exdisp.h>
+
 /* Keeps the list from now on, or no longer. pfnShow is given the full path of a file, soon after it was asked for. */
 void FolderList_Keep(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath));
+
+BOOL FolderList_IsKept(void);
+
+/* The window of Explorer's that last came on our list, once and from any thread; NULL if it is not this one. */
+IWebBrowserApp *FolderList_Take(HWND hwnd);

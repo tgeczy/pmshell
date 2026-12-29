@@ -20,6 +20,7 @@
 #include "diskwatch.h"
 #include "drives.h"
 #include "exitwin.h"
+#include "explorerwin.h"
 #include "follow.h"
 #include "hotkeys.h"
 #include "group.h"
@@ -500,6 +501,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_TOAST:
         Notify_ShowToast((const NOTE *)lParam);
         Mem_Free((void *)lParam);
+        return 0;
+
+    case WM_EXPLORERFILE:
+        ExplorerWin_OnFile((WCHAR *)lParam);
         return 0;
 
     case WM_OPENWIFI:

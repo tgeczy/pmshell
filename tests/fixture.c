@@ -811,6 +811,12 @@ static void StandInKeepFolderList(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPa
     g_outside.pfnShowInFolder = fKeep ? pfnShow : NULL;
 }
 
+static void StandInReadExplorer(HWND hwnd)
+{
+    (void)hwnd;
+    g_outside.cExplorersRead++;
+}
+
 /* ---- Dialogs ---- */
 
 static BOOL CALLBACK FindDialogProc(HWND hwnd, LPARAM lParam)
@@ -1252,6 +1258,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInSetRunName,
         StandInTakeShellPlace,
         StandInKeepFolderList,
+        StandInReadExplorer,
         StandInNameSharedFolder,
         StandInPlayStartSound,
         StandInGetPlace,

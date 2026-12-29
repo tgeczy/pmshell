@@ -31,6 +31,9 @@ static UINT_PTR s_idTimer;
 static DWORD    s_dwClass;
 static BOOL     s_fKept;
 
+static HWND     s_hwndExplorer;
+static IStream *s_pstmExplorer;
+
 static void CALLBACK OnShow(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
 {
     WCHAR szPath[MAX_PATH];
@@ -85,6 +88,37 @@ static HRESULT STDMETHODCALLTYPE List_QueryInterface(IShellWindows *p, REFIID ri
     return S_OK;
 }
 
+static void DropWindow(void)
+{
+    IStream *pstm = (IStream *)InterlockedExchangePointer((PVOID *)&s_pstmExplorer, NULL);
+
+    if (pstm != NULL)
+    {
+        CoReleaseMarshalData(pstm);
+        IStream_Release(pstm);
+    }
+}
+
+BOOL FolderList_IsKept(void)
+{
+    return s_fKept;
+}
+
+IWebBrowserApp *FolderList_Take(HWND hwnd)
+{
+    IWebBrowserApp *pApp = NULL;
+    IStream *pstm;
+
+    /* What comes on the list is a window inside the one that is seen. */
+    if (hwnd != GetAncestor(s_hwndExplorer, GA_ROOT))
+        return NULL;
+
+    pstm = (IStream *)InterlockedExchangePointer((PVOID *)&s_pstmExplorer, NULL);
+    if (pstm == NULL || FAILED(CoGetInterfaceAndReleaseStream(pstm, &IID_IWebBrowserApp, (void **)&pApp)))
+        return NULL;
+    return pApp;
+}
+
 /* It is there as long as the program. */
 static ULONG STDMETHODCALLTYPE List_AddRef(IShellWindows *p)
 {
@@ -119,7 +153,54 @@ static HRESULT STDMETHODCALLTYPE List_FindWindowSW(IShellWindows *p, VARIANT *pv
     return S_OK;
 }
 
-/* Explorer's own windows want to be on the list, and do without. One answer for each number of arguments. */
+/* Explorer says first that a window is coming, and goes no further if that fails. */
+static HRESULT STDMETHODCALLTYPE List_RegisterPending(IShellWindows *p, long idThread, VARIANT *pvFolder,
+    VARIANT *pvRoot, int nClass, long *plCookie)
+{
+    (void)p;
+    (void)idThread;
+    (void)pvFolder;
+    (void)pvRoot;
+    (void)nClass;
+
+    *plCookie = 1;
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE List_OnNavigate(IShellWindows *p, long lCookie, VARIANT *pvFolder)
+{
+    (void)p;
+    (void)lCookie;
+    (void)pvFolder;
+    return S_OK;
+}
+
+/* Explorer's own window. It is for another thread, and has to be packed for that. */
+static HRESULT STDMETHODCALLTYPE List_Register(IShellWindows *p, IDispatch *pdisp, long hwnd, int nClass,
+    long *plCookie)
+{
+    IStream *pstm = NULL;
+
+    (void)p;
+    (void)nClass;
+
+    *plCookie = 1;
+    if (pdisp != NULL)
+        CoMarshalInterThreadInterfaceInStream(&IID_IWebBrowserApp, (IUnknown *)pdisp, &pstm);
+    DropWindow();
+    s_hwndExplorer = (HWND)LongToHandle(hwnd);
+    InterlockedExchangePointer((PVOID *)&s_pstmExplorer, pstm);
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE List_Revoke(IShellWindows *p, long lCookie)
+{
+    (void)p;
+    (void)lCookie;
+    return S_OK;
+}
+
+/* For the rest they do without. One answer for each number of arguments. */
 #define LIST_NO(name, args) \
     static HRESULT STDMETHODCALLTYPE name args { return E_NOTIMPL; }
 
@@ -137,11 +218,6 @@ LIST_NO(List_Invoke, (IShellWindows *p, DISPID id, REFIID riid, LCID lcid, WORD 
 LIST_NO(List_get_Count, (IShellWindows *p, long *pc))
 LIST_NO(List_Item, (IShellWindows *p, VARIANT v, IDispatch **ppdisp))
 LIST_NO(List_NewEnum, (IShellWindows *p, IUnknown **ppunk))
-LIST_NO(List_Register, (IShellWindows *p, IDispatch *pdisp, long hwnd, int nClass, long *plCookie))
-LIST_NO(List_RegisterPending, (IShellWindows *p, long idThread, VARIANT *pvFolder, VARIANT *pvRoot, int nClass,
-    long *plCookie))
-LIST_NO(List_Revoke, (IShellWindows *p, long lCookie))
-LIST_NO(List_OnNavigate, (IShellWindows *p, long lCookie, VARIANT *pvFolder))
 LIST_NO(List_OnActivated, (IShellWindows *p, long lCookie, VARIANT_BOOL fActive))
 LIST_NO(List_OnCreated, (IShellWindows *p, long lCookie, IUnknown *punk))
 LIST_NO(List_ProcessAttachDetach, (IShellWindows *p, VARIANT_BOOL fAttach))
@@ -198,6 +274,7 @@ void FolderList_Keep(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath))
     else if (!fKeep && s_fKept)
     {
         CoRevokeClassObject(s_dwClass);
+        DropWindow();
         s_fKept = FALSE;
     }
 }

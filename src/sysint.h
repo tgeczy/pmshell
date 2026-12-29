@@ -193,6 +193,9 @@ typedef struct SYSINT {
     /* The list of folder windows on Windows 7 and older, see folderlist.h. */
     void (*KeepFolderList)(BOOL fKeep, void (*pfnShow)(const WCHAR *pszPath));
 
+    /* Tells the frame of the file that is selected in this window of Explorer's, and closes it, see explorerwin.h. */
+    void (*ReadExplorer)(HWND hwnd);
+
     /* The name of a place that another program shares; see foldertalk.h. */
     BOOL (*NameSharedFolder)(const WCHAR *pszShared, WCHAR *pszOut, UINT cchOut);
 

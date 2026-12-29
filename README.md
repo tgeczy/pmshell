@@ -130,7 +130,8 @@ did:
 - **Folders open in File Manager**: `c:\` typed in the Run dialog, or a folder
   another program asks Windows to open. F3 can leave them to Explorer's own
   windows instead. If you have set a file manager of your
-  own for folders, that is left alone.
+  own for folders, that is left alone. "Show in folder" of a browser and other
+  programs opens File Manager too, with the file selected.
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads
@@ -485,6 +486,7 @@ thing:
 | `appprops.c` | What Windows knows of a program: its name, and who is told of a click on its toasts |
 | `manifest.c` | The same, from the manifest of a packaged app |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
+| `standin.c` | Stands in for a folder window of Explorer's, for "Show in folder" |
 | `frontpass.c` | Lets what is being opened come to the front, also if a key is pressed meanwhile; File Manager uses it too |
 | `appwait.c` | Finds apps that another program has opened and that wait for a window |
 | `appwatch.c` | Starts that program for them, and ends it when no app is open any more |
@@ -506,6 +508,8 @@ thing:
 | `logonreg.c` | What the registry holds about signing in |
 | `startup.c` | Starting the programs that start with Windows |
 | `startsound.c` | The sound of Windows starting, when it is left to the shell |
+| `folderlist.c` | Windows 7 and older: the list of folder windows, for "Show in folder" |
+| `explorerwin.c` | A file that Explorer was told to show opens in File Manager |
 | `openreg.c` | What the registry holds about finding our programs: folders, and the name `pmshell`; and whether Explorer opens its windows in a program of their own |
 | `foldertalk.c` | Windows XP: opens folders in Explorer when other programs ask the shell for it |
 | `environ.c` | PATH and the like, for the programs that are started after a change |
@@ -544,16 +548,16 @@ by Vortesys (Brady McDermott), under the MIT License. The icons, the way to
 the system's Run dialog and the starting point of the frame and its menus are
 from there; the rest was written anew for this fork.
 
-File Manager, in `winfile`, is Microsoft's own, released under the MIT License,
-in the version [kept up by Hermann Schinagl](https://github.com/schinagl/winfile).
-Added here: `wfa11y.c`, which gives a screen reader its names, `wfapps.c`, which
-hands PMShell the files that a Store app opens, `wfbook.c`, which shows the help and the
-keys, `wfcolumns.c`, which has the columns of the details and their order, `wfgotoset.c`, which has the
-drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`, which reads the
-labels of the drives, `wfmenu.c`, which has Open With and the Windows menu of a file, `wfrecycle.c`, which has Delete
-use the Recycle Bin, `wfsort.c`, which remembers the
-order of each folder, `wfsplit.c`, the slider for the width of the tree, `wfxp.c`, which lets it start on
-Windows XP, the few lines that call them, three small corrections for GCC, a `Makefile` and the tests.
+File Manager, in `winfile`, is Microsoft's own, released under the MIT License, in the version [kept up
+by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfa11y.c`, which gives a screen
+reader its names, `wfapps.c`, which hands PMShell the files that a Store app opens, `wfbook.c`, which
+shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
+`wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
+which reads the labels of the drives, `wfmenu.c`, which has Open With and the Windows menu of a file,
+`wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
+folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the
+tree, `wfxp.c`, which lets it start on Windows XP, the few lines that call them, three small corrections
+for GCC, a `Makefile` and the tests.
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code
 was taken from it.
@@ -576,6 +580,8 @@ code was lifted from any of them:
 - [wexplorer-rs](https://github.com/sha3shaboon/wexplorer-rs) and
   [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
   with no Explorer at all.
+- [Files](https://github.com/files-community/Files): how a program that wants to show a
+  file in its folder is told that the folder is open.
 - [Arke](https://github.com/Koimsurai/Arke): a file manager for Windows 11; going through
   the details of a file column by column.
 - [rustyfiles](https://github.com/gelenmedya/rustyfiles): a file manager that can

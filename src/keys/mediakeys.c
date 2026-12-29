@@ -11,6 +11,7 @@
 #include "mediakeys.h"
 #include "attention.h"
 #include "launchkeys.h"
+#include "explorerwin.h"
 #include "media.h"
 #include "sysint.h"
 #include "volume.h"
@@ -71,6 +72,8 @@ BOOL MediaKeys_OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
     if (wParam != HSHELL_APPCOMMAND)
         Attention_OnShellHook(wParam, (HWND)lParam);
+    if (wParam == HSHELL_WINDOWCREATED)
+        ExplorerWin_OnNewWindow((HWND)lParam);
 
     for (i = 0; wParam == HSHELL_APPCOMMAND && i < ARRAYSIZE(c_aCommands); i++)
     {
