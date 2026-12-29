@@ -80,10 +80,14 @@ static void GiveThird(HWND hwndDlg)
     Dialog_Press(hwndDlg, IDOK);
 }
 
+static WCHAR s_szLabel[256];
+
 static void MakeFree(HWND hwndDlg)
 {
+    GetDlgItemTextW(hwndDlg, IDC_NUMBERSLABEL, s_szLabel, ARRAYSIZE(s_szLabel));
     Str_Copy(s_szFirst, ARRAYSIZE(s_szFirst), Dialog_SelectedEntry(hwndDlg, IDC_NUMBERS));
-    Dialog_Press(hwndDlg, IDC_NUMBERFREE);
+    Dialog_Key(hwndDlg, IDC_NUMBERS, VK_DELETE, 0);
+    Pump();
     Str_Copy(s_szAfter, ARRAYSIZE(s_szAfter), Dialog_SelectedEntry(hwndDlg, IDC_NUMBERS));
     Dialog_Press(hwndDlg, IDCANCEL);
 }
@@ -127,6 +131,7 @@ static void a_number_is_given_to_a_program_and_taken_back(void)
 
     Ask(MakeFree);
     CHECK_STR(s_szFirst, L"Windows+7, Solitaire");
+    CHECK_STR(s_szLabel, L"Solitaire is already assigned to Windows+7. To change that, choose another key:");
     CHECK_STR(s_szAfter, L"Windows+7, free");
     CHECK(!NumberKeys_Get(7, szPath, ARRAYSIZE(szPath)));
     End();

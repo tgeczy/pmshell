@@ -19,7 +19,6 @@
 #define IDI_DESKS               8
 #define IDI_TASKS               9
 #define IDI_PLUS                10
-#define IDI_TRASH               11
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
@@ -177,7 +176,7 @@
 #define IDC_DESKKEYSLABEL       1079
 #define IDC_NUMBERS             1080
 #define IDC_NUMBERSLABEL        1081
-#define IDC_NUMBERFREE          1082
+#define IDC_NUMBERFREE          1082    /* no button: the Delete key */
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -430,4 +429,5 @@
 #define IDS_NUMBERKEY           263
 #define IDS_NUMBERFREE          264
 #define IDS_NUMBERLABEL         265
+#define IDS_NUMBERHAS           266
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

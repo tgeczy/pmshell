@@ -63,18 +63,30 @@ static UINT GetFirst(const WCHAR *pszPath)
     return 1;
 }
 
+/* A program has one key: whoever chooses again is told which one, and that the new one takes its place. */
+static void ShowLabel(HWND hwndDlg, const CHOICE *pc)
+{
+    WCHAR szLabel[MAX_PATH + 128];
+    WCHAR szKey[32];
+    UINT nKey = NumberKeys_Find(pc->pszPath);
+
+    NumberKeys_GetKeyName(nKey, szKey, ARRAYSIZE(szKey));
+    if (nKey != 0)
+        wnsprintfW(szLabel, ARRAYSIZE(szLabel), Str_Load(IDS_NUMBERHAS), pc->pszName, szKey);
+    else
+        wnsprintfW(szLabel, ARRAYSIZE(szLabel), Str_Load(IDS_NUMBERLABEL), pc->pszName);
+    SetDlgItemTextW(hwndDlg, IDC_NUMBERSLABEL, szLabel);
+}
+
 static void OnInit(HWND hwndDlg, const CHOICE *pc)
 {
     static const int c_acx[LINE_COLUMNS] = { 100, 0, 0 };
     HWND hwndList = GetDlgItem(hwndDlg, IDC_NUMBERS);
-    WCHAR szLabel[MAX_PATH + 64];
     int cx = GetSystemMetrics(SM_CXSMICON);
 
     SetWindowLongPtrW(hwndDlg, DWLP_USER, (LONG_PTR)pc);
-    wnsprintfW(szLabel, ARRAYSIZE(szLabel), Str_Load(IDS_NUMBERLABEL), pc->pszName);
-    SetDlgItemTextW(hwndDlg, IDC_NUMBERSLABEL, szLabel);
+    ShowLabel(hwndDlg, pc);
     ButtonPic_Set(GetDlgItem(hwndDlg, IDOK), IDI_PLUS, cx, cx / 4);
-    ButtonPic_Set(GetDlgItem(hwndDlg, IDC_NUMBERFREE), IDI_TRASH, cx, cx / 4);
     LineList_Init(hwndList, c_acx);
     Fill(hwndList, GetFirst(pc->pszPath));
 }
@@ -95,6 +107,7 @@ static void OnCommand(HWND hwndDlg, UINT id)
     else if (id == IDC_NUMBERFREE && nKey != 0)
     {
         NumberKeys_Set(nKey, NULL);
+        ShowLabel(hwndDlg, pc);
         Fill(hwndList, 0);
         LineList_TakeKeyboard(hwndList);
     }
@@ -120,7 +133,6 @@ static INT_PTR CALLBACK NumberDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LP
 
     case WM_DESTROY:
         ButtonPic_Free(GetDlgItem(hwndDlg, IDOK));
-        ButtonPic_Free(GetDlgItem(hwndDlg, IDC_NUMBERFREE));
         break;
 
     case WM_COMMAND:

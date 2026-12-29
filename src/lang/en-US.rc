@@ -340,12 +340,12 @@ STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSM
 CAPTION "Number Key"
 FONT 8, "MS Shell Dlg"
 {
-    LTEXT           "", IDC_NUMBERSLABEL, 7, 7, 216, 16, SS_NOPREFIX
+    LTEXT           "", IDC_NUMBERSLABEL, 7, 7, 216, 18, SS_NOPREFIX
     CONTROL         "", IDC_NUMBERS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
-                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 26, 216, 122
-    DEFPUSHBUTTON   "&Assign", IDOK, 41, 154, 58, 16
-    PUSHBUTTON      "&Make Free", IDC_NUMBERFREE, 103, 154, 66, 16
-    PUSHBUTTON      "Close", IDCANCEL, 173, 154, 50, 16
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 28, 216, 108
+    LTEXT           "The Delete key makes a number free.", -1, 7, 140, 216, 8
+    DEFPUSHBUTTON   "&Assign", IDOK, 107, 154, 56, 16
+    PUSHBUTTON      "Cancel", IDCANCEL, 167, 154, 56, 16
 }
 
 /* ---- Messages ---- */
@@ -454,6 +454,7 @@ STRINGTABLE
     IDS_NUMBERKEY       "Windows+%u"
     IDS_NUMBERFREE      "free"
     IDS_NUMBERLABEL     "Key for %s:"
+    IDS_NUMBERHAS       "%s is already assigned to %s. To change that, choose another key:"
     IDS_WIFI_PASSWORD   "&Password:"
     IDS_WIFI_NEWPASSWORD "New &password:"
     IDS_WIFI_JOIN       "&Connect"

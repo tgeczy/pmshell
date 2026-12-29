@@ -24,7 +24,6 @@ IDI_GROUPS  ICON    "icons\\pencil.ico"
 IDI_DESKS   ICON    "icons\\desks.ico"
 IDI_TASKS   ICON    "icons\\windows.ico"
 IDI_PLUS    ICON    "icons\\plus.ico"
-IDI_TRASH   ICON    "icons\\trash.ico"
 
 /* Version 6 of the common controls, and DPI awareness. */
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "pmshell.exe.manifest"
