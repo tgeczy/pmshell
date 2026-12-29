@@ -150,7 +150,10 @@ static BOOL CALLBACK LookForSettings(HWND hwnd, LPARAM lParam)
     HWND hwndApp = NULL;
     BOOL fSettings = FALSE;
 
-    if (LookForApp(hwnd, (LPARAM)&hwndApp))
+    /* It may be open on another desktop. */
+    if (IsOfClass(hwnd, L"ApplicationFrameWindow") && Desks_GetOf(hwnd) != 0)
+        hwndApp = hwnd;
+    else if (LookForApp(hwnd, (LPARAM)&hwndApp))
         return TRUE;
 
     EnumChildWindows(hwndApp, LookForSettingsInside, (LPARAM)&fSettings);

@@ -62,6 +62,7 @@ BOOL AppHost_IsThere(void)
 
 #define HOST_START_MS   10000       /* the most the host may take to be there */
 #define HOST_POLL_MS    100
+#define HOST_KEYS_MS    1000
 #define HOST_SETTLE_MS  300         /* from there until apps can be opened */
 #define FRONT_MS        2000        /* the most until the program that was in front is there again */
 #define OPEN_TRIES      3
@@ -93,6 +94,14 @@ APPHOSTSTATE AppHost_GetState(void)
     return InterlockedExchangeAdd(&s_cOpening, 0) > 0 || InterlockedExchangeAdd(&s_cHeld, 0) > 0 ? APPHOST_COMING : APPHOST_GONE;
 }
 
+/* The frame takes the keys, for they come to the thread that took them. It is not waited for if it is busy. */
+static void TellHostKeys(BOOL fHost)
+{
+    DWORD_PTR dwResult;
+
+    SendMessageTimeoutW(g_hwndFrame, WM_HOSTKEYS, (WPARAM)fHost, 0, SMTO_ABORTIFHUNG, HOST_KEYS_MS, &dwResult);
+}
+
 /* Only one thread at a time comes here, see HaveHost. */
 static BOOL StartHost(void)
 {
@@ -114,6 +123,7 @@ static BOOL StartHost(void)
 
         ZeroMemory(&si, sizeof(si));
         si.cb = sizeof(si);
+        TellHostKeys(TRUE);
         if (!CreateProcessW(szHost, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
             return FALSE;
         CloseHandle(pi.hThread);
@@ -474,6 +484,7 @@ static DWORD WINAPI EndThread(void *pv)
         {
             Sleep(HELPERS_MS);
             EndHelpers();
+            TellHostKeys(FALSE);
         }
     }
 

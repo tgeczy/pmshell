@@ -39,6 +39,9 @@ BOOL AppHost_IsHelper(const WCHAR *pszFileName);
 /* Sent to the frame when an app could not be opened. */
 #define WM_APPFAILED    (WM_APP + 4)
 
+/* To the frame, with TRUE in wParam before the host starts and with FALSE when it has gone: see Desks_HoldKeys. */
+#define WM_HOSTKEYS     (WM_APP + 15)
+
 /* What Settings is opened by. The name of a page may follow. */
 #define APP_SETTINGS    L"ms-settings:"
 

@@ -39,6 +39,7 @@ static UINT  s_nCurrent = 1;
 static DWORD s_dwChanged;
 static HWND  s_hwndTarget;       /* what came to the front then */
 static BOOL  s_fKeys;            /* the keys are ours to take */
+static BOOL  s_fHost;           /* what runs apps is there, or about to be */
 
 UINT Desks_Count(void)
 {
@@ -478,7 +479,8 @@ void Desks_TakeKeys(BOOL fTake)
     s_fKeys = fTake;
     for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
     {
-        BOOL fWanted = nKeys != DESKKEYS_NONE && (c_aKeys[i].fAlways || s_cDesks > 1);
+        BOOL fNeeded = nKeys != DESKKEYS_NONE && (c_aKeys[i].fAlways || s_cDesks > 1);
+        BOOL fWanted = fNeeded || (s_fHost && nKeys == DESKKEYS_WINCTRL);
 
         if (nKeys != s_nTaken)
             s_afTold[i] = FALSE;
@@ -491,7 +493,7 @@ void Desks_TakeKeys(BOOL fTake)
             continue;
 
         s_afTaken[i] = g_sysint.TakeHotKey(c_aKeys[i].id, c_afModifiers[nKeys], c_aKeys[i].avkKey[nKeys], TRUE);
-        if (!s_afTaken[i] && !s_afTold[i])
+        if (!s_afTaken[i] && fNeeded && !s_afTold[i])
         {
             s_afTold[i] = TRUE;
             AddKeyName(szHeld, ARRAYSIZE(szHeld), nKeys, c_aKeys[i].avkKey[nKeys]);
@@ -501,6 +503,18 @@ void Desks_TakeKeys(BOOL fTake)
     s_nTaken = nKeys;
     if (szHeld[0] != L'\0')
         HotKeys_TellHeld(szHeld);
+}
+
+void Desks_HoldKeys(BOOL fHost)
+{
+    s_fHost = fHost;
+    Desks_TakeKeys(s_fKeys);
+}
+
+void Desks_RetryKeys(void)
+{
+    if (s_fKeys && s_cDesks > 1)
+        Desks_TakeKeys(TRUE);
 }
 
 /* ---- The menu ---- */

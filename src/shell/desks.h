@@ -66,6 +66,16 @@ void Desks_OnFront(HWND hwnd);
 /* The keys are taken or given back; again after a setting has changed. With only one desktop allowed there are none. */
 void Desks_TakeKeys(BOOL fTake);
 
+/*
+ * What runs apps takes the keys of Windows' own desktops as it starts, and
+ * does nothing with them. So with TRUE they are taken before that, even with
+ * one desktop, and with FALSE given back when it has gone.
+ */
+void Desks_HoldKeys(BOOL fHost);
+
+/* Asks again for those that something else had. */
+void Desks_RetryKeys(void);
+
 /* Asks what to do, with a menu: go to one of them, a new one, close this one. */
 void Desks_AskMenu(void);
 

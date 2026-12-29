@@ -153,7 +153,7 @@ static void BringToFront(void)
 
     s_fToFront = FALSE;
     if (hwndFront == NULL || hwndFront == s_hwndBefore || AppHost_Owns(hwndFront))
-        g_sysint.SwitchTo(hwndApp);
+        Desks_SwitchTo(hwndApp);
 }
 
 /* An app that is slow, or never shows a window, leaves the user on the host's empty desktop. */
@@ -184,6 +184,7 @@ BOOL AppWatch_OnTimer(UINT_PTR idTimer)
         return FALSE;
 
     HotKeys_Retry();
+    Desks_RetryKeys();
     HelpWaitingApp();
 
     fApp = Tasks_HasApp();

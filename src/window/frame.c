@@ -531,6 +531,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         Icons_Update();
         return 0;
 
+    case WM_HOSTKEYS:
+        Desks_HoldKeys(wParam != 0);
+        return 0;
+
     case WM_APPFAILED:
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)wParam);
         Msg_Show(hwnd, IDS_APPFAIL, szNumber, NULL, MB_OK | MB_ICONEXCLAMATION);

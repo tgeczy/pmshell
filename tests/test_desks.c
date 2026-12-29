@@ -9,6 +9,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "apphost.h"
 #include "desks.h"
 #include "hotkeys.h"
 #include "notify.h"
@@ -389,6 +390,40 @@ static void the_arrows_are_taken_only_with_a_second_desktop(void)
     End();
 }
 
+/* What runs apps would take the arrows for itself as it starts, and keep them from us. */
+static void the_arrows_are_taken_before_the_host_of_apps_starts(void)
+{
+    Begin();
+    SendMessageW(g_hwndFrame, WM_HOSTKEYS, TRUE, 0);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == (MOD_WIN | MOD_CONTROL | MOD_NOREPEAT));
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKCLOSE] != 0);
+    SendMessageW(g_hwndFrame, WM_HOSTKEYS, FALSE, 0);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == 0);
+
+    /* It was there first: they are asked for again until it has gone. */
+    g_outside.idKeyHeld = HOTKEY_DESKLEFT;
+    Press(HOTKEY_DESKNEW);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == 0);
+    g_outside.idKeyHeld = 0;
+    SendMessageW(g_hwndFrame, WM_TIMER, IDT_APPWATCH, 0);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] != 0);
+    End();
+}
+
+static void settings_open_on_another_desktop_are_gone_to(void)
+{
+    Begin();
+    Press(HOTKEY_DESKNEW);
+    CHECK_INT(Desks_Current(), 2);
+    g_outside.hwndSettings = s_ahwnd[ALPHA];
+    g_outside.hwndFront = g_hwndFrame;
+    Press(HOTKEY_SETTINGS);
+    SendMessageW(g_hwndFrame, WM_TIMER, IDT_APPWATCH, 0);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(IsShown(ALPHA, TRUE));
+    End();
+}
+
 /* Four buttons, as ever, for whoever has one desktop. */
 static void there_is_a_button_with_a_second_desktop(void)
 {
@@ -498,6 +533,8 @@ void Tests_Desks(void)
     RUN(a_hidden_window_that_comes_to_the_front_is_gone_to);
     RUN(a_window_that_cannot_be_hidden_is_on_every_desktop);
     RUN(the_arrows_are_taken_only_with_a_second_desktop);
+    RUN(the_arrows_are_taken_before_the_host_of_apps_starts);
+    RUN(settings_open_on_another_desktop_are_gone_to);
     RUN(there_is_a_button_with_a_second_desktop);
     RUN(fewer_desktops_allowed_puts_their_windows_on_the_last);
 }
