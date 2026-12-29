@@ -23,6 +23,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shlobj.h>
+#include <exdisp.h>
 #include <shlwapi.h>
 #include <commctrl.h>
 #include <oleacc.h>
@@ -1921,6 +1922,49 @@ static void it_can_start_in_a_chosen_folder(void)
     StopSecond(hwndFrame, &pi);
 }
 
+/* The one line that is chosen, with the keyboard on it. */
+static void CheckOnlyChosen(HWND hwndFiles, const WCHAR *pszBegin)
+{
+    int iLine = (int)SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0);
+
+    CHECK(GetDlgCtrlID(hwndFiles) == IDC_FILELIST);
+    CHECK(StrCmpNW(Plain(NameOf(hwndFiles, iLine + 1)), pszBegin, lstrlenW(pszBegin)) == 0);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 1);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, iLine, 0) > 0);
+}
+
+/* "Show in folder" of a browser. Up to 0.5.3 the folder opened, the browser waited 20 seconds, and nothing was chosen. */
+static void a_program_shows_a_file_in_its_folder(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    PROCESS_INFORMATION pi;
+    IUnknown *punkWindows;
+    LPITEMIDLIST pidl;
+    HWND hwndFocus, hwndFrame;
+    DWORD dwStart;
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\"", InRoot(L"files\\second.txt"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    CheckOnlyChosen(hwndFocus, L"second.txt");
+    StopSecond(hwndFrame, &pi);
+
+    /* Windows 7 keeps no list of the folder windows without Explorer, so nobody could ask. */
+    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_ALL, &IID_IUnknown, (void **)&punkWindows)))
+        return;
+    IUnknown_Release(punkWindows);
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/folder \"%s\"", InRoot(L"files"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    CHECK(SUCCEEDED(SHParseDisplayName(InRoot(L"files\\second.txt"), NULL, &pidl, 0, NULL)));
+    dwStart = GetTickCount();
+    CHECK(SHOpenFolderAndSelectItems(pidl, 0, NULL, 0) == S_OK);
+    CHECK(GetTickCount() - dwStart < 5000);
+    ILFree(pidl);
+    Sleep(1000);
+    CheckOnlyChosen(hwndFocus, L"second.txt");
+    StopSecond(hwndFrame, &pi);
+}
+
 /* File Manager does not show hidden folders unless told to, nor what is in them. */
 static BOOL IsInHiddenFolder(const WCHAR *pszPath)
 {
@@ -2128,6 +2172,7 @@ int main(void)
     RUN(a_folder_inside_a_hidden_one_opens);
     RUN(it_can_start_at_the_drives);
     RUN(it_can_start_in_a_chosen_folder);
+    RUN(a_program_shows_a_file_in_its_folder);
     RUN(a_double_click_in_the_tree_opens_and_closes_the_folder);
     RUN(the_labels_are_there_from_the_start);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);

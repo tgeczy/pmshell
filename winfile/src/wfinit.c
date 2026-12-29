@@ -16,6 +16,7 @@
 #include "wflabels.h"
 #include "wfmenu.h"
 #include "wfgotoset.h"
+#include "wfshow.h"
 #include "lfn.h"
 #include "wnetcaps.h"         // WNetGetCaps()
 
@@ -1201,6 +1202,14 @@ JAPANEND
          lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
          if (!MenuCheckFolder(lpCmdLine))
             return FALSE;
+         ShowBegin(lpCmdLine);
+      }
+      else if (lstrcmpi(lpCmdLine, SELECT_SWITCH) == 0)
+      {
+         lpCmdLine = pszRemoveSurroundingQuotes(lpArgs);
+         ShowBeginFile(lpCmdLine);
+         if (!MenuCheckFolder(lpCmdLine))
+            return FALSE;
       }
       else
          lpCmdLine = pszRemoveSurroundingQuotes(lpCmdLine);
@@ -1757,6 +1766,8 @@ DeleteBitmaps()
 VOID
 FreeFileManager()
 {
+   ShowEnd();
+
    if (hThreadUpdate && bUpdateRun) {
       UpdateWaitQuit();
       CloseHandle(hThreadUpdate);

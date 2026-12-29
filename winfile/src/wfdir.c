@@ -20,6 +20,7 @@
 #include <commctrl.h>
 
 #include "wfdrop.h"
+#include "wfshow.h"
 
 WCHAR   szAttr[]        = L"RHSACE";
 
@@ -1660,6 +1661,10 @@ SetSelInfo(
    INT iLBCount;
    LPXDTA lpxdta;
    INT iTop;
+
+   // A program has asked to see these files in their folder.
+   if (ShowSelect(hwndLB, lpStart))
+      return TRUE;
 
    iLBCount = (INT)SendMessage(hwndLB, LB_GETCOUNT, 0, 0L);
 

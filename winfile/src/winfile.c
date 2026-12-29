@@ -12,6 +12,7 @@
 #include "lfn.h"
 #include "wfa11y.h"
 #include "wfcolumns.h"
+#include "wfshow.h"
 #include <commctrl.h>
 #include <shlobj.h>
 
@@ -497,6 +498,9 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
    DRIVEIND driveInd;
    BOOL     bRedoDriveBar;
+
+   if (ShowOnMessage(wMsg))
+      return 0L;
 
    switch (wMsg) {
    case WM_TIMER:

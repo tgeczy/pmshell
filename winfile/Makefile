@@ -19,7 +19,7 @@ OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/fr
 HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/apps/frontpass.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfapps wfbook wfcolumns wfgotoset wfheads wflabels wfmenu wfrecycle wfsort wfsplit wfxp
+OUR_FILES = wfa11y wfapps wfbook wfcolumns wfgotoset wfheads wflabels wfmenu wfrecycle wfshow wfsort wfsplit wfxp
 SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
