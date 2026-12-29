@@ -962,8 +962,6 @@ static void every_button_of_the_preferences_has_a_name(void)
     CloseDialog(hwndDialog, IDCANCEL);
 }
 
-/* ---- Go To ---- */
-
 static const WCHAR *Setting(const WCHAR *pszKey)
 {
     WCHAR *psz = NextBuffer();
@@ -974,6 +972,30 @@ static const WCHAR *Setting(const WCHAR *pszKey)
         printf("    %ls=\"%ls\"\n", pszKey, psz);
     return psz;
 }
+
+/* Some screen readers count by themselves and then said "3 of 20" twice. F3 has the box to switch ours off. */
+static void f3_can_leave_the_places_to_the_screen_reader(void)
+{
+    HWND hwndFiles = FindList(IDC_FILELIST), hwndTree = FindList(IDC_TREELIST), hwndDialog;
+    int iLine = LineNamed(hwndTree, L"files"), i;
+
+    for (i = 0; i < 2; i++)
+    {
+        Key(VK_F3);
+        hwndDialog = GetLastActivePopup(s_hwndFrame);
+        CHECK(hwndDialog != s_hwndFrame);
+        if (hwndDialog == s_hwndFrame)
+            return;
+        CHECK(IsDlgButtonChecked(hwndDialog, IDC_PLACES) == (UINT)(i == 0));
+        SendDlgItemMessageW(hwndDialog, IDC_PLACES, BM_CLICK, 0, 0);
+        CloseDialog(hwndDialog, IDOK);
+        CHECK_STR(Setting(L"TellPlaces"), i == 0 ? L"0" : L"1");
+        CHECK((StrStrW(NameOf(hwndFiles, 1), L" of ") != NULL) == i);
+        CHECK((StrStrW(NameOf(hwndTree, iLine), L" of ") != NULL) == i);
+    }
+}
+
+/* ---- Go To ---- */
 
 /* Waits until the text is there, which another thread may have to see to. */
 static BOOL WaitForText(HWND hwnd, const WCHAR *pszPart)
@@ -2357,6 +2379,7 @@ int main(void)
     RUN(enter_on_a_drive_goes_to_its_files);
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
     RUN(every_button_of_the_preferences_has_a_name);
+    RUN(f3_can_leave_the_places_to_the_screen_reader);
     RUN(saving_the_settings_keeps_the_drives_of_go_to);
     RUN(go_to_reads_the_folders_when_it_is_first_needed);
     RUN(the_drives_of_go_to_can_be_chosen);

@@ -91,7 +91,7 @@ BEGIN
     MENUITEM    "확인(&C)...",     IDM_CONFIRM
     MENUITEM    "글꼴(&F)...",             IDM_FONT
     MENUITEM    "도구 모음 사용자 지정(&B)...", IDM_TOOLBARCUST
-    MENUITEM    "추가 설정(&P)...", IDM_PREF
+    MENUITEM    "추가 설정(&P)...\tF3", IDM_PREF
     MENUITEM    SEPARATOR
     MENUITEM    "도구 모음(&T)",                 IDM_TOOLBAR
     MENUITEM    "드라이브 모음(&D)",                IDM_DRIVEBAR

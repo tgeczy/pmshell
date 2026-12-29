@@ -95,7 +95,7 @@ BEGIN
     MENUITEM    "&Confirmation...",     IDM_CONFIRM
     MENUITEM    "&Font...",             IDM_FONT
     MENUITEM    "Customize Tool&bar...", IDM_TOOLBARCUST
-    MENUITEM    "Additional &Preferences...", IDM_PREF
+    MENUITEM    "Additional &Preferences...\tF3", IDM_PREF
     MENUITEM    SEPARATOR
     MENUITEM    "&Toolbar",                 IDM_TOOLBAR
     MENUITEM    "&Drivebar",                IDM_DRIVEBAR

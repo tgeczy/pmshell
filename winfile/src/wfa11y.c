@@ -39,6 +39,9 @@
 typedef enum { DESCRIBED_NOT, DESCRIBED_TREE, DESCRIBED_FILES, DESCRIBED_DRIVES } DESCRIBED;
 
 static IAccPropServices *s_pServices;
+static BOOL s_bPlaces = TRUE;
+
+static const WCHAR s_szTellPlaces[] = L"TellPlaces";
 
 /* ---- Words ---- */
 
@@ -82,7 +85,7 @@ AppendPlace(LPWSTR pszText, INT iPlace, INT cPlaces)
    WCHAR szFormat[PART_CCH];
    WCHAR szPlace[PART_CCH + 32];
 
-   if (LoadString(hAppInstance, IDS_A11Y_PLACE, szFormat, COUNTOF(szFormat))) {
+   if (s_bPlaces && LoadString(hAppInstance, IDS_A11Y_PLACE, szFormat, COUNTOF(szFormat))) {
       wsprintf(szPlace, szFormat, iPlace, cPlaces);
       AppendPart(pszText, szPlace);
    }
@@ -734,6 +737,25 @@ Describe(HWND hwnd, DESCRIBED what, AnnoScope scope)
    IAccPropServices_SetHwndPropServer(s_pServices, hwnd, (DWORD)OBJID_CLIENT, CHILDID_SELF,
       paidProps, cProps, pServer, scope);
    IAccPropServer_Release(pServer);
+}
+
+VOID
+A11yReadSettings(VOID)
+{
+   s_bPlaces = GetPrivateProfileInt(szSettings, s_szTellPlaces, TRUE, szTheINIFile);
+}
+
+BOOL
+A11yTellsPlaces(VOID)
+{
+   return s_bPlaces;
+}
+
+VOID
+A11yTellPlaces(BOOL bTell)
+{
+   s_bPlaces = bTell;
+   WritePrivateProfileString(szSettings, s_szTellPlaces, bTell ? L"1" : L"0", szTheINIFile);
 }
 
 BOOL

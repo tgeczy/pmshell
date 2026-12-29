@@ -73,6 +73,8 @@ legacy long forgotten, and it is still a good one to build on.
   Additional Preferences on the Options menu says on which drives.
 - Split on File Manager's View menu is a slider for the width of the folder tree.
   F1 opens File Manager's own help, and Shift+F1 lists its keys.
+- F3 in File Manager opens its Additional Preferences. If your screen reader counts the files by itself and you
+  hear "3 of 20" twice, take the mark off Number the items for screen readers there.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for

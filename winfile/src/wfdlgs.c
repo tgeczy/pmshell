@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "wfmenu.h"
+#include "wfa11y.h"
 #include "wfgotoset.h"
 #include <commdlg.h>
 #include <dlgs.h>
@@ -784,6 +785,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
             CheckDlgButton(hDlg, IDC_GOTO, bIndexOnLaunch);
             GotoFillDrives(GetDlgItem(hDlg, IDC_GOTODRIVES));
             CheckDlgButton(hDlg, IDC_MIRROR, bMirrorContent);
+            CheckDlgButton(hDlg, IDC_PLACES, A11yTellsPlaces());
 
             /* Only Hebrew shows it. Elsewhere it has no size, but the arrow keys would still go there. */
             GetClientRect(GetDlgItem(hDlg, IDC_MIRROR), &rcMirror);
@@ -824,6 +826,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
                     if (GotoSaveDrives(GetDlgItem(hDlg, IDC_GOTODRIVES)))
                         GotoReadAgain();
                     WritePrivateProfileBool(szMirrorContent, bMirrorContent);
+                    A11yTellPlaces(IsDlgButtonChecked(hDlg, IDC_PLACES));
 
                     EndDialog(hDlg, TRUE);
                     break;

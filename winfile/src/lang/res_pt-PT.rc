@@ -91,7 +91,7 @@ BEGIN
     MENUITEM    "&Confirmação...",     IDM_CONFIRM
     MENUITEM    "&Tipo de Letra...",             IDM_FONT
     MENUITEM    "&Personalizar a Barra de Ferramentas...", IDM_TOOLBARCUST
-    MENUITEM    "Preferências &Adicionais", IDM_PREF
+    MENUITEM    "Preferências &Adicionais\tF3", IDM_PREF
     MENUITEM    SEPARATOR
     MENUITEM    "&Barra de Ferramentas",                 IDM_TOOLBAR
     MENUITEM    "Barra de &Unidades",                IDM_DRIVEBAR

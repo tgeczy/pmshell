@@ -34,6 +34,16 @@ extern "C" {
  */
 BOOL A11yRegisterListClass(HINSTANCE hInstance, LPCWSTR pszClass);
 
+/* Reads from winfile.ini whether places such as "3 of 20" are told. */
+VOID A11yReadSettings(VOID);
+
+/*
+ * The place of an item, "3 of 20", behind its name. Some screen readers can
+ * count by themselves, and then it is heard twice: the user can switch it off.
+ */
+BOOL A11yTellsPlaces(VOID);
+VOID A11yTellPlaces(BOOL bTell);
+
 /* Answers for a tree or a list of files from now on. */
 VOID A11yDescribeList(HWND hwndLB);
 

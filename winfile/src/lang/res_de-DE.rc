@@ -91,7 +91,7 @@ BEGIN
     MENUITEM    "&Bestätigen...",                                 IDM_CONFIRM
     MENUITEM    "Schrift&art...",                                 IDM_FONT
     MENUITEM    "Symbolleiste &definieren...",                    IDM_TOOLBARCUST
-    MENUITEM    "Zusätzliche E&instellungen...",                 IDM_PREF
+    MENUITEM    "Zusätzliche E&instellungen...\tF3",                 IDM_PREF
     MENUITEM    SEPARATOR
     MENUITEM    "Sy&mbolleiste",                                  IDM_TOOLBAR
     MENUITEM    "Lauf&werkleiste",                                IDM_DRIVEBAR
