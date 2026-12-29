@@ -402,7 +402,6 @@
 #define IDS_DESKWORD            242
 #define IDS_DESKNUMBER          243
 #define IDS_DESKOF              244
-#define IDS_DESKTASK            245
 #define IDS_DESKHERE            246
 #define IDS_DESKWINDOW          247
 #define IDS_DESKWINDOWS         248
@@ -413,4 +412,7 @@
 #define IDS_DESKKEYS_WINCTRLALT 253
 #define IDS_DESKFULL            255
 #define IDS_DESKSLIMIT          256
+#define IDS_ACTION_DESKTOP      257
+#define IDS_DESKLIST            258
+#define IDS_DESKTASKS           259
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

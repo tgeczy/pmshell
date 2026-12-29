@@ -135,7 +135,7 @@ did:
 - **More than one desktop**, in every version of Windows: Windows+Ctrl+D makes a
   new one, Windows+Ctrl with the arrows goes from one to the next, and
   Windows+Ctrl+F4 closes one while its windows stay open. The list on Windows+Tab
-  has the windows of all of them. F3 changes the keys and says
+  has the windows of each of them. F3 changes the keys and says
   how many there can be; 1 turns it off. With one desktop nothing is different and
   nothing extra runs.
 - **The notification area** is a list, on Windows+B: every program that has put
@@ -298,7 +298,7 @@ Groups:
 |---|---|
 | F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Move Up and Move Down buttons, or Ctrl+Up and Ctrl+Down, put the groups in an order of your own; the Sort button goes back to that by name, or to those you open most often first. OK or Apply keeps the new order, and Cancel leaves the groups as they were. F2 or the Rename button gives the chosen group another name; Delete or the Delete button deletes it, and Shift+Delete deletes it for good |
 | Ctrl+F2 | Give the group you are in another name |
-| Tab, Shift+Tab | From the group to the "Manage groups" button, to the actions, to the Find box, and back. On the actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, the Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
+| Tab, Shift+Tab | From the group to the "Manage groups" button, to the actions, to the Find box, and back. On the actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, Show Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
 | Ctrl+Tab, Ctrl+Shift+Tab | Between the windows that are open, first to the one you were in before. With no other open: to the names of the minimized groups. If F3 says that groups take each other\'s place, the same as Ctrl+F6 and Shift+F6 |
 | Ctrl+F6 | To the list of the next group, open or not, in the order of F6. A minimized group is open only while you are on it |
 | Shift+F6, Ctrl+Shift+F6 | To the list of the previous group |
@@ -333,7 +333,7 @@ In every program, when PMShell is in place of Explorer:
 | Key | What it does |
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
-| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name. A window on another desktop has the number of that after its name, and Enter goes there |
+| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name. With more than one desktop it begins with a list of them: arrow keys go through it, Enter lists the windows of that one, and Tab goes between the two lists |
 | Windows+Ctrl+D | A new desktop, and you are on it. The windows that are open stay on the one before. Before Windows 10 it is Windows+Ctrl+Alt+F3 |
 | Windows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow | With more than one desktop: to the one before or after. It goes round. Before Windows 10 these are with Alt as well; F3 changes that, or turns the keys off |
 | Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |
@@ -417,7 +417,7 @@ thing:
 |---|---|
 | `frame.c` | The main window and where every command arrives |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
-| `actions.c` | The "Actions" toolbar: tray icons, notifications, the Desktop, back to Main |
+| `actions.c` | The "Actions" toolbar: tray icons, notifications, Show Desktop, back to Main |
 | `clock.c` | The clock at the end of the bar |
 
 `src\groups`: the groups and what is in them.

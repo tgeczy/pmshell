@@ -12,6 +12,7 @@
 #include "hotkeys.h"
 #include "resource.h"
 #include "settings.h"
+#include "switcher.h"
 #include "sysint.h"
 #include "tasks.h"
 #include "util.h"
@@ -504,28 +505,39 @@ void Desks_TakeKeys(BOOL fTake)
 
 /* ---- The menu ---- */
 
-enum { MENU_NEW = 100, MENU_CLOSE };
+enum { MENU_NEW = 100, MENU_CLOSE, MENU_TASKS };
+
+void Desks_GetLine(UINT nDesk, WCHAR *pszOut, UINT cchOut)
+{
+    HWND ahwnd[WINDOWS_MAX];
+    UINT cAway = Desks_ListAway(ahwnd, WINDOWS_MAX);
+    UINT c = 0;
+    UINT i;
+
+    for (i = 0; i < cAway; i++)
+        c += Desks_GetOf(ahwnd[i]) == nDesk;
+
+    if (nDesk == s_nCurrent)
+        wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_DESKHERE), nDesk);
+    else
+        wnsprintfW(pszOut, (int)cchOut, Str_Load(c == 1 ? IDS_DESKWINDOW : IDS_DESKWINDOWS), nDesk, c);
+}
 
 void Desks_AskMenu(void)
 {
     HMENU hMenu = CreatePopupMenu();
-    HWND ahwnd[WINDOWS_MAX];
     WCHAR szLine[64];
-    UINT cAway = Desks_ListAway(ahwnd, WINDOWS_MAX);
     UINT nChoice;
-    UINT n, i, c;
+    UINT n;
 
     if (hMenu == NULL)
         return;
 
+    AppendMenuW(hMenu, MF_STRING, MENU_TASKS, Str_Load(IDS_DESKTASKS));
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
     for (n = 1; n <= s_cDesks; n++)
     {
-        for (i = c = 0; i < cAway; i++)
-            c += Desks_GetOf(ahwnd[i]) == n;
-        if (n == s_nCurrent)
-            wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_DESKHERE), n);
-        else
-            wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(c == 1 ? IDS_DESKWINDOW : IDS_DESKWINDOWS), n, c);
+        Desks_GetLine(n, szLine, ARRAYSIZE(szLine));
         AppendMenuW(hMenu, MF_STRING | (n == s_nCurrent ? MF_CHECKED : 0), n, szLine);
     }
     AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
@@ -535,7 +547,9 @@ void Desks_AskMenu(void)
     nChoice = g_sysint.AskMenu(hMenu, g_hwndFrame);
     DestroyMenu(hMenu);
 
-    if (nChoice == MENU_NEW)
+    if (nChoice == MENU_TASKS)
+        Switcher_Step(1, TRUE);
+    else if (nChoice == MENU_NEW)
         Desks_New();
     else if (nChoice == MENU_CLOSE)
         Desks_Close();

@@ -19,6 +19,8 @@
 #define TASKS_MAX       128
 #define ROWS_MAX        20
 #define LIST_CX         480
+#define DESKS_GAP       6
+#define WAKE_MS         10      /* for a screen reader to wake up in, as in group.c */
 #define IDT_ALTKEY      1
 #define ALTKEY_MS       15
 #define SHOW_MS         100     /* a tap shorter than this shows no list */
@@ -38,11 +40,15 @@ static const WCHAR c_szListClass[] = L"TaskSwitcherWnd";
 
 static HWND    s_hwnd;              /* NULL while there is no list */
 static HWND    s_hwndList;
+static HWND    s_hwndDesks;         /* above it the desktops, in the list that stays, if there is more than one */
+static UINT    s_nDesk;             /* whose windows are listed */
+static HWND    s_hwndNext;          /* the list that gets the keyboard from the window */
 static HWND    s_hwndBefore;        /* what was in front */
 static BOOL    s_fShown;
 static DWORD   s_dwOpened;
 static BOOL    s_fStays;
 static WNDPROC s_pfnListView;
+static WNDPROC s_pfnDesks;
 static HWND    s_ahwnd[TASKS_MAX];
 static UINT    s_cTasks;
 
@@ -50,16 +56,41 @@ static UINT    s_cTasks;
  * The item with the focus mark is the chosen one. It is not also selected:
  * a screen reader would say so after every name.
  */
+static int GetFocused(HWND hwndList)
+{
+    return ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
+}
+
+static void GoToItem(HWND hwndList, UINT iItem)
+{
+    ListView_SetItemState(hwndList, (int)iItem, LVIS_FOCUSED, LVIS_FOCUSED);
+    ListView_EnsureVisible(hwndList, (int)iItem, FALSE);
+}
+
 static int Chosen(void)
 {
-    return ListView_GetNextItem(s_hwndList, -1, LVNI_FOCUSED);
+    return GetFocused(s_hwndList);
 }
 
 static void ChooseItem(UINT iTask)
 {
-    ListView_SetItemState(s_hwndList, (int)iTask, LVIS_FOCUSED, LVIS_FOCUSED);
-    ListView_EnsureVisible(s_hwndList, (int)iTask, FALSE);
+    GoToItem(s_hwndList, iTask);
 }
+
+/*
+ * From one list to the other, by way of the window: a list tells of the
+ * keyboard twice, and a screen reader would read the item twice; see
+ * GroupWnd_TakeFocus.
+ */
+static void GoToList(HWND hwndList)
+{
+    s_hwndNext = hwndList;
+    SetFocus(s_hwnd);
+    s_hwndNext = NULL;
+}
+
+static void NameDesks(void);
+static void ShowDesk(UINT nDesk);
 
 /* ---- Closing ---- */
 
@@ -99,7 +130,7 @@ static void Choose(void)
 
 static UINT Next(UINT iTask, int nStep)
 {
-    return (iTask + s_cTasks + nStep) % s_cTasks;
+    return s_cTasks > 0 ? (iTask + s_cTasks + nStep) % s_cTasks : 0;
 }
 
 static void Move(int nStep)
@@ -116,10 +147,29 @@ static void AskToClose(void)
         g_sysint.CloseWindow(s_ahwnd[iTask]);
 }
 
+/* What stands in the lines of the desktops: the number of windows changes. */
+static void NameDesks(void)
+{
+    WCHAR szLine[64];
+    WCHAR *pch;
+    UINT n;
+
+    for (n = 1; n <= Desks_Count(); n++)
+    {
+        /* The mark for the letter is for a menu. */
+        Desks_GetLine(n, szLine, ARRAYSIZE(szLine));
+        pch = StrChrW(szLine, L'&');
+        if (pch != NULL)
+            MoveMemory(pch, pch + 1, (UINT)lstrlenW(pch) * sizeof(WCHAR));
+        ListView_SetItemText(s_hwndDesks, (int)n - 1, 0, szLine);
+    }
+}
+
 /* Those that are gone leave the list; the one after takes the place of the chosen one. */
 static void RemoveClosed(void)
 {
     int iChosen = Chosen();
+    UINT cBefore = s_cTasks;
     UINT i = s_cTasks;
 
     while (i-- > 0)
@@ -134,7 +184,14 @@ static void RemoveClosed(void)
             iChosen--;
     }
 
-    if (s_cTasks == 0)
+    if (s_cTasks == cBefore)
+        return;
+
+    if (s_hwndDesks != NULL)
+        NameDesks();
+    if (s_cTasks == 0 && s_hwndDesks != NULL)
+        GoToList(s_hwndDesks);
+    else if (s_cTasks == 0)
         Switcher_Cancel();
     else if (Chosen() != min(iChosen, (int)s_cTasks - 1))
         ChooseItem((UINT)min(iChosen, (int)s_cTasks - 1));
@@ -146,7 +203,10 @@ static BOOL OnKey(UINT vkKey)
     switch (vkKey)
     {
     case VK_TAB:
-        Move(GetKeyState(VK_SHIFT) < 0 ? -1 : 1);
+        if (s_hwndDesks != NULL)
+            GoToList(s_hwndDesks);
+        else
+            Move(GetKeyState(VK_SHIFT) < 0 ? -1 : 1);
         return TRUE;
 
     case VK_DOWN:
@@ -223,8 +283,7 @@ static void Show(void)
     s_fShown = TRUE;
     ShowWindow(s_hwnd, SW_SHOW);
     SetForegroundWindow(s_hwnd);
-    if (s_hwndList != NULL)
-        SetFocus(s_hwndList);
+    SetFocus(s_hwndDesks != NULL ? s_hwndDesks : s_hwndList);
 }
 
 /* The chosen item in the colours of a selected one. */
@@ -258,8 +317,10 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
     switch (uMsg)
     {
     case WM_SETFOCUS:
-        if (s_hwndList != NULL)
-            SetFocus(s_hwndList);
+        if (s_hwndNext != NULL)
+            Sleep(WAKE_MS);
+        if (s_hwndNext != NULL || s_hwndDesks != NULL || s_hwndList != NULL)
+            SetFocus(s_hwndNext != NULL ? s_hwndNext : s_hwndDesks != NULL ? s_hwndDesks : s_hwndList);
         return 0;
 
     case WM_ACTIVATE:
@@ -278,6 +339,12 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
         return 0;
 
     case WM_NOTIFY:
+        if (((const NMHDR *)lParam)->hwndFrom == s_hwndDesks)
+        {
+            if (((const NMHDR *)lParam)->code == NM_CLICK && GetFocused(s_hwndDesks) >= 0)
+                ShowDesk((UINT)GetFocused(s_hwndDesks) + 1);
+            return 0;
+        }
         if (((const NMHDR *)lParam)->code == NM_CUSTOMDRAW)
             return OnCustomDraw((NMLVCUSTOMDRAW *)lParam);
         if (((const NMHDR *)lParam)->code == NM_CLICK && hwnd == s_hwnd)
@@ -286,7 +353,9 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
 
     case WM_DESTROY:
         A11y_ClearName(s_hwndList);
-        s_hwndList = NULL;
+        if (s_hwndDesks != NULL)
+            A11y_ClearName(s_hwndDesks);
+        s_hwndList = s_hwndDesks = NULL;
         return 0;
     }
 
@@ -332,35 +401,44 @@ static HICON GetWindowIcon(HWND hwnd, BOOL fAsk)
     return dwIcon ? (HICON)dwIcon : LoadIconW(NULL, IDI_APPLICATION);
 }
 
+/*
+ * A list has a header even when none is shown, and a screen reader would
+ * count it as one more window. It goes beside the list.
+ */
+static void SetUpList(HWND hwndList)
+{
+    HWND hwndHeader;
+    LVCOLUMNW lvc;
+
+    ListView_SetExtendedListViewStyle(hwndList, LVS_EX_FULLROWSELECT);
+    lvc.mask = LVCF_WIDTH;
+    lvc.cx = LIST_CX - GetSystemMetrics(SM_CXVSCROLL);
+    SendMessageW(hwndList, LVM_INSERTCOLUMNW, 0, (LPARAM)&lvc);
+
+    hwndHeader = ListView_GetHeader(hwndList);
+    if (hwndHeader != NULL)
+    {
+        ShowWindow(hwndHeader, SW_HIDE);
+        SetParent(hwndHeader, GetParent(hwndList));
+    }
+}
+
 static void FillList(void)
 {
     HIMAGELIST himl = ImageList_Create(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
         ILC_COLOR32 | ILC_MASK, (int)s_cTasks, 1);
     WCHAR szTitle[256];
     WCHAR szMore[256];
-    LVCOLUMNW lvc;
     LVITEMW lvi;
-    HWND hwndHeader;
     DWORD dwBegan = GetTickCount();
     UINT i;
 
-    /* The list view frees the images with itself. */
-    ListView_SetImageList(s_hwndList, himl, LVSIL_SMALL);
-
-    lvc.mask = LVCF_WIDTH;
-    lvc.cx = LIST_CX - GetSystemMetrics(SM_CXVSCROLL);
-    SendMessageW(s_hwndList, LVM_INSERTCOLUMNW, 0, (LPARAM)&lvc);
-
-    /*
-     * The list has a header even when none is shown, and a screen reader
-     * would count it as one more window. It goes beside the list.
-     */
-    hwndHeader = ListView_GetHeader(s_hwndList);
-    if (hwndHeader != NULL)
-    {
-        ShowWindow(hwndHeader, SW_HIDE);
-        SetParent(hwndHeader, GetParent(s_hwndList));
-    }
+    /* The list view frees the images with itself, but not those it had before. */
+    ListView_DeleteAllItems(s_hwndList);
+    himl = ListView_SetImageList(s_hwndList, himl, LVSIL_SMALL);
+    if (himl != NULL)
+        ImageList_Destroy(himl);
+    himl = ListView_GetImageList(s_hwndList, LVSIL_SMALL);
 
     ZeroMemory(&lvi, sizeof(lvi));
     lvi.mask = LVIF_TEXT | LVIF_IMAGE;
@@ -375,11 +453,6 @@ static void FillList(void)
             wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_ATTENTION), szTitle);
             Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
         }
-        if (Desks_GetOf(s_ahwnd[i]) != 0)
-        {
-            wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_DESKTASK), szTitle, Desks_GetOf(s_ahwnd[i]));
-            Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
-        }
         lvi.iItem = (int)i;
         lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i], GetTickCount() - dwBegan < ICONS_MS));
 
@@ -392,23 +465,158 @@ static void FillList(void)
     }
 }
 
-/* As high as the list needs, in the middle of the screen. */
-static void Place(HWND hwnd)
+static int GetListHeight(HWND hwndList)
 {
-    int cRows = (int)min(s_cTasks, ROWS_MAX);
-    RECT rcWork, rcRow, rc;
+    RECT rcRow;
 
     SetRectEmpty(&rcRow);
-    ListView_GetItemRect(s_hwndList, 0, &rcRow, LVIR_BOUNDS);
+    ListView_GetItemRect(hwndList, 0, &rcRow, LVIR_BOUNDS);
+    return min(ListView_GetItemCount(hwndList), ROWS_MAX) * (rcRow.bottom - rcRow.top) + 4;
+}
+
+/* As high as the lists need, in the middle of the screen. */
+static void Place(HWND hwnd)
+{
+    int cyDesks = s_hwndDesks != NULL ? GetListHeight(s_hwndDesks) + DESKS_GAP : 0;
+    int cyList = GetListHeight(s_hwndList);
+    RECT rcWork, rc;
+
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
-    SetRect(&rc, 0, 0, LIST_CX, cRows * (rcRow.bottom - rcRow.top) + 4);
-    MoveWindow(s_hwndList, 0, 0, rc.right, rc.bottom, FALSE);
+    SetRect(&rc, 0, 0, LIST_CX, cyDesks + cyList);
+    if (s_hwndDesks != NULL)
+        MoveWindow(s_hwndDesks, 0, 0, LIST_CX, cyDesks - DESKS_GAP, TRUE);
+    MoveWindow(s_hwndList, 0, cyDesks, LIST_CX, cyList, TRUE);
     AdjustWindowRectEx(&rc, WS_POPUP | WS_DLGFRAME, FALSE, WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
 
     SetWindowPos(hwnd, HWND_TOPMOST,
         (rcWork.left + rcWork.right - (rc.right - rc.left)) / 2,
         (rcWork.top + rcWork.bottom - (rc.bottom - rc.top)) / 2,
         rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE);
+}
+
+/* ---- The desktops ---- */
+
+/* The windows of one: of this one those that are on the screen, of another one those that are hidden for it. */
+static void ListTasks(UINT nDesk)
+{
+    UINT c, i;
+
+    s_nDesk = nDesk;
+    if (nDesk == Desks_Current())
+    {
+        s_cTasks = Tasks_List(s_ahwnd, TASKS_MAX);
+        return;
+    }
+
+    c = Desks_ListAway(s_ahwnd, TASKS_MAX);
+    s_cTasks = 0;
+    for (i = 0; i < c; i++)
+    {
+        if (Desks_GetOf(s_ahwnd[i]) == nDesk)
+            s_ahwnd[s_cTasks++] = s_ahwnd[i];
+    }
+}
+
+/* The list below is that of this one now, and the keyboard goes there. With nothing in it one can only go to it. */
+static void ShowDesk(UINT nDesk)
+{
+    if (nDesk != s_nDesk)
+    {
+        ListTasks(nDesk);
+        if (s_cTasks == 0)
+        {
+            CloseAndGo(NULL);
+            Desks_GoTo(nDesk, NULL);
+            return;
+        }
+
+        ListView_SetItemState(s_hwndDesks, (int)nDesk - 1, LVIS_SELECTED, LVIS_SELECTED);
+        FillList();
+        Place(s_hwnd);
+        ChooseItem(0);
+    }
+
+    if (s_cTasks > 0)
+        GoToList(s_hwndList);
+}
+
+/* The arrows only go through them; which one is selected, and has its windows below, changes with Enter. */
+static BOOL OnDesksKey(UINT vkKey)
+{
+    UINT cDesks = (UINT)ListView_GetItemCount(s_hwndDesks);
+    UINT iDesk = (UINT)max(GetFocused(s_hwndDesks), 0);
+
+    switch (vkKey)
+    {
+    case VK_DOWN:
+    case VK_RIGHT:
+        GoToItem(s_hwndDesks, (iDesk + 1) % cDesks);
+        return TRUE;
+
+    case VK_UP:
+    case VK_LEFT:
+        GoToItem(s_hwndDesks, (iDesk + cDesks - 1) % cDesks);
+        return TRUE;
+
+    case VK_HOME:
+        GoToItem(s_hwndDesks, 0);
+        return TRUE;
+
+    case VK_END:
+        GoToItem(s_hwndDesks, cDesks - 1);
+        return TRUE;
+
+    case VK_RETURN:
+    case VK_SPACE:
+        ShowDesk(iDesk + 1);
+        return TRUE;
+
+    case VK_TAB:
+        if (s_cTasks > 0)
+            GoToList(s_hwndList);
+        return TRUE;
+
+    case VK_ESCAPE:
+        Switcher_Cancel();
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static LRESULT CALLBACK DesksProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if ((uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN) && OnDesksKey((UINT)wParam))
+        return 0;
+    if (uMsg == WM_SYSCHAR || ((uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP) && wParam == VK_MENU))
+        return 0;
+
+    return CallWindowProcW(s_pfnDesks, hwnd, uMsg, wParam, lParam);
+}
+
+static void OpenDesks(HWND hwnd)
+{
+    LVITEMW lvi;
+    UINT i;
+
+    s_hwndDesks = CreateWindowExW(0, WC_LISTVIEWW, NULL,
+        WS_CHILD | WS_VISIBLE | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+        0, 0, 0, 0, hwnd, NULL, g_hInst, NULL);
+    if (s_hwndDesks == NULL)
+        return;
+
+    s_pfnDesks = (WNDPROC)SetWindowLongPtrW(s_hwndDesks, GWLP_WNDPROC, (LONG_PTR)DesksProc);
+    A11y_SetName(s_hwndDesks, Str_Load(IDS_DESKLIST));
+    SetUpList(s_hwndDesks);
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    for (i = 0; i < Desks_Count(); i++)
+    {
+        lvi.iItem = (int)i;
+        SendMessageW(s_hwndDesks, LVM_INSERTITEMW, 0, (LPARAM)&lvi);
+    }
+    NameDesks();
+    ListView_SetItemState(s_hwndDesks, (int)s_nDesk - 1, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
 }
 
 /* Makes the list, hidden, with everything in place before it gets the keyboard. */
@@ -433,9 +641,11 @@ static BOOL Open(UINT iTask)
         return FALSE;
     }
 
-    ListView_SetExtendedListViewStyle(s_hwndList, LVS_EX_FULLROWSELECT);
     A11y_SetName(s_hwndList, Str_Load(IDS_SWITCHERNAME));
+    SetUpList(s_hwndList);
     FillList();
+    if (s_fStays && Desks_Count() > 1)
+        OpenDesks(hwnd);
     Place(hwnd);
     ChooseItem(iTask);
 
@@ -456,6 +666,12 @@ void Switcher_Step(int nStep, BOOL fStays)
 {
     UINT iTask;
 
+    if (s_hwnd != NULL && s_hwndDesks != NULL && GetFocus() == s_hwndDesks)
+    {
+        OnDesksKey(nStep > 0 ? VK_DOWN : VK_UP);
+        return;
+    }
+
     if (s_hwnd != NULL)
     {
         /* A second Tab: this is no quick tap any more. Chosen first, or the one before is told too. */
@@ -466,12 +682,10 @@ void Switcher_Step(int nStep, BOOL fStays)
     }
 
     s_hwndBefore = GetForegroundWindow();
-    s_cTasks = Tasks_List(s_ahwnd, TASKS_MAX);
 
-    /* Alt+Tab is for this desktop; the list that stays has them all. */
-    if (fStays)
-        s_cTasks += Desks_ListAway(s_ahwnd + s_cTasks, TASKS_MAX - s_cTasks);
-    if (s_cTasks == 0)
+    /* Alt+Tab is for this desktop; the list that stays has the others too. */
+    ListTasks(Desks_Current());
+    if (s_cTasks == 0 && !(fStays && Desks_Count() > 1))
         return;
 
     /* From the window in front to the one used before it. */
@@ -487,7 +701,7 @@ void Switcher_Step(int nStep, BOOL fStays)
 
 BOOL Switcher_PreTranslate(const MSG *pmsg)
 {
-    if (s_hwnd == NULL || (pmsg->hwnd != s_hwnd && pmsg->hwnd != s_hwndList))
+    if (s_hwnd == NULL || (pmsg->hwnd != s_hwnd && pmsg->hwnd != s_hwndList && pmsg->hwnd != s_hwndDesks))
         return FALSE;
 
     /* None of PMShell's own keys hold here. */

@@ -69,5 +69,8 @@ void Desks_TakeKeys(BOOL fTake);
 /* Asks what to do, with a menu: go to one of them, a new one, close this one. */
 void Desks_AskMenu(void);
 
+/* "Desktop &2, 3 windows": what the menu calls it. */
+void Desks_GetLine(UINT nDesk, WCHAR *pszOut, UINT cchOut);
+
 /* "Desktop 2 of 3". */
 void Desks_GetText(WCHAR *pszOut, UINT cchOut);

@@ -164,11 +164,33 @@ static void a_new_desktop_is_empty_and_the_windows_are_on_the_one_before(void)
     End();
 }
 
-static void the_list_that_stays_has_the_windows_of_all_desktops(void)
+static HWND DeskList(void)
 {
-    int iAlpha;
+    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
 
+    return hwnd ? FindWindowExW(hwnd, NULL, WC_LISTVIEWW, NULL) : NULL;
+}
+
+static BOOL IsDesk(int iDesk, UINT fState)
+{
+    return (ListView_GetItemState(DeskList(), iDesk, fState) & fState) == fState;
+}
+
+static void PressIn(HWND hwnd, UINT vkKey)
+{
+    SendMessageW(hwnd, WM_KEYDOWN, vkKey, 0);
+    Pump();
+}
+
+static void the_list_that_stays_begins_with_the_desktops(void)
+{
     Begin();
+
+    /* With one there is nothing to choose. */
+    Press(HOTKEY_TASKS);
+    CHECK(List() != NULL && DeskList() == NULL && GetFocus() == List());
+    PressIn(List(), VK_ESCAPE);
+
     Press(HOTKEY_DESKNEW);
     OpenGamma();
     CHECK(IsShown(BETA, FALSE));
@@ -178,30 +200,61 @@ static void the_list_that_stays_has_the_windows_of_all_desktops(void)
     Press(HOTKEY_SWITCH);
     Sleep(130);
     Pump();
+    CHECK(DeskList() == NULL);
     CHECK(FindLine(L"Gamma") >= 0);
-    CHECK_INT(FindLine(L"Alpha, desktop 1"), -1);
-    SendMessageW(List(), WM_KEYDOWN, VK_ESCAPE, 0);
+    CHECK_INT(FindLine(L"Alpha"), -1);
+    PressIn(List(), VK_ESCAPE);
     g_outside.fAltDown = FALSE;
 
+    /* The one the user is on is selected, and its windows are listed. */
     Press(HOTKEY_TASKS);
-    iAlpha = FindLine(L"Alpha, desktop 1");
-    CHECK(iAlpha > FindLine(L"Gamma"));
-    CHECK(FindLine(L"Beta, desktop 1") >= 0);
-    CHECK_INT(FindLine(L"In the tray, desktop 1"), -1);
+    CHECK_INT(ListView_GetItemCount(DeskList()), 2);
+    CHECK(GetFocus() == DeskList());
+    CHECK(IsDesk(1, LVIS_FOCUSED | LVIS_SELECTED));
+    CHECK(FindLine(L"Gamma") >= 0);
+    CHECK_INT(FindLine(L"Alpha"), -1);
 
-    /* The list looks after a moment which windows have gone. */
+    /* An arrow only goes to the other one. Enter selects it, and goes on to its windows. */
+    PressIn(DeskList(), VK_LEFT);
+    CHECK(IsDesk(0, LVIS_FOCUSED));
+    CHECK(!IsDesk(0, LVIS_SELECTED));
+    CHECK(FindLine(L"Gamma") >= 0);
+    PressIn(DeskList(), VK_RETURN);
+    CHECK(IsDesk(0, LVIS_FOCUSED | LVIS_SELECTED));
+    CHECK(!IsDesk(1, LVIS_SELECTED));
+    CHECK(GetFocus() == List());
+    CHECK_INT(ListView_GetNextItem(List(), -1, LVNI_FOCUSED), 0);
+    CHECK_INT(FindLine(L"Gamma"), -1);
+    CHECK(FindLine(L"Beta") >= 0);
+    CHECK_INT(FindLine(L"In the tray"), -1);
+    CHECK_INT(Desks_Current(), 2);
+
+    /* Tab goes between the two. The list looks after a moment which windows have gone. */
+    PressIn(List(), VK_TAB);
+    CHECK(GetFocus() == DeskList());
+    PressIn(DeskList(), VK_TAB);
+    CHECK(GetFocus() == List());
     Sleep(60);
     Pump();
-    CHECK_INT(FindLine(L"Alpha, desktop 1"), iAlpha);
+    CHECK(FindLine(L"Alpha") >= 0);
 
     /* Enter goes there. */
-    ListView_SetItemState(List(), iAlpha, LVIS_FOCUSED, LVIS_FOCUSED);
-    SendMessageW(List(), WM_KEYDOWN, VK_RETURN, 0);
-    Pump();
+    ListView_SetItemState(List(), FindLine(L"Alpha"), LVIS_FOCUSED, LVIS_FOCUSED);
+    PressIn(List(), VK_RETURN);
     CHECK_INT(Desks_Current(), 1);
     CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
     CHECK(IsShown(ALPHA, TRUE));
     CHECK(IsShown(GAMMA, FALSE));
+
+    /* To one with nothing on it one goes at once. */
+    Press(HOTKEY_DESKNEW);
+    Press(HOTKEY_DESKRIGHT);
+    CHECK_INT(Desks_Current(), 1);
+    Press(HOTKEY_TASKS);
+    PressIn(DeskList(), VK_END);
+    PressIn(DeskList(), VK_RETURN);
+    CHECK(List() == NULL);
+    CHECK_INT(Desks_Current(), 3);
     End();
 }
 
@@ -349,12 +402,16 @@ static void there_is_a_button_with_a_second_desktop(void)
     SendMessageW(hwndBar, TB_GETBUTTONTEXTW, IDM_ACTION_DESKS, (LPARAM)szText);
     CHECK_STR(szText, L"Desktop 2 of 2");
 
-    /* Its menu: the desktops, a new one, and to close this one. */
+    /* Its menu: the open windows, for whoever has only a mouse, the desktops, a new one, and to close this one. */
     g_outside.iMenuChoice = 1;
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKS, 0);
-    CHECK_INT(g_outside.cMenuItems, 5);
+    CHECK_INT(g_outside.cMenuItems, 7);
+    CHECK(GetFocus() != NULL && GetFocus() == DeskList());
+    PressIn(DeskList(), VK_ESCAPE);
+    g_outside.iMenuChoice = 3;
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKS, 0);
     CHECK_INT(Desks_Current(), 1);
-    g_outside.iMenuChoice = 5;
+    g_outside.iMenuChoice = 7;
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKS, 0);
     CHECK_INT(Desks_Count(), 1);
     CHECK_INT(SendMessageW(hwndBar, TB_BUTTONCOUNT, 0, 0), cBefore);
@@ -435,7 +492,7 @@ void Tests_Desks(void)
 {
     Test_Suite("More than one desktop");
     RUN(a_new_desktop_is_empty_and_the_windows_are_on_the_one_before);
-    RUN(the_list_that_stays_has_the_windows_of_all_desktops);
+    RUN(the_list_that_stays_begins_with_the_desktops);
     RUN(the_windows_of_a_closed_desktop_stay_open);
     RUN(no_window_is_lost_when_pmshell_crashes_or_ends);
     RUN(a_hidden_window_that_comes_to_the_front_is_gone_to);
