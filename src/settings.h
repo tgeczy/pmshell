@@ -101,6 +101,10 @@ const WCHAR *Settings_GetFile(void);
 /* Tells the user so, with the name of the file. What was chosen holds until PMShell closes. */
 void Settings_TellNotSaved(HWND hwndOwner);
 
+/* The item on Windows+1 (1) to Windows+0 (10), or "" ; NULL takes it away. */
+void Settings_GetNumberKey(UINT nKey, WCHAR *pszPath, UINT cchPath);
+void Settings_SetNumberKey(UINT nKey, const WCHAR *pszPath);
+
 /* How a group window was left: one of GS_*. */
 int  Settings_GetGroupState(const WCHAR *pszRel);
 

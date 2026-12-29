@@ -210,6 +210,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
             Items_Rename(hwnd);
         break;
 
+    case IDM_FILE_NUMBER:       Items_ChooseNumber(hwnd);           break;
     case IDM_FILE_RENAMEGROUP:  Groups_Rename(hwnd, Workspace_GetActive());        break;
     case IDM_FILE_DELETEGROUP:  Groups_Delete(hwnd, Workspace_GetActive(), FALSE); break;
 
@@ -462,6 +463,9 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         UpdateExitItem(hwnd);
         EnableMenuItem((HMENU)wParam, IDM_WINDOW_NEWDESK, MF_BYCOMMAND |
             (g_sysint.IsShell() && g_settings.nDesksMost > 1 ? MF_ENABLED : MF_GRAYED));
+        /* Beside Explorer these keys are its own. */
+        EnableMenuItem((HMENU)wParam, IDM_FILE_NUMBER, MF_BYCOMMAND |
+            (g_sysint.IsShell() && !Groups_IsMeant() ? MF_ENABLED : MF_GRAYED));
         break;
 
     case WM_TIMER:

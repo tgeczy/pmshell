@@ -61,5 +61,8 @@ void HotKeys_UpdateWinKey(void);
 /* Tells the user that another program has these keys. */
 void HotKeys_TellHeld(const WCHAR *pszKeys);
 
+/* TRUE if this press only comes from the key being held down, before Windows 7. Ask once for each press. */
+BOOL HotKeys_IsRepeat(UINT vkKey);
+
 /* Does what the key is for. */
 void HotKeys_On(int idHotKey);

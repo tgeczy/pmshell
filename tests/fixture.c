@@ -25,6 +25,7 @@
 #include "startmenu.h"
 #include "shortcutkeys.h"
 #include "sysint.h"
+#include "appwindows.h"
 #include "toastxml.h"
 #include "wifi.h"
 #include "util.h"
@@ -769,6 +770,22 @@ static BOOL StandInShowOther(HWND hwnd, BOOL fShow)
     return hwnd != g_outside.hwndCannotHide && ShowWindowAsync(hwnd, fShow ? SW_SHOWNA : SW_HIDE);
 }
 
+static void StandInMinimize(HWND hwnd)
+{
+    g_outside.hwndMinimized = hwnd;
+}
+
+/* The windows of the tests are all of one program. The first word of the title says which one it is meant to be. */
+static void StandInGetAppOfWindow(HWND hwnd, APPID *pai)
+{
+    WCHAR szTitle[64] = L"";
+
+    ZeroMemory(pai, sizeof(*pai));
+    GetWindowTextW(hwnd, szTitle, ARRAYSIZE(szTitle));
+    szTitle[StrCSpnW(szTitle, L" ,")] = L'\0';
+    wnsprintfW(pai->szProgram, ARRAYSIZE(pai->szProgram), L"C:\\Test\\%s.exe", szTitle);
+}
+
 static void StandInSwitchTo(HWND hwnd)
 {
     g_outside.cSwitches++;
@@ -1341,7 +1358,9 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInEndAppHost,
         StandInHasSwitcher,
         StandInShowOther,
+        StandInMinimize,
         StandInSwitchTo,
+        StandInGetAppOfWindow,
         StandInIsInFront,
         StandInGetFront,
         StandInCloseWindow,

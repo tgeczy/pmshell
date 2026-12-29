@@ -25,6 +25,7 @@
 #define TEXT_CY         10
 #define BAR_CY          8
 #define FROM_EDGE       24
+#define GAP             4
 
 static HWND  s_hwnd;
 static HWND  s_hwndNumber;
@@ -58,6 +59,21 @@ static RECT InPixels(int x, int y, int cx, int cy)
     SetRect(&rc, MulDiv(x, tm.tmAveCharWidth, 4), MulDiv(y, tm.tmHeight, 8),
         MulDiv(x + cx, tm.tmAveCharWidth, 4), MulDiv(y + cy, tm.tmHeight, 8));
     return rc;
+}
+
+/* The room a text needs, in the units above, with a gap after it. */
+static int GetWidth(const WCHAR *pszText)
+{
+    HDC hdc = GetDC(NULL);
+    HGDIOBJ hOld = SelectObject(hdc, s_hfont != NULL ? (HGDIOBJ)s_hfont : GetStockObject(DEFAULT_GUI_FONT));
+    TEXTMETRICW tm;
+    SIZE size = { 0, 0 };
+
+    GetTextMetricsW(hdc, &tm);
+    GetTextExtentPoint32W(hdc, pszText, lstrlenW(pszText), &size);
+    SelectObject(hdc, hOld);
+    ReleaseDC(NULL, hdc);
+    return MulDiv(size.cx, 4, tm.tmAveCharWidth) + GAP;
 }
 
 static void PaintBar(HDC hdc)
@@ -159,12 +175,22 @@ static void GetText(const VOLUME *pv, WCHAR *pszOut, UINT cchOut)
         wnsprintfW(pszOut, (int)cchOut, Str_Load(pv->fMuted ? IDS_VOLUME_MUTED : IDS_VOLUME_PERCENT), pv->uPercent);
 }
 
-/* One that is up for the same shows the new text; the other kind makes way. */
+/* What the box that is up is about. */
+static BOOL IsAbout(const WCHAR *pszWhat)
+{
+    WCHAR szTitle[64] = L"";
+
+    GetWindowTextW(s_hwnd, szTitle, ARRAYSIZE(szTitle));
+    return lstrcmpW(szTitle, pszWhat) == 0;
+}
+
+/* One that is up for the same shows the new text; any other makes way. */
 static void Show(const WCHAR *pszWhat, const WCHAR *pszHow, BOOL fBar)
 {
     HWND hwndWord = NULL;
+    int cxWord;
 
-    if (s_hwnd != NULL && s_fBar != fBar)
+    if (s_hwnd != NULL && (s_fBar != fBar || !IsAbout(pszWhat)))
         DestroyWindow(s_hwnd);
     s_fBar = fBar;
 
@@ -172,8 +198,9 @@ static void Show(const WCHAR *pszWhat, const WCHAR *pszHow, BOOL fBar)
     {
         if (!Make(pszWhat))
             return;
-        hwndWord = AddText(pszWhat, SS_LEFT, MARGIN, 40);
-        s_hwndNumber = AddText(pszHow, SS_RIGHT, MARGIN + 40, BOX_CX - 2 * MARGIN - 40);
+        cxWord = min(GetWidth(pszWhat), BOX_CX / 2);
+        hwndWord = AddText(pszWhat, SS_LEFT, MARGIN, cxWord);
+        s_hwndNumber = AddText(pszHow, SS_RIGHT, MARGIN + cxWord, BOX_CX - 2 * MARGIN - cxWord);
     }
     else
     {

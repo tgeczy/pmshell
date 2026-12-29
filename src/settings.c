@@ -31,6 +31,7 @@ static const WCHAR c_szLastLook[] = L"UpdateLastLook";
 static const WCHAR c_szInstalled[] = L"UpdateInstalled";
 static const WCHAR c_szStands[] = L"UpdateStands";
 static const WCHAR c_szPlaces[]   = L"Places";
+static const WCHAR c_szNumbers[] = L"NumberKeys";
 static const WCHAR c_szWindows[] = L"GroupWindows";
 
 /* The group of Programs itself has no folder name; this stands for it. */
@@ -268,6 +269,22 @@ static void WriteCount(const WCHAR *pszSection, const WCHAR *pszRel, UINT c)
 static UINT ReadCount(const WCHAR *pszSection, const WCHAR *pszRel)
 {
     return (UINT)max(0, ReadInt(pszSection, GroupKey(pszRel), 0));
+}
+
+void Settings_GetNumberKey(UINT nKey, WCHAR *pszPath, UINT cchPath)
+{
+    WCHAR szKey[16];
+
+    wnsprintfW(szKey, ARRAYSIZE(szKey), L"%u", nKey);
+    GetPrivateProfileStringW(c_szNumbers, szKey, L"", pszPath, cchPath, s_szIniFile);
+}
+
+void Settings_SetNumberKey(UINT nKey, const WCHAR *pszPath)
+{
+    WCHAR szKey[16];
+
+    wnsprintfW(szKey, ARRAYSIZE(szKey), L"%u", nKey);
+    WritePrivateProfileStringW(c_szNumbers, szKey, pszPath, s_szIniFile);
 }
 
 UINT Settings_GetVisits(const WCHAR *pszRel)

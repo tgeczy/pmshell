@@ -38,6 +38,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new item"><param name="Local" value="create_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new version"><param name="Local" value="update.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="notification area"><param name="Local" value="notifications.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="number keys"><param name="Local" value="number_key.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="NVDA"><param name="Local" value="screenreader.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell"><param name="Local" value="welcome.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, copying"><param name="Local" value="copy_item.htm"></OBJECT>

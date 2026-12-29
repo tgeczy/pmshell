@@ -33,6 +33,7 @@ enum {
     EXITWIN_HIBERNATE
 };
 
+struct APPID;
 struct PMGROUP;
 struct VOLUME;
 
@@ -165,8 +166,14 @@ typedef struct SYSINT {
     /* Shows or hides another program's window, and does not wait for it. It is not brought to the front. */
     BOOL (*ShowOther)(HWND hwnd, BOOL fShow);
 
+    /* Minimizes another program's window, and does not wait for it. */
+    void (*Minimize)(HWND hwnd);
+
     /* Brings another program's window to the front, also a minimized one. */
     void (*SwitchTo)(HWND hwnd);
+
+    /* Which program a window is of; see appwindows.h. */
+    void (*GetAppOfWindow)(HWND hwnd, struct APPID *pai);
 
     /* TRUE if the user is in this program, and not in another one that is in front of it. */
     BOOL (*IsInFront)(void);

@@ -48,6 +48,7 @@
 #define IDM_FILE_FINDCLOSE      123     /* no menu entry: leaves the search results */
 
 /* Options menu */
+#define IDM_FILE_NUMBER         130
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
@@ -101,6 +102,7 @@
 #define DLG_WIFI                210
 #define DLG_NEWS                211
 #define DLG_KEYS                212
+#define DLG_NUMBERS             213
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -171,6 +173,9 @@
 #define IDC_DESKKEYS            1077
 #define IDC_DESKSMOST           1078
 #define IDC_DESKKEYSLABEL       1079
+#define IDC_NUMBERS             1080
+#define IDC_NUMBERSLABEL        1081
+#define IDC_NUMBERFREE          1082
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -420,4 +425,7 @@
 #define IDS_ACTION_TASKS        260
 #define IDS_TOAST_PICTURE       261
 #define IDS_MINIMIZEDMORE       262
+#define IDS_NUMBERKEY           263
+#define IDS_NUMBERFREE          264
+#define IDS_NUMBERLABEL         265
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

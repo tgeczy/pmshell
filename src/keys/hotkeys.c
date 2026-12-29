@@ -14,6 +14,7 @@
 #include "apphost.h"
 #include "itemops.h"
 #include "notify.h"
+#include "numberkeys.h"
 #include "screensdlg.h"
 #include "search.h"
 #include "settings.h"
@@ -133,6 +134,7 @@ void HotKeys_Take(BOOL fTake)
         HotKeys_TellHeld(szHeld);
 
     Desks_TakeKeys(fTake);
+    NumberKeys_Take(fTake);
     g_sysint.WatchWinKey(fTake && (g_settings.nWinKey != WINKEY_NOTHING ||
         g_sysint.HasAppHost()));
 }
@@ -146,6 +148,7 @@ void HotKeys_Retry(void)
         if ((s_fOwed & (1u << i)) && g_sysint.TakeHotKey(c_aKeys[i].id, c_aKeys[i].fModifiers, c_aKeys[i].vkKey, TRUE))
             s_fOwed &= ~(1u << i);
     }
+    NumberKeys_Retry();
 }
 
 void HotKeys_UpdateWinKey(void)
@@ -173,14 +176,15 @@ static void ShowNextLanguage(void)
         VolumeBox_ShowWords(Str_Load(IDS_KEYBOARD), szName);
 }
 
-static HHOOK s_hHeld;               /* waits for the key of a new desktop to be let go */
+static HHOOK s_hHeld;               /* waits for the key s_vkHeld to be let go */
+static UINT  s_vkHeld;
 
 static LRESULT CALLBACK OnKeyWhileHeld(int nCode, WPARAM wParam, LPARAM lParam)
 {
     LRESULT lResult = CallNextHookEx(s_hHeld, nCode, wParam, lParam);
 
     if (nCode == HC_ACTION && (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) && s_hHeld != NULL &&
-        ((const KBDLLHOOKSTRUCT *)lParam)->vkCode == Desks_GetNewKey())
+        ((const KBDLLHOOKSTRUCT *)lParam)->vkCode == s_vkHeld)
     {
         UnhookWindowsHookEx(s_hHeld);
         s_hHeld = NULL;
@@ -193,18 +197,22 @@ static LRESULT CALLBACK OnKeyWhileHeld(int nCode, WPARAM wParam, LPARAM lParam)
  * twice it is meant twice. The difference is that it comes up in between, and
  * that is seen by a hook.
  */
-static void OnNewDesk(void)
+BOOL HotKeys_IsRepeat(UINT vkKey)
 {
     static DWORD s_dwLast;
-    BOOL fAgain = s_hHeld != NULL && GetTickCount() - s_dwLast < HELD_MS;
+    BOOL fAgain = s_hHeld != NULL && s_vkHeld == vkKey && GetTickCount() - s_dwLast < HELD_MS;
 
     s_dwLast = GetTickCount();
-    if (fAgain)
-        return;
-
-    if (s_hHeld == NULL && !Windows_IsAtLeast(6, 1) && g_sysint.IsKeyDown(VK_CONTROL))
+    s_vkHeld = vkKey;
+    if (!fAgain && s_hHeld == NULL && !Windows_IsAtLeast(6, 1) && g_sysint.IsKeyDown(vkKey))
         s_hHeld = SetWindowsHookExW(WH_KEYBOARD_LL, OnKeyWhileHeld, g_hInst, 0);
-    Desks_New();
+    return fAgain;
+}
+
+static void OnNewDesk(void)
+{
+    if (!HotKeys_IsRepeat(Desks_GetNewKey()))
+        Desks_New();
 }
 
 void HotKeys_On(int idHotKey)
@@ -243,6 +251,9 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_DESKLEFT:     Desks_Step(-1);                      break;
     case HOTKEY_DESKRIGHT:    Desks_Step(1);                       break;
     case HOTKEY_DESKCLOSE:    Desks_Close();                       break;
-    default:                  ShortcutKeys_On(idHotKey);           break;
+    default:
+        if (!NumberKeys_On(idHotKey))
+            ShortcutKeys_On(idHotKey);
+        break;
     }
 }

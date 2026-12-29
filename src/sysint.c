@@ -19,6 +19,7 @@
 #include "appwait.h"
 #include "apphost.h"
 #include "apps.h"
+#include "appwindows.h"
 #include "explorerwin.h"
 #include "folderlist.h"
 #include "foldertalk.h"
@@ -440,6 +441,11 @@ static BOOL RealShowOther(HWND hwnd, BOOL fShow)
     return ShowWindowAsync(hwnd, fShow ? SW_SHOWNA : SW_HIDE);
 }
 
+static void RealMinimize(HWND hwnd)
+{
+    ShowWindowAsync(hwnd, SW_MINIMIZE);
+}
+
 static void RealSwitchTo(HWND hwnd)
 {
     HWND hwndPopup = GetLastActivePopup(hwnd);
@@ -535,7 +541,9 @@ SYSINT g_sysint = {
     AppHost_End,
     RealHasSwitcher,
     RealShowOther,
+    RealMinimize,
     RealSwitchTo,
+    AppWindows_GetOfWindow,
     RealIsInFront,
     RealGetFront,
     RealCloseWindow,

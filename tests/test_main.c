@@ -241,6 +241,7 @@ static void (*const c_aSuites[])(void) = {
     Tests_MediaKeys,
     Tests_Screens,
     Tests_ShortcutKeys,
+    Tests_NumberKeys,
     Tests_Status,
     Tests_InputPanel,
     Tests_Follow,

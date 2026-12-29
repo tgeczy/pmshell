@@ -18,6 +18,8 @@
 #include "desktop.h"
 #include "dialogs.h"
 #include "group.h"
+#include "numberdlg.h"
+#include "numberkeys.h"
 #include "places.h"
 #include "search.h"
 #include "settings.h"
@@ -277,6 +279,7 @@ void Items_OpenFolders(HWND hwndOwner)
 static void Transfer(HWND hwndOwner, const SELECTION *psel, PMGROUP *pgTarget, BOOL fMove)
 {
     WCHAR szToFolder[MAX_PATH];
+    WCHAR szPath[MAX_PATH], szNewPath[MAX_PATH];
     BOOL fFolder;
 
     if (!GetFolderFor(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
@@ -286,8 +289,11 @@ static void Transfer(HWND hwndOwner, const SELECTION *psel, PMGROUP *pgTarget, B
     }
 
     /* From the Desktop. In the Start Menu a folder is a group. */
-    fFolder = PathIsDirectoryW(psel->pi->pszPath) != 0;
-    g_sysint.FileOperation(hwndOwner, fMove ? FILEOP_MOVE : FILEOP_COPY, psel->pi->pszPath, szToFolder);
+    Str_Copy(szPath, ARRAYSIZE(szPath), psel->pi->pszPath);
+    fFolder = PathIsDirectoryW(szPath) != 0;
+    g_sysint.FileOperation(hwndOwner, fMove ? FILEOP_MOVE : FILEOP_COPY, szPath, szToFolder);
+    if (Path_Join(szNewPath, ARRAYSIZE(szNewPath), szToFolder, PathFindFileNameW(szPath)))
+        NumberKeys_OnMoved(szPath, szNewPath);
 
     if (fFolder)
     {
@@ -395,6 +401,7 @@ void Items_Rename(HWND hwndOwner)
     }
 
     g_sysint.FileOperation(hwndOwner, FILEOP_RENAME, szPath, szNewPath);
+    NumberKeys_OnMoved(szPath, szNewPath);
 
     GroupChanged(sel.pgHome);
     Search_Update();
@@ -403,6 +410,20 @@ void Items_Rename(HWND hwndOwner)
     iItem = Model_FindItemByPath(sel.pg, szNewPath);
     if (iItem >= 0)
         GroupWnd_Select(sel.pg, iItem);
+}
+
+void Items_ChooseNumber(HWND hwndOwner)
+{
+    WCHAR szPath[MAX_PATH], szName[MAX_PATH];
+    SELECTION sel;
+
+    /* Beside Explorer the keys are its own. */
+    if (!g_sysint.IsShell() || !GetSelection(hwndOwner, &sel))
+        return;
+
+    Str_Copy(szPath, ARRAYSIZE(szPath), sel.pi->pszPath);
+    NumberKeys_GetProgramName(szPath, szName, ARRAYSIZE(szName));
+    NumberDlg_Show(hwndOwner, szPath, szName);
 }
 
 void Items_Delete(HWND hwndOwner, BOOL fForever)

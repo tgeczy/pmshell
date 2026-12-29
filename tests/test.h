@@ -55,6 +55,7 @@ void Tests_WinKey(void);
 void Tests_MediaKeys(void);
 void Tests_Screens(void);
 void Tests_ShortcutKeys(void);
+void Tests_NumberKeys(void);
 void Tests_Status(void);
 void Tests_Wifi(void);
 void Tests_Desks(void);

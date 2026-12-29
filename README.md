@@ -348,6 +348,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
 | Windows+N | The last notifications; one that comes while the list is open is added. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
+| Windows+1 to Windows+9, Windows+0 | The program you gave the number to: choose it in its group, then Number Key on the File menu. It starts, or if it is open, you go to its window, also on another desktop. Once more goes to its next window, or minimizes the only one. With Shift it is started again |
 | Windows+R | Run a command |
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer |
 | Windows+I | Settings, on Windows 11 and an up-to-date Windows 10; the Control Panel where Settings cannot open. The first time takes a moment longer |
@@ -395,7 +396,7 @@ both again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 456 tests of PMShell's logic
+Either builds one plain C program and runs it: 460 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -462,6 +463,7 @@ thing:
 | `linelist.c` | The list in them: lines that come and go while it is open |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |
+| `numberdlg.c` | The list of Windows+1 to Windows+0 and their programs |
 | `wifidlg.c` | The list of wireless networks |
 | `rundlg.c` | The Run dialog of Windows |
 | `exitwin.c` | The Exit Windows dialog |
@@ -476,6 +478,7 @@ thing:
 | `winkey.c` | The Windows key by itself |
 | `winx.c` | The menu on Windows+X |
 | `shortcutkeys.c` | The keys that shortcuts have of their own |
+| `numberkeys.c` | Windows+1 to Windows+0 |
 | `launchkeys.c` | The keys of some keyboards that start a program |
 | `mediakeys.c` | The keys for volume, play and skip |
 | `language.c` | Windows+Space: the next keyboard language |
@@ -509,6 +512,7 @@ thing:
 | `appfiles.c` | Which files and addresses such an app opens |
 | `appprops.c` | What Windows knows of a program: its name, and who is told of a click on its toasts |
 | `manifest.c` | The same, from the manifest of a packaged app |
+| `appwindows.c` | Which program an open window is of |
 | `apphost.c` | Settings and Store apps without Explorer: the program of Microsoft's that hosts them |
 | `standin.c` | Stands in for a folder window of Explorer's, for "Show in folder" |
 | `frontpass.c` | Lets what is being opened come to the front, also if a key is pressed meanwhile; File Manager uses it too |

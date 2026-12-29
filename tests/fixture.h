@@ -239,7 +239,7 @@ typedef struct OUTSIDE {
     int   cStartedAtClaim;          /* command lines started before the last mark */
     BOOL  fNotFirstTime;            /* the startup programs have been started before */
 
-    UINT  fModifiersTaken[64];       /* the keys held in every program, by HOTKEY_*; 0 is not held */
+    UINT  fModifiersTaken[256];      /* the keys held in every program, by HOTKEY_*; 0 is not held */
     int   idKeyHeld;                /* another program has this one, by HOTKEY_* */
     BOOL  fAltDown;
     BOOL  fWinKeyWatched;           /* the Windows key by itself is watched for */
@@ -278,6 +278,7 @@ typedef struct OUTSIDE {
     BOOL  fBehind;                  /* another program is in front of PMShell */
     HWND  hwndFront;                /* the window in front */
     HWND  hwndSwitchedTo;           /* the last one */
+    HWND  hwndMinimized;            /* the last one PMShell has minimized */
     WCHAR szFolderOpener[MAX_PATH]; /* what opens folders, "" for Explorer */
     WCHAR szSharedName[MAX_PATH];   /* what the shared place of another program is called */
     BOOL  fPlaces;                  /* the desktop has the places of Windows */

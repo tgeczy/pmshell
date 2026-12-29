@@ -125,6 +125,7 @@ every other group minimized.
 | `test_switcher.c` | The list of open windows, Alt+Tab |
 | `test_screens.c` | Windows+P |
 | `test_shortcutkeys.c` | The keys of shortcuts, and more of Explorer's keys |
+| `test_numberkeys.c` | Windows+1 to Windows+0, and which window is of which program |
 | `test_follow.c` | Groups follow the disk |
 | `test_inputpanel.c` | Emoji, clipboard, dictation and the touch keyboard |
 | `test_status.c` | Volume, network, battery and clock |

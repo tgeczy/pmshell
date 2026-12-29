@@ -31,6 +31,7 @@ IDM_MAIN MENU
         MENUITEM "&Copy...\tF8",                            IDM_FILE_COPY
         MENUITEM "Rename Program I&tem...\tF2",             IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
+        MENUITEM "Num&ber Key...",                          IDM_FILE_NUMBER
         MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
         MENUITEM SEPARATOR
         MENUITEM "Rename Current Gro&up...\tCtrl+F2",       IDM_FILE_RENAMEGROUP
@@ -88,6 +89,7 @@ IDM_ITEMMENU MENU
         MENUITEM "Re&name...\tF2",                          IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
         MENUITEM SEPARATOR
+        MENUITEM "Num&ber Key...",                          IDM_FILE_NUMBER
         MENUITEM "&Properties\tAlt+Enter",                  IDM_FILE_PROPS
     }
 }
@@ -333,6 +335,19 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 123, 71, 50, 14
 }
 
+DLG_NUMBERS DIALOGEX 0, 0, 230, 176
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Number Key"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "", IDC_NUMBERSLABEL, 7, 7, 216, 16, SS_NOPREFIX
+    CONTROL         "", IDC_NUMBERS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 26, 216, 122
+    DEFPUSHBUTTON   "&Give", IDOK, 65, 155, 50, 14
+    PUSHBUTTON      "&Make Free", IDC_NUMBERFREE, 119, 155, 50, 14
+    PUSHBUTTON      "Close", IDCANCEL, 173, 155, 50, 14
+}
+
 /* ---- Messages ---- */
 
 STRINGTABLE
@@ -436,6 +451,9 @@ STRINGTABLE
     IDS_TOAST_DISMISS   "Dismiss"
     IDS_TOAST_PICTURE   "Picture: %s"
     IDS_MINIMIZEDMORE   "%u more..."
+    IDS_NUMBERKEY       "Windows+%u"
+    IDS_NUMBERFREE      "free"
+    IDS_NUMBERLABEL     "Key for %s:"
     IDS_WIFI_PASSWORD   "&Password:"
     IDS_WIFI_NEWPASSWORD "New &password:"
     IDS_WIFI_JOIN       "&Connect"
@@ -589,5 +607,5 @@ STRINGTABLE
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
     IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, Ctrl+Up and Ctrl+Down move it, and the Sort button changes the order; OK or Apply keeps the new order, Cancel does not\nCtrl+F2: give the group you are in another name\nTab: from the group to the Manage groups button, to the actions, to the Find box, and back\nOn the actions, arrow keys go from button to button and Enter presses: tray icons, notifications, Task List with the open windows, Show Desktop, back to the Main group\nCtrl+Tab, Ctrl+Shift+Tab: between the open windows\nCtrl+F6: next group, open or not\nShift+F6: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another one of those shown\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+F4: minimize the group, back to the window before\nAlt+W: the Window menu, with the groups the workspace shows at its end; F3 says how many, and in what order\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter starts it, Ctrl+Shift+Enter as administrator, Tab or Down Arrow goes to all results, Escape leaves them\nCtrl+N: new program item\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager, in the folder you were in last\nF3: settings; Ctrl+Tab goes to the next tab there\nF5: read everything again\nF1: help topics\nShift+F1: this list\nAlt+F4: exit\n\n"
-    IDS_KEYS_SHELL      "In every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nWindows+Tab, Ctrl+Esc, Ctrl+Alt+Tab: the list of open windows, which stays until Enter or Escape; Delete closes a window; with more than one desktop, first a list of them, where Enter lists the windows of one\nWindows+Ctrl+D: a new desktop; the windows that are open stay on the one before\nWindows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow: with more than one desktop, to the next one\nWindows+Ctrl+F4: close this desktop; its windows stay open\nBefore Windows 10 these are with Alt as well, and F3 instead of D for a new one; settings, Shell, changes them\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu; the last lines are the volume, the network, the battery and the clock, and before them a drive that can be unplugged\nWindows+N: the last notifications; Enter does what a click would have done, Tab goes to the buttons of the chosen one and to the box for a reply\nWindows+R: run a command\nWindows+E: File Manager, at the drives or where you chose on F3, or Explorer if you chose that\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+X: the menu of Windows tools, such as Device Manager, Terminal and Task Manager, and shut down\nWindows+D: the Desktop; once more, back to where you were\nWindows+P: which screens to use, with a projector or a second one; once more goes to the next choice\nWindows+S, Windows+F, Windows+Q: to the Find box\nWindows+Pause: about this computer\nWindows+Period: emoji, in the program you are in\nWindows+V: the last things copied, if Windows keeps them\nWindows+H: dictate; once more to stop\nWindows+Space: the next keyboard language\nWindows+M: to PMShell\nVolume Up, Volume Down, Mute: the volume of the computer; the new level is shown and told\nPlay, Next, Previous, Stop: for the program that plays something\nThe key of a shortcut, such as Ctrl+Alt+N for NVDA: starts it\nThe Windows key by itself: what you have chosen in the settings; nothing, the group you opened last, or the Find box"
+    IDS_KEYS_SHELL      "In every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nWindows+Tab, Ctrl+Esc, Ctrl+Alt+Tab: the list of open windows, which stays until Enter or Escape; Delete closes a window; with more than one desktop, first a list of them, where Enter lists the windows of one\nWindows+Ctrl+D: a new desktop; the windows that are open stay on the one before\nWindows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow: with more than one desktop, to the next one\nWindows+Ctrl+F4: close this desktop; its windows stay open\nBefore Windows 10 these are with Alt as well, and F3 instead of D for a new one; settings, Shell, changes them\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu; the last lines are the volume, the network, the battery and the clock, and before them a drive that can be unplugged\nWindows+N: the last notifications; Enter does what a click would have done, Tab goes to the buttons of the chosen one and to the box for a reply\nWindows+1 to Windows+9, Windows+0: the program you gave the number to, with Number Key on the File menu; once more goes to its next window, or minimizes the only one; with Shift it is started again\nWindows+R: run a command\nWindows+E: File Manager, at the drives or where you chose on F3, or Explorer if you chose that\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+X: the menu of Windows tools, such as Device Manager, Terminal and Task Manager, and shut down\nWindows+D: the Desktop; once more, back to where you were\nWindows+P: which screens to use, with a projector or a second one; once more goes to the next choice\nWindows+S, Windows+F, Windows+Q: to the Find box\nWindows+Pause: about this computer\nWindows+Period: emoji, in the program you are in\nWindows+V: the last things copied, if Windows keeps them\nWindows+H: dictate; once more to stop\nWindows+Space: the next keyboard language\nWindows+M: to PMShell\nVolume Up, Volume Down, Mute: the volume of the computer; the new level is shown and told\nPlay, Next, Previous, Stop: for the program that plays something\nThe key of a shortcut, such as Ctrl+Alt+N for NVDA: starts it\nThe Windows key by itself: what you have chosen in the settings; nothing, the group you opened last, or the Find box"
 }

@@ -47,6 +47,9 @@ void Items_Rename(HWND hwndOwner);
 /* Deletes the selected item, after asking: to the Recycle Bin, or for good. */
 void Items_Delete(HWND hwndOwner, BOOL fForever);
 
+/* Asks which of Windows+1 to Windows+0 is to start the selected item. */
+void Items_ChooseNumber(HWND hwndOwner);
+
 /* Shows the shell's property sheet of the selected item. */
 void Items_Properties(HWND hwndOwner);
 

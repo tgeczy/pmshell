@@ -9,6 +9,7 @@
 <UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Start a program from a group"><param name="Local" value="start_group.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Start a program by using the Run command"><param name="Local" value="start_run.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Give a program a number key"><param name="Local" value="number_key.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Start and quit the Command Prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Find a program in any group"><param name="Local" value="find.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="File Manager"><param name="Local" value="filemanager.htm"></OBJECT>
