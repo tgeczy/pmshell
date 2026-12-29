@@ -928,7 +928,7 @@ BEGIN
    CONTROL "Twórz indeks katalogów przy &uruchomieniu", IDC_GOTO, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 50, 210, 14
    CONTROL "Wyświetl interfejs w odbiciu &lustrzanym", IDC_MIRROR, "button", BS_AUTOCHECKBOX | WS_CHILD /* | WS_VISIBLE | WS_TABSTOP */, 0, 0, 0, 0    // invisible, not a tabsop; here to satisfy VerifyResources tool.
    CONTROL "&Numeruj elementy dla czytników ekranu, np. 3 z 20", IDC_PLACES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 62, 208, 14
-   CONTROL "Enter &otwiera wszystkie zaznaczone pliki", IDC_OPENSELECTED, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
+   CONTROL "&Otwieraj kilka plików naraz: Ctrl+Spacja zaznacza", IDC_SEVERAL, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
    CONTROL "D&yski przeszukiwane przez Skocz do katalogu:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 92, 200, 10
    CONTROL "", IDC_GOTODRIVES, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP, 15, 103, 200, 48
    CONTROL "Język:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 160, 35, 14

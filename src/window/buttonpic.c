@@ -10,7 +10,7 @@
 #include "pmshell.h"
 #include "buttonpic.h"
 
-void ButtonPic_Set(HWND hwndButton, UINT idIcon, int cx, int cxLeft)
+BOOL ButtonPic_Set(HWND hwndButton, UINT idIcon, int cx, int cxLeft)
 {
     BUTTON_IMAGELIST bil;
     HICON hIcon = LoadImageW(g_hInst, MAKEINTRESOURCEW(idIcon), IMAGE_ICON, cx, cx, 0);
@@ -21,7 +21,11 @@ void ButtonPic_Set(HWND hwndButton, UINT idIcon, int cx, int cxLeft)
     bil.margin.left = cxLeft;
     ImageList_ReplaceIcon(bil.himl, -1, hIcon);
     DestroyIcon(hIcon);
-    SendMessageW(hwndButton, BCM_SETIMAGELIST, 0, (LPARAM)&bil);
+    if (SendMessageW(hwndButton, BCM_SETIMAGELIST, 0, (LPARAM)&bil))
+        return TRUE;
+
+    ImageList_Destroy(bil.himl);
+    return FALSE;
 }
 
 void ButtonPic_Free(HWND hwndButton)

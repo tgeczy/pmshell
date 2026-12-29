@@ -1550,6 +1550,19 @@ static void ctrl_space_marks_and_enter_opens_all(void)
     hwndFiles = FindList(IDC_FILELIST);
     GoTo(hwndFiles);
 
+    /* Not before it is asked for. */
+    Key(VK_HOME);
+    CtrlKey(VK_DOWN);
+    CHECK(SendMessageW(hwndFiles, LB_GETSEL, 0, 0) == 0);
+    Key(VK_F3);
+    hwnd = GetLastActivePopup(s_hwndFrame);
+    CHECK(hwnd != s_hwndFrame && IsDlgButtonChecked(hwnd, IDC_SEVERAL) == BST_UNCHECKED);
+    if (hwnd == s_hwndFrame)
+        return;
+    SendDlgItemMessageW(hwnd, IDC_SEVERAL, BM_CLICK, 0, 0);
+    CloseDialog(hwnd, IDOK);
+    CHECK_STR(Setting(L"SeveralFiles"), L"1");
+
     Key(VK_HOME);
     Key(VK_DOWN);
     CtrlKey(VK_DOWN);

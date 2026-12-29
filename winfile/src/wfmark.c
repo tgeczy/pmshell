@@ -18,26 +18,26 @@
 
 #define ASK_ABOVE       15          /* as Explorer: nobody wants a thousand windows from Ctrl+A and Enter */
 
-static const WCHAR s_szOpenSelected[] = L"OpenSelected";
-static BOOL s_bAll = TRUE;
+static const WCHAR s_szSeveral[] = L"SeveralFiles";
+static BOOL s_bOn;
 
 VOID
 MarkReadSettings(VOID)
 {
-   s_bAll = GetPrivateProfileInt(szSettings, s_szOpenSelected, TRUE, szTheINIFile);
+   s_bOn = GetPrivateProfileInt(szSettings, s_szSeveral, FALSE, szTheINIFile);
 }
 
 BOOL
-MarkOpensAll(VOID)
+MarkIsOn(VOID)
 {
-   return s_bAll;
+   return s_bOn;
 }
 
 VOID
-MarkSetOpensAll(BOOL bAll)
+MarkTurnOn(BOOL bOn)
 {
-   s_bAll = bAll;
-   WritePrivateProfileString(szSettings, s_szOpenSelected, bAll ? L"1" : L"0", szTheINIFile);
+   s_bOn = bOn;
+   WritePrivateProfileString(szSettings, s_szSeveral, bOn ? L"1" : L"0", szTheINIFile);
 }
 
 /* ---- The keys ---- */
@@ -65,7 +65,8 @@ MarkKey(HWND hwndLB, UINT vkKey)
    INT iLast = (INT)SendMessage(hwndLB, LB_GETCOUNT, 0, 0L) - 1;
    INT iNew = iItem;
 
-   if (GetKeyState(VK_CONTROL) >= 0 || GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_MENU) < 0 || iItem < 0 || iLast < 0)
+   if (!s_bOn || GetKeyState(VK_CONTROL) >= 0 || GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_MENU) < 0 ||
+      iItem < 0 || iLast < 0)
       return FALSE;
 
    switch (vkKey) {
@@ -151,7 +152,7 @@ MarkOpen(HWND hwndActive)
    BOOL bStarted = FALSE;
    INT cFiles;
 
-   if (!s_bAll || IsIconic(hwndActive) ||
+   if (!s_bOn || IsIconic(hwndActive) ||
       (hwndActive != hwndSearch && (!hwndDir || GetTreeFocus(hwndActive) != hwndDir)))
       return FALSE;
 

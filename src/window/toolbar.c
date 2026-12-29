@@ -26,6 +26,7 @@ static HFONT s_hFont;
 static int   s_cyText;          /* height of the Find box */
 static int   s_cyRow;           /* height of the buttons, which have pictures; also their width without a word */
 static int   s_cxGroups;        /* width of the button with its word */
+static BOOL  s_fPicture;        /* it has one, and can do without the word */
 
 /* The font of message boxes: what the rest of Windows writes its controls in. */
 static HFONT CreateBarFont(void)
@@ -91,7 +92,7 @@ BOOL Toolbar_Create(HWND hwndFrame)
 
     /* The picture and one word are seen; a screen reader and the tooltip say it in full, with the key. */
     SendMessageW(s_hwndGroups, WM_SETFONT, (WPARAM)s_hFont, FALSE);
-    ButtonPic_Set(s_hwndGroups, IDI_GROUPS, Actions_GetPictureSize(), (s_cyRow - Actions_GetPictureSize()) / 2);
+    s_fPicture = ButtonPic_Set(s_hwndGroups, IDI_GROUPS, Actions_GetPictureSize(), (s_cyRow - Actions_GetPictureSize()) / 2);
     A11y_SetName(s_hwndGroups, pszButton);
     AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 
@@ -108,7 +109,7 @@ int Toolbar_Layout(int cxFrame)
 
     xEnd -= Clock_Layout(xEnd, yText, s_cyText);
     fWords = 5 * BAR_MARGIN + s_cxGroups + Actions_GetWidthWithWords() + FIND_LEAST <= xEnd;
-    cxGroups = fWords ? s_cxGroups : s_cyRow;
+    cxGroups = fWords || !s_fPicture ? s_cxGroups : s_cyRow;
     xActions = cxGroups + 2 * BAR_MARGIN;
     xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow, fWords) + 2 * BAR_MARGIN;
 

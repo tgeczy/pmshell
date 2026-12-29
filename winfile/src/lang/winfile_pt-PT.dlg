@@ -928,7 +928,7 @@ BEGIN
    CONTROL "Criar Index '&Ir Para' no Arranque", IDC_GOTO, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 50, 119, 14
    CONTROL "Mirror application content", IDC_MIRROR, "button", BS_AUTOCHECKBOX | WS_CHILD /* | WS_VISIBLE | WS_TABSTOP */, 0, 0, 0, 0    // invisible, not a tabsop; here to satisfy VerifyResources tool.
    CONTROL "&Numerar os itens para leitores de ecrã, como 3 de 20", IDC_PLACES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 62, 208, 14
-   CONTROL "Enter a&bre todos os ficheiros selecionados", IDC_OPENSELECTED, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
+   CONTROL "A&brir vários ficheiros de uma vez: Ctrl+Espaço seleciona", IDC_SEVERAL, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
    CONTROL "&Unidades onde 'Ir para Directório' procura:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 92, 200, 10
    CONTROL "", IDC_GOTODRIVES, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP, 15, 103, 200, 48
    CONTROL "Linguagem:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 160, 37, 14

@@ -1,7 +1,7 @@
 # PMShell
 
 A Program Manager for today's Windows, inspired by Windows 3.11 and made for
-Windows XP to 11. It works with a screen reader.
+Windows 2000 to 11. It works with a screen reader.
 
 PMShell shows the Start Menu the way Program Manager showed program groups:
 every folder of the Start Menu is a group window, every shortcut in it is a
@@ -12,7 +12,7 @@ anything installed.
 
 The [releases](https://github.com/tgeczy/pmshell/releases) have three zips: `64bit` is for
 most computers, `arm64` for Windows on ARM, as on computers with a Snapdragon
-processor, and `32bit` for old ones.
+processor, and `32bit` for old ones, back to Windows 2000 with Service Pack 4.
 
 This is an early version. It runs beside Explorer as an ordinary program, or
 in place of Explorer if you choose that; read "In place of Explorer" below
@@ -79,8 +79,8 @@ legacy long forgotten, and it is still a good one to build on.
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
   good, and the title of its dialog says so.
-- Several files at once: Ctrl with Up and Down goes on without changing what is selected, Ctrl+Space selects one more
-  or takes it out, and Enter opens them all. F3 in File Manager can have Enter open only the first.
+- Several files at once, if you turn it on with F3 in File Manager: Ctrl with Up and Down goes on without changing what
+  is selected, Ctrl+Space selects one more or takes it out, and Enter opens them all. Shift with the arrows always selects.
 - The Applications key on a file in File Manager has Open With, with the programs for that kind of file, and all that
   Windows and other programs have for the file: with 7-Zip installed, 7 opens its menu.
 - Your own folder, with your documents, pictures, music and downloads, and the
@@ -277,7 +277,7 @@ minute and a half. If it does not start, or in place of Explorer crashes twice i
 short time, the version before comes back by itself. An update that is cut off, by
 a power failure say, is undone at the next start.
 
-Windows XP and Vista cannot make the secure connection that GitHub asks for. There
+Windows 2000, XP and Vista cannot make the secure connection that GitHub asks for. There
 you get the zip with a web browser, as before.
 
 ## Keys
@@ -376,12 +376,8 @@ In every program, when PMShell is in place of Explorer:
 
 PMShell needs no library beyond what Windows itself provides, and it is
 linked without the C runtime library. (File Manager has the runtime linked in.) It calls nothing newer than Windows
-XP offers, so that it can be built for old versions of Windows as well; so
-far it has been run on Windows XP, 7 and 11.
-
-The 32-bit version also starts on Windows 2000 with Service Pack 4: PMShell beside
-Explorer, and File Manager. Both have their names for screen readers there too, and JAWS 9 reads them.
-In place of Explorer PMShell has not been tried on it.
+XP offers. The 32-bit version has a stand-in for what Windows 2000 lacks of that, in `src/win2000.c`
+and `src/names2000.c`. So far it has been run on Windows 2000 with Service Pack 4, XP, 7, 10 and 11.
 
 With Microsoft's compiler, from a Developer Command Prompt:
 

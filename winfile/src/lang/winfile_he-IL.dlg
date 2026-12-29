@@ -963,7 +963,7 @@ BEGIN
    CONTROL "צור מפתח מעבר תיקיות בעת הפעלה", IDC_GOTO, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 50, 180, 14
    CONTROL "מנע יישור ממשק המשתמש מימין לשמאל", IDC_MIRROR, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 62, 180, 14
    CONTROL "&מספר את הפריטים עבור קוראי מסך, כגון 3 מתוך 20", IDC_PLACES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
-   CONTROL "Enter פותח את כל הקבצים ה&נבחרים", IDC_OPENSELECTED, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 86, 208, 14
+   CONTROL "פתיחת כמה קבצים יחד: Ctrl+רווח מוסיף ל&בחירה", IDC_SEVERAL, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 86, 208, 14
    CONTROL "&כוננים לחיפוש במעבר לתיקיה:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 104, 200, 10
    CONTROL "", IDC_GOTODRIVES, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP, 15, 115, 200, 48
    CONTROL "שפה:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 172, 35, 14

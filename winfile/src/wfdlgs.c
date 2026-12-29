@@ -787,7 +787,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
             GotoFillDrives(GetDlgItem(hDlg, IDC_GOTODRIVES));
             CheckDlgButton(hDlg, IDC_MIRROR, bMirrorContent);
             CheckDlgButton(hDlg, IDC_PLACES, A11yTellsPlaces());
-            CheckDlgButton(hDlg, IDC_OPENSELECTED, MarkOpensAll());
+            CheckDlgButton(hDlg, IDC_SEVERAL, MarkIsOn());
 
             /* Only Hebrew shows it. Elsewhere it has no size, but the arrow keys would still go there. */
             GetClientRect(GetDlgItem(hDlg, IDC_MIRROR), &rcMirror);
@@ -829,7 +829,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
                         GotoReadAgain();
                     WritePrivateProfileBool(szMirrorContent, bMirrorContent);
                     A11yTellPlaces(IsDlgButtonChecked(hDlg, IDC_PLACES));
-                    MarkSetOpensAll(IsDlgButtonChecked(hDlg, IDC_OPENSELECTED));
+                    MarkTurnOn(IsDlgButtonChecked(hDlg, IDC_SEVERAL));
 
                     EndDialog(hDlg, TRUE);
                     break;

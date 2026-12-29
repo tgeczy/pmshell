@@ -8,8 +8,8 @@
 
 #pragma once
 
-/* cx is the size of the picture, cxLeft the room before it. */
-void ButtonPic_Set(HWND hwndButton, UINT idIcon, int cx, int cxLeft);
+/* cx is the size of the picture, cxLeft the room before it. FALSE on Windows 2000, whose buttons have a word only. */
+BOOL ButtonPic_Set(HWND hwndButton, UINT idIcon, int cx, int cxLeft);
 
 /* Before the button goes, if the program does not end with it. */
 void ButtonPic_Free(HWND hwndButton);

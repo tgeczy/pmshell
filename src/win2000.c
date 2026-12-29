@@ -187,6 +187,37 @@ TAKES_PLACE_OF(GetNativeSystemInfo, 4);
 TAKES_PLACE_OF(GetModuleHandleExW, 12);
 TAKES_PLACE_OF(SetThreadUILanguage, 4);
 
+/* ---- The registry ---- */
+
+/*
+ * Which half of the registry of a 64-bit Windows is meant. Windows 2000
+ * has only one, and refuses a key that is asked for in this way.
+ */
+static REGSAM KnownRights(REGSAM samWanted)
+{
+    return LOWORD(GetVersion()) == MAKEWORD(5, 0) ? samWanted & ~(REGSAM)(KEY_WOW64_64KEY | KEY_WOW64_32KEY) : samWanted;
+}
+
+static LONG WINAPI MyRegOpenKeyExW(HKEY hkey, LPCWSTR pszKey, DWORD dwOptions, REGSAM samWanted, HKEY *phkey)
+{
+    LONG (WINAPI *pfn)(HKEY, LPCWSTR, DWORD, REGSAM, HKEY *) = Find(L"advapi32.dll", "RegOpenKeyExW", NO_NUMBER);
+
+    return pfn ? pfn(hkey, pszKey, dwOptions, KnownRights(samWanted), phkey) : ERROR_PROC_NOT_FOUND;
+}
+
+static LONG WINAPI MyRegCreateKeyExW(HKEY hkey, LPCWSTR pszKey, DWORD dwReserved, LPWSTR pszClass, DWORD dwOptions,
+    REGSAM samWanted, LPSECURITY_ATTRIBUTES psa, HKEY *phkey, DWORD *pdwDone)
+{
+    LONG (WINAPI *pfn)(HKEY, LPCWSTR, DWORD, LPWSTR, DWORD, REGSAM, LPSECURITY_ATTRIBUTES, HKEY *, DWORD *) =
+        Find(L"advapi32.dll", "RegCreateKeyExW", NO_NUMBER);
+
+    return pfn ? pfn(hkey, pszKey, dwReserved, pszClass, dwOptions, KnownRights(samWanted), psa, phkey, pdwDone) :
+        ERROR_PROC_NOT_FOUND;
+}
+
+TAKES_PLACE_OF(RegOpenKeyExW, 20);
+TAKES_PLACE_OF(RegCreateKeyExW, 36);
+
 /* ---- The names for screen readers ---- */
 
 static HRESULT WINAPI MyCoCreateInstance(REFCLSID rclsid, IUnknown *pOuter, DWORD dwContext, REFIID riid, void **ppv)

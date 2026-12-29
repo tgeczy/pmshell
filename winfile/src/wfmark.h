@@ -15,10 +15,13 @@
 
 #include <windows.h>
 
-/* Reads from winfile.ini whether Enter opens all, or only the first. */
+/*
+ * Reads from winfile.ini whether this is wanted. If not, the keys do what
+ * they do in every list, and Enter opens the first of the files.
+ */
 VOID MarkReadSettings(VOID);
-BOOL MarkOpensAll(VOID);
-VOID MarkSetOpensAll(BOOL bAll);
+BOOL MarkIsOn(VOID);
+VOID MarkTurnOn(BOOL bOn);
 
 /* A key in a list of files. TRUE if it was one of these, and has done its work. */
 BOOL MarkKey(HWND hwndLB, UINT vkKey);
