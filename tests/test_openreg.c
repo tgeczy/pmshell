@@ -226,6 +226,7 @@ static void explorers_windows_get_a_program_of_their_own_and_back(void)
 static void archives_open_in_a_window_of_explorer_and_are_given_back(void)
 {
     static const WCHAR c_szZip[] = L"Software\\Classes\\CompressedFolder\\shell\\open\\command";
+    static const WCHAR c_szExplore[] = L"Software\\Classes\\CompressedFolder\\shell\\explore\\command";
     static const WCHAR c_szCab[] = L"Software\\Classes\\CABFolder\\shell\\open\\command";
     WCHAR szDelegate[64] = L"";
     DWORD cb = sizeof(szDelegate);
@@ -247,6 +248,8 @@ static void archives_open_in_a_window_of_explorer_and_are_given_back(void)
     else
     {
         CHECK(StrStrIW(Get(c_szZip), L"\\explorer.exe\" \"%1\"") != NULL);
+        CHECK(StrStrIW(Get(c_szExplore), L"\\explorer.exe\" \"%1\"") != NULL);
+        CHECK_STR(Get(L"Software\\Classes\\CompressedFolder\\shell"), L"explore");
         cb = sizeof(szDelegate);
         CHECK(SHGetValueW(HKEY_CURRENT_USER, c_szZip, L"DelegateExecute", NULL, szDelegate, &cb) == ERROR_SUCCESS);
         CHECK_STR(szDelegate, L"");

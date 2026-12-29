@@ -23,6 +23,7 @@ static const WCHAR *const c_apszClasses[] = { L"Directory", L"Drive" };
 static const WCHAR *const c_apszArchives[] = { L"CompressedFolder", L"ArchiveFolder", L"CABFolder" };
 static const WCHAR c_szByShell[] = L"{11dbb47c-a525-400b-9e80-a54615a090c0}";
 static const WCHAR c_szDelegate[] = L"DelegateExecute";
+static const WCHAR c_szCommand[] = L"\\command";
 
 /* The names that the Run dialog and Task Manager know without a folder. */
 static const WCHAR c_szRunName[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pmshell.exe";
@@ -36,6 +37,13 @@ static const WCHAR c_szHidden[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel";
 
 static const WCHAR c_szOpen[] = L"open";
+
+/*
+ * Windows 11 asks for an app whenever a .zip is to be opened by the name "open", whatever command is there. Most
+ * programs give no name and get the default, so that is another one, which Windows has words for in every language.
+ */
+static const WCHAR c_szExplore[] = L"explore";
+static const WCHAR *const c_apszVerbs[] = { c_szOpen, c_szExplore };
 
 /* How our command ends; what another program calls winfile.exe has no /folder. */
 static const WCHAR c_szEnd[] = L"\" /folder \"%1\"";
@@ -143,18 +151,36 @@ static void MakeArchiveCommand(WCHAR *pszOut, UINT cchOut)
     Str_Cat(pszOut, cchOut, L"\\explorer.exe\" \"%1\"");
 }
 
+static void ArchiveKey(WCHAR *pszOut, UINT cchOut, const WCHAR *pszClass, const WCHAR *pszVerb, const WCHAR *pszRest)
+{
+    ClassKey(pszOut, cchOut, pszClass, L"\\shell\\");
+    Str_Cat(pszOut, cchOut, pszVerb);
+    Str_Cat(pszOut, cchOut, pszRest);
+}
+
 static void ClearArchive(const WCHAR *pszClass, const WCHAR *pszCommand)
 {
     WCHAR szKey[MAX_PATH];
     WCHAR szText[MAX_PATH + 16];
+    UINT i;
 
-    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open\\command");
-    if (!GetText(szKey, szText, ARRAYSIZE(szText)) || lstrcmpiW(szText, pszCommand) != 0)
-        return;
+    for (i = 0; i < ARRAYSIZE(c_apszVerbs); i++)
+    {
+        ArchiveKey(szKey, ARRAYSIZE(szKey), pszClass, c_apszVerbs[i], c_szCommand);
+        if (!GetText(szKey, szText, ARRAYSIZE(szText)) || lstrcmpiW(szText, pszCommand) != 0)
+            continue;
 
-    SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
-    SHDeleteValueW(HKEY_CURRENT_USER, szKey, c_szDelegate);
-    SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
+        SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
+        SHDeleteValueW(HKEY_CURRENT_USER, szKey, c_szDelegate);
+        SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
+        ArchiveKey(szKey, ARRAYSIZE(szKey), pszClass, c_apszVerbs[i], L"");
+        SHDeleteEmptyKeyW(HKEY_CURRENT_USER, szKey);
+
+        ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
+        if (GetText(szKey, szText, ARRAYSIZE(szText)) && lstrcmpiW(szText, c_apszVerbs[i]) == 0)
+            SHDeleteValueW(HKEY_CURRENT_USER, szKey, NULL);
+    }
+
     DeleteEmptyKeys(pszClass);
 }
 
@@ -164,16 +190,39 @@ static void SetArchive(const WCHAR *pszClass, const WCHAR *pszCommand)
     WCHAR szKey[MAX_PATH];
     WCHAR szText[MAX_PATH + 16];
     DWORD cb = sizeof(szText);
+    BOOL fSet = TRUE;
+    UINT i;
 
-    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell\\open\\command");
+    ArchiveKey(szKey, ARRAYSIZE(szKey), pszClass, c_szOpen, c_szCommand);
     if (SHGetValueW(HKEY_LOCAL_MACHINE, szKey, c_szDelegate, NULL, szText, &cb) != ERROR_SUCCESS ||
-        lstrcmpiW(szText, c_szByShell) != 0 || GetText(szKey, szText, ARRAYSIZE(szText)) ||
-        SHGetValueW(HKEY_CURRENT_USER, szKey, c_szDelegate, NULL, NULL, NULL) == ERROR_SUCCESS)
+        lstrcmpiW(szText, c_szByShell) != 0)
         return;
 
-    /* An empty one hides that of Windows, and then the command counts. */
-    if (SetText(szKey, pszCommand))
-        SHSetValueW(HKEY_CURRENT_USER, szKey, c_szDelegate, REG_SZ, L"", sizeof(WCHAR));
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
+    if (GetText(szKey, szText, ARRAYSIZE(szText)))
+        return;
+    for (i = 0; i < ARRAYSIZE(c_apszVerbs); i++)
+    {
+        ArchiveKey(szKey, ARRAYSIZE(szKey), pszClass, c_apszVerbs[i], c_szCommand);
+        if (GetText(szKey, szText, ARRAYSIZE(szText)) ||
+            SHGetValueW(HKEY_CURRENT_USER, szKey, c_szDelegate, NULL, NULL, NULL) == ERROR_SUCCESS)
+            return;
+    }
+
+    for (i = 0; i < ARRAYSIZE(c_apszVerbs); i++)
+    {
+        ArchiveKey(szKey, ARRAYSIZE(szKey), pszClass, c_apszVerbs[i], c_szCommand);
+
+        /* An empty one hides that of Windows, and then the command counts. */
+        if (!SetText(szKey, pszCommand) ||
+            SHSetValueW(HKEY_CURRENT_USER, szKey, c_szDelegate, REG_SZ, L"", sizeof(WCHAR)) != ERROR_SUCCESS)
+            fSet = FALSE;
+    }
+
+    /* The default last: one that leads nowhere would open nothing at all. */
+    ClassKey(szKey, ARRAYSIZE(szKey), pszClass, L"\\shell");
+    if (fSet)
+        SetText(szKey, c_szExplore);
 }
 
 void OpenReg_SetArchives(BOOL fOpen)
