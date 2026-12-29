@@ -18,7 +18,7 @@
 #include "util.h"
 #include "workspace.h"
 
-#define CTRL_ALT_N  ((UINT)MAKELONG('N', MOD_CONTROL | MOD_ALT))
+#define CTRL_ALT_N  ((UINT)MAKELONG('N', MOD_CONTROL | MOD_ALT | MOD_NOREPEAT))
 
 /* A shortcut with a key, as far as it is looked into. */
 static void MakeShortcut(const WCHAR *pszRelative, BYTE vkKey, BYTE fHeld)

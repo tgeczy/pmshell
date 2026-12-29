@@ -2319,6 +2319,61 @@ static void one_place_has_one_window(void)
     StopSecond(hwndFrame, &pi);
 }
 
+static BOOL MakeLink(const WCHAR *pszLink, const WCHAR *pszTarget)
+{
+    IShellLinkW *psl;
+    IPersistFile *ppf;
+    BOOL fSaved = FALSE;
+
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&psl)))
+        return FALSE;
+    IShellLinkW_SetPath(psl, pszTarget);
+    if (SUCCEEDED(IShellLinkW_QueryInterface(psl, &IID_IPersistFile, (void **)&ppf)))
+    {
+        fSaved = SUCCEEDED(IPersistFile_Save(ppf, pszLink, TRUE));
+        IPersistFile_Release(ppf);
+    }
+    IShellLinkW_Release(psl);
+    return fSaved;
+}
+
+/* Windows opened it in a window of its own, or with NordVPN, which puts its command first in the menu for folders. */
+static void a_shortcut_to_a_folder_opens_as_that_folder(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    WCHAR szTitle[2 * MAX_PATH] = L"";
+    PROCESS_INFORMATION pi;
+    HWND hwndFocus, hwndFrame;
+    int iLast, i;
+
+    CreateDirectoryW(InRoot(L"files\\Beta\\links"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Beta\\its target"), NULL);
+    CHECK(SUCCEEDED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED)));
+    CHECK(MakeLink(InRoot(L"files\\Beta\\links\\Zz top.lnk"), InRoot(L"files\\Beta\\its target")));
+    CoUninitialize();
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Beta\\links"));
+    hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
+    iLast = (int)SendMessageW(hwndFocus, LB_GETCOUNT, 0, 0) - 1;
+    SendMessageW(hwndFocus, LB_SETSEL, FALSE, -1);
+    SendMessageW(hwndFocus, LB_SETSEL, TRUE, iLast);
+    SendMessageW(hwndFocus, LB_SETCARETINDEX, (WPARAM)iLast, 0);
+    PostMessageW(hwndFocus, WM_KEYDOWN, VK_RETURN, 1);
+
+    for (i = 0; i < 30 && StrStrIW(szTitle, L"Beta\\its target\\") == NULL; i++)
+    {
+        Sleep(100);
+        SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
+    }
+    CHECK(StrStrIW(szTitle, L"Beta\\its target\\") != NULL);
+    StopSecond(hwndFrame, &pi);
+
+    DeleteFileW(InRoot(L"files\\Beta\\links\\Zz top.lnk"));
+    RemoveDirectoryW(InRoot(L"files\\Beta\\links"));
+    RemoveDirectoryW(InRoot(L"files\\Beta\\its target"));
+}
+
 /* What a browser does. On a hidden desktop Windows finds no folder window, not even Explorer's. */
 static DWORD WINAPI AskAsBrowser(void *pv)
 {
@@ -2579,6 +2634,7 @@ int main(void)
     RUN(it_can_start_in_a_chosen_folder);
     RUN(a_program_shows_a_file_in_its_folder);
     RUN(one_place_has_one_window);
+    RUN(a_shortcut_to_a_folder_opens_as_that_folder);
     RUN(a_double_click_in_the_tree_opens_and_closes_the_folder);
     RUN(the_labels_are_there_from_the_start);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);

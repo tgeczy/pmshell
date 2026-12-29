@@ -595,7 +595,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfaddres
 reader its names, `wfapps.c`, which hands PMShell the files that a Store app opens, `wfbook.c`, which
 shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
 `wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
-which reads the labels of the drives, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
+which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
 `wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each

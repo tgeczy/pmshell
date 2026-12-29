@@ -371,7 +371,7 @@ static void the_key_is_taken_only_where_windows_has_the_menu(void)
     CHECK(!WinX_IsThere());
     HotKeys_Take(TRUE);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_WINX], 0);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN | MOD_NOREPEAT);
     HotKeys_Take(FALSE);
 }
 

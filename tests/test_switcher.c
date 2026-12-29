@@ -304,7 +304,7 @@ static void the_keys_are_taken_and_given_back(void)
 {
     Fixture_Reset();
     HotKeys_Take(TRUE);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_RUN], MOD_WIN | MOD_NOREPEAT);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN | MOD_NOREPEAT);
     CHECK_INT(g_outside.fModifiersTaken[HOTKEY_SWITCH], MOD_ALT);
     HotKeys_Take(FALSE);

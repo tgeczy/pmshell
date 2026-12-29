@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "shortcutkeys.h"
+#include "hotkeys.h"
 #include "itemops.h"
 #include "model.h"
 #include "shortcut.h"
@@ -109,7 +110,8 @@ static void Ask(BOOL fTake)
 
     /* Two may have the same key, or another program has it: the first one has it then, as with Explorer. */
     for (i = 0; s_pList != NULL && i < s_pList->cItems; i++)
-        g_sysint.TakeHotKey(HOTKEY_SHORTCUTS + (int)i, s_pList->aItems[i].fModifiers, s_pList->aItems[i].vkKey, fTake);
+        g_sysint.TakeHotKey(HOTKEY_SHORTCUTS + (int)i, s_pList->aItems[i].fModifiers | MOD_NOREPEAT,
+            s_pList->aItems[i].vkKey, fTake);
 }
 
 static void Forget(void)
@@ -164,6 +166,10 @@ void ShortcutKeys_On(int idHotKey)
     WCHAR szPath[MAX_PATH];
 
     if (s_pList == NULL || idHotKey < HOTKEY_SHORTCUTS || i >= s_pList->cItems)
+        return;
+
+    /* Held down, it would start the program again and again. */
+    if (HotKeys_IsRepeat(s_pList->aItems[i].vkKey))
         return;
 
     /* What starts may change the groups, and this list with them. */

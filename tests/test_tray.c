@@ -831,7 +831,7 @@ static void keys_that_another_program_has_are_told(void)
     g_outside.idKeyHeld = HOTKEY_RUN;
     HotKeys_Take(TRUE);
     CHECK(Notify_Get(0) != NULL && StrStrW(Notify_Get(0)->szText, L"Windows+R") != NULL);
-    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN);
+    CHECK_INT(g_outside.fModifiersTaken[HOTKEY_FILEMANAGER], MOD_WIN | MOD_NOREPEAT);
     HotKeys_Take(FALSE);
     End();
 }
