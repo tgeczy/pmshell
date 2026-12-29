@@ -30,7 +30,7 @@
 
 /* For keys whose second press takes the first one back: held down a moment longer, they would do that by themselves. */
 #define ONCE_MODIFIERS  (MOD_WIN | MOD_NOREPEAT)
-#define HELD_MS         1000    /* the longest a key waits before it comes again */
+#define HELD_MS         1500    /* longer than a held key takes to come again */
 
 /* idsName is what the user hears if another program has it; 0 where that may be Windows itself, which then answers. */
 static const struct {
@@ -173,15 +173,38 @@ static void ShowNextLanguage(void)
         VolumeBox_ShowWords(Str_Load(IDS_KEYBOARD), szName);
 }
 
-/* Before Windows 7 a key that is held down comes again and again. */
+static HHOOK s_hHeld;               /* waits for the key of a new desktop to be let go */
+
+static LRESULT CALLBACK OnKeyWhileHeld(int nCode, WPARAM wParam, LPARAM lParam)
+{
+    LRESULT lResult = CallNextHookEx(s_hHeld, nCode, wParam, lParam);
+
+    if (nCode == HC_ACTION && (wParam == WM_KEYUP || wParam == WM_SYSKEYUP) && s_hHeld != NULL &&
+        ((const KBDLLHOOKSTRUCT *)lParam)->vkCode == Desks_GetNewKey())
+    {
+        UnhookWindowsHookEx(s_hHeld);
+        s_hHeld = NULL;
+    }
+    return lResult;
+}
+
+/*
+ * Before Windows 7 a key that is held down comes again and again, but pressed
+ * twice it is meant twice. The difference is that it comes up in between, and
+ * that is seen by a hook.
+ */
 static void OnNewDesk(void)
 {
     static DWORD s_dwLast;
-    BOOL fHeld = !Windows_IsAtLeast(6, 1) && s_dwLast != 0 && GetTickCount() - s_dwLast < HELD_MS;
+    BOOL fAgain = s_hHeld != NULL && GetTickCount() - s_dwLast < HELD_MS;
 
     s_dwLast = GetTickCount();
-    if (!fHeld)
-        Desks_New();
+    if (fAgain)
+        return;
+
+    if (s_hHeld == NULL && !Windows_IsAtLeast(6, 1) && g_sysint.IsKeyDown(VK_CONTROL))
+        s_hHeld = SetWindowsHookExW(WH_KEYBOARD_LL, OnKeyWhileHeld, g_hInst, 0);
+    Desks_New();
 }
 
 void HotKeys_On(int idHotKey)

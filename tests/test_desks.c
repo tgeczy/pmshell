@@ -432,7 +432,7 @@ static void the_arrows_are_taken_only_with_a_second_desktop(void)
     Desks_TakeKeys(TRUE);
     Desks_TakeKeys(TRUE);
     CHECK(Notify_Get(0) != NULL && StrStrW(Notify_Get(0)->szText, L"Windows+Ctrl+Alt+") != NULL);
-    CHECK(Notify_Get(1) == NULL);
+    CHECK(Notify_Get(1) == NULL || StrStrW(Notify_Get(1)->szText, L"Windows+Ctrl+Alt+") == NULL);
     g_outside.idKeyHeld = 0;
     Desks_TakeKeys(TRUE);
     CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == (MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT));

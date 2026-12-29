@@ -69,6 +69,9 @@ void Desks_OnFront(HWND hwnd);
 /* The keys are taken or given back; again after a setting has changed. With only one desktop allowed there are none. */
 void Desks_TakeKeys(BOOL fTake);
 
+/* The key that makes a new desktop, without what is held with it. */
+UINT Desks_GetNewKey(void);
+
 /*
  * What runs apps takes the keys of Windows' own desktops as it starts, and
  * does nothing with them. So with TRUE they are taken before that, even with

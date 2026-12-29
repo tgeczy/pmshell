@@ -469,7 +469,7 @@ static const struct {
     UINT avkKey[DESKKEYS_COUNT];
     BOOL fAlways;
 } c_aKeys[] = {
-    { HOTKEY_DESKNEW,   { 0, 'D',      VK_F3 },    TRUE },
+    { HOTKEY_DESKNEW,   { 0, 'D',      VK_F3 },    TRUE },       /* stays the first */
     { HOTKEY_DESKLEFT,  { 0, VK_LEFT,  VK_LEFT },  FALSE },
     { HOTKEY_DESKRIGHT, { 0, VK_RIGHT, VK_RIGHT }, FALSE },
     { HOTKEY_DESKCLOSE, { 0, VK_F4,    VK_F4 },    FALSE },
@@ -494,6 +494,11 @@ static void AddKeyName(WCHAR *pszOut, UINT cchOut, int nKeys, UINT vkKey)
     Str_Cat(pszOut, cchOut, Str_Load(IDS_DESKKEYS_NONE + (UINT)nKeys));
     Str_Cat(pszOut, cchOut, L"+");
     Str_Cat(pszOut, cchOut, szKey);
+}
+
+UINT Desks_GetNewKey(void)
+{
+    return c_aKeys[0].avkKey[g_settings.nDeskKeys];
 }
 
 void Desks_TakeKeys(BOOL fTake)
