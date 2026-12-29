@@ -17,6 +17,7 @@
 #define IDI_DESKTOP             6
 #define IDI_GROUPS              7
 #define IDI_DESKS               8
+#define IDI_TASKS               9
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
@@ -74,6 +75,7 @@
 #define IDM_ACTION_HOME         183
 #define IDM_ACTION_DESKTOP      184
 #define IDM_ACTION_DESKS        185
+#define IDM_ACTION_TASKS        186
 
 /* Help menu */
 #define IDM_HELP_KEYS           171
@@ -415,4 +417,5 @@
 #define IDS_ACTION_DESKTOP      257
 #define IDS_DESKLIST            258
 #define IDS_DESKTASKS           259
+#define IDS_ACTION_TASKS        260
 #define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

@@ -412,21 +412,26 @@ static void RealCloseWindow(HWND hwnd)
 
 typedef BOOL (WINAPI *SETTASKMANPROC)(HWND hwnd);
 
-/* For this session only, as Explorer does it. Windows hides them only while some window says that it has the list of tasks. */
-static void RealHideMinimized(HWND hwndBar)
+/* For this session only. Windows hides them only while some window says that it has the list of tasks. */
+static void RealShowMinimized(HWND hwndBar)
 {
     SETTASKMANPROC pfnSetTaskman = (SETTASKMANPROC)(void *)GetProcAddress(
         GetModuleHandleW(L"user32.dll"), "SetTaskmanWindow");
     MINIMIZEDMETRICS mm;
+    int iArrange;
 
-    if (pfnSetTaskman == NULL || !pfnSetTaskman(hwndBar))
-        return;
+    if (pfnSetTaskman != NULL)
+        pfnSetTaskman(hwndBar);
 
     mm.cbSize = sizeof(mm);
-    if (!SystemParametersInfoW(SPI_GETMINIMIZEDMETRICS, sizeof(mm), &mm, 0) || (mm.iArrange & ARW_HIDE))
+    if (!SystemParametersInfoW(SPI_GETMINIMIZEDMETRICS, sizeof(mm), &mm, 0))
         return;
 
-    mm.iArrange |= ARW_HIDE;
+    iArrange = hwndBar != NULL ? mm.iArrange & ~ARW_HIDE : mm.iArrange | ARW_HIDE;
+    if (iArrange == mm.iArrange)
+        return;
+
+    mm.iArrange = iArrange;
     SystemParametersInfoW(SPI_SETMINIMIZEDMETRICS, sizeof(mm), &mm, 0);
 }
 
@@ -539,7 +544,7 @@ SYSINT g_sysint = {
     RealIsInFront,
     RealGetFront,
     RealCloseWindow,
-    RealHideMinimized,
+    RealShowMinimized,
     Environ_Update,
     DiskWatch_Start,
     OpenReg_SetFolderOpener,

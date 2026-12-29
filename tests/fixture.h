@@ -311,7 +311,7 @@ typedef struct OUTSIDE {
     SYSTEM_POWER_STATUS power;
     HWND  hwndClosed;               /* the last window asked to close */
     BOOL  fClosesNot;               /* it has a question first */
-    int   cHidden;                  /* times minimized windows were told to be hidden */
+    int   cShownMinimized;                  /* times minimized windows were asked to be shown */
     const WCHAR *apszOnce[4];       /* what the RunOnce keys hold, up to a NULL */
     BOOL  fOnceDone;
     int   cEnvironment;             /* times the variables were read again */

@@ -12,6 +12,7 @@
 #include "actions.h"
 #include "settings.h"
 #include "workspace.h"
+#include "switcher.h"
 
 #include <oleacc.h>
 
@@ -70,10 +71,11 @@ static void the_arrows_go_round_the_main_actions_and_each_is_heard(void)
     Key(VK_TAB, 0);
     CHECK_STR(HeardAfter(VK_TAB), L"Tray");
     CHECK_STR(HeardAfter(VK_RIGHT), L"Notifications");
-    CHECK_STR(HeardAfter(VK_DOWN), L"Main");
+    CHECK_STR(HeardAfter(VK_DOWN), L"Task List");
+    CHECK_STR(HeardAfter(VK_RIGHT), L"Main");
     CHECK_STR(HeardAfter(VK_RIGHT), L"Tray");
     CHECK_STR(HeardAfter(VK_UP), L"Main");
-    CHECK_STR(HeardAfter(VK_LEFT), L"Notifications");
+    CHECK_STR(HeardAfter(VK_LEFT), L"Task List");
 
     /* Tab leaves and comes back to the same button. */
     Key(VK_TAB, 0);
@@ -81,7 +83,7 @@ static void the_arrows_go_round_the_main_actions_and_each_is_heard(void)
     s_szHeard[0] = L'\0';
     Key(VK_TAB, WITH_SHIFT);
     Pump();
-    CHECK_STR(s_szHeard, L"Notifications");
+    CHECK_STR(s_szHeard, L"Task List");
     UnhookWinEvent(hHook);
 }
 
@@ -115,6 +117,7 @@ static void enter_and_space_press_the_action_and_start_no_item(void)
 
     Key(VK_DELETE, 0);
     Key(VK_RETURN, WITH_ALT);
+    Key(VK_RIGHT, 0);
     Key(VK_RIGHT, 0);
     Key(VK_RETURN, 0);
     CHECK_STR(ActiveGroup(), L"Main");
@@ -157,6 +160,11 @@ static void the_mouse_presses_the_actions_too(void)
     Click(IDM_ACTION_HOME);
     CHECK_STR(ActiveGroup(), L"Main");
     CHECK_STR(Focus(), L"list of Main");
+
+    /* The list waits for a click; Escape leaves it. */
+    Click(IDM_ACTION_TASKS);
+    CHECK(FindWindowW(L"PMShellSwitcher", NULL) != NULL);
+    Switcher_Cancel();
 }
 
 /* Two marks, one here and one where the keyboard is, would leave a sighted user guessing. */

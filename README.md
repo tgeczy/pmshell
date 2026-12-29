@@ -417,7 +417,7 @@ thing:
 |---|---|
 | `frame.c` | The main window and where every command arrives |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
-| `actions.c` | The "Actions" toolbar: tray icons, notifications, Show Desktop, back to Main |
+| `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
 | `clock.c` | The clock at the end of the bar |
 
 `src\groups`: the groups and what is in them.

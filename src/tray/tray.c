@@ -252,7 +252,7 @@ BOOL Tray_Start(void)
         return FALSE;
 
     Window_LetEveryoneIn(s_hwndTray);
-    g_sysint.HideMinimized(s_hwndTray);
+    g_sysint.ShowMinimized(s_hwndTray);
     g_sysint.WatchToasts(TRUE);
     SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
     return TRUE;
@@ -264,7 +264,10 @@ void Tray_Stop(void)
     Notify_Stop();
 
     if (s_hwndTray != NULL)
+    {
+        g_sysint.ShowMinimized(NULL);
         DestroyWindow(s_hwndTray);
+    }
 
     s_hwndTray = NULL;
     Mem_Free(s_pIcons);

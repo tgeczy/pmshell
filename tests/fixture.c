@@ -694,10 +694,10 @@ static void StandInCloseWindow(HWND hwnd)
         DestroyWindow(hwnd);
 }
 
-static void StandInHideMinimized(HWND hwndBar)
+static void StandInShowMinimized(HWND hwndBar)
 {
     if (IsWindow(hwndBar))
-        g_outside.cHidden++;
+        g_outside.cShownMinimized++;
 }
 
 static BOOL StandInWatchDisk(const WCHAR *const *ppszFolders, UINT cFolders, UINT cDeep)
@@ -1343,7 +1343,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsInFront,
         StandInGetFront,
         StandInCloseWindow,
-        StandInHideMinimized,
+        StandInShowMinimized,
         StandInUpdateEnvironment,
         StandInWatchDisk,
         StandInSetFolderOpener,

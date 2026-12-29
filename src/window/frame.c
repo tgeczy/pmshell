@@ -41,6 +41,7 @@
 #include "shell.h"
 #include "shortcutkeys.h"
 #include "startup.h"
+#include "switcher.h"
 #include "sysint.h"
 #include "toast.h"
 #include "toastact.h"
@@ -242,6 +243,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_ACTION_NOTES:        TrayDlg_ShowNotes(hwnd);                                     break;
     case IDM_ACTION_HOME:         GoHome();                                                    break;
     case IDM_ACTION_DESKTOP:      GoToDesktop();                                               break;
+    case IDM_ACTION_TASKS:        Switcher_Step(1, TRUE);                                      break;
     case IDM_ACTION_DESKS:        Desks_AskMenu();                                             break;
     case IDM_WINDOW_NEWDESK:      Desks_New();                                                 break;
     case IDM_WINDOW_CASCADE:      SendMessageW(g_hwndMDI, WM_MDICASCADE, 0, 0);                break;
