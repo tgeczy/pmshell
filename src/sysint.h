@@ -162,6 +162,9 @@ typedef struct SYSINT {
     /* TRUE if this Windows shows a list of its own on Alt+Tab, also without Explorer. */
     BOOL (*HasSwitcher)(void);
 
+    /* Shows or hides another program's window, and does not wait for it. It is not brought to the front. */
+    BOOL (*ShowOther)(HWND hwnd, BOOL fShow);
+
     /* Brings another program's window to the front, also a minimized one. */
     void (*SwitchTo)(HWND hwnd);
 

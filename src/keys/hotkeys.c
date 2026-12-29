@@ -10,6 +10,7 @@
 #include "hotkeys.h"
 #include "appwatch.h"
 #include "desktop.h"
+#include "desks.h"
 #include "apphost.h"
 #include "itemops.h"
 #include "notify.h"
@@ -71,7 +72,7 @@ static BOOL IsForPanel(int id)
 static UINT s_fOwed;         /* a bit for each of c_aKeys that what runs apps has */
 
 /* As a notification: a box would stand in the way at every sign-in. */
-static void TellHeld(const WCHAR *pszKeys)
+void HotKeys_TellHeld(const WCHAR *pszKeys)
 {
     NOTE note;
 
@@ -128,8 +129,9 @@ void HotKeys_Take(BOOL fTake)
     }
 
     if (szHeld[0] != L'\0')
-        TellHeld(szHeld);
+        HotKeys_TellHeld(szHeld);
 
+    Desks_TakeKeys(fTake);
     g_sysint.WatchWinKey(fTake && (g_settings.nWinKey != WINKEY_NOTHING ||
         g_sysint.HasAppHost()));
 }
@@ -202,6 +204,10 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_DESKTOP:      Desktop_Show();                      break;
     case HOTKEY_SCREENS:      ScreensDlg_Show();                   break;
     case HOTKEY_SWITCHCANCEL: Switcher_Cancel();                   break;
+    case HOTKEY_DESKNEW:      Desks_New();                         break;
+    case HOTKEY_DESKLEFT:     Desks_Step(-1);                      break;
+    case HOTKEY_DESKRIGHT:    Desks_Step(1);                       break;
+    case HOTKEY_DESKCLOSE:    Desks_Close();                       break;
     default:                  ShortcutKeys_On(idHotKey);           break;
     }
 }

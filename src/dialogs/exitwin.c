@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "exitwin.h"
+#include "desks.h"
 #include "sysint.h"
 #include "util.h"
 
@@ -85,6 +86,10 @@ static INT_PTR CALLBACK ExitWinDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, L
 
 void ExitWin_Leave(HWND hwndOwner, int nHow)
 {
+    /* A program may ask whether to save, and has to be seen for that. */
+    if (nHow == EXITWIN_SHUTDOWN || nHow == EXITWIN_RESTART || nHow == EXITWIN_SIGNOUT)
+        Desks_ShowAll();
+
     if (!g_sysint.LeaveWindows(nHow))
         Msg_Show(hwndOwner, IDS_EXITFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
 }

@@ -1,0 +1,328 @@
+/*
+ * TEST_DESKS.C
+ *   More than one desktop. The programs are windows of another thread: what
+ *   is on PMShell's own is on every desktop.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "desks.h"
+#include "hotkeys.h"
+#include "notify.h"
+#include "resource.h"
+#include "settings.h"
+#include "shell.h"
+#include "tasks.h"
+
+enum { ALPHA, ALPHA_DIALOG, BETA, ASLEEP, GAMMA, WINDOWS };
+
+static HWND   s_ahwnd[WINDOWS];
+static HANDLE s_hReady, s_hThread;
+static DWORD  s_idThread;
+
+static HWND OpenWindow(const WCHAR *pszTitle, HWND hwndOwner, BOOL fVisible)
+{
+    return CreateWindowExW(0, L"STATIC", pszTitle, WS_OVERLAPPEDWINDOW | (fVisible ? WS_VISIBLE : 0),
+        0, 0, 100, 100, hwndOwner, NULL, NULL, NULL);
+}
+
+static DWORD WINAPI ProgramThread(void *pv)
+{
+    MSG msg;
+    int i;
+
+    /* Else they would open in front of the user. */
+    if (!SetThreadDesktop((HDESK)pv))
+    {
+        SetEvent(s_hReady);
+        return 0;
+    }
+
+    s_ahwnd[ALPHA] = OpenWindow(L"Alpha", NULL, TRUE);
+    s_ahwnd[ALPHA_DIALOG] = OpenWindow(L"Save as", s_ahwnd[ALPHA], TRUE);
+    s_ahwnd[BETA] = OpenWindow(L"Beta", NULL, TRUE);
+    s_ahwnd[ASLEEP] = OpenWindow(L"In the tray", NULL, FALSE);
+    s_ahwnd[GAMMA] = OpenWindow(L"Gamma", NULL, FALSE);
+    PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);
+    SetEvent(s_hReady);
+
+    while (GetMessageW(&msg, NULL, 0, 0) > 0)
+        DispatchMessageW(&msg);
+
+    for (i = WINDOWS; i-- > 0;)
+        DestroyWindow(s_ahwnd[i]);
+    return 0;
+}
+
+static void Begin(void)
+{
+    Fixture_Reset();
+    g_outside.fIsShell = TRUE;
+    ZeroMemory(s_ahwnd, sizeof(s_ahwnd));
+    s_hReady = CreateEventW(NULL, FALSE, FALSE, NULL);
+    s_hThread = CreateThread(NULL, 0, ProgramThread, GetThreadDesktop(GetCurrentThreadId()), 0, &s_idThread);
+    WaitForSingleObject(s_hReady, 5000);
+    CHECK(s_ahwnd[ALPHA] != NULL);
+    Desks_TakeKeys(TRUE);
+}
+
+static void End(void)
+{
+    Desks_ShowAll();
+    Desks_TakeKeys(FALSE);
+    PostThreadMessageW(s_idThread, WM_QUIT, 0, 0);
+    WaitForSingleObject(s_hThread, 5000);
+    CloseHandle(s_hThread);
+    CloseHandle(s_hReady);
+    Pump();
+}
+
+/* The windows do what they are asked in their own time. */
+static BOOL IsShown(int iWindow, BOOL fShown)
+{
+    int i;
+
+    for (i = 0; i < 100 && IsWindowVisible(s_ahwnd[iWindow]) != fShown; i++)
+        Sleep(10);
+    return IsWindowVisible(s_ahwnd[iWindow]) == fShown;
+}
+
+static void OpenGamma(void)
+{
+    ShowWindowAsync(s_ahwnd[GAMMA], SW_SHOWNA);
+    CHECK(IsShown(GAMMA, TRUE));
+}
+
+static void Press(int idHotKey)
+{
+    SendMessageW(g_hwndFrame, WM_HOTKEY, (WPARAM)idHotKey, 0);
+    Pump();
+}
+
+static HWND List(void)
+{
+    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
+
+    return hwnd ? FindWindowExW(hwnd, NULL, L"TaskSwitcherWnd", NULL) : NULL;
+}
+
+/* The line of the list with this in it, or -1. */
+static int FindLine(const WCHAR *pszText)
+{
+    WCHAR szText[256];
+    int i;
+
+    for (i = 0; i < ListView_GetItemCount(List()); i++)
+    {
+        LVITEMW lvi;
+
+        ZeroMemory(&lvi, sizeof(lvi));
+        lvi.pszText = szText;
+        lvi.cchTextMax = ARRAYSIZE(szText);
+        SendMessageW(List(), LVM_GETITEMTEXTW, (WPARAM)i, (LPARAM)&lvi);
+        if (lstrcmpW(szText, pszText) == 0)
+            return i;
+    }
+    return -1;
+}
+
+static void a_new_desktop_is_empty_and_the_windows_are_on_the_one_before(void)
+{
+    Begin();
+    ShowWindowAsync(s_ahwnd[BETA], SW_SHOWMINNOACTIVE);
+    Sleep(50);
+
+    Press(HOTKEY_DESKNEW);
+    CHECK_INT(Desks_Count(), 2);
+    CHECK_INT(Desks_Current(), 2);
+    CHECK(IsShown(ALPHA, FALSE));
+    CHECK(IsShown(ALPHA_DIALOG, FALSE));
+    CHECK(IsShown(BETA, FALSE));
+    CHECK(IsWindowVisible(g_hwndFrame));
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+
+    /* What its program has hidden stays so, and a minimized one is minimized. */
+    OpenGamma();
+    Press(HOTKEY_DESKLEFT);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(IsShown(ALPHA, TRUE));
+    CHECK(IsShown(ALPHA_DIALOG, TRUE));
+    CHECK(IsShown(BETA, TRUE));
+    CHECK(IsIconic(s_ahwnd[BETA]));
+    CHECK(IsShown(GAMMA, FALSE));
+    CHECK(!IsWindowVisible(s_ahwnd[ASLEEP]));
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
+
+    /* It goes round. */
+    Press(HOTKEY_DESKLEFT);
+    CHECK_INT(Desks_Current(), 2);
+    CHECK(IsShown(GAMMA, TRUE));
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[GAMMA]);
+    End();
+}
+
+static void the_list_that_stays_has_the_windows_of_all_desktops(void)
+{
+    int iAlpha;
+
+    Begin();
+    Press(HOTKEY_DESKNEW);
+    OpenGamma();
+    CHECK(IsShown(BETA, FALSE));
+
+    /* Alt+Tab is for this one. */
+    g_outside.fAltDown = TRUE;
+    Press(HOTKEY_SWITCH);
+    Sleep(130);
+    Pump();
+    CHECK(FindLine(L"Gamma") >= 0);
+    CHECK_INT(FindLine(L"Alpha, desktop 1"), -1);
+    SendMessageW(List(), WM_KEYDOWN, VK_ESCAPE, 0);
+    g_outside.fAltDown = FALSE;
+
+    Press(HOTKEY_TASKS);
+    iAlpha = FindLine(L"Alpha, desktop 1");
+    CHECK(iAlpha > FindLine(L"Gamma"));
+    CHECK(FindLine(L"Beta, desktop 1") >= 0);
+    CHECK_INT(FindLine(L"In the tray, desktop 1"), -1);
+
+    /* The list looks after a moment which windows have gone. */
+    Sleep(60);
+    Pump();
+    CHECK_INT(FindLine(L"Alpha, desktop 1"), iAlpha);
+
+    /* Enter goes there. */
+    ListView_SetItemState(List(), iAlpha, LVIS_FOCUSED, LVIS_FOCUSED);
+    SendMessageW(List(), WM_KEYDOWN, VK_RETURN, 0);
+    Pump();
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
+    CHECK(IsShown(ALPHA, TRUE));
+    CHECK(IsShown(GAMMA, FALSE));
+    End();
+}
+
+static void the_windows_of_a_closed_desktop_stay_open(void)
+{
+    Begin();
+    Press(HOTKEY_DESKNEW);
+    Press(HOTKEY_DESKNEW);
+    OpenGamma();
+    Press(HOTKEY_DESKLEFT);
+    CHECK(IsShown(GAMMA, FALSE));
+
+    /* The second of three: what was on the third is on the second then. */
+    Press(HOTKEY_DESKCLOSE);
+    CHECK_INT(Desks_Count(), 2);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(IsShown(ALPHA, TRUE));
+    CHECK_INT(Desks_GetOf(s_ahwnd[GAMMA]), 2);
+
+    /* The first: the other one comes to it. */
+    Press(HOTKEY_DESKCLOSE);
+    CHECK_INT(Desks_Count(), 1);
+    CHECK(IsShown(GAMMA, TRUE));
+    CHECK(IsShown(BETA, TRUE));
+    End();
+}
+
+/* Of the one that crashed there is only the mark on the windows. */
+static void no_window_is_lost_when_pmshell_crashes_or_ends(void)
+{
+    Begin();
+    SetPropW(s_ahwnd[ASLEEP], L"PMShell.Desk", (HANDLE)(UINT_PTR)0x103);
+    Shell_Arrived();
+    CHECK(IsShown(ASLEEP, TRUE));
+    CHECK(GetPropW(s_ahwnd[ASLEEP], L"PMShell.Desk") == NULL);
+
+    Press(HOTKEY_DESKNEW);
+    CHECK(IsShown(ALPHA, FALSE));
+    Shell_GiveUp();
+    CHECK(IsShown(ALPHA, TRUE));
+    CHECK_INT(Desks_Count(), 1);
+    End();
+}
+
+static void a_window_that_cannot_be_hidden_is_on_every_desktop(void)
+{
+    Begin();
+    g_outside.hwndCannotHide = s_ahwnd[BETA];
+    Press(HOTKEY_DESKNEW);
+    CHECK(IsShown(ALPHA, FALSE));
+    CHECK(IsWindowVisible(s_ahwnd[BETA]));
+    CHECK_INT(Desks_GetOf(s_ahwnd[BETA]), 0);
+    CHECK(GetPropW(s_ahwnd[BETA], L"PMShell.Desk") == NULL);
+    End();
+}
+
+/* With one desktop the arrows are for whoever wants them. */
+static void the_arrows_are_taken_only_with_a_second_desktop(void)
+{
+    Begin();
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKNEW] == (MOD_WIN | MOD_CONTROL | MOD_NOREPEAT));
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == 0);
+    Press(HOTKEY_DESKNEW);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == (MOD_WIN | MOD_CONTROL | MOD_NOREPEAT));
+
+    /* Another program has it: that is said, once. */
+    g_outside.idKeyHeld = HOTKEY_DESKLEFT;
+    g_settings.nDeskKeys = DESKKEYS_WINCTRLALT;
+    Desks_TakeKeys(TRUE);
+    Desks_TakeKeys(TRUE);
+    CHECK(Notify_Get(0) != NULL && StrStrW(Notify_Get(0)->szText, L"Windows+Ctrl+Alt+") != NULL);
+    CHECK(Notify_Get(1) == NULL);
+    g_outside.idKeyHeld = 0;
+    Desks_TakeKeys(TRUE);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == (MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT));
+    g_settings.nDeskKeys = DESKKEYS_NONE;
+    Desks_TakeKeys(TRUE);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKNEW] == 0);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == 0);
+    g_settings.nDeskKeys = DESKKEYS_WINCTRL;
+    Desks_TakeKeys(TRUE);
+
+    Press(HOTKEY_DESKCLOSE);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == 0);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKNEW] != 0);
+    End();
+}
+
+/* Four buttons, as ever, for whoever has one desktop. */
+static void there_is_a_button_with_a_second_desktop(void)
+{
+    HWND hwndBar = GetDlgItem(g_hwndFrame, IDC_ACTIONS);
+    LRESULT cBefore = SendMessageW(hwndBar, TB_BUTTONCOUNT, 0, 0);
+    WCHAR szText[64];
+
+    Begin();
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_WINDOW_NEWDESK, 0);
+    CHECK_INT(SendMessageW(hwndBar, TB_BUTTONCOUNT, 0, 0), cBefore + 1);
+    SendMessageW(hwndBar, TB_GETBUTTONTEXTW, IDM_ACTION_DESKS, (LPARAM)szText);
+    CHECK_STR(szText, L"Desktop 2 of 2");
+
+    /* Its menu: the desktops, a new one, and to close this one. */
+    g_outside.iMenuChoice = 1;
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKS, 0);
+    CHECK_INT(g_outside.cMenuItems, 5);
+    CHECK_INT(Desks_Current(), 1);
+    g_outside.iMenuChoice = 5;
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKS, 0);
+    CHECK_INT(Desks_Count(), 1);
+    CHECK_INT(SendMessageW(hwndBar, TB_BUTTONCOUNT, 0, 0), cBefore);
+    End();
+}
+
+void Tests_Desks(void)
+{
+    Test_Suite("More than one desktop");
+    RUN(a_new_desktop_is_empty_and_the_windows_are_on_the_one_before);
+    RUN(the_list_that_stays_has_the_windows_of_all_desktops);
+    RUN(the_windows_of_a_closed_desktop_stay_open);
+    RUN(no_window_is_lost_when_pmshell_crashes_or_ends);
+    RUN(a_window_that_cannot_be_hidden_is_on_every_desktop);
+    RUN(the_arrows_are_taken_only_with_a_second_desktop);
+    RUN(there_is_a_button_with_a_second_desktop);
+}

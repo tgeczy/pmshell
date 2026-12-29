@@ -430,6 +430,11 @@ static BOOL RealGetPower(SYSTEM_POWER_STATUS *psps)
     return GetSystemPowerStatus(psps);
 }
 
+static BOOL RealShowOther(HWND hwnd, BOOL fShow)
+{
+    return ShowWindowAsync(hwnd, fShow ? SW_SHOWNA : SW_HIDE);
+}
+
 static void RealSwitchTo(HWND hwnd)
 {
     HWND hwndPopup = GetLastActivePopup(hwnd);
@@ -524,6 +529,7 @@ SYSINT g_sysint = {
     AppHost_IsIdle,
     AppHost_End,
     RealHasSwitcher,
+    RealShowOther,
     RealSwitchTo,
     RealIsInFront,
     RealGetFront,

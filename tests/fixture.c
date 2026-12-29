@@ -8,6 +8,7 @@
  */
 
 #include "fixture.h"
+#include "desks.h"
 #include "desktop.h"
 #include "help.h"
 #include "install.h"
@@ -759,6 +760,12 @@ static HWND StandInGetFront(void)
     return g_outside.hwndFront;
 }
 
+/* The windows of the tests are on the hidden desktop. */
+static BOOL StandInShowOther(HWND hwnd, BOOL fShow)
+{
+    return hwnd != g_outside.hwndCannotHide && ShowWindowAsync(hwnd, fShow ? SW_SHOWNA : SW_HIDE);
+}
+
 static void StandInSwitchTo(HWND hwnd)
 {
     g_outside.cSwitches++;
@@ -1253,6 +1260,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInIsAppHostIdle,
         StandInEndAppHost,
         StandInHasSwitcher,
+        StandInShowOther,
         StandInSwitchTo,
         StandInIsInFront,
         StandInGetFront,
@@ -1405,6 +1413,8 @@ void Fixture_Reset(void)
     g_settings.fAdmin = FALSE;
     Logon_MoveTo(NULL);
     Place_SetFolder(L"");
+    Desks_ShowAll();
+    g_settings.nDeskKeys = DESKKEYS_WINCTRL;
     g_settings.fApps = FALSE;
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.fOwnWindows = TRUE;

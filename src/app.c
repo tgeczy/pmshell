@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "app.h"
+#include "desks.h"
 #include "diskwatch.h"
 #include "follow.h"
 #include "frame.h"
@@ -115,6 +116,7 @@ void App_ProcessMessage(MSG *pmsg)
 
 void App_Shutdown(void)
 {
+    Desks_ShowAll();
     DiskWatch_Stop();
     Tray_Stop();
 

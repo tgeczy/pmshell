@@ -42,6 +42,10 @@ enum {
     HOTKEY_EMOJITOO,        /* Windows has two keys for it */
     HOTKEY_CLIPBOARD,
     HOTKEY_DICTATION,
+    HOTKEY_DESKNEW,         /* these are taken in desks.c */
+    HOTKEY_DESKLEFT,
+    HOTKEY_DESKRIGHT,
+    HOTKEY_DESKCLOSE,
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 
@@ -53,6 +57,9 @@ void HotKeys_Retry(void);
 
 /* The setting for the Windows key may have changed. */
 void HotKeys_UpdateWinKey(void);
+
+/* Tells the user that another program has these keys. */
+void HotKeys_TellHeld(const WCHAR *pszKeys);
 
 /* Does what the key is for. */
 void HotKeys_On(int idHotKey);

@@ -16,6 +16,7 @@
 #define IDI_HOME                5
 #define IDI_DESKTOP             6
 #define IDI_GROUPS              7
+#define IDI_DESKS               8
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
@@ -63,6 +64,7 @@
 #define IDM_WINDOW_GROUPS       154
 #define IDM_WINDOW_NEXT         155
 #define IDM_WINDOW_PREVIOUS     156
+#define IDM_WINDOW_NEWDESK      157
 #define IDM_WINDOW_CHILDSTART   5000
 #define IDM_WINDOW_CHILDEND     14999
 
@@ -71,6 +73,7 @@
 #define IDM_ACTION_NOTES        182
 #define IDM_ACTION_HOME         183
 #define IDM_ACTION_DESKTOP      184
+#define IDM_ACTION_DESKS        185
 
 /* Help menu */
 #define IDM_HELP_KEYS           171
@@ -161,6 +164,7 @@
 #define IDC_LOGONFIRST          1074
 #define IDC_NETWORK             1075
 #define IDC_NOTESOUND           1076
+#define IDC_DESKKEYS            1077
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -392,3 +396,16 @@
 #define IDS_NETMENU_LIST        239
 #define IDS_NETMENU_SETTINGS    240
 #define IDS_NETMENU_CONNECTIONS 241
+#define IDS_DESKWORD            242
+#define IDS_DESKNUMBER          243
+#define IDS_DESKOF              244
+#define IDS_DESKTASK            245
+#define IDS_DESKHERE            246
+#define IDS_DESKWINDOW          247
+#define IDS_DESKWINDOWS         248
+#define IDS_DESKNEW             249
+#define IDS_DESKCLOSE           250
+#define IDS_DESKKEYS_NONE       251     /* and the two after it, in the order of DESKKEYS_* */
+#define IDS_DESKKEYS_WINCTRL    252
+#define IDS_DESKKEYS_WINCTRLALT 253
+#define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

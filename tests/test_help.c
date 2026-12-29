@@ -44,7 +44,7 @@ static void shift_f1_shows_the_list_of_keys(void)
 /* The box is the whole list: a text longer than its buffer would lose its end. */
 static void the_list_of_keys_is_whole(void)
 {
-    CHECK(StrStrW(Str_Load(IDS_KEYS), L"Windows+E: File Manager") != NULL);
+    CHECK(StrStrW(Str_Load(IDS_KEYS_SHELL), L"Windows+E: File Manager") != NULL);
 }
 
 static void f1_without_a_help_file_shows_the_list_of_keys(void)

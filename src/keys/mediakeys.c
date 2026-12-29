@@ -11,6 +11,7 @@
 #include "mediakeys.h"
 #include "attention.h"
 #include "launchkeys.h"
+#include "desks.h"
 #include "explorerwin.h"
 #include "media.h"
 #include "sysint.h"
@@ -21,6 +22,7 @@
 #ifndef HSHELL_APPCOMMAND
 #define HSHELL_APPCOMMAND   12
 #endif
+#define WINDOW_ACTIVATEDFULL 0x8004     /* above it is one that fills the screen */
 #define COMMAND_OF(lParam)  (HIWORD(lParam) & 0x0FFF)
 
 static const struct {
@@ -72,6 +74,8 @@ BOOL MediaKeys_OnMessage(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
     if (wParam != HSHELL_APPCOMMAND)
         Attention_OnShellHook(wParam, (HWND)lParam);
+    if (wParam == HSHELL_WINDOWACTIVATED || wParam == WINDOW_ACTIVATEDFULL)
+        Desks_OnActivated((HWND)lParam);
     if (wParam == HSHELL_WINDOWCREATED)
         ExplorerWin_OnNewWindow((HWND)lParam);
 

@@ -15,13 +15,16 @@
  */
 UINT Tasks_List(HWND *phwnd, UINT cMax);
 
+/* TRUE if the list has it. */
+BOOL Tasks_IsTask(HWND hwnd);
+
 /* The window of such an app that is uppermost, or NULL if there is none on the screen. */
 HWND Tasks_FindApp(void);
 
 /* The same, but only the one of Settings. */
 HWND Tasks_FindSettings(void);
 
-/* TRUE if an app of the newer kind has a window, also a minimized one: Settings, or one from the Store. */
+/* TRUE if an app of the newer kind has a window, also a minimized one, or one on another desktop: Settings, or one from the Store. */
 BOOL Tasks_HasApp(void);
 
 /* What the list calls a window: its title, or without one the name of its program. */

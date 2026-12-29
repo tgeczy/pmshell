@@ -279,6 +279,7 @@ typedef struct OUTSIDE {
     BOOL (*pfnShowInFolder)(const WCHAR *pszPath); /* what PMShell does for "Show in folder" while it keeps the list */
     int   cEventSounds;             /* sounds that belong to an event of Windows, */
     WCHAR szEventSound[64];         /* and the last event */
+    HWND  hwndCannotHide;           /* a window of a program with more rights */
     int   cExplorersRead;           /* windows of Explorer's that were looked into for a selected file */
     int   cStartedAtPlace;          /* and what had been started when it took or gave it */
     WCHAR szRunName[MAX_PATH];      /* what "pmshell" starts, "" for nothing */

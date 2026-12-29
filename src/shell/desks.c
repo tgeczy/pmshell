@@ -1,0 +1,426 @@
+/*
+ * DESKS.C
+ *   More than one desktop: sets of windows, of which one is on the screen.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "pmshell.h"
+#include "desks.h"
+#include "actions.h"
+#include "hotkeys.h"
+#include "resource.h"
+#include "settings.h"
+#include "sysint.h"
+#include "tasks.h"
+#include "util.h"
+#include "volumebox.h"
+
+#define WINDOWS_MAX     256
+#define SHOWN_MS        300     /* a program that does not answer is not waited for */
+#define SETTLE_MS       2000    /* what comes to the front so soon after a change belongs to the change */
+
+/* The mark: the number of the desktop, and whether the window belongs in a list of open windows. */
+#define MARK_DESK       0xFF
+#define MARK_TASK       0x100
+
+static const WCHAR c_szMark[] = L"PMShell.Desk";
+
+typedef struct WINLIST {
+    HWND ahwnd[WINDOWS_MAX];
+    UINT c;
+} WINLIST;
+
+static UINT  s_cDesks = 1;
+static UINT  s_nCurrent = 1;
+static DWORD s_dwChanged;
+
+UINT Desks_Count(void)
+{
+    return s_cDesks;
+}
+
+UINT Desks_Current(void)
+{
+    return s_nCurrent;
+}
+
+void Desks_GetText(WCHAR *pszOut, UINT cchOut)
+{
+    wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_DESKOF), s_nCurrent, s_cDesks);
+}
+
+/* ---- The windows ---- */
+
+static UINT GetMark(HWND hwnd)
+{
+    return (UINT)(UINT_PTR)GetPropW(hwnd, c_szMark);
+}
+
+UINT Desks_GetOf(HWND hwnd)
+{
+    return hwnd == NULL || IsWindowVisible(hwnd) ? 0 : GetMark(hwnd) & MARK_DESK;
+}
+
+/* A dialog, and whatever else belongs to a window, goes where that goes. */
+static BOOL BelongsToTask(HWND hwnd)
+{
+    for (; hwnd != NULL; hwnd = GetWindow(hwnd, GW_OWNER))
+    {
+        if (Tasks_IsTask(hwnd))
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static BOOL CALLBACK AddHere(HWND hwnd, LPARAM lParam)
+{
+    WINLIST *pl = (WINLIST *)lParam;
+
+    if (IsWindowVisible(hwnd) && GetWindowThreadProcessId(hwnd, NULL) != GetCurrentThreadId() && BelongsToTask(hwnd))
+        pl->ahwnd[pl->c++] = hwnd;
+    return pl->c < WINDOWS_MAX;
+}
+
+static BOOL CALLBACK AddMarked(HWND hwnd, LPARAM lParam)
+{
+    WINLIST *pl = (WINLIST *)lParam;
+
+    if (GetMark(hwnd) != 0)
+        pl->ahwnd[pl->c++] = hwnd;
+    return pl->c < WINDOWS_MAX;
+}
+
+/* The uppermost first. Hidden windows keep their place among the others. */
+static void List(WINLIST *pl, WNDENUMPROC pfn)
+{
+    pl->c = 0;
+    EnumWindows(pfn, (LPARAM)pl);
+}
+
+/*
+ * The marks come first: whatever happens then, the windows can be found.
+ * And a dialog is known by the window it belongs to, while that is there.
+ */
+static void Hide(WINLIST *pl, UINT nDesk)
+{
+    UINT i;
+
+    for (i = 0; i < pl->c; i++)
+    {
+        UINT uMark = nDesk | (Tasks_IsTask(pl->ahwnd[i]) ? MARK_TASK : 0);
+
+        if (!SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)uMark))
+            pl->ahwnd[i] = NULL;
+    }
+
+    for (i = pl->c; i-- > 0;)
+    {
+        if (pl->ahwnd[i] != NULL && !g_sysint.ShowOther(pl->ahwnd[i], FALSE))
+            RemovePropW(pl->ahwnd[i], c_szMark);
+    }
+}
+
+/* nDesk is 0 for all of them. Returns the uppermost one that is not minimized, or any, or NULL. */
+static HWND Show(UINT nDesk)
+{
+    WINLIST *pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
+    HWND hwndTop = NULL;
+    HWND hwndAny = NULL;
+    UINT i;
+
+    if (pl == NULL)
+        return NULL;
+
+    List(pl, AddMarked);
+    for (i = pl->c; i-- > 0;)
+    {
+        HWND hwnd = pl->ahwnd[i];
+        UINT uMark = GetMark(hwnd);
+
+        if (nDesk != 0 && (uMark & MARK_DESK) != nDesk)
+            continue;
+
+        g_sysint.ShowOther(hwnd, TRUE);
+        RemovePropW(hwnd, c_szMark);
+        if (uMark & MARK_TASK)
+        {
+            hwndAny = hwnd;
+            if (!IsIconic(hwnd))
+                hwndTop = hwnd;
+        }
+    }
+
+    Mem_Free(pl);
+    return hwndTop != NULL ? hwndTop : hwndAny;
+}
+
+/* It is asked to show itself, and does so in its own time. */
+static void BringToFront(HWND hwnd)
+{
+    DWORD dwStart = GetTickCount();
+
+    while (!IsWindowVisible(hwnd) && GetTickCount() - dwStart < SHOWN_MS)
+        Sleep(5);
+    g_sysint.SwitchTo(hwnd);
+}
+
+/* ---- Changing ---- */
+
+static void Tell(void)
+{
+    WCHAR szHow[64];
+
+    wnsprintfW(szHow, ARRAYSIZE(szHow), Str_Load(IDS_DESKNUMBER), s_nCurrent, s_cDesks);
+    VolumeBox_ShowWords(Str_Load(IDS_DESKWORD), szHow);
+}
+
+/* A number has changed: the keys and the button are there only with more than one. */
+static void Update(void)
+{
+    Desks_TakeKeys(TRUE);
+    Actions_UpdateDesks();
+}
+
+void Desks_GoTo(UINT nDesk, HWND hwnd)
+{
+    WINLIST *pl;
+    HWND hwndTop;
+
+    if (nDesk == 0 || nDesk > s_cDesks)
+        return;
+
+    if (nDesk == s_nCurrent)
+    {
+        Tell();
+        return;
+    }
+
+    pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
+    if (pl == NULL)
+        return;
+
+    /* The new ones first, or Windows would bring one of the old ones to the front after the other. */
+    s_dwChanged = GetTickCount();
+    List(pl, AddHere);
+    hwndTop = Show(nDesk);
+    if (hwnd == NULL || !IsWindow(hwnd))
+        hwnd = hwndTop != NULL ? hwndTop : g_hwndFrame;
+    BringToFront(hwnd);
+    Hide(pl, s_nCurrent);
+    Mem_Free(pl);
+
+    s_nCurrent = nDesk;
+    Actions_UpdateDesks();
+    Tell();
+}
+
+void Desks_New(void)
+{
+    if (s_cDesks >= DESKS_MAX)
+    {
+        Tell();
+        return;
+    }
+
+    s_cDesks++;
+    Desks_GoTo(s_cDesks, NULL);
+    Update();
+}
+
+void Desks_Step(int nStep)
+{
+    Desks_GoTo((s_nCurrent - 1 + s_cDesks + (UINT)nStep) % s_cDesks + 1, NULL);
+}
+
+/* The windows of this one stay where they are, and those of the other one come to them. */
+void Desks_Close(void)
+{
+    WINLIST *pl;
+    UINT uMark;
+    UINT i;
+
+    if (s_cDesks > 1)
+    {
+        s_dwChanged = GetTickCount();
+        Show(s_nCurrent > 1 ? s_nCurrent - 1 : 2);
+
+        /* Those after it move up. */
+        pl = (WINLIST *)Mem_Alloc(sizeof(*pl));
+        if (pl != NULL)
+        {
+            List(pl, AddMarked);
+            for (i = 0; i < pl->c; i++)
+            {
+                uMark = GetMark(pl->ahwnd[i]);
+                if ((uMark & MARK_DESK) > s_nCurrent)
+                    SetPropW(pl->ahwnd[i], c_szMark, (HANDLE)(UINT_PTR)(uMark - 1));
+            }
+            Mem_Free(pl);
+        }
+
+        s_cDesks--;
+        if (s_nCurrent > 1)
+            s_nCurrent--;
+        Update();
+    }
+
+    Tell();
+}
+
+void Desks_ShowAll(void)
+{
+    BOOL fHadMore = s_cDesks > 1;
+
+    Show(0);
+    s_cDesks = s_nCurrent = 1;
+    if (fHadMore)
+        Update();
+}
+
+/* ---- For the lists ---- */
+
+UINT Desks_ListAway(HWND *phwnd, UINT cMax)
+{
+    WINLIST *pl;
+    UINT c = 0;
+    UINT nDesk;
+    UINT i;
+
+    if (s_cDesks < 2 || (pl = (WINLIST *)Mem_Alloc(sizeof(*pl))) == NULL)
+        return 0;
+
+    List(pl, AddMarked);
+    for (nDesk = 1; nDesk <= s_cDesks; nDesk++)
+    {
+        for (i = 0; i < pl->c && c < cMax; i++)
+        {
+            if (Desks_GetOf(pl->ahwnd[i]) == nDesk && (GetMark(pl->ahwnd[i]) & MARK_TASK))
+                phwnd[c++] = pl->ahwnd[i];
+        }
+    }
+
+    Mem_Free(pl);
+    return c;
+}
+
+void Desks_OnActivated(HWND hwnd)
+{
+    if (s_cDesks > 1 && GetTickCount() - s_dwChanged > SETTLE_MS && hwnd != NULL && IsWindowVisible(hwnd) &&
+        !IsHungAppWindow(hwnd))
+        RemovePropW(hwnd, c_szMark);
+}
+
+/* ---- The keys ---- */
+
+/* For Windows+Ctrl+Alt "new" is another key: D is taken by a program for Mastodon that is used without a window. */
+static const struct {
+    int  id;
+    UINT avkKey[DESKKEYS_COUNT];
+    BOOL fAlways;
+} c_aKeys[] = {
+    { HOTKEY_DESKNEW,   { 0, 'D',      VK_F3 },    TRUE },
+    { HOTKEY_DESKLEFT,  { 0, VK_LEFT,  VK_LEFT },  FALSE },
+    { HOTKEY_DESKRIGHT, { 0, VK_RIGHT, VK_RIGHT }, FALSE },
+    { HOTKEY_DESKCLOSE, { 0, VK_F4,    VK_F4 },    FALSE },
+};
+
+static const UINT c_afModifiers[DESKKEYS_COUNT] = {
+    0, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT
+};
+
+static void AddKeyName(WCHAR *pszOut, UINT cchOut, int nKeys, UINT vkKey)
+{
+    WCHAR szKey[32] = L"";
+    LONG lKey = (LONG)(MapVirtualKeyW(vkKey, 0) << 16);
+
+    /* The arrows between the letters and the numbers, not those on the numbers. */
+    if (vkKey == VK_LEFT || vkKey == VK_RIGHT)
+        lKey |= 1L << 24;
+    GetKeyNameTextW(lKey, szKey, ARRAYSIZE(szKey));
+
+    if (pszOut[0] != L'\0')
+        Str_Cat(pszOut, cchOut, L", ");
+    Str_Cat(pszOut, cchOut, Str_Load(IDS_DESKKEYS_NONE + (UINT)nKeys));
+    Str_Cat(pszOut, cchOut, L"+");
+    Str_Cat(pszOut, cchOut, szKey);
+}
+
+void Desks_TakeKeys(BOOL fTake)
+{
+    static int  s_nTaken;               /* the modifiers of those that are taken */
+    static BOOL s_afTaken[ARRAYSIZE(c_aKeys)];
+    static BOOL s_afTold[ARRAYSIZE(c_aKeys)];
+    WCHAR szHeld[256] = L"";
+    int nKeys = fTake ? g_settings.nDeskKeys : DESKKEYS_NONE;
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aKeys); i++)
+    {
+        BOOL fWanted = nKeys != DESKKEYS_NONE && (c_aKeys[i].fAlways || s_cDesks > 1);
+
+        if (nKeys != s_nTaken)
+            s_afTold[i] = FALSE;
+        if (s_afTaken[i] && (!fWanted || nKeys != s_nTaken))
+        {
+            g_sysint.TakeHotKey(c_aKeys[i].id, c_afModifiers[s_nTaken], c_aKeys[i].avkKey[s_nTaken], FALSE);
+            s_afTaken[i] = FALSE;
+        }
+        if (!fWanted || s_afTaken[i])
+            continue;
+
+        s_afTaken[i] = g_sysint.TakeHotKey(c_aKeys[i].id, c_afModifiers[nKeys], c_aKeys[i].avkKey[nKeys], TRUE);
+        if (!s_afTaken[i] && !s_afTold[i])
+        {
+            s_afTold[i] = TRUE;
+            AddKeyName(szHeld, ARRAYSIZE(szHeld), nKeys, c_aKeys[i].avkKey[nKeys]);
+        }
+    }
+
+    s_nTaken = nKeys;
+    if (szHeld[0] != L'\0')
+        HotKeys_TellHeld(szHeld);
+}
+
+/* ---- The menu ---- */
+
+enum { MENU_NEW = 100, MENU_CLOSE };
+
+void Desks_AskMenu(void)
+{
+    HMENU hMenu = CreatePopupMenu();
+    HWND ahwnd[WINDOWS_MAX];
+    WCHAR szLine[64];
+    UINT cAway = Desks_ListAway(ahwnd, WINDOWS_MAX);
+    UINT nChoice;
+    UINT n, i, c;
+
+    if (hMenu == NULL)
+        return;
+
+    for (n = 1; n <= s_cDesks; n++)
+    {
+        for (i = c = 0; i < cAway; i++)
+            c += Desks_GetOf(ahwnd[i]) == n;
+        if (n == s_nCurrent)
+            wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_DESKHERE), n);
+        else
+            wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(c == 1 ? IDS_DESKWINDOW : IDS_DESKWINDOWS), n, c);
+        AppendMenuW(hMenu, MF_STRING | (n == s_nCurrent ? MF_CHECKED : 0), n, szLine);
+    }
+    AppendMenuW(hMenu, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(hMenu, MF_STRING, MENU_NEW, Str_Load(IDS_DESKNEW));
+    AppendMenuW(hMenu, MF_STRING | (s_cDesks < 2 ? MF_GRAYED : 0), MENU_CLOSE, Str_Load(IDS_DESKCLOSE));
+
+    nChoice = g_sysint.AskMenu(hMenu, g_hwndFrame);
+    DestroyMenu(hMenu);
+
+    if (nChoice == MENU_NEW)
+        Desks_New();
+    else if (nChoice == MENU_CLOSE)
+        Desks_Close();
+    else if (nChoice != 0)
+        Desks_GoTo(nChoice, NULL);
+}

@@ -57,6 +57,7 @@ void Tests_Screens(void);
 void Tests_ShortcutKeys(void);
 void Tests_Status(void);
 void Tests_Wifi(void);
+void Tests_Desks(void);
 void Tests_InputPanel(void);
 void Tests_Follow(void);
 void Tests_WinX(void);

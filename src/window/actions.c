@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "actions.h"
 #include "a11y.h"
+#include "desks.h"
 #include "desktop.h"
 #include "util.h"
 
@@ -22,12 +23,14 @@ static const struct {
     { IDM_ACTION_NOTES,     IDS_ACTION_NOTES,     IDI_NOTES, TRUE },
     { IDM_ACTION_DESKTOP,   IDS_DESKTOP,          IDI_DESKTOP, FALSE },
     { IDM_ACTION_HOME,      IDS_ACTION_HOME,      IDI_HOME,  FALSE },
+    { IDM_ACTION_DESKS,     IDS_DESKWORD,         IDI_DESKS, FALSE },
 };
 
 static HWND    s_hwndBar;
 static WNDPROC s_pfnBar;
 static BOOL    s_fWords;        /* to see, not only for the tooltip and a screen reader */
 static int     s_cxWithWords;
+static BOOL    s_fTray;
 static int     s_iCurrent;      /* the button the keyboard is on, or was on last */
 
 static int CountButtons(void)
@@ -138,6 +141,8 @@ static void ShowWords(BOOL fShow)
 void Actions_ShowTray(BOOL fShow)
 {
     BOOL fHadFocus = Actions_HasFocus();
+    int iBefore = s_iCurrent;
+    WCHAR szDesk[64];
     TBBUTTON tb;
     RECT rc;
     UINT i;
@@ -147,7 +152,8 @@ void Actions_ShowTray(BOOL fShow)
 
     for (i = 0; i < ARRAYSIZE(c_aActions); i++)
     {
-        if ((c_aActions[i].fTray && !fShow) || (c_aActions[i].idCommand == IDM_ACTION_DESKTOP && !Desktop_IsThere()))
+        if ((c_aActions[i].fTray && !fShow) || (c_aActions[i].idCommand == IDM_ACTION_DESKTOP && !Desktop_IsThere()) ||
+            (c_aActions[i].idCommand == IDM_ACTION_DESKS && Desks_Count() < 2))
             continue;
 
         ZeroMemory(&tb, sizeof(tb));
@@ -155,19 +161,28 @@ void Actions_ShowTray(BOOL fShow)
         tb.idCommand = (int)c_aActions[i].idCommand;
         tb.fsState = TBSTATE_ENABLED;
         tb.fsStyle = BTNS_BUTTON | BTNS_AUTOSIZE | BTNS_SHOWTEXT;
-        tb.iString = (INT_PTR)Str_Load(c_aActions[i].idsText);
+        Desks_GetText(szDesk, ARRAYSIZE(szDesk));
+        tb.iString = c_aActions[i].idCommand == IDM_ACTION_DESKS ? (INT_PTR)szDesk :
+            (INT_PTR)Str_Load(c_aActions[i].idsText);
         SendMessageW(s_hwndBar, TB_ADDBUTTONSW, 1, (LPARAM)&tb);
     }
 
     s_fWords = TRUE;
     s_cxWithWords = GetWidth();
-    s_iCurrent = 0;
+    s_fTray = fShow;
+    s_iCurrent = max(0, min(iBefore, CountButtons() - 1));
     if (fHadFocus)
-        GoTo(0);
+        GoTo(s_iCurrent);
 
     /* The bar beside it moves. */
     if (GetClientRect(GetParent(s_hwndBar), &rc))
         SendMessageW(GetParent(s_hwndBar), WM_SIZE, SIZE_RESTORED, MAKELPARAM(rc.right, rc.bottom));
+}
+
+void Actions_UpdateDesks(void)
+{
+    if (s_hwndBar != NULL && IsWindow(s_hwndBar))
+        Actions_ShowTray(s_fTray);
 }
 
 int Actions_GetWidthWithWords(void)

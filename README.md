@@ -132,6 +132,11 @@ did:
   windows instead. If you have set a file manager of your
   own for folders, that is left alone. "Show in folder" of a browser and other
   programs opens File Manager too, with the file selected.
+- **More than one desktop**, in every version of Windows: Windows+Ctrl+D makes a
+  new one, Windows+Ctrl with the arrows goes from one to the next, and
+  Windows+Ctrl+F4 closes one while its windows stay open. The list on Windows+Tab
+  has the windows of all of them. F3 changes the keys. With one desktop nothing
+  is different and nothing extra runs.
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads
@@ -326,7 +331,10 @@ In every program, when PMShell is in place of Explorer:
 | Key | What it does |
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on: the list of open windows. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
-| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name |
+| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name. A window on another desktop has the number of that after its name, and Enter goes there |
+| Windows+Ctrl+D | A new desktop, and you are on it. The windows that are open stay on the one before. Before Windows 10 it is Windows+Ctrl+Alt+F3 |
+| Windows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow | With more than one desktop: to the one before or after. It goes round. Before Windows 10 these are with Alt as well; F3 changes that, or turns the keys off |
+| Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
 | Windows+N | The last notifications. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
 | Windows+R | Run a command |
@@ -520,6 +528,7 @@ thing:
 | `crash.c` | A PMShell that crashes in place of Explorer starts the next one |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
+| `desks.c` | More than one desktop |
 | `attention.c` | Which of them want attention |
 
 `src\update`: looking for a new version, and installing it.
@@ -537,8 +546,8 @@ thing:
 
 ## Not done yet
 
-- In place of Explorer: the pictures of toasts, more than one desktop,
-  and some of Explorer's Windows key combinations.
+- In place of Explorer: the pictures of toasts, and some of Explorer's Windows
+  key combinations.
 - Installers from the time of Windows 3.1 that ask Program Manager itself for a
   group (DDE) get no answer.
 - "Show in folder" in some programs calls Explorer by name and still gets it.

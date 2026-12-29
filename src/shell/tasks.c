@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "tasks.h"
+#include "desks.h"
 #include "util.h"
 
 /* Newer than Windows XP, so it is looked for and not linked to. */
@@ -41,14 +42,12 @@ static BOOL IsCloaked(HWND hwnd)
         SUCCEEDED(s_pfnGetAttribute(hwnd, DWM_CLOAKED, &dwCloaked, sizeof(dwCloaked))) && dwCloaked != 0;
 }
 
-static BOOL IsTask(HWND hwnd);
-
 /* A dialog's own dialogs have it for an owner, so this goes all the way up. */
 static BOOL HasOwnerInList(HWND hwnd)
 {
     while ((hwnd = GetWindow(hwnd, GW_OWNER)) != NULL)
     {
-        if (IsTask(hwnd))
+        if (Tasks_IsTask(hwnd))
             return TRUE;
     }
 
@@ -73,7 +72,7 @@ void Tasks_GetName(HWND hwnd, WCHAR *pszOut, UINT cchOut)
     }
 }
 
-static BOOL IsTask(HWND hwnd)
+BOOL Tasks_IsTask(HWND hwnd)
 {
     LONG lExStyle = GetWindowLongW(hwnd, GWL_EXSTYLE);
 
@@ -102,7 +101,7 @@ static BOOL CALLBACK AddTask(HWND hwnd, LPARAM lParam)
 {
     TASKLIST *ptl = (TASKLIST *)lParam;
 
-    if (IsTask(hwnd))
+    if (Tasks_IsTask(hwnd))
         ptl->phwnd[ptl->c++] = hwnd;
 
     return ptl->c < ptl->cMax;
@@ -170,15 +169,29 @@ HWND Tasks_FindSettings(void)
     return hwndSettings;
 }
 
+static BOOL CALLBACK LookForAppAway(HWND hwnd, LPARAM lParam)
+{
+    if (!IsOfClass(hwnd, L"ApplicationFrameWindow") || Desks_GetOf(hwnd) == 0)
+        return TRUE;
+
+    *(BOOL *)lParam = TRUE;
+    return FALSE;
+}
+
 BOOL Tasks_HasApp(void)
 {
+    BOOL fAway = FALSE;
     HWND hwndFront = GetForegroundWindow();
 
     /* Panels, like the one for emoji, have no frame. They close when something else comes to the front. */
     if (hwndFront != NULL && IsOfClass(hwndFront, L"Windows.UI.Core.CoreWindow"))
         return TRUE;
 
-    return Tasks_FindApp() != NULL;
+    if (Tasks_FindApp() != NULL)
+        return TRUE;
+
+    EnumWindows(LookForAppAway, (LPARAM)&fAway);
+    return fAway;
 }
 
 /* Windows that always stay on top come first by nature; the one in use belongs there. */

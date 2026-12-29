@@ -12,6 +12,8 @@
 #include "util.h"
 #include "viewer.h"
 
+#define KEYS_CCH    8192
+
 static WCHAR s_szFile[MAX_PATH];
 
 void Help_SetFile(const WCHAR *pszFile)
@@ -21,7 +23,15 @@ void Help_SetFile(const WCHAR *pszFile)
 
 void Help_ShowKeys(HWND hwndOwner)
 {
-    g_sysint.ShowMessage(hwndOwner, Str_Load(IDS_KEYS), Str_Load(IDS_KEYSTITLE), MB_OK);
+    WCHAR *pszAll = (WCHAR *)Mem_Alloc(KEYS_CCH * sizeof(WCHAR));
+
+    if (pszAll == NULL)
+        return;
+
+    Str_Copy(pszAll, KEYS_CCH, Str_Load(IDS_KEYS));
+    Str_Cat(pszAll, KEYS_CCH, Str_Load(IDS_KEYS_SHELL));
+    g_sysint.ShowMessage(hwndOwner, pszAll, Str_Load(IDS_KEYSTITLE), MB_OK);
+    Mem_Free(pszAll);
 }
 
 void Help_ShowTopics(HWND hwndOwner)

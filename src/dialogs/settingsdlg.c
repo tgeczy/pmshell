@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "settingsdlg.h"
+#include "desks.h"
 #include "adminjob.h"
 #include "apps.h"
 #include "crash.h"
@@ -59,6 +60,7 @@ static const struct {
     { IDC_GROUPORDER,    &g_settings.nGroupOrder,       IDS_ORDER_NAME,     GROUPS_BYHAND + 1 },
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
     { IDC_NETWORK,       &g_settings.nNetworkOpens,     IDS_NETWORK_LIST,   NETWORKOPENS_MENU + 1 },
+    { IDC_DESKKEYS,      &g_settings.nDeskKeys,         IDS_DESKKEYS_NONE,  DESKKEYS_COUNT },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
     { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
     { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },
@@ -442,6 +444,7 @@ static BOOL Apply(HWND hwndDlg)
         Logon_TakeFolders();
 
     HotKeys_UpdateWinKey();
+    Desks_TakeKeys(g_sysint.IsShell());
     if (!Settings_SaveOptions())
         Settings_TellNotSaved(hwndDlg);
 

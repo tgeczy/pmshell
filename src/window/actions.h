@@ -25,6 +25,9 @@ int  Actions_GetWidthWithWords(void);
 /* The two buttons of the notification area come or go. */
 void Actions_ShowTray(BOOL fShow);
 
+/* There is a button for the desktops while there is more than one, and it says which one this is. */
+void Actions_UpdateDesks(void);
+
 BOOL Actions_HasFocus(void);
 void Actions_Focus(void);
 

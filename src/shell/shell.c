@@ -12,6 +12,7 @@
 #include "appwatch.h"
 #include "clock.h"
 #include "crash.h"
+#include "desks.h"
 #include "handover.h"
 #include "hotkeys.h"
 #include "itemops.h"
@@ -61,6 +62,8 @@ void Shell_Arriving(void)
 /* The host of the apps has the shell window, and Explorer is the shell only when nobody has it. */
 static BOOL StartExplorer(void)
 {
+    /* Nobody else knows how to get them back. */
+    Desks_ShowAll();
     g_sysint.EndAppHost(TRUE);
     return g_sysint.StartCommand(c_szExplorer);
 }
@@ -73,6 +76,9 @@ void Shell_GiveUp(void)
 void Shell_Arrived(void)
 {
     BOOL fFirstTime = g_sysint.IsFirstTimeInSession();
+
+    /* The PMShell before may have ended in a crash. */
+    Desks_ShowAll();
 
     /* Before anything can start Explorer. */
     g_sysint.TakeShellPlace(TRUE);
@@ -171,6 +177,7 @@ BOOL Shell_RestartIfWanted(void)
         return FALSE;
 
     s_fRestart = FALSE;
+    Desks_ShowAll();
     g_sysint.TakeShellPlace(FALSE);     /* for the next one */
     g_sysint.KeepFolderList(FALSE, NULL);
     fStarted = Logon_GetCommand(fShell, szCommand, ARRAYSIZE(szCommand)) &&

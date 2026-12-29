@@ -10,6 +10,7 @@
 #include "switcher.h"
 #include "a11y.h"
 #include "attention.h"
+#include "desks.h"
 #include "hotkeys.h"
 #include "sysint.h"
 #include "tasks.h"
@@ -74,7 +75,9 @@ static void CloseAndGo(HWND hwndTarget)
     if (hwndTarget != NULL && !IsWindow(hwndTarget))
         hwndTarget = IsWindow(s_hwndBefore) ? s_hwndBefore : s_ahwnd[0];
 
-    if (hwndTarget != NULL && IsWindow(hwndTarget))
+    if (Desks_GetOf(hwndTarget) != 0)
+        Desks_GoTo(Desks_GetOf(hwndTarget), hwndTarget);
+    else if (hwndTarget != NULL && IsWindow(hwndTarget))
         g_sysint.SwitchTo(hwndTarget);
 
     if (hwnd != NULL)
@@ -123,7 +126,7 @@ static void RemoveClosed(void)
 
     while (i-- > 0)
     {
-        if (IsWindow(s_ahwnd[i]) && IsWindowVisible(s_ahwnd[i]))
+        if (IsWindow(s_ahwnd[i]) && (IsWindowVisible(s_ahwnd[i]) || Desks_GetOf(s_ahwnd[i]) != 0))
             continue;
 
         s_cTasks--;
@@ -374,6 +377,11 @@ static void FillList(void)
             wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_ATTENTION), szTitle);
             Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
         }
+        if (Desks_GetOf(s_ahwnd[i]) != 0)
+        {
+            wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_DESKTASK), szTitle, Desks_GetOf(s_ahwnd[i]));
+            Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
+        }
         lvi.iItem = (int)i;
         lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i], GetTickCount() - dwBegan < ICONS_MS));
 
@@ -461,6 +469,10 @@ void Switcher_Step(int nStep, BOOL fStays)
 
     s_hwndBefore = GetForegroundWindow();
     s_cTasks = Tasks_List(s_ahwnd, TASKS_MAX);
+
+    /* Alt+Tab is for this desktop; the list that stays has them all. */
+    if (fStays)
+        s_cTasks += Desks_ListAway(s_ahwnd + s_cTasks, TASKS_MAX - s_cTasks);
     if (s_cTasks == 0)
         return;
 

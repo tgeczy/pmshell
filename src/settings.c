@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "settings.h"
+#include "desks.h"
 #include "grouporder.h"
 #include "model.h"
 #include "util.h"
@@ -150,6 +151,11 @@ void Settings_Load(void)
     g_settings.nNetworkOpens = ReadInt(c_szSettings, L"NetworkOpens", NETWORKOPENS_LIST);
     if (g_settings.nNetworkOpens < NETWORKOPENS_LIST || g_settings.nNetworkOpens > NETWORKOPENS_MENU)
         g_settings.nNetworkOpens = NETWORKOPENS_LIST;
+    /* On the older versions Windows+Ctrl with the arrows is what programs for the blind use, for Mastodon and others. */
+    g_settings.nDeskKeys = ReadInt(c_szSettings, L"DesktopKeys",
+        Windows_IsAtLeast(10, 0) ? DESKKEYS_WINCTRL : DESKKEYS_WINCTRLALT);
+    if (g_settings.nDeskKeys < DESKKEYS_NONE || g_settings.nDeskKeys >= DESKKEYS_COUNT)
+        g_settings.nDeskKeys = DESKKEYS_NONE;
     g_settings.fNoteSound = ReadInt(c_szSettings, L"NotificationSound", TRUE);
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
@@ -190,6 +196,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"WindowsKey", g_settings.nWinKey) &&
         WriteInt(c_szSettings, L"NetworkOpens", g_settings.nNetworkOpens) &&
         WriteInt(c_szSettings, L"NotificationSound", g_settings.fNoteSound) &&
+        WriteInt(c_szSettings, L"DesktopKeys", g_settings.nDeskKeys) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
         WriteInt(c_szSettings, L"AlwaysAdministrator", g_settings.fAdmin) &&
