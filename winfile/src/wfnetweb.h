@@ -3,7 +3,7 @@
    wfnetweb.h
 
    Folders on a web or FTP server. Of a web server it gets the "Index of"
-   page; for FTP see wfnetftp.h. If the server wants a name and a password,
+   page, or the list of WebDAV if there is none; for FTP see wfnetftp.h. If the server wants a name and a password,
    they are asked for.
 
    Written for PMShell; not part of Microsoft's File Manager.
@@ -43,6 +43,9 @@ DWORD NetWebGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID
 
 /* What went wrong, in words. FALSE if it has nothing to do with these servers. */
 BOOL NetWebError(DWORD dwError, LPWSTR pszText, INT cch);
+
+/* Neither a player nor a browser gets this file: they cannot do FTP, and do not know the password we have given. */
+BOOL NetWebOnlySaves(LPCWSTR pszUrl);
 
 /* Songs and films go to their player, which plays them from the web. All else goes to the browser. Not
    for FTP: neither of them can do that any more. */

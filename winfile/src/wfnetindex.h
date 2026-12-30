@@ -35,6 +35,18 @@ typedef struct {
    NULL and 0 if there are none. pbList says whether it is a list of files at all, as an empty folder is one too. */
 NETENTRY *NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList);
 
+/* For others that make such lists. */
+
+/* What an address cannot have in it is written as %20 and so on. */
+VOID NetIndexLink(LPCSTR psz, LPCSTR pszEnd, LPWSTR pszOut, INT cch);
+
+/* Makes room for one more entry behind the c there are. Begins with NULL and *pcRoom 0. FALSE if there is none; what is
+   there stays. */
+BOOL NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom);
+
+/* Writes szAbout. cb is -1 if nobody knows it; pft can be NULL or 0. */
+VOID NetIndexAbout(NETENTRY *pEntry, LONGLONG cb, const FILETIME *pft);
+
 /* Folders first, and then by name. */
 VOID NetIndexSort(NETENTRY *pEntries, INT c);
 

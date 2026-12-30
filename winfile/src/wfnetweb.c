@@ -12,6 +12,7 @@
 #include "winfile.h"
 #include "wfnetweb.h"
 #include "wfnetftp.h"
+#include "wfnetdav.h"
 #include "../../src/version.h"
 #include "../../src/update/http.h"
 #include "../../src/apps/frontpass.h"
@@ -32,6 +33,7 @@ typedef struct {
 } JOB;
 
 static volatile LONG s_nWanted;
+static WCHAR s_szDav[NETPATH_CCH];        /* from here on down it is WebDAV; only for the thread that is wanted */
 
 BOOL
 NetWebIs(LPCWSTR pszPath)
@@ -105,7 +107,7 @@ NetWebGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSi
 }
 
 static VOID
-ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
+ReadList(const NETWAITER *pWaiter, NETPAGE *pPage, BOOL bDav)
 {
    HTTPGET get;
    LPSTR pszPage;
@@ -113,12 +115,17 @@ ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
 
    ZeroMemory(&get, sizeof(get));
    get.cbMax = PAGE_MAX;
+   if (bDav)
+      NetDavAsk(&get);
    pPage->dwError = GetIt(pWaiter, pPage->szUrl, &get);
    if (!pPage->dwError) {
       pszPage = LocalAlloc(LPTR, get.cb + 1);
       if (pszPage) {
          CopyMemory(pszPage, get.pb, get.cb);
-         pPage->pEntries = NetIndexRead(pszPage, pPage->szUrl, &pPage->cEntries, &bList);
+         if (bDav && pPage->szUrl[lstrlenW(pPage->szUrl) - 1] != L'/')
+            StrCatBuffW(pPage->szUrl, L"/", COUNTOF(pPage->szUrl));
+         pPage->pEntries = bDav ? NetDavRead(pszPage, pPage->szUrl, &pPage->cEntries, &bList) :
+            NetIndexRead(pszPage, pPage->szUrl, &pPage->cEntries, &bList);
          if (!bList)
             pPage->dwError = E_NOTALIST;
          LocalFree(pszPage);
@@ -128,6 +135,32 @@ ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
    }
    if (get.pb)
       HeapFree(GetProcessHeap(), 0, get.pb);
+}
+
+/* As a page first: every web server knows that question, and some take the one of WebDAV for an attack. */
+static VOID
+ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
+{
+   WCHAR szUrl[NETPATH_CCH];
+   DWORD dwError;
+
+   if (s_szDav[0] && StrCmpNW(pPage->szUrl, s_szDav, lstrlenW(s_szDav)) == 0) {
+      ReadList(pWaiter, pPage, TRUE);
+      return;
+   }
+   ReadList(pWaiter, pPage, FALSE);
+   dwError = pPage->dwError;
+   if ((dwError != E_NOTALIST && (dwError < (E_STATUS | 400) || dwError > (E_STATUS | 599) ||
+      dwError == (E_STATUS | 401))) || !NetWaits(pWaiter))
+      return;
+   lstrcpynW(szUrl, pPage->szUrl, COUNTOF(szUrl));
+   ReadList(pWaiter, pPage, TRUE);
+   if (!pPage->dwError)
+      lstrcpynW(s_szDav, pPage->szUrl, COUNTOF(s_szDav));
+   else if (pPage->dwError != ERROR_CANCELLED && pPage->dwError != (E_STATUS | 401)) {
+      pPage->dwError = dwError;        /* no WebDAV either: then what it said first */
+      lstrcpynW(pPage->szUrl, szUrl, COUNTOF(pPage->szUrl));
+   }
 }
 
 static DWORD WINAPI
@@ -213,6 +246,16 @@ NetWebError(DWORD dwError, LPWSTR pszText, INT cch)
 }
 
 /* ---- Opening a file ---- */
+
+BOOL
+NetWebOnlySaves(LPCWSTR pszUrl)
+{
+   WCHAR szOrigin[NETORIGIN_CCH];
+   LPCWSTR pszUser, pszPassword;
+
+   NetWhoOrigin(pszUrl, szOrigin);
+   return NetFtpIs(pszUrl) || NetWhoKnown(szOrigin, &pszUser, &pszPassword);
+}
 
 static BOOL
 IsPlayed(LPCWSTR pszUrl)

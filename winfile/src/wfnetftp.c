@@ -21,8 +21,6 @@
 #include <shlwapi.h>
 #include <wininet.h>
 
-#define ENTRIES_MAX     10000
-#define ENTRIES_FIRST   128
 #define TIMEOUT_MS      30000
 #define CB_BLOCK        0x10000
 #define ASKED_MAX       6
@@ -269,22 +267,6 @@ Connect(const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAddress, HINTE
 
 /* ---- Lists ---- */
 
-static VOID
-TellAbout(NETENTRY *pEntry, ULONGLONG cb, const FILETIME *pft)
-{
-   WCHAR szDate[40] = L"";
-   SYSTEMTIME st;
-
-   if (!pEntry->bFolder)
-      StrFormatByteSizeW((LONGLONG)cb, pEntry->szAbout, COUNTOF(pEntry->szAbout));
-   if (pft && (pft->dwLowDateTime || pft->dwHighDateTime) && FileTimeToSystemTime(pft, &st) &&
-      GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, NULL, szDate, COUNTOF(szDate))) {
-      if (pEntry->szAbout[0])
-         StrCatBuffW(pEntry->szAbout, L", ", COUNTOF(pEntry->szAbout));
-      StrCatBuffW(pEntry->szAbout, szDate, COUNTOF(pEntry->szAbout));
-   }
-}
-
 static BOOL
 ReadEntry(LPCWSTR pszFolder, const WIN32_FIND_DATAA *pfd, NETENTRY *pEntry)
 {
@@ -300,7 +282,7 @@ ReadEntry(LPCWSTR pszFolder, const WIN32_FIND_DATAA *pfd, NETENTRY *pEntry)
    NetIndexName(pEntry->szUrl, pEntry->szName, COUNTOF(pEntry->szName));
    if (pEntry->bFolder)
       StrCatBuffW(pEntry->szUrl, L"/", COUNTOF(pEntry->szUrl));
-   TellAbout(pEntry, ((ULONGLONG)pfd->nFileSizeHigh << 32) | pfd->nFileSizeLow, &pfd->ftLastWriteTime);
+   NetIndexAbout(pEntry, ((LONGLONG)pfd->nFileSizeHigh << 32) | pfd->nFileSizeLow, &pfd->ftLastWriteTime);
    return pEntry->szName[0] != CHAR_NULL;
 }
 
@@ -309,16 +291,15 @@ ReadFolder(HINTERNET hServer, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
 {
    WIN32_FIND_DATAA fd;
    HINTERNET hFind = s_ftp.FindFirst(hServer, NULL, &fd, FLAGS_FRESH, 0);
-   NETENTRY *pEntries, *pMore;
+   NETENTRY *pEntries = NULL;
    DWORD dwError = NO_ERROR;
-   INT c = 0, cRoom = ENTRIES_FIRST;
+   INT c = 0, cRoom = 0;
 
    if (!hFind) {
       dwError = LastProblem();
       return dwError == ERROR_NO_MORE_FILES ? NO_ERROR : dwError >= E_ANSWER ? E_NOTSHOWN : dwError;
    }
-   pEntries = LocalAlloc(LMEM_FIXED, cRoom * sizeof(NETENTRY));
-   while (pEntries && c < ENTRIES_MAX) {
+   while (NetIndexRoom(&pEntries, c, &cRoom)) {
       if (ReadEntry(pszFolder, &fd, &pEntries[c]))
          c++;
       if (!s_ftp.FindNext(hFind, &fd)) {
@@ -326,15 +307,6 @@ ReadFolder(HINTERNET hServer, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
          if (dwError == ERROR_NO_MORE_FILES)
             dwError = NO_ERROR;
          break;
-      }
-      if (c == cRoom) {
-         pMore = LocalReAlloc(pEntries, 2 * cRoom * sizeof(NETENTRY), LMEM_MOVEABLE);
-         if (!pMore) {
-            dwError = ERROR_NOT_ENOUGH_MEMORY;
-            break;
-         }
-         pEntries = pMore;
-         cRoom *= 2;
       }
    }
    s_ftp.Close(hFind);
@@ -365,7 +337,7 @@ ReadFileLine(HINTERNET hServer, LPCWSTR pszUrl, LPCSTR pszPath, NETENTRY **ppEnt
       return FALSE;
    lstrcpynW((*ppEntries)->szUrl, pszUrl, NETPATH_CCH);
    NetIndexName(pszUrl, (*ppEntries)->szName, NETTITLE_CCH);
-   TellAbout(*ppEntries, cb, NULL);
+   NetIndexAbout(*ppEntries, cb, NULL);
    *pc = 1;
    return TRUE;
 }

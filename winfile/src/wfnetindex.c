@@ -76,8 +76,8 @@ NextSign(LPCSTR *ppsz)
 
 /* What an address cannot have in it is written as %20 and so on: the page may have left it as it is. A quotation mark
    in particular would end the address in the command line of a player. */
-static VOID
-WriteLink(LPCSTR psz, LPCSTR pszEnd, LPWSTR pszOut, INT cch)
+VOID
+NetIndexLink(LPCSTR psz, LPCSTR pszEnd, LPWSTR pszOut, INT cch)
 {
    INT i = 0;
 
@@ -192,6 +192,30 @@ Done:
    StrTrimA(pszText, " -");
 }
 
+/* The servers of Microsoft write it in front: "12/30/2026  1:10 PM   9250 <A HREF=...". */
+static VOID
+ReadBefore(LPCSTR pszPage, LPCSTR pszTag, LPSTR pszText)
+{
+   LPCSTR psz = pszTag;
+   LPSTR pszFolder;
+   INT c = 0;
+
+   while (psz > pszPage && psz[-1] != '>' && psz[-1] != '\n' && pszTag - psz < TEXT_CB)
+      psz--;
+   while (psz < pszTag && c < TEXT_CB - 1) {
+      CHAR ch = NextSign(&psz);
+
+      if (!IsBlank(ch) || (c && pszText[c - 1] != ' '))
+         pszText[c++] = IsBlank(ch) ? ' ' : ch;
+   }
+   pszText[c] = '\0';
+   if ((pszFolder = StrStrIA(pszText, "<dir>")) != NULL)
+      *pszFolder = '\0';
+   StrTrimA(pszText, " ");
+   if (!StrChrA(pszText, ':'))         /* no time in it: that is something else */
+      pszText[0] = '\0';
+}
+
 /* "401K", "2.6M", "833B", "12 KiB" without its blank, or bytes: "38139003". */
 static BOOL
 IsSize(LPCWSTR psz)
@@ -289,6 +313,41 @@ Compare(const VOID *pv1, const VOID *pv2)
    return n ? n : lstrlenW(p2->szAbout) - lstrlenW(p1->szAbout);
 }
 
+BOOL
+NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom)
+{
+   INT cNew = *pcRoom ? 2 * *pcRoom : ENTRIES_FIRST;
+   NETENTRY *pNew;
+
+   if (c >= ENTRIES_MAX)
+      return FALSE;
+   if (c < *pcRoom)
+      return TRUE;
+   pNew = *ppEntries ? LocalReAlloc(*ppEntries, cNew * sizeof(NETENTRY), LMEM_MOVEABLE) :
+      LocalAlloc(LMEM_FIXED, cNew * sizeof(NETENTRY));
+   if (!pNew)
+      return FALSE;
+   *ppEntries = pNew;
+   *pcRoom = cNew;
+   return TRUE;
+}
+
+VOID
+NetIndexAbout(NETENTRY *pEntry, LONGLONG cb, const FILETIME *pft)
+{
+   WCHAR szDate[40] = L"";
+   SYSTEMTIME st;
+
+   if (!pEntry->bFolder && cb >= 0)
+      StrFormatByteSizeW(cb, pEntry->szAbout, ARRAYSIZE(pEntry->szAbout));
+   if (pft && (pft->dwLowDateTime || pft->dwHighDateTime) && FileTimeToSystemTime(pft, &st) &&
+      GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, NULL, szDate, ARRAYSIZE(szDate))) {
+      if (pEntry->szAbout[0])
+         StrCatBuffW(pEntry->szAbout, L", ", ARRAYSIZE(pEntry->szAbout));
+      StrCatBuffW(pEntry->szAbout, szDate, ARRAYSIZE(pEntry->szAbout));
+   }
+}
+
 VOID
 NetIndexSort(NETENTRY *pEntries, INT c)
 {
@@ -301,12 +360,13 @@ NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
 {
    WCHAR szBase[NETPATH_CCH], szLink[NETPATH_CCH];
    CHAR szBehind[TEXT_CB];
-   NETENTRY *pEntries = LocalAlloc(LMEM_FIXED, ENTRIES_FIRST * sizeof(NETENTRY)), *pMore;
-   INT i, c = 0, cRoom = ENTRIES_FIRST, cKept = 0;
-   LPCSTR psz, pszFrom, pszTo, pszEnd;
+   NETENTRY *pEntries = NULL;
+   INT i, c = 0, cRoom = 0, cKept = 0;
+   LPCSTR psz, pszTag, pszFrom, pszTo, pszEnd;
 
    GetBase(pszUrl, szBase, ARRAYSIZE(szBase));
-   for (psz = pszPage; pEntries && c < ENTRIES_MAX && (psz = StrStrIA(psz, "<a")) != NULL;) {
+   for (psz = pszPage; (psz = StrStrIA(psz, "<a")) != NULL;) {
+      pszTag = psz;
       psz += 2;
       if (!IsBlank(*psz))
          continue;
@@ -315,20 +375,17 @@ NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
          break;
       if (!FindHref(psz, pszEnd, &pszFrom, &pszTo) || pszTo - pszFrom >= NETPATH_CCH)
          continue;
-      WriteLink(pszFrom, pszTo, szLink, ARRAYSIZE(szLink));
-      if (c == cRoom) {
-         pMore = LocalReAlloc(pEntries, 2 * cRoom * sizeof(NETENTRY), LMEM_MOVEABLE);
-         if (!pMore)
-            break;
-         pEntries = pMore;
-         cRoom *= 2;
-      }
+      NetIndexLink(pszFrom, pszTo, szLink, ARRAYSIZE(szLink));
+      if (!NetIndexRoom(&pEntries, c, &cRoom))
+         break;
       if (!ReadLink(szBase, szLink, &pEntries[c]))
          continue;
       psz = StrChrA(pszEnd, '>');
       if (!psz)
          break;
       ReadBehind(++psz, szBehind);
+      if (!szBehind[0])
+         ReadBefore(pszPage, pszTag, szBehind);
       pEntries[c].szAbout[0] = L'\0';
       ReadAbout(szBehind, pEntries[c].szAbout);
       c++;

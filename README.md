@@ -62,6 +62,8 @@ legacy long forgotten, and it is still a good one to build on.
 - A web server that lists its files on an "Index of" page can be added there too. You go
   through it like through a folder; songs play from the web in your own player, and
   everything else opens in the browser. If it wants a password, Windows asks for it.
+- WebDAV works the same way: add the address that Nextcloud, for example, shows for it.
+  You can open and save files there, but not yet put any on the server.
 - FTP servers, which browsers and Explorer have given up, open there as well: add
   ftp://ftp.gnu.org, for example. Enter saves a file, and Ctrl+S does so for web
   folders too.
@@ -609,7 +611,7 @@ shows the help and the keys, `wfcolumns.c`, which has the columns of the details
 which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
 `wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
 reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add,
-`wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfnetftp.c`, FTP
+`wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfnetdav.c`, which does so for WebDAV, `wfnetftp.c`, FTP
 servers, `wfnetsave.c`, which saves files from both, `wfnetwho.c`, which asks for name and password, `wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each

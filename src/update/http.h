@@ -18,6 +18,9 @@ typedef DWORD (WINAPI *HTTPSINK)(void *pv, const BYTE *pb, DWORD cb, ULONGLONG c
 typedef struct HTTPGET {
     const WCHAR *pszUrl;        /* "http://" or "https://" */
     const WCHAR *pszAgent;      /* how we call ourselves */
+    const WCHAR *pszMethod;     /* NULL for "GET"; with another one, being sent on is not followed either */
+    const WCHAR *pszHeaders;    /* NULL, or lines of our own, each with its end */
+    const char  *pszBody;       /* NULL, or what is sent along */
     const WCHAR *pszUser;       /* NULL if there is none; the password goes with it */
     const WCHAR *pszPassword;
     DWORD        cbMax;         /* for pb */
@@ -31,7 +34,7 @@ typedef struct HTTPGET {
 
 /*
  * Waits until it is there, so it is for a thread of its own. Returns 0, an
- * error of Windows, or the answer of the server if it was not 200.
+ * error of Windows, or the answer of the server if it was not 200 or 207.
  *
  * If the server sends us on to another address, that is followed, but
  * never from a secure one to one that is not. With a name and a password it

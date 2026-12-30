@@ -2463,7 +2463,19 @@ static const WEBPAGE c_aPages[] = {
     { "/music/other/", "200 OK", "<title>Index of /music/other</title><a href=\"../\">../</a>\n<a href=\"b.txt\">b.txt</a>\n" },
     { "/music/plain/", "200 OK", "<p>Hello</p>" },
     { "/music/other/b.txt", "200 OK", "Hello" },
-    { "/music/secret/", "200 OK", "<title>Index of /music/secret</title><a href=\"c.txt\">c.txt</a>\n" }
+    { "/music/secret/", "200 OK", "<title>Index of /music/secret</title><a href=\"c.txt\">c.txt</a>\n" },
+    { "PROPFIND /secretdav/", "207 Multi-Status", "<?xml version=\"1.0\"?><D:multistatus xmlns:D=\"DAV:\">"
+        "<D:response><D:href>/secretdav/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype>"
+        "</D:prop></D:propstat></D:response>"
+        "<D:response><D:href>/secretdav/a%20&amp;%20b.txt</D:href><D:propstat><D:prop><D:resourcetype/>"
+        "<D:getcontentlength>5</D:getcontentlength><D:getlastmodified>Wed, 30 Dec 2026 12:00:00 GMT</D:getlastmodified>"
+        "</D:prop></D:propstat></D:response>"
+        "<D:response><D:href>http://inside:8080/secretdav/caf%C3%A9/</D:href><D:propstat><D:prop><D:resourcetype>"
+        "<D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>" },
+    { "PROPFIND /secretdav/caf%C3%A9/", "207 Multi-Status", "<multistatus xmlns=\"DAV:\"><response>"
+        "<href>/secretdav/caf%C3%A9/</href><propstat><prop><resourcetype><collection/></resourcetype></prop></propstat>"
+        "</response></multistatus>" },
+    { "/secretdav/a%20&%20b.txt", "200 OK", "Hello" }
 };
 
 static SOCKET s_hWeb = INVALID_SOCKET;
@@ -2478,7 +2490,7 @@ static DWORD WINAPI WebThread(void *pv)
     {
         const WEBPAGE *pPage = NULL;
         const char *pszHead = "404 Not Found", *pszBody = "";
-        char *pszEnd;
+        char *pszAsked, *pszEnd;
         int cb = 0, cbMore, i;
 
         while (cb < (int)sizeof(szAsk) - 1 && (cbMore = recv(h, szAsk + cb, sizeof(szAsk) - 1 - cb, 0)) > 0)
@@ -2489,10 +2501,11 @@ static DWORD WINAPI WebThread(void *pv)
                 break;
         }
         szAsk[cb] = '\0';
-        pszEnd = cb > 4 ? strchr(szAsk + 4, ' ') : NULL;
+        pszAsked = strncmp(szAsk, "GET ", 4) == 0 ? szAsk + 4 : szAsk;
+        pszEnd = strstr(szAsk, " HTTP/");
         for (i = 0; pszEnd != NULL && i < (int)ARRAYSIZE(c_aPages); i++)
-            if ((int)strlen(c_aPages[i].pszPath) == pszEnd - (szAsk + 4) &&
-                strncmp(szAsk + 4, c_aPages[i].pszPath, pszEnd - (szAsk + 4)) == 0)
+            if ((int)strlen(c_aPages[i].pszPath) == pszEnd - pszAsked &&
+                strncmp(pszAsked, c_aPages[i].pszPath, pszEnd - pszAsked) == 0)
                 pPage = &c_aPages[i];
         if (pPage != NULL && strstr(pPage->pszPath, "secret") != NULL && strstr(szAsk, "Basic Zm9vOmJhcg==") == NULL)
             pszHead = "401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"Test\"";     /* it wants foo and bar */
@@ -2692,6 +2705,51 @@ static void a_folder_on_the_web_opens_in_the_network_window(void)
     CHECK(WaitForNetworkLine(L"secret"));
     Key(VK_BACK);
     CHECK(WaitForNetworkLine(L"Songs"));
+
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
+    closesocket(s_hWeb);
+}
+
+/* WebDAV: a server without a page for its folder tells it all the same. Behind a password, Enter saves a file. */
+static void a_webdav_folder_opens_in_the_network_window(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFirst = s_hwndFrame;
+    WCHAR szPlace[128];
+    int nPort = Listen(&s_hWeb, WebThread);
+
+    CHECK(nPort != 0);
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/secretdav/|Cloud", nPort);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+
+    Key(VK_END);
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Cloud");
+    Key(VK_RETURN);
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"caf\x00e9"));
+    CHECK(SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) == 2);
+
+    /* The empty folder in it, and back. */
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"This folder is empty."));
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"caf\x00e9"));
+
+    Key(VK_END);
+    CHECK_STR(NetworkLine(), L"a & b.txt");
+    Key(VK_RETURN);
+    CheckSaved(L"a & b.txt is saved.", 5);
+    CHECK_STR(NetworkLine(), L"a & b.txt");
 
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
     PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
@@ -3374,6 +3432,7 @@ static void RunAll(void)
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
     RUN(a_folder_on_the_web_opens_in_the_network_window);
+    RUN(a_webdav_folder_opens_in_the_network_window);
     RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);

@@ -13,6 +13,8 @@
 
 #define TIMEOUT_MS      30000
 #define CB_MORE         0x10000
+#define SENT_MAX        5
+#define STATUS_MULTI    207         /* WebDAV: the answer has more than one in it */
 #define URL_CCH         1200        /* two pages of stack would need the C runtime */
 
 /* Newer than the headers of some compilers. */
@@ -225,14 +227,21 @@ static BOOL GiveName(HINTERNET hRequest, const HTTPGET *pGet)
 }
 
 /* What the server answers. 0 if it does not: GetLastError has the reason. */
-static DWORD Send(HINTERNET hRequest)
+static DWORD Send(HINTERNET hRequest, const HTTPGET *pGet)
 {
     DWORD dwStatus = 0;
     DWORD cb = sizeof(dwStatus);
+    DWORD cbBody = pGet->pszBody != NULL ? (DWORD)lstrlenA(pGet->pszBody) : 0;
+    BOOL fAnswer;
+    int i = 0;
 
-    if (!s_http.Send(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
-        !s_http.Receive(hRequest, NULL) ||
-        !s_http.QueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+    /* Proving who we are can take several rounds, and then WinHTTP wants all of it again. */
+    do
+        fAnswer = s_http.Send(hRequest, pGet->pszHeaders, pGet->pszHeaders != NULL ? (DWORD)-1 : 0,
+            (void *)pGet->pszBody, cbBody, cbBody, 0) && s_http.Receive(hRequest, NULL);
+    while (!fAnswer && GetLastError() == ERROR_WINHTTP_RESEND_REQUEST && ++i < SENT_MAX);
+
+    if (!fAnswer || !s_http.QueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
             WINHTTP_HEADER_NAME_BY_INDEX, &dwStatus, &cb, WINHTTP_NO_HEADER_INDEX))
         return 0;
     return dwStatus;
@@ -264,12 +273,13 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
 
     /* Nobody is told who is signed in to Windows. */
     s_http.SetOption(hRequest, WINHTTP_OPTION_AUTOLOGON_POLICY, &dwNobody, sizeof(dwNobody));
-    if (pGet->pszUser != NULL && !s_http.SetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &dwNever, sizeof(dwNever)))
+    if ((pGet->pszUser != NULL || pGet->pszMethod != NULL) &&
+        !s_http.SetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &dwNever, sizeof(dwNever)))
         return GetLastError();
 
-    dwStatus = Send(hRequest);
+    dwStatus = Send(hRequest, pGet);
     if (dwStatus == HTTP_STATUS_DENIED && pGet->pszUser != NULL && GiveName(hRequest, pGet))
-        dwStatus = Send(hRequest);
+        dwStatus = Send(hRequest, pGet);
     if (dwStatus == 0)
     {
         dwStatus = GetLastError();
@@ -277,7 +287,7 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
     }
 
     TellEnd(hRequest, dwStatus, pGet);
-    if (dwStatus != HTTP_STATUS_OK)
+    if (dwStatus != HTTP_STATUS_OK && dwStatus != STATUS_MULTI)
         return dwStatus;
     return pGet->pfnSink != NULL ? PassOn(hRequest, pGet) : ReadAll(hRequest, pGet->cbMax, &pGet->pb, &pGet->cb);
 }
@@ -305,7 +315,7 @@ DWORD Http_Get(HTTPGET *pGet)
 
     hSession = GetSession(pGet->pszAgent);
     hConnection = hSession != NULL ? s_http.Connect(hSession, szHost, url.nPort, 0) : NULL;
-    hRequest = hConnection != NULL ? s_http.OpenRequest(hConnection, NULL, szPath, NULL, WINHTTP_NO_REFERER,
+    hRequest = hConnection != NULL ? s_http.OpenRequest(hConnection, pGet->pszMethod, szPath, NULL, WINHTTP_NO_REFERER,
         WINHTTP_DEFAULT_ACCEPT_TYPES, url.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : NULL;
     dwError = hRequest != NULL ? Ask(hRequest, pGet) : GetLastError();
 

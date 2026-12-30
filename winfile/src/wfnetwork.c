@@ -22,7 +22,6 @@
 #include "wfnetplace.h"
 #include "wfnetdrive.h"
 #include "wfnetweb.h"
-#include "wfnetftp.h"
 #include "wfnetsave.h"
 #include "../../src/apps/frontpass.h"
 
@@ -622,7 +621,7 @@ Choose(HWND hwnd)
       break;
 
    case KIND_WEBFILE:
-      if (NetFtpIs(pItem->szPath))
+      if (NetWebOnlySaves(pItem->szPath))
          SaveFile(hwnd);
       else if (!NetWebOpen(hwnd, pItem->szPath))
          ShowError(hwnd, GetLastError(), pItem->szName);
