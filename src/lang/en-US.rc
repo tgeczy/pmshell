@@ -506,6 +506,7 @@ STRINGTABLE
     IDS_DESKKEYS_NONE   "No keys"
     IDS_DESKKEYS_WINCTRL "Windows+Ctrl"
     IDS_DESKKEYS_WINCTRLALT "Windows+Ctrl+Alt"
+    IDS_DESKKEYS_WINCTRLSHIFT "Windows+Ctrl+Shift"
     IDS_WIFI_SHORT      "A Wi-Fi password has at least 8 characters."
     IDS_WIFI_FAILED     "Could not connect to %s."
     IDS_WIFI_FORGOTTEN  "%s is forgotten. Windows will not connect to it by itself any more."

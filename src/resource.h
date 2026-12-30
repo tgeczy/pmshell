@@ -416,9 +416,10 @@
 #define IDS_DESKWINDOWS         248
 #define IDS_DESKNEW             249
 #define IDS_DESKCLOSE           250
-#define IDS_DESKKEYS_NONE       251     /* and the two after it, in the order of DESKKEYS_* */
+#define IDS_DESKKEYS_NONE       251     /* and the three after it, in the order of DESKKEYS_* */
 #define IDS_DESKKEYS_WINCTRL    252
 #define IDS_DESKKEYS_WINCTRLALT 253
+#define IDS_DESKKEYS_WINCTRLSHIFT 254
 #define IDS_DESKFULL            255
 #define IDS_DESKSLIMIT          256
 #define IDS_ACTION_DESKTOP      257
@@ -437,4 +438,4 @@
 #define IDS_ALTTAB_WINDOWS      270     /* and the two after it, in the order of ALTTAB_* */
 #define IDS_ALTTAB_OURS         271
 #define IDS_ALTTAB_WITHOUT      272
-#define IDS_KEYS_SHELL          254     /* the second half of IDS_KEYS: a text here has at most 4096 characters */
+#define IDS_KEYS_SHELL          273     /* the second half of IDS_KEYS: a text here has at most 4096 characters */

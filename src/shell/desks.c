@@ -484,14 +484,16 @@ static const struct {
     UINT avkKey[DESKKEYS_COUNT];
     BOOL fAlways;
 } c_aKeys[] = {
-    { HOTKEY_DESKNEW,   { 0, 'D',      VK_F3 },    TRUE },       /* stays the first */
-    { HOTKEY_DESKLEFT,  { 0, VK_LEFT,  VK_LEFT },  FALSE },
-    { HOTKEY_DESKRIGHT, { 0, VK_RIGHT, VK_RIGHT }, FALSE },
-    { HOTKEY_DESKCLOSE, { 0, VK_F4,    VK_F4 },    FALSE },
+    { HOTKEY_DESKNEW,   { 0, 'D',      VK_F3,    'D' },      TRUE },       /* stays the first */
+    { HOTKEY_DESKLEFT,  { 0, VK_LEFT,  VK_LEFT,  VK_LEFT },  FALSE },
+    { HOTKEY_DESKRIGHT, { 0, VK_RIGHT, VK_RIGHT, VK_RIGHT }, FALSE },
+    { HOTKEY_DESKCLOSE, { 0, VK_F4,    VK_F4,    VK_F4 },    FALSE },
 };
 
+/* Windows+Shift with the arrows is Windows' own, and Windows+Alt, also with Shift, belongs to those programs too. */
 static const UINT c_afModifiers[DESKKEYS_COUNT] = {
-    0, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT
+    0, MOD_WIN | MOD_CONTROL | MOD_NOREPEAT, MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT,
+    MOD_WIN | MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT
 };
 
 static void AddKeyName(WCHAR *pszOut, UINT cchOut, int nKeys, UINT vkKey)

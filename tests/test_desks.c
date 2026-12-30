@@ -480,6 +480,10 @@ static void the_arrows_are_taken_only_with_a_second_desktop(void)
     g_outside.idKeyHeld = 0;
     Desks_TakeKeys(TRUE);
     CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == (MOD_WIN | MOD_CONTROL | MOD_ALT | MOD_NOREPEAT));
+    g_settings.nDeskKeys = DESKKEYS_WINCTRLSHIFT;
+    Desks_TakeKeys(TRUE);
+    CHECK(g_outside.fModifiersTaken[HOTKEY_DESKLEFT] == (MOD_WIN | MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT));
+    CHECK_INT(Desks_GetNewKey(), 'D');
     g_settings.nDeskKeys = DESKKEYS_NONE;
     Desks_TakeKeys(TRUE);
     CHECK(g_outside.fModifiersTaken[HOTKEY_DESKNEW] == 0);
