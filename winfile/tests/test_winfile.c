@@ -2331,6 +2331,70 @@ static void ctrl_w_closes_the_windows_and_then_file_manager(void)
     CloseHandle(pi.hProcess);
 }
 
+static HWND s_hwndNewList;
+static LONG s_aidNewLines[16];
+static int  s_cNewLines;
+
+static void CALLBACK NewListProc(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, LONG idObject, LONG idChild,
+    DWORD idThread, DWORD dwTime)
+{
+    WCHAR szClass[64];
+
+    (void)hHook, (void)dwEvent, (void)idThread, (void)dwTime;
+    GetClassNameW(hwnd, szClass, 64);
+    if (idObject != (LONG)OBJID_CLIENT || idChild == 0 || GetDlgCtrlID(hwnd) != IDC_FILELIST ||
+        StrStrIW(szClass, L"ListBox") == NULL || s_cNewLines == (int)ARRAYSIZE(s_aidNewLines))
+        return;
+    s_hwndNewList = hwnd;
+    s_aidNewLines[s_cNewLines++] = idChild;
+}
+
+/* The keyboard came into the list before its files did, and each line on the way was read: three times the same, or
+   "Up one folder, not selected" first. */
+static void a_new_window_tells_only_the_line_it_begins_on(void)
+{
+    WCHAR szCommand[2 * MAX_PATH + 32], szDesktop[64];
+    PROCESS_INFORMATION pi;
+    STARTUPINFOW si;
+    HWINEVENTHOOK hHook;
+    DWORD dwStart;
+    MSG msg;
+    int i, iLine;
+
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, szDesktop, sizeof(szDesktop), NULL);
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" \"%s\"", s_szExe, InRoot(L"files\\Alpha"));
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, s_szRoot, &si, &pi));
+    s_cNewLines = 0;
+    hHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, NULL, NewListProc, pi.dwProcessId, 0,
+        WINEVENT_OUTOFCONTEXT);
+    ResumeThread(pi.hThread);
+
+    dwStart = GetTickCount();
+    while (GetTickCount() - dwStart < 3000)
+    {
+        while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
+            DispatchMessageW(&msg);
+        Sleep(10);
+    }
+    UnhookWinEvent(hHook);
+
+    CHECK(s_cNewLines > 0);
+    iLine = (int)SendMessageW(s_hwndNewList, LB_GETCARETINDEX, 0, 0);
+    for (i = 0; i < s_cNewLines; i++)
+    {
+        if (s_fShow)
+            printf("    told line %ld, is on %d\n", s_aidNewLines[i], iLine + 1);
+        CHECK(s_aidNewLines[i] == iLine + 1);
+    }
+
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
 /* The line the keyboard rests on in the Network window. */
 static const WCHAR *NetworkLine(void)
 {
@@ -2365,7 +2429,8 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
     Key(VK_RETURN);
     CHECK_STR(TextOf(s_hwndFrame), L"This one - Network");
     dwStart = GetTickCount();
-    while (BeginsWith(NetworkLine(), L"Looking at") && GetTickCount() - dwStart < WAIT_MS)
+    while ((BeginsWith(NetworkLine(), L"Looking at") || BeginsWith(NetworkLine(), L"This one"))
+        && GetTickCount() - dwStart < WAIT_MS)
         Sleep(100);
     CHECK(!BeginsWith(NetworkLine(), L"Looking at"));
     CHECK(NetworkLine()[0] != L'\0');
@@ -2643,6 +2708,10 @@ static BOOL IsInHiddenFolder(const WCHAR *pszPath)
     return FALSE;
 }
 
+/* --only NAME runs the tests with this in their name. --part N M runs part N of M: tests that stand together, as some
+   go on from where the one before ended. */
+static int s_iPart = 1, s_cParts = 1, s_iTest, s_cTests;
+
 static BOOL Start(const WCHAR *pszWork)
 {
     static WCHAR s_szCommand[2 * MAX_PATH + 16];
@@ -2680,7 +2749,9 @@ static BOOL Start(const WCHAR *pszWork)
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     si.lpDesktop = szDesktop;
-    wnsprintfW(s_szCommand, ARRAYSIZE(s_szCommand), L"\"%s\" \"%s\"", s_szExe, InRoot(L"files"));
+    /* The first tests go into Alpha, and all after them begin there. */
+    wnsprintfW(s_szCommand, ARRAYSIZE(s_szCommand), L"\"%s\" \"%s\"", s_szExe,
+        InRoot(s_iPart == 1 ? L"files" : L"files\\Alpha"));
     if (!CreateProcessW(s_szExe, s_szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &s_pi))
         return FALSE;
 
@@ -2755,56 +2826,21 @@ static void Stop(void)
         RemoveTree(s_szRoot);
 }
 
-/* --only NAME runs the tests with this in their name. */
-#define RUN(fn) do { int cBefore = s_cFailed; if (s_pszOnly && !strstr(#fn, s_pszOnly)) break; fn(); \
+static BOOL IsMine(const char *pszName)
+{
+    int iTest = s_iTest++;
+
+    if (s_cTests == 0 || iTest * s_cParts / s_cTests != s_iPart - 1)
+        return FALSE;
+    return s_pszOnly == NULL || strstr(pszName, s_pszOnly) != NULL;
+}
+
+#define RUN(fn) do { int cBefore = s_cFailed; if (!IsMine(#fn)) break; fn(); \
     printf("%s %s\n", s_cFailed == cBefore ? "ok  " : "FAIL", #fn); } while (0)
 
-int main(void)
+static void RunAll(void)
 {
-    WCHAR szWork[MAX_PATH] = L"";
-    int cArgs, i;
-    WCHAR **ppszArgs = CommandLineToArgvW(GetCommandLineW(), &cArgs);
-
-    for (i = 1; i < cArgs; i++)
-    {
-        if (lstrcmpW(ppszArgs[i], L"--show") == 0)
-            s_fShow = TRUE;
-        else if (lstrcmpW(ppszArgs[i], L"--seen") == 0)
-            s_fSeen = TRUE;
-        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--only") == 0)
-        {
-            WideCharToMultiByte(CP_ACP, 0, ppszArgs[++i], -1, s_szOnly, sizeof(s_szOnly) - 1, NULL, NULL);
-            s_pszOnly = s_szOnly;
-        }
-        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--exe") == 0)
-            GetFullPathNameW(ppszArgs[++i], MAX_PATH, s_szExe, NULL);
-        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--work") == 0)
-            GetFullPathNameW(ppszArgs[++i], MAX_PATH, szWork, NULL);
-    }
-
-    if (s_szExe[0] == L'\0' || szWork[0] == L'\0')
-    {
-        printf("usage: winfile_tests --exe winfile.exe --work FOLDER [--show] [--seen]\n");
-        return 2;
-    }
-
-    setvbuf(stdout, NULL, _IONBF, 0);
-    if (IsInHiddenFolder(szWork))
-    {
-        printf("The work folder is hidden, or lies in a hidden folder, and File Manager does not\n"
-            "show those. Give another one with --work.\n");
-        return 2;
-    }
-
     RUN(nothing_is_asked_of_the_runtime_that_windows_xp_lacks);
-    if (!Start(szWork))
-    {
-        printf("File Manager could not be started for the tests\n");
-        Stop();
-        return 2;
-    }
-    CoInitialize(NULL);
-
     RUN(the_keyboard_begins_in_the_list_of_files);
     RUN(every_line_of_the_file_list_has_a_name);
     RUN(every_line_says_how_many_there_are);
@@ -2840,6 +2876,7 @@ int main(void)
     RUN(a_program_shows_a_file_in_its_folder);
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
+    RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);
     RUN(one_place_has_one_window);
     RUN(a_shortcut_to_a_folder_opens_as_that_folder);
@@ -2849,6 +2886,62 @@ int main(void)
     RUN(all_folders_can_be_sorted_like_this_one);
     RUN(deleting_for_good_says_so);
     RUN(ctrl_space_marks_and_enter_opens_all);
+}
+
+int main(void)
+{
+    WCHAR szWork[MAX_PATH] = L"";
+    int cArgs, i;
+    WCHAR **ppszArgs = CommandLineToArgvW(GetCommandLineW(), &cArgs);
+
+    for (i = 1; i < cArgs; i++)
+    {
+        if (lstrcmpW(ppszArgs[i], L"--show") == 0)
+            s_fShow = TRUE;
+        else if (lstrcmpW(ppszArgs[i], L"--seen") == 0)
+            s_fSeen = TRUE;
+        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--only") == 0)
+        {
+            WideCharToMultiByte(CP_ACP, 0, ppszArgs[++i], -1, s_szOnly, sizeof(s_szOnly) - 1, NULL, NULL);
+            s_pszOnly = s_szOnly;
+        }
+        else if (i + 2 < cArgs && lstrcmpW(ppszArgs[i], L"--part") == 0)
+        {
+            s_iPart = StrToIntW(ppszArgs[++i]);
+            s_cParts = StrToIntW(ppszArgs[++i]);
+        }
+        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--exe") == 0)
+            GetFullPathNameW(ppszArgs[++i], MAX_PATH, s_szExe, NULL);
+        else if (i + 1 < cArgs && lstrcmpW(ppszArgs[i], L"--work") == 0)
+            GetFullPathNameW(ppszArgs[++i], MAX_PATH, szWork, NULL);
+    }
+
+    if (s_szExe[0] == L'\0' || szWork[0] == L'\0' || s_iPart < 1 || s_iPart > s_cParts)
+    {
+        printf("usage: winfile_tests --exe winfile.exe --work FOLDER [--show] [--seen] [--part N M]\n");
+        return 2;
+    }
+
+    setvbuf(stdout, NULL, _IONBF, 0);
+    if (IsInHiddenFolder(szWork))
+    {
+        printf("The work folder is hidden, or lies in a hidden folder, and File Manager does not\n"
+            "show those. Give another one with --work.\n");
+        return 2;
+    }
+
+    if (!Start(szWork))
+    {
+        printf("File Manager could not be started for the tests\n");
+        Stop();
+        return 2;
+    }
+    CoInitialize(NULL);
+
+    RunAll();
+    s_cTests = s_iTest;
+    s_iTest = 0;
+    RunAll();
 
     Stop();
     printf("%d checks, %d failed\n", s_cChecks, s_cFailed);

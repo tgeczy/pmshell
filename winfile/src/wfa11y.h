@@ -69,6 +69,15 @@ VOID A11ySelectQuietly(HWND hwndLB, INT iItem);
  */
 VOID A11yChooseLine(HWND hwndLB, BOOL bComing);
 
+/*
+ * The keyboard is to go into the list of files, but they are still being read:
+ * then it waits in front of the list, until A11yFilesCame or for a third of a
+ * second. Each line on the way there would be read out. FALSE if there is
+ * nothing to wait for.
+ */
+BOOL A11yWaitForFiles(HWND hwndDir);
+VOID A11yFilesCame(HWND hwndDir);
+
 /* Has a screen reader read out a text on the way, such as a result, while the keyboard is elsewhere. */
 VOID A11yTell(HWND hwndText);
 

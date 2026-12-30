@@ -54,6 +54,8 @@ own:
 `--part 1 4` to `--part 4 4` are a quarter of the suites each, to run at the same
 time; only the four together are every test. A test that takes longer than a
 second and a half is named, as it is most likely waiting for something.
+File Manager's tests, `winfile_tests`, take `--part` too: four parts at the same
+time need half a minute instead of one and a half. Each needs a `--work` folder of its own.
 
 It ends with 0 if every test passed and with the number of failed tests
 otherwise, so a build script can stop on a failure. It ends with 98 if it

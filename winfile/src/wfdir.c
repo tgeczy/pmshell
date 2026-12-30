@@ -530,6 +530,8 @@ DirWndProc(
       //
       if (GetFocus() == hwndLB)
          SetDirFocus(hwnd);
+      else if (GetFocus() == hwnd && SetDirFocus(hwnd))
+         A11yFilesCame(hwnd);
       UpdateStatus(hwndParent);
 
       return (LRESULT)lpStart;
@@ -876,8 +878,11 @@ DirWndProc(
 
          SetWindowLongPtr(hwnd, GWL_NEXTHWND, 0L);
 
-         if (hwndLB != GetFocus())
+         if (hwndLB != GetFocus()) {
+            if (A11yWaitForFiles(hwnd))
+               break;
             A11yChooseLine(hwndLB, TRUE);
+         }
       }
 
       //

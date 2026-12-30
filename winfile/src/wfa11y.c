@@ -362,6 +362,8 @@ NameOfTreeLine(HWND hwndLB, INT iItem, LPWSTR pszName)
  */
 #define LOOK_MS       30
 #define REMEMBER_MS   1000
+#define ID_FILESTIMER 0x4157
+#define FILES_WAIT_MS 330
 
 static BOOL
 HoldsFolders(HWND hwndLB, PDNODE pNode)
@@ -829,6 +831,39 @@ A11yChooseLine(HWND hwndLB, BOOL bComing)
    if (iItem < 0 || SendMessage(hwndLB, LB_GETSELCOUNT, 0, 0L) != 0)
       return;
    A11ySelectQuietly(hwndLB, iItem);
+}
+
+static VOID
+GoIntoList(HWND hwndDir)
+{
+   HWND hwndLB = GetDlgItem(hwndDir, IDCW_LISTBOX);
+
+   KillTimer(hwndDir, ID_FILESTIMER);
+   if (GetFocus() != hwndDir)
+      return;
+   A11yChooseLine(hwndLB, TRUE);
+   SetFocus(hwndLB);
+}
+
+static VOID CALLBACK
+FilesTimerProc(HWND hwndDir, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
+{
+   (void)uMsg, (void)idTimer, (void)dwTime;
+   GoIntoList(hwndDir);
+}
+
+BOOL
+A11yWaitForFiles(HWND hwndDir)
+{
+   if (GetWindowLongPtr(hwndDir, GWL_HDTA) || GetWindowLongPtr(hwndDir, GWL_IERROR))
+      return FALSE;
+   return SetTimer(hwndDir, ID_FILESTIMER, FILES_WAIT_MS, FilesTimerProc) != 0;
+}
+
+VOID
+A11yFilesCame(HWND hwndDir)
+{
+   GoIntoList(hwndDir);
 }
 
 VOID
