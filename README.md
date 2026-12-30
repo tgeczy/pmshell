@@ -211,6 +211,10 @@ have it: there these apps need Explorer. What you may notice:
   programs that Windows started along with it: `ShellAppRuntime.exe`,
   `StartMenuExperienceHost.exe`, `ShellExperienceHost.exe`,
   `ApplicationFrameHost.exe` and `TextInputHost.exe`. A minimized app keeps them.
+- If you want an app to go on in the background after you close its window, check
+  "Run Windows apps in the background" on the Shell tab of F3. PMShell then leaves
+  these programs running, which takes some 130 MB. They still start only with the
+  first app you open.
 - `ShellHost.exe` goes on running, with some 20 to 30 MB. It does not come with
   the apps: Windows starts it when you sign in, and it shows Quick Settings.
 

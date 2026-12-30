@@ -163,6 +163,7 @@ void Settings_Load(void)
     g_settings.nDesksMost = max(1, min(ReadInt(c_szSettings, L"MostDesktops", DESKS_MAX), DESKS_MAX));
     g_settings.fNoteSound = ReadInt(c_szSettings, L"NotificationSound", TRUE);
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
+    g_settings.fBackgroundApps = ReadInt(c_szSettings, L"BackgroundApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
     g_settings.fAdmin = ReadInt(c_szSettings, L"AlwaysAdministrator", FALSE);
     g_settings.fFoldersInExplorer = ReadInt(c_szSettings, L"FoldersInExplorer", FALSE);
@@ -205,6 +206,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"DesktopKeys", g_settings.nDeskKeys) &&
         WriteInt(c_szSettings, L"MostDesktops", g_settings.nDesksMost) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
+        WriteInt(c_szSettings, L"BackgroundApps", g_settings.fBackgroundApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
         WriteInt(c_szSettings, L"AlwaysAdministrator", g_settings.fAdmin) &&
         WriteInt(c_szSettings, L"FoldersInExplorer", g_settings.fFoldersInExplorer) &&

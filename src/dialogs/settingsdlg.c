@@ -35,6 +35,7 @@ static const struct {
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
     { IDC_APPS,       &g_settings.fApps },
     { IDC_NOTESOUND,  &g_settings.fNoteSound },
+    { IDC_BACKGROUNDAPPS, &g_settings.fBackgroundApps },
     { IDC_OWNWINDOWS, &g_settings.fOwnWindows },
     { IDC_ADMIN,      &g_settings.fAdmin },
 };
@@ -138,6 +139,7 @@ static void OnTabShown(HWND hwndDlg)
 
     /* Older versions of Windows have no apps. The box keeps its value, hidden or not. */
     ShowControl(hwndDlg, IDC_APPS, Apps_CanOpen());
+    ShowControl(hwndDlg, IDC_BACKGROUNDAPPS, g_sysint.HasAppHost());
 }
 
 static void FillLists(HWND hwndDlg)

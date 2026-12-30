@@ -174,6 +174,7 @@
 #define IDC_DESKKEYS            1077
 #define IDC_DESKSMOST           1078
 #define IDC_DESKKEYSLABEL       1079
+#define IDC_BACKGROUNDAPPS      1084
 #define IDC_NUMBERS             1080
 #define IDC_NUMBERSLABEL        1081
 #define IDC_NUMBERFREE          1082    /* no button: the Delete key */

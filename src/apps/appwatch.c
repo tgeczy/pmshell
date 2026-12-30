@@ -13,6 +13,7 @@
 #include "apphost.h"
 #include "hotkeys.h"
 #include "resource.h"
+#include "settings.h"
 #include "sysint.h"
 #include "tasks.h"
 #include "util.h"
@@ -198,7 +199,7 @@ BOOL AppWatch_OnTimer(UINT_PTR idTimer)
     BringToFront();
     LeaveHost();
 
-    if (fApp || !g_sysint.IsAppHostIdle())
+    if (fApp || g_settings.fBackgroundApps || !g_sysint.IsAppHostIdle())
         s_cIdle = 0;
     else if (++s_cIdle >= APPWATCH_IDLE_TICKS)
         EndHost();

@@ -1523,6 +1523,7 @@ void Fixture_Reset(void)
     g_settings.nAltTab = ALTTAB_WINDOWS;
     g_settings.nDesksMost = DESKS_MAX;
     g_settings.fApps = FALSE;
+    g_settings.fBackgroundApps = FALSE;
     g_settings.nFileManagerStart = FILEMAN_DRIVES;
     g_settings.fOwnWindows = TRUE;
     g_settings.fFoldersInExplorer = FALSE;

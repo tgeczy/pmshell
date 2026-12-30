@@ -54,6 +54,7 @@ typedef struct PMSETTINGS {
     int  nDesksMost;        /* so many desktops at one time, from 1 to DESKS_MAX */
     BOOL fNoteSound;        /* notifications have a sound, the one Windows is set to */
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
+    BOOL fBackgroundApps;   /* what gives them their windows stays when the last one is closed, see appwatch.h */
     BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
     BOOL fFoldersInExplorer; /* as the shell: folders open in Explorer, not in File Manager */
     int  nExplorerStart;    /* and where it starts on Windows+E: EXPLORER_* */

@@ -246,6 +246,41 @@ static void LetTheHostEnd(void)
     g_outside.fAppHostIdle = FALSE;
 }
 
+static void TickBackground(HWND hwndDlg)
+{
+    HWND hwndBox = GetDlgItem(hwndDlg, IDC_BACKGROUNDAPPS);
+
+    Dialog_ChooseTab(hwndDlg, IDC_SETTINGSTABS, 3);     /* Shell */
+    s_fShown = (GetWindowLongW(hwndBox, GWL_STYLE) & WS_VISIBLE) != 0;
+    s_fTicked = IsDlgButtonChecked(hwndDlg, IDC_BACKGROUNDAPPS) == BST_CHECKED;
+    CheckDlgButton(hwndDlg, IDC_BACKGROUNDAPPS, s_fTicked ? BST_UNCHECKED : BST_CHECKED);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* An app that brings messages with its window closed needs the host. Without the box it ends, as it always did. */
+static void the_host_stays_if_the_user_wants_apps_in_the_background(void)
+{
+    int cEnds;
+    UINT i;
+
+    Fixture_Reset();
+    g_outside.fHasAppHost = TRUE;
+    PressF3(TickBackground);
+    CHECK(s_fShown);
+    CHECK(!s_fTicked);
+    CHECK_INT(GetPrivateProfileIntW(L"Settings", L"BackgroundApps", 0, Fixture_Path(L"pmshell.ini")), 1);
+
+    cEnds = g_outside.cHostEnds;
+    g_outside.fAppHostIdle = TRUE;
+    for (i = 0; i < 100; i++)
+        AppWatch_OnTimer(IDT_APPWATCH);
+    CHECK_INT(g_outside.cHostEnds, cEnds);
+
+    PressF3(TickBackground);
+    CHECK(s_fTicked);
+    LetTheHostEnd();
+}
+
 /* A song opened in Explorer or a browser: PMShell is not asked, and the app waits for a window. */
 static void an_app_opened_by_another_program_gets_its_window(void)
 {
@@ -358,6 +393,7 @@ void Tests_Apps(void)
     RUN(the_search_finds_apps_too);
     RUN(an_app_that_does_not_open_is_told);
     RUN(an_app_that_is_there_is_not_told_as_missing);
+    RUN(the_host_stays_if_the_user_wants_apps_in_the_background);
     RUN(an_app_opened_by_another_program_gets_its_window);
     RUN(one_that_never_shows_a_window_is_given_up);
     RUN(those_that_take_turns_are_given_up_too);

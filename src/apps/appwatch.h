@@ -4,7 +4,8 @@
  *   needs it: with what it brings it takes some hundred megabytes, and none
  *   of it goes by itself. This starts it when an app waits for it that
  *   another program has opened, see appwait.h, and ends it when no app is
- *   open any more.
+ *   open any more. The user can choose on F3 that it stays, for apps that
+ *   go on in the background.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
