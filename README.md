@@ -62,6 +62,9 @@ legacy long forgotten, and it is still a good one to build on.
 - A web server that lists its files on an "Index of" page can be added there too. You go
   through it like through a folder; songs play from the web in your own player, and
   everything else opens in the browser. If it wants a password, Windows asks for it.
+- FTP servers, which browsers and Explorer have given up, open there as well: add
+  ftp://ftp.gnu.org, for example. Enter saves a file, and Ctrl+S does so for web
+  folders too.
 - A folder or drive you open in File Manager has the keyboard in its list of files.
   Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
@@ -606,7 +609,8 @@ shows the help and the keys, `wfcolumns.c`, which has the columns of the details
 which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
 `wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
 reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add,
-`wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfonce.c`, one window for one place,
+`wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfnetftp.c`, FTP
+servers, `wfnetsave.c`, which saves files from both, `wfnetwho.c`, which asks for name and password, `wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the

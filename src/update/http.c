@@ -172,6 +172,40 @@ static DWORD ReadAll(HINTERNET hRequest, DWORD cbMax, BYTE **ppb, DWORD *pcb)
     return 0;
 }
 
+static ULONGLONG GetLength(HINTERNET hRequest)
+{
+    WCHAR sz[32];
+    DWORD cb = sizeof(sz);
+    LONGLONG cbAll = 0;
+
+    /* As text: the number would end at 4 GB. */
+    if (!s_http.QueryHeaders(hRequest, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_HEADER_NAME_BY_INDEX, sz, &cb,
+        WINHTTP_NO_HEADER_INDEX) || !StrToInt64ExW(sz, STIF_DEFAULT, &cbAll))
+        return 0;
+    return (ULONGLONG)cbAll;
+}
+
+static DWORD PassOn(HINTERNET hRequest, const HTTPGET *pGet)
+{
+    ULONGLONG cbAll = GetLength(hRequest);
+    BYTE *pb = HeapAlloc(GetProcessHeap(), 0, CB_MORE);
+    DWORD dwError = pb != NULL ? 0 : ERROR_NOT_ENOUGH_MEMORY;
+    DWORD cb = 0;
+
+    while (dwError == 0)
+    {
+        if (!s_http.Read(hRequest, pb, CB_MORE, &cb))
+            dwError = GetLastError();
+        else if (cb == 0)
+            break;
+        else
+            dwError = pGet->pfnSink(pGet->pvSink, pb, cb, cbAll);
+    }
+    if (pb != NULL)
+        HeapFree(GetProcessHeap(), 0, pb);
+    return dwError;
+}
+
 /* The best way of proving who we are that the server and Windows both know. */
 static BOOL GiveName(HINTERNET hRequest, const HTTPGET *pGet)
 {
@@ -243,7 +277,9 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
     }
 
     TellEnd(hRequest, dwStatus, pGet);
-    return dwStatus == HTTP_STATUS_OK ? ReadAll(hRequest, pGet->cbMax, &pGet->pb, &pGet->cb) : dwStatus;
+    if (dwStatus != HTTP_STATUS_OK)
+        return dwStatus;
+    return pGet->pfnSink != NULL ? PassOn(hRequest, pGet) : ReadAll(hRequest, pGet->cbMax, &pGet->pb, &pGet->cb);
 }
 
 DWORD Http_Get(HTTPGET *pGet)

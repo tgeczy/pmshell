@@ -2,7 +2,7 @@
 
    wfnetweb.c
 
-   Folders on a web server: see wfnetweb.h.
+   Folders on a web or FTP server: see wfnetweb.h.
 
    Copyright (c) 2026 Tamas Geczy
    Licensed under the MIT License.
@@ -11,12 +11,12 @@
 
 #include "winfile.h"
 #include "wfnetweb.h"
+#include "wfnetftp.h"
 #include "../../src/version.h"
 #include "../../src/update/http.h"
 #include "../../src/apps/frontpass.h"
 
 #include <shlwapi.h>
-#include <wincred.h>
 
 #define PAGE_MAX        (8 * 1024 * 1024)
 #define STEPS_MAX       12                /* sent on, or asked again */
@@ -24,153 +24,62 @@
 #define E_NOTALIST      0x20010000
 #define E_WEB_FIRST     12000             /* the errors of WinHTTP */
 #define E_WEB_LAST      12999
-#define ORIGIN_CCH      300
 
 typedef struct {
-   HWND hwnd;
+   NETWAITER waiter;
    UINT uMsg;
-   WPARAM nJob;
    WCHAR szUrl[NETPATH_CCH];
 } JOB;
 
-/* Who we are on the server that asked last, until File Manager's window closes: every folder would ask again. */
-static WCHAR s_szOrigin[ORIGIN_CCH];
-static WCHAR s_szUser[CREDUI_MAX_USERNAME_LENGTH + 1], s_szPassword[CREDUI_MAX_PASSWORD_LENGTH + 1];
 static volatile LONG s_nWanted;
-
-typedef DWORD (WINAPI *PROMPTPROC)(PCREDUI_INFOW, PCWSTR, PCtxtHandle, DWORD, PWSTR, ULONG, PWSTR, ULONG, BOOL *, DWORD);
-typedef DWORD (WINAPI *CONFIRMPROC)(PCWSTR, BOOL);
-typedef VOID (*ANYPROC)(VOID);
 
 BOOL
 NetWebIs(LPCWSTR pszPath)
 {
-   return StrCmpNIW(pszPath, L"https://", 8) == 0 || StrCmpNIW(pszPath, L"http://", 7) == 0;
+   return StrCmpNIW(pszPath, L"https://", 8) == 0 || StrCmpNIW(pszPath, L"http://", 7) == 0 ||
+      NetFtpIs(pszPath);
 }
 
-/* "https://host:port" of an address. */
-static VOID
-GetOrigin(LPCWSTR pszUrl, LPWSTR pszOrigin)
-{
-   LPWSTR psz;
+/* ---- Getting a page or a file ---- */
 
-   lstrcpynW(pszOrigin, pszUrl, ORIGIN_CCH);
-   psz = StrStrW(pszOrigin, L"//");
-   if (psz && (psz = StrPBrkW(psz + 2, L"/?#")) != NULL)
-      *psz = CHAR_NULL;
-}
-
-/* ---- Who are you? ---- */
-
-/* Not there on Windows 2000. */
-static ANYPROC
-CredUI(LPCSTR pszName)
-{
-   HMODULE hModule = LoadLibraryW(L"credui.dll");
-
-   return hModule ? (ANYPROC)GetProcAddress(hModule, pszName) : NULL;
-}
-
-static VOID
-Target(LPWSTR pszTarget, INT cch, LPCWSTR pszOrigin)
-{
-   wnsprintfW(pszTarget, cch, L"PMShell:%s", pszOrigin);
-}
-
-/* Windows keeps the password only if the box is ticked, and only once the server has taken it. */
-static VOID
-Confirm(LPCWSTR pszOrigin, BOOL bRight)
-{
-   CONFIRMPROC pfnConfirm = (CONFIRMPROC)CredUI("CredUIConfirmCredentialsW");
-   WCHAR szTarget[ORIGIN_CCH + 16];
-
-   Target(szTarget, COUNTOF(szTarget), pszOrigin);
-   if (pfnConfirm)
-      pfnConfirm(szTarget, bRight);
-}
-
+/* pszUrl gets where it is: the server may send us on. */
 static DWORD
-AskWho(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain)
+GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
 {
-   PROMPTPROC pfnPrompt = (PROMPTPROC)CredUI("CredUIPromptForCredentialsW");
-   WCHAR szTarget[ORIGIN_CCH + 16], szFormat[256], szAsk[ORIGIN_CCH + 512], szCaption[CREDUI_MAX_CAPTION_LENGTH];
-   DWORD dwFlags = CREDUI_FLAGS_GENERIC_CREDENTIALS | CREDUI_FLAGS_EXPECT_CONFIRMATION |
-      CREDUI_FLAGS_SHOW_SAVE_CHECK_BOX;
-   DWORD dwError;
-   CREDUI_INFOW ui;
-   BOOL bSave = FALSE, bOpen = StrCmpNIW(pszOrigin, L"http://", 7) == 0;
-
-   if (!pfnPrompt)
-      return ERROR_CALL_NOT_IMPLEMENTED;
-   if (bAgain)
-      dwFlags |= CREDUI_FLAGS_INCORRECT_PASSWORD | CREDUI_FLAGS_ALWAYS_SHOW_UI;
-
-   LoadString(hAppInstance, IDS_NET_ASKWHO, szFormat, COUNTOF(szFormat));
-   wnsprintfW(szAsk, COUNTOF(szAsk), szFormat, pszOrigin);
-   /* The title has all of it too: a screen reader reads that, but not the text. */
-   LoadString(hAppInstance, bOpen ? IDS_NET_SIGNINOPEN : IDS_NET_SIGNIN, szFormat, COUNTOF(szFormat));
-   wnsprintfW(szCaption, COUNTOF(szCaption), szFormat, StrStrW(pszOrigin, L"//") + 2);
-   if (bOpen && LoadString(hAppInstance, IDS_NET_NOTSECRET, szFormat, COUNTOF(szFormat)))
-      StrCatBuffW(szAsk, szFormat, COUNTOF(szAsk));
-
-   ZeroMemory(&ui, sizeof(ui));
-   ui.cbSize = sizeof(ui);
-   ui.hwndParent = hwnd;
-   ui.pszMessageText = szAsk;
-   ui.pszCaptionText = szCaption;
-   Target(szTarget, COUNTOF(szTarget), pszOrigin);
-   s_szOrigin[0] = s_szPassword[0] = CHAR_NULL;
-   dwError = pfnPrompt(&ui, szTarget, NULL, 0, s_szUser, COUNTOF(s_szUser), s_szPassword, COUNTOF(s_szPassword), &bSave,
-      dwFlags);
-   if (dwError == NO_ERROR)
-      lstrcpynW(s_szOrigin, pszOrigin, COUNTOF(s_szOrigin));
-   else
-      SecureZeroMemory(s_szPassword, sizeof(s_szPassword));
-   return dwError;
-}
-
-/* ---- Getting the page ---- */
-
-/* The page, and in pszUrl where it is. */
-static DWORD
-GetPage(const JOB *pJob, LPWSTR pszUrl, HTTPGET *pGet)
-{
-   WCHAR szEnd[NETPATH_CCH], szOrigin[ORIGIN_CCH], szConfirm[ORIGIN_CCH] = L"";
+   WCHAR szEnd[NETPATH_CCH], szOrigin[NETORIGIN_CCH], szConfirm[NETORIGIN_CCH] = L"";
+   LPCWSTR pszUser, pszPassword;
    DWORD dwError = ERROR_CANCELLED;
-   BOOL bNamed;
+   BOOL bKnown;
    INT i;
 
-   for (i = 0; i < STEPS_MAX && pJob->nJob == (WPARAM)s_nWanted; i++) {
-      GetOrigin(pszUrl, szOrigin);
-      bNamed = s_szOrigin[0] && lstrcmpiW(szOrigin, s_szOrigin) == 0;
-
-      ZeroMemory(pGet, sizeof(*pGet));
-      pGet->pszUrl = pszUrl;
-      pGet->pszAgent = L"PMShell/" TEXT(VER_STRING);
-      pGet->pszUser = bNamed ? s_szUser : NULL;
-      pGet->pszPassword = s_szPassword;
-      pGet->cbMax = PAGE_MAX;
-      pGet->pszEnd = szEnd;
-      pGet->cchEnd = COUNTOF(szEnd);
+   pGet->pszUrl = pszUrl;
+   pGet->pszAgent = L"PMShell/" TEXT(VER_STRING);
+   pGet->pszEnd = szEnd;
+   pGet->cchEnd = COUNTOF(szEnd);
+   for (i = 0; i < STEPS_MAX && NetWaits(pWaiter); i++) {
+      NetWhoOrigin(pszUrl, szOrigin);
+      bKnown = NetWhoKnown(szOrigin, &pszUser, &pszPassword);
+      pGet->pszUser = bKnown ? pszUser : NULL;
+      pGet->pszPassword = bKnown ? pszPassword : NULL;
       szEnd[0] = CHAR_NULL;
       dwError = Http_Get(pGet);
 
       if (szEnd[0])
          lstrcpynW(pszUrl, szEnd, NETPATH_CCH);
-      if (dwError >= 300 && dwError < 400 && szEnd[0] && NetWebIs(szEnd))
+      if (dwError >= 300 && dwError < 400 && szEnd[0] && NetWebIs(szEnd) && !NetFtpIs(szEnd))
          continue;
       if (szConfirm[0]) {
-         Confirm(szConfirm, dwError != 401);
+         NetWhoConfirm(szConfirm, dwError != 401);
          szConfirm[0] = CHAR_NULL;
       }
-      if (dwError != 401 || pJob->nJob != (WPARAM)s_nWanted)
+      if (dwError != 401 || !NetWaits(pWaiter))
          break;
 
       /* Sent on to a server that already knows us. */
-      GetOrigin(pszUrl, szOrigin);
-      if (!bNamed && s_szOrigin[0] && lstrcmpiW(szOrigin, s_szOrigin) == 0)
+      NetWhoOrigin(pszUrl, szOrigin);
+      if (!bKnown && NetWhoKnown(szOrigin, &pszUser, &pszPassword))
          continue;
-      dwError = AskWho(pJob->hwnd, szOrigin, bNamed);
+      dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown);
       if (dwError == ERROR_CALL_NOT_IMPLEMENTED)
          dwError = 401;
       if (dwError != NO_ERROR)
@@ -180,34 +89,60 @@ GetPage(const JOB *pJob, LPWSTR pszUrl, HTTPGET *pGet)
    return dwError >= 300 && dwError < 600 ? E_STATUS | dwError : dwError;
 }
 
+DWORD
+NetWebGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink)
+{
+   WCHAR szUrl[NETPATH_CCH];
+   HTTPGET get;
+
+   if (NetFtpIs(pszUrl))
+      return NetFtpGet(pWaiter, pszUrl, pfnSink, pvSink);
+   lstrcpynW(szUrl, pszUrl, COUNTOF(szUrl));
+   ZeroMemory(&get, sizeof(get));
+   get.pfnSink = pfnSink;
+   get.pvSink = pvSink;
+   return GetIt(pWaiter, szUrl, &get);
+}
+
+static VOID
+ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
+{
+   HTTPGET get;
+   LPSTR pszPage;
+   BOOL bList;
+
+   ZeroMemory(&get, sizeof(get));
+   get.cbMax = PAGE_MAX;
+   pPage->dwError = GetIt(pWaiter, pPage->szUrl, &get);
+   if (!pPage->dwError) {
+      pszPage = LocalAlloc(LPTR, get.cb + 1);
+      if (pszPage) {
+         CopyMemory(pszPage, get.pb, get.cb);
+         pPage->pEntries = NetIndexRead(pszPage, pPage->szUrl, &pPage->cEntries, &bList);
+         if (!bList)
+            pPage->dwError = E_NOTALIST;
+         LocalFree(pszPage);
+      }
+      else
+         pPage->dwError = ERROR_NOT_ENOUGH_MEMORY;
+   }
+   if (get.pb)
+      HeapFree(GetProcessHeap(), 0, get.pb);
+}
+
 static DWORD WINAPI
 JobThread(LPVOID pv)
 {
    JOB *pJob = pv;
    NETPAGE *pPage = LocalAlloc(LPTR, sizeof(*pPage));
-   HTTPGET get;
-   LPSTR pszPage;
-   BOOL bList;
 
    if (pPage) {
-      ZeroMemory(&get, sizeof(get));
-      pPage->dwError = GetPage(pJob, pJob->szUrl, &get);
       lstrcpynW(pPage->szUrl, pJob->szUrl, COUNTOF(pPage->szUrl));
-      if (!pPage->dwError) {
-         pszPage = LocalAlloc(LPTR, get.cb + 1);
-         if (pszPage) {
-            CopyMemory(pszPage, get.pb, get.cb);
-            pPage->pEntries = NetIndexRead(pszPage, pPage->szUrl, &pPage->cEntries, &bList);
-            if (!bList)
-               pPage->dwError = E_NOTALIST;
-            LocalFree(pszPage);
-         }
-         else
-            pPage->dwError = ERROR_NOT_ENOUGH_MEMORY;
-      }
-      if (get.pb)
-         HeapFree(GetProcessHeap(), 0, get.pb);
-      if (!PostMessage(pJob->hwnd, pJob->uMsg, pJob->nJob, (LPARAM)pPage))
+      if (NetFtpIs(pPage->szUrl))
+         pPage->dwError = NetFtpList(&pJob->waiter, pPage->szUrl, &pPage->pEntries, &pPage->cEntries);
+      else
+         ReadPage(&pJob->waiter, pPage);
+      if (!PostMessage(pJob->waiter.hwnd, pJob->uMsg, (WPARAM)pJob->waiter.nJob, (LPARAM)pPage))
          NetWebFree(pPage);
    }
    LocalFree(pJob);
@@ -235,9 +170,10 @@ NetWebList(HWND hwnd, UINT uMsg, WPARAM nJob, LPCWSTR pszUrl)
 
    if (!pJob)
       return FALSE;
-   pJob->hwnd = hwnd;
+   pJob->waiter.hwnd = hwnd;
+   pJob->waiter.pnNow = &s_nWanted;
+   pJob->waiter.nJob = (LONG)nJob;
    pJob->uMsg = uMsg;
-   pJob->nJob = nJob;
    lstrcpynW(pJob->szUrl, pszUrl, COUNTOF(pJob->szUrl));
    InterlockedExchange(&s_nWanted, (LONG)nJob);
    hThread = CreateThread(NULL, 0, JobThread, pJob, 0, NULL);
@@ -254,10 +190,13 @@ NetWebError(DWORD dwError, LPWSTR pszText, INT cch)
 {
    WCHAR szFormat[256];
    UINT ids = IDS_NET_HTTPERROR;
+   HMODULE hModule = GetModuleHandleW(L"winhttp.dll");
 
+   if (NetFtpError(dwError, pszText, cch))
+      return TRUE;
    if (dwError >= E_WEB_FIRST && dwError <= E_WEB_LAST)
-      return FormatMessage(FORMAT_MESSAGE_FROM_HMODULE | FORMAT_MESSAGE_IGNORE_INSERTS, GetModuleHandleW(L"winhttp.dll"),
-         dwError, 0, pszText, cch, NULL) != 0;
+      return FormatMessage(FORMAT_MESSAGE_FROM_HMODULE | FORMAT_MESSAGE_IGNORE_INSERTS,
+         hModule ? hModule : GetModuleHandleW(L"wininet.dll"), dwError, 0, pszText, cch, NULL) != 0;
    if (dwError == E_NOTALIST)
       ids = IDS_NET_NOTALIST;
    else if (!(dwError & E_STATUS))
@@ -321,7 +260,7 @@ PlayIt(LPCWSTR pszUrl)
 BOOL
 NetWebOpen(HWND hwnd, LPCWSTR pszUrl)
 {
-   if (!NetWebIs(pszUrl))
+   if (!NetWebIs(pszUrl) || NetFtpIs(pszUrl))
       return FALSE;
    FrontPass_Give();
    return (IsPlayed(pszUrl) && PlayIt(pszUrl)) ||

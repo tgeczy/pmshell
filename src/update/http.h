@@ -11,12 +11,18 @@
 
 #include <windows.h>
 
+/* Takes a file as it comes, piece by piece. cbAll is all of it, or 0 if the server does not say. Anything but 0 as the
+ * answer ends it, with that as the error. */
+typedef DWORD (WINAPI *HTTPSINK)(void *pv, const BYTE *pb, DWORD cb, ULONGLONG cbAll);
+
 typedef struct HTTPGET {
     const WCHAR *pszUrl;        /* "http://" or "https://" */
     const WCHAR *pszAgent;      /* how we call ourselves */
     const WCHAR *pszUser;       /* NULL if there is none; the password goes with it */
     const WCHAR *pszPassword;
-    DWORD        cbMax;
+    DWORD        cbMax;         /* for pb */
+    HTTPSINK     pfnSink;       /* NULL, or gets it all, and nothing goes to pb */
+    void        *pvSink;
     WCHAR       *pszEnd;        /* NULL, or gets the address it came from in the end */
     DWORD        cchEnd;
     BYTE        *pb;            /* what came; to be freed with HeapFree, of the heap of the process */

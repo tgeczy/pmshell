@@ -2462,6 +2462,7 @@ static const WEBPAGE c_aPages[] = {
         "<a href=\"plain/\">plain/</a>  2026-12-09 07:22    -  \n</pre></body></html>" },
     { "/music/other/", "200 OK", "<title>Index of /music/other</title><a href=\"../\">../</a>\n<a href=\"b.txt\">b.txt</a>\n" },
     { "/music/plain/", "200 OK", "<p>Hello</p>" },
+    { "/music/other/b.txt", "200 OK", "Hello" },
     { "/music/secret/", "200 OK", "<title>Index of /music/secret</title><a href=\"c.txt\">c.txt</a>\n" }
 };
 
@@ -2509,7 +2510,7 @@ static DWORD WINAPI WebThread(void *pv)
 }
 
 /* Returns its port, or 0. */
-static int StartWeb(void)
+static int Listen(SOCKET *ph, LPTHREAD_START_ROUTINE pfnThread)
 {
     struct sockaddr_in sa;
     int cb = sizeof(sa);
@@ -2518,11 +2519,11 @@ static int StartWeb(void)
     ZeroMemory(&sa, sizeof(sa));
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0 || (s_hWeb = socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET ||
-        bind(s_hWeb, (struct sockaddr *)&sa, sizeof(sa)) != 0 || listen(s_hWeb, 8) != 0 ||
-        getsockname(s_hWeb, (struct sockaddr *)&sa, &cb) != 0)
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0 || (*ph = socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET ||
+        bind(*ph, (struct sockaddr *)&sa, sizeof(sa)) != 0 || listen(*ph, 8) != 0 ||
+        getsockname(*ph, (struct sockaddr *)&sa, &cb) != 0)
         return 0;
-    CloseHandle(CreateThread(NULL, 0, WebThread, NULL, 0, NULL));
+    CloseHandle(CreateThread(NULL, 0, pfnThread, NULL, 0, NULL));
     return ntohs(sa.sin_port);
 }
 
@@ -2569,10 +2570,60 @@ static void AnswerWho(const WCHAR *pszPassword)
     CHECK(hwnd != NULL);
     if (hwnd == NULL)
         return;
+    Sleep(700);         /* nobody answers faster, and by then the list shows that it is waiting */
     if (pszPassword != NULL)
         EnumChildWindows(hwnd, FillInWho, (LPARAM)pszPassword);
     PostMessageW(hwnd, WM_COMMAND, pszPassword != NULL ? IDOK : IDCANCEL, 0);
     WaitUntilGone(hwnd);
+}
+
+static BOOL CALLBACK FillInName(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szClass[32];
+
+    GetClassNameW(GetParent(hwnd), szClass, 32);
+    if (lstrcmpiW(szClass, L"ComboBox") != 0 || !IsWindowVisible(hwnd))
+        return TRUE;
+    GetClassNameW(hwnd, szClass, 32);
+    if (lstrcmpiW(szClass, L"Edit") != 0)
+        return TRUE;
+    SendMessageW(hwnd, WM_SETTEXT, 0, lParam);
+    return FALSE;
+}
+
+static DWORD SizeOfFile(const WCHAR *pszPath)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fad;
+
+    return GetFileAttributesExW(pszPath, GetFileExInfoStandard, &fad) ? fad.nFileSizeLow : 0;
+}
+
+static BOOL WaitForNetworkText(const WCHAR *pszText)
+{
+    DWORD dwStart = GetTickCount();
+
+    while (lstrcmpW(TextOf(GetDlgItem(s_hwndFrame, IDC_NET_STATUS)), pszText) != 0 && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    return lstrcmpW(TextOf(GetDlgItem(s_hwndFrame, IDC_NET_STATUS)), pszText) == 0;
+}
+
+/* In the dialog that asks where to: into the work folder. Then the whole file is there, and nothing else. */
+static void CheckSaved(const WCHAR *pszSays, DWORD cb)
+{
+    WCHAR szSaved[MAX_PATH], szPart[MAX_PATH + 8];
+    HWND hwnd = WaitForNetworkQuestion();
+
+    PathCombineW(szSaved, s_szRoot, L"saved.bin");
+    wnsprintfW(szPart, ARRAYSIZE(szPart), L"%s.part", szSaved);
+    CHECK(hwnd != NULL);
+    if (hwnd == NULL)
+        return;
+    EnumChildWindows(hwnd, FillInName, (LPARAM)szSaved);
+    PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
+    CHECK(WaitForNetworkText(pszSays));
+    CHECK(SizeOfFile(szSaved) == cb);
+    CHECK(!PathFileExistsW(szPart));
+    DeleteFileW(szSaved);
 }
 
 /* A page of a web server that lists files is gone through like a folder. */
@@ -2581,7 +2632,7 @@ static void a_folder_on_the_web_opens_in_the_network_window(void)
     PROCESS_INFORMATION pi, piFirst = s_pi;
     HWND hwndFocus, hwnd, hwndFirst = s_hwndFrame;
     WCHAR szPlace[128];
-    int nPort = StartWeb();
+    int nPort = Listen(&s_hWeb, WebThread);
 
     CHECK(nPort != 0);
     wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/music|Songs", nPort);
@@ -2605,6 +2656,8 @@ static void a_folder_on_the_web_opens_in_the_network_window(void)
     Key(VK_RETURN);
     CHECK(WaitForNetworkLine(L"b.txt"));
     CHECK_STR(TextOf(s_hwndFrame), L"other - Network");
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDC_NET_SAVE, 0);
+    CheckSaved(L"b.txt is saved.", 5);
     Key(VK_BACK);
     CHECK(WaitForNetworkLine(L"other"));
 
@@ -2649,6 +2702,205 @@ static void a_folder_on_the_web_opens_in_the_network_window(void)
     s_hwndFrame = hwndFirst;
     s_pi = piFirst;
     closesocket(s_hWeb);
+}
+
+/* ---- An FTP server: "pub" is for everyone, and foo with the password bar has a file of their own ---- */
+
+#define FTP_FILE_CB     300000
+
+static SOCKET s_hFtp = INVALID_SOCKET;
+
+static void FtpSay(SOCKET h, const char *pszFormat, int n1, int n2)
+{
+    char sz[256];
+
+    snprintf(sz, sizeof(sz), pszFormat, n1, n2);
+    send(h, sz, (int)strlen(sz), 0);
+}
+
+/* What a folder has in it, as "ls -l" writes it. NULL: it is not shown. */
+static const char *FtpList(const char *pszFolder, BOOL fFoo)
+{
+    if (strcmp(pszFolder, "pub/hidden") == 0)
+        return NULL;
+    if (strcmp(pszFolder, "pub") == 0)
+        return "-rw-r--r-- 1 0 0 300000 Dec 06 2025 a b.bin\r\n"
+            "drwxr-xr-x 1 0 0 4096 Dec 06 2025 hidden\r\n"
+            "drwxr-xr-x 1 0 0 4096 Dec 06 2025 caf\xc3\xa9\r\n";
+    if (strcmp(pszFolder, "pub/caf\xc3\xa9") == 0)
+        return "-rw-r--r-- 1 0 0 12 Dec 06 2025 menu.txt\r\n";
+    return fFoo ? "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n" : "";
+}
+
+static BOOL FtpIsFolder(const char *psz)
+{
+    return strcmp(psz, "pub") == 0 || strcmp(psz, "pub/hidden") == 0 || strcmp(psz, "pub/caf\xc3\xa9") == 0;
+}
+
+static void FtpSend(SOCKET h, SOCKET hData, const char *pb, int cb)
+{
+    SOCKET hTo = accept(hData, NULL, NULL);
+
+    FtpSay(h, "150 Here it comes\r\n", 0, 0);
+    send(hTo, pb, cb, 0);
+    shutdown(hTo, SD_SEND);
+    closesocket(hTo);
+    FtpSay(h, "226 Done\r\n", 0, 0);
+}
+
+static DWORD WINAPI FtpTalk(void *pv)
+{
+    static char s_abFile[FTP_FILE_CB];
+    SOCKET h = (SOCKET)(ULONG_PTR)pv, hData = INVALID_SOCKET;
+    struct sockaddr_in sa;
+    char sz[512], szFolder[256] = "", *pszName;
+    BOOL fFoo = FALSE;
+    int cb, cbAddress;
+
+    FtpSay(h, "220 Hello\r\n", 0, 0);
+    for (;;)
+    {
+        for (cb = 0; cb < (int)sizeof(sz) - 1 && recv(h, sz + cb, 1, 0) == 1 && sz[cb] != '\n'; cb++)
+            ;
+        sz[cb] = '\0';
+        if (cb == 0)
+            break;
+        if (sz[cb - 1] == '\r')
+            sz[cb - 1] = '\0';
+        pszName = strchr(sz, ' ') != NULL ? strchr(sz, ' ') + 1 : sz + strlen(sz);
+
+        if (strncmp(sz, "USER ", 5) == 0)
+        {
+            fFoo = strcmp(pszName, "foo") == 0;
+            FtpSay(h, "331 And the password?\r\n", 0, 0);
+        }
+        else if (strncmp(sz, "PASS ", 5) == 0)
+            FtpSay(h, !fFoo || strcmp(pszName, "bar") == 0 ? "230 Come in\r\n" : "530 No\r\n", 0, 0);
+        else if (strncmp(sz, "CWD ", 4) == 0 && FtpIsFolder(pszName))
+        {
+            lstrcpynA(szFolder, pszName, sizeof(szFolder));
+            FtpSay(h, "250 Yes\r\n", 0, 0);
+        }
+        else if (strncmp(sz, "TYPE ", 5) == 0)
+            FtpSay(h, "200 Yes\r\n", 0, 0);
+        else if (strcmp(sz, "PASV") == 0)
+        {
+            ZeroMemory(&sa, sizeof(sa));
+            sa.sin_family = AF_INET;
+            sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            cbAddress = sizeof(sa);
+            if (hData != INVALID_SOCKET)
+                closesocket(hData);
+            hData = socket(AF_INET, SOCK_STREAM, 0);
+            bind(hData, (struct sockaddr *)&sa, sizeof(sa));
+            listen(hData, 1);
+            getsockname(hData, (struct sockaddr *)&sa, &cbAddress);
+            FtpSay(h, "227 Here (127,0,0,1,%d,%d)\r\n", ntohs(sa.sin_port) >> 8, ntohs(sa.sin_port) & 255);
+        }
+        else if (strncmp(sz, "LIST", 4) == 0 && FtpList(szFolder, fFoo) != NULL)
+            FtpSend(h, hData, FtpList(szFolder, fFoo), (int)strlen(FtpList(szFolder, fFoo)));
+        else if (strncmp(sz, "SIZE ", 5) == 0 && (strcmp(pszName, "pub/a b.bin") == 0 ||
+            strcmp(pszName, "pub/hidden/known.bin") == 0))
+            FtpSay(h, "213 %d\r\n", FTP_FILE_CB, 0);
+        else if (strcmp(sz, "RETR pub/a b.bin") == 0)
+        {
+            memset(s_abFile, 'x', sizeof(s_abFile));
+            FtpSend(h, hData, s_abFile, sizeof(s_abFile));
+        }
+        else if (strcmp(sz, "QUIT") == 0)
+            break;
+        else
+            FtpSay(h, "550 Permission denied\r\n", 0, 0);
+    }
+    if (hData != INVALID_SOCKET)
+        closesocket(hData);
+    closesocket(h);
+    return 0;
+}
+
+static DWORD WINAPI FtpThread(void *pv)
+{
+    SOCKET h;
+
+    (void)pv;
+    while ((h = accept(s_hFtp, NULL, NULL)) != INVALID_SOCKET)
+        CloseHandle(CreateThread(NULL, 0, FtpTalk, (void *)(ULONG_PTR)h, 0, NULL));
+    return 0;
+}
+
+/* An FTP server is gone through like a folder, and a file of it can be saved. */
+static void an_ftp_server_opens_and_its_files_can_be_saved(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwnd, hwndFirst = s_hwndFrame;
+    WCHAR szPlace[128];
+    int nPort = Listen(&s_hFtp, FtpThread);
+
+    CHECK(nPort != 0);
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"ftp://127.0.0.1:%d/pub|Files", nPort);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"ftp://foo:never@127.0.0.1:%d/|Mine", nPort);
+    WritePrivateProfileStringW(L"Network", L"2", szPlace, IniFile());
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"ftp://127.0.0.1:%d/pub/hidden/known.bin|Known", nPort);
+    WritePrivateProfileStringW(L"Network", L"3", szPlace, IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+
+    /* The address of a file shows that file, even where the server shows no list. */
+    Key(VK_END);
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Known");
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"known.bin"));
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"Known"));
+
+    /* With a name in the address it asks at once, and again after a wrong password. */
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Mine");
+    Key(VK_RETURN);
+    AnswerWho(L"wrong");
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"mine.txt"));
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"Mine"));
+
+    /* Everyone may see this one. */
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Files");
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"caf\x00e9"));
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"menu.txt"));
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"caf\x00e9"));
+
+    /* A folder that is not shown is not called empty. */
+    Key(VK_DOWN);
+    CHECK_STR(NetworkLine(), L"hidden");
+    Key(VK_RETURN);
+    hwnd = WaitForNetworkQuestion();
+    CHECK(hwnd != NULL);
+    PostMessageW(hwnd, WM_COMMAND, IDCANCEL, 0);
+    WaitUntilGone(hwnd);
+    CHECK(WaitForNetworkLine(L"hidden"));
+
+    /* Enter saves a file: nothing else can open it from there. */
+    Key(VK_END);
+    CHECK_STR(NetworkLine(), L"a b.bin");
+    Key(VK_RETURN);
+    CheckSaved(L"a b.bin is saved.", FTP_FILE_CB);
+    CHECK_STR(NetworkLine(), L"a b.bin");
+
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
+    closesocket(s_hFtp);
 }
 
 /* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
@@ -3122,6 +3374,7 @@ static void RunAll(void)
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
     RUN(a_folder_on_the_web_opens_in_the_network_window);
+    RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);
     RUN(one_place_has_one_window);

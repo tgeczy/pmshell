@@ -35,5 +35,8 @@ typedef struct {
    NULL and 0 if there are none. pbList says whether it is a list of files at all, as an empty folder is one too. */
 NETENTRY *NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList);
 
+/* Folders first, and then by name. */
+VOID NetIndexSort(NETENTRY *pEntries, INT c);
+
 /* The last step of an address, as people write it: "My songs" of "https://host/music/My%20songs/". */
 VOID NetIndexName(LPCWSTR pszUrl, LPWSTR pszName, INT cch);

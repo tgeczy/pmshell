@@ -19,18 +19,24 @@
 
 #define SECTION   L"Network"
 
-/* An address of the web, without what belongs to one page only. A password in it would lie open in the settings. */
+/* An address of the web, without what belongs to one page only. A password in it would lie open in the settings. For FTP
+   the name in front of it stays: with one, a server can show other files than it shows to everyone. */
 static BOOL
 ReadWeb(LPWSTR psz, LPWSTR pszPath, INT cchPath)
 {
-   LPWSTR pszHost = StrStrW(psz, L"//") + 2, pszAt, pszSlash;
+   LPWSTR pszHost = StrStrW(psz, L"//") + 2, pszAt, pszSlash, pszColon;
    DWORD cch = cchPath;
 
    if ((pszAt = StrPBrkW(pszHost, L"?#")) != NULL)
       *pszAt = CHAR_NULL;
    pszSlash = StrChrW(pszHost, L'/');
    pszAt = StrRChrW(pszHost, pszSlash, L'@');
-   if (pszAt)
+   if (pszAt && StrCmpNIW(psz, L"ftp:", 4) == 0 && pszAt > pszHost && *pszHost != L':') {
+      pszColon = StrChrW(pszHost, L':');
+      if (pszColon && pszColon < pszAt)
+         MoveMemory(pszColon, pszAt, (lstrlen(pszAt) + 1) * sizeof(WCHAR));
+   }
+   else if (pszAt)
       MoveMemory(pszHost, pszAt + 1, (lstrlen(pszAt + 1) + 1) * sizeof(WCHAR));
    if (!*pszHost || *pszHost == L'/' || StrPBrkW(psz, L"\"<>|\\"))
       return FALSE;
@@ -46,7 +52,11 @@ NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath)
 
    lstrcpyn(sz, pszTyped, COUNTOF(sz));
    StrTrimW(sz, L" \t\"");
-   if (StrCmpNIW(sz, L"http://", 7) == 0 || StrCmpNIW(sz, L"https://", 8) == 0)
+   if (StrCmpNIW(sz, L"ftp.", 4) == 0 && lstrlen(sz) + 6 < NETPATH_CCH) {     /* that is how these servers are called */
+      MoveMemory(sz + 6, sz, (lstrlen(sz) + 1) * sizeof(WCHAR));
+      CopyMemory(sz, L"ftp://", 6 * sizeof(WCHAR));
+   }
+   if (StrCmpNIW(sz, L"http://", 7) == 0 || StrCmpNIW(sz, L"https://", 8) == 0 || StrCmpNIW(sz, L"ftp://", 6) == 0)
       return ReadWeb(sz, pszPath, cchPath);
    if (StrCmpNIW(psz, L"smb://", 6) == 0)
       psz += 6;

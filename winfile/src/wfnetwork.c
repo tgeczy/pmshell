@@ -22,6 +22,8 @@
 #include "wfnetplace.h"
 #include "wfnetdrive.h"
 #include "wfnetweb.h"
+#include "wfnetftp.h"
+#include "wfnetsave.h"
 #include "../../src/apps/frontpass.h"
 
 #include <commctrl.h>
@@ -105,7 +107,7 @@ ShowWords(HWND hwnd)
 }
 
 static VOID
-ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
+ShowErrorOf(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszPath)
 {
    WCHAR szWhy[TEXT_CCH], szText[2 * TEXT_CCH], szCaption[64];
 
@@ -123,11 +125,17 @@ ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
       COUNTOF(szWhy), NULL))
       wnsprintfW(szWhy, COUNTOF(szWhy), L"%lu", dwError);
 
-   Say(szText, COUNTOF(szText), IDS_NET_CANNOTOPEN, pszPath);
+   Say(szText, COUNTOF(szText), ids, pszPath);
    StrCatBuffW(szText, L"\n\n", COUNTOF(szText));
    StrCatBuffW(szText, szWhy, COUNTOF(szText));
    Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
    MessageBox(hwnd, szText, szCaption, MB_OK | MB_ICONEXCLAMATION);
+}
+
+static VOID
+ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
+{
+   ShowErrorOf(hwnd, IDS_NET_CANNOTOPEN, dwError, pszPath);
 }
 
 /* ---- The list ---- */
@@ -408,6 +416,8 @@ OnNoPage(HWND hwnd, DWORD dwError)
    if (!szBefore[0])
       ShowTop(hwnd, s_szPlace);
    else {
+      /* If the list has to be read again, the line goes to what could not be opened. */
+      lstrcpyn(s_szCameFrom, s_szServer, COUNTOF(s_szCameFrom));
       lstrcpyn(s_szServer, szBefore, COUNTOF(s_szServer));
       if (lstrcmp(szBefore, s_szRoot) == 0)
          lstrcpyn(s_szServerName, s_szPlaceName, COUNTOF(s_szServerName));
@@ -565,6 +575,28 @@ GoUp(HWND hwnd)
       ShowTop(hwnd, s_szPlace);
 }
 
+/* A file of a web or FTP server, to this PC. */
+static VOID
+SaveFile(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR szName[NETTITLE_CCH], sz[TEXT_CCH];
+   DWORD dwError;
+
+   if (!pItem || pItem->nKind != KIND_WEBFILE) {
+      MessageBeep(MB_OK);
+      return;
+   }
+   lstrcpyn(szName, pItem->szName, COUNTOF(szName));
+   dwError = NetSave(hwnd, pItem->szPath, szName);
+   if (!dwError) {
+      Say(sz, COUNTOF(sz), IDS_NET_ISSAVED, szName);
+      SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
+   }
+   else
+      ShowErrorOf(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
+}
+
 static VOID
 Choose(HWND hwnd)
 {
@@ -590,7 +622,9 @@ Choose(HWND hwnd)
       break;
 
    case KIND_WEBFILE:
-      if (!NetWebOpen(hwnd, pItem->szPath))
+      if (NetFtpIs(pItem->szPath))
+         SaveFile(hwnd);
+      else if (!NetWebOpen(hwnd, pItem->szPath))
          ShowError(hwnd, GetLastError(), pItem->szName);
       break;
 
@@ -691,6 +725,7 @@ ShowButtons(HWND hwnd)
    const ITEM *pItem = ItemAt(Selected());
 
    EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), s_szServer[0] != CHAR_NULL);
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), pItem && pItem->nKind == KIND_WEBFILE);
    EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
 }
@@ -756,6 +791,10 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
       case VK_F5:
          Refresh(hwnd);
          break;
+      case 'S':
+         if (GetKeyState(VK_CONTROL) < 0)
+            PostMessage(hwnd, WM_COMMAND, IDC_NET_SAVE, 0);
+         break;
       }
       break;
    }
@@ -818,6 +857,9 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          break;
       case IDC_NET_UP:
          GoUp(hwnd);
+         break;
+      case IDC_NET_SAVE:
+         SaveFile(hwnd);
          break;
       case IDC_NET_DRIVE:
          GiveDrive(hwnd);

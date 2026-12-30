@@ -289,6 +289,13 @@ Compare(const VOID *pv1, const VOID *pv2)
    return n ? n : lstrlenW(p2->szAbout) - lstrlenW(p1->szAbout);
 }
 
+VOID
+NetIndexSort(NETENTRY *pEntries, INT c)
+{
+   if (c > 1)
+      qsort(pEntries, c, sizeof(NETENTRY), Compare);
+}
+
 NETENTRY *
 NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
 {
@@ -327,8 +334,7 @@ NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
       c++;
    }
 
-   if (c > 1)
-      qsort(pEntries, c, sizeof(NETENTRY), Compare);
+   NetIndexSort(pEntries, c);
    for (i = 0; i < c; i++)
       if (!cKept || StrCmpW(pEntries[i].szUrl, pEntries[cKept - 1].szUrl) != 0)
          MoveMemory(&pEntries[cKept++], &pEntries[i], sizeof(NETENTRY));
