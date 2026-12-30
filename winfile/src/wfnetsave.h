@@ -16,6 +16,6 @@
 
 #include <windows.h>
 
-/* Returns when the file is there. 0, or an error for NetWebError or of Windows; ERROR_CANCELLED if the user
-   stopped it. */
-DWORD NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName);
+/* Saves it in pszFolder; with NULL the user is asked where. Returns when the file is there. 0, or an error for
+   NetWebError or of Windows; ERROR_CANCELLED if the user stopped it. */
+DWORD NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder);

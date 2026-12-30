@@ -26,3 +26,6 @@ VOID NetworkOpen(HWND hwnd);
 
 /* The window itself; returns when it is closed. */
 VOID NetworkRun(VOID);
+
+/* What could not be done, ids with a name in it, and why. Nothing for ERROR_CANCELLED. */
+VOID NetworkShowError(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszName);

@@ -27,6 +27,7 @@
 #include "wfgotoset.h"
 #include "wfsplit.h"
 #include "wflink.h"
+#include "wfnetclip.h"
 
 #include <shlobj.h>
 #include <commctrl.h>
@@ -1286,6 +1287,13 @@ AppCommandProc(DWORD id)
       goto DropIt;
 
    case IDM_PASTE:
+      if (NetClipIs()) {
+         WCHAR szFolder[MAXPATHLEN];
+
+         SendMessage(hwndActive, FS_GETDIRECTORY, COUNTOF(szFolder), (LPARAM)szFolder);
+         NetClipPaste(hwndFrame, szFolder);
+         break;
+      }
       {
       dwDrop1 = DROP_COPY;
       dwDrop2 = DROP_MOVE;

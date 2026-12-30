@@ -36,8 +36,8 @@ DWORD NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID
 typedef DWORD (WINAPI *NETSOURCE)(VOID *pv, BYTE *pb, DWORD cbMax, DWORD *pcb);
 
 /* Puts a file into a folder. pszUrl, of NETPATH_CCH, gets its address, as the list has it. If it fails half way, what is
-   there of the file is deleted. If there is one with this name, bReplace has to be TRUE, or it is ERROR_FILE_EXISTS; that
-   one stays until the new one is there as a whole. */
+   there of the file is deleted. If there is one with this name, bReplace has to be TRUE, or it is ERROR_FILE_EXISTS.
+   That one stays until the new one is there as a whole. */
 DWORD NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, BOOL bReplace, NETSOURCE pfnSource,
    VOID *pvSource, LPWSTR pszUrl);
 

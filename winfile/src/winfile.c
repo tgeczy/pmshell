@@ -15,6 +15,7 @@
 #include "wfcolumns.h"
 #include "wfopenwith.h"
 #include "wfonce.h"
+#include "wfnetclip.h"
 #include "wfshow.h"
 #include "../../src/dialogs/editkeys.h"
 #include <commctrl.h>
@@ -243,6 +244,7 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
 
          if (pDataObj->lpVtbl->QueryGetData(pDataObj, &fmtetcDrop) != S_OK &&
              pDataObj->lpVtbl->QueryGetData(pDataObj, &fmtetcLFN) != S_OK && 
+             !NetClipIs() &&
              (pDataObj->lpVtbl->QueryGetData(pDataObj, &descriptor_format) != S_OK ||
               pDataObj->lpVtbl->QueryGetData(pDataObj, &contents_format) != S_OK))
          {

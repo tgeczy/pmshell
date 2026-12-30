@@ -651,6 +651,9 @@
 #define IDS_NET_NOTLS         3307
 #define IDS_NET_NOLONGERTLS   3308
 #define IDS_NET_RENAME        3309
+#define IDS_NET_ONLYFTP       3310
+#define IDS_NET_ONLYTOPC      3311
+#define IDS_NET_NOFOLDERS     3312
 
 #if defined(JAPAN) && defined(i386)
 //

@@ -2991,6 +2991,48 @@ static void ChooseUpload(const WCHAR *pszPath)
     WaitUntilGone(hwnd);
 }
 
+/* Copied as every program does it, and pasted with the key. */
+static void PasteUpload(const WCHAR *pszPath)
+{
+    SIZE_T cb = sizeof(DROPFILES) + (lstrlenW(pszPath) + 2) * sizeof(WCHAR);
+    HGLOBAL hMem = GlobalAlloc(GHND, cb);
+    DROPFILES *pdf = GlobalLock(hMem);
+
+    pdf->pFiles = sizeof(DROPFILES);
+    pdf->fWide = TRUE;
+    lstrcpyW((WCHAR *)(pdf + 1), pszPath);
+    GlobalUnlock(hMem);
+    CHECK(OpenClipboard(NULL));
+    EmptyClipboard();
+    CHECK(SetClipboardData(CF_HDROP, hMem) != NULL);
+    CloseClipboard();
+    CtrlKey('V');
+}
+
+/* The file on the server that the keyboard is on comes over when it is pasted into a folder in File Manager. */
+static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
+{
+    PROCESS_INFORMATION pi, piNetwork = s_pi;
+    HWND hwndFocus, hwndNetwork = s_hwndFrame;
+    WCHAR szFolder[MAX_PATH + 2], szPath[MAX_PATH];
+    DWORD dwStart;
+
+    PathCombineW(szPath, InRoot(L"files\\Beta"), pszName);
+    wnsprintfW(szFolder, ARRAYSIZE(szFolder), L"\"%s\"", InRoot(L"files\\Beta"));
+    CtrlKey('C');
+    s_hwndFrame = StartSecond(szFolder, &pi, &hwndFocus);
+    s_pi = pi;
+    CtrlKey('V');
+    for (dwStart = GetTickCount(); SizeOfFile(szPath) != cb && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    CHECK(SizeOfFile(szPath) == cb);
+    Settle();
+    StopSecond(s_hwndFrame, &pi);
+    DeleteFileW(szPath);
+    s_hwndFrame = hwndNetwork;
+    s_pi = piNetwork;
+}
+
 /* In the folder of foo, who may. A refusal and a server that is full are told, and nothing half is left there. */
 static void CheckUploads(void)
 {
@@ -3000,10 +3042,14 @@ static void CheckUploads(void)
     s_ftpPut.szName[0] = s_ftpPart.szName[0] = '\0';
     PathCombineW(szPath, s_szRoot, L"new \x00fc.bin");
     MakeSized(szPath, 200000);
-    ChooseUpload(szPath);
+    PasteUpload(szPath);
     CHECK(WaitForNetworkLine(L"new \x00fc.bin"));
     CHECK(strcmp(s_ftpPut.szName, "new \xc3\xbc.bin") == 0);
     CHECK(s_ftpPut.cb == 200000);
+
+    /* A folder is not taken, and that is told. */
+    PasteUpload(InRoot(L"files"));
+    CHECK(AnswerBox(IDCANCEL));
 
     /* It is there now. No leaves it as it is, and Yes puts the other one there. */
     MakeSized(szPath, 70000);
@@ -3113,6 +3159,7 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     Key(VK_RETURN);
     CheckSaved(L"a b.bin is saved.", FTP_FILE_CB);
     CHECK_STR(NetworkLine(), L"a b.bin");
+    CheckCopyToFileManager(L"a b.bin", FTP_FILE_CB);
 
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
     PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);

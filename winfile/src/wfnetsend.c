@@ -28,42 +28,25 @@ typedef struct {
    HANDLE hFile;
    WCHAR szFolder[NETPATH_CCH];           /* on the server */
    BOOL bReplace;                         /* the user has said yes to that */
-   volatile LONG iLast;                   /* which of the two has the address of the last one that is there; the thread */
+   volatile LONG iLast;                   /* which of the two has the address of the last file there; the thread */
    WCHAR aszLast[2][NETPATH_CCH];         /* writes the other one */
-   WCHAR szFiles[FILES_CCH];              /* as NetFileAskWhich gives them */
+   WCHAR szPaths[1];                      /* each with a zero at its end */
 } SEND;
 
-/* One path alone, or the names behind their folder. */
 static LPCWSTR
-NameOf(const SEND *pSend, INT i)
+PathOf(const SEND *pSend, INT i)
 {
-   LPCWSTR psz = pSend->szFiles;
+   LPCWSTR psz = pSend->szPaths;
 
-   if (pSend->cFiles == 1)
-      return PathFindFileNameW(psz);
-   for (i++; i > 0; i--)
+   while (i-- > 0)
       psz += lstrlenW(psz) + 1;
    return psz;
 }
 
-static VOID
-PathOf(const SEND *pSend, INT i, LPWSTR pszPath)
+static LPCWSTR
+NameOf(const SEND *pSend, INT i)
 {
-   if (pSend->cFiles == 1)
-      lstrcpynW(pszPath, pSend->szFiles, NETPATH_CCH);
-   else if (!PathCombineW(pszPath, pSend->szFiles, NameOf(pSend, i)))
-      pszPath[0] = CHAR_NULL;
-}
-
-static VOID
-CountFiles(SEND *pSend)
-{
-   LPCWSTR psz = pSend->szFiles + lstrlenW(pSend->szFiles) + 1;
-
-   for (; *psz; psz += lstrlenW(psz) + 1)
-      pSend->cFiles++;
-   if (!pSend->cFiles)
-      pSend->cFiles = 1;
+   return PathFindFileNameW(PathOf(pSend, i));
 }
 
 /* ---- The thread ---- */
@@ -86,7 +69,7 @@ Work(NETPROGRESS *pWork)
 {
    SEND *pSend = (SEND *)pWork;
    WIN32_FILE_ATTRIBUTE_DATA fad;
-   WCHAR szPath[NETPATH_CCH], szUrl[NETPATH_CCH];
+   WCHAR szUrl[NETPATH_CCH];
    NETWAITER waiter;
    DWORD dwError = NO_ERROR;
    INT i;
@@ -95,8 +78,7 @@ Work(NETPROGRESS *pWork)
    waiter.pnNow = &pWork->bStopped;
    waiter.nJob = FALSE;
    for (i = 0; i < pSend->cFiles && !pWork->bStopped; i++) {
-      PathOf(pSend, i, szPath);
-      if (GetFileAttributesExW(szPath, GetFileExInfoStandard, &fad))
+      if (GetFileAttributesExW(PathOf(pSend, i), GetFileExInfoStandard, &fad))
          pWork->cbAll += ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
    }
 
@@ -104,9 +86,8 @@ Work(NETPROGRESS *pWork)
       if (pWork->bStopped)
          return ERROR_CANCELLED;
       InterlockedExchange(&pSend->iNow, i);
-      PathOf(pSend, i, szPath);
-      pSend->hFile = CreateFileW(szPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN,
-         NULL);
+      pSend->hFile = CreateFileW(PathOf(pSend, i), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+         FILE_FLAG_SEQUENTIAL_SCAN, NULL);
       if (pSend->hFile == INVALID_HANDLE_VALUE)
          return GetLastError();
       dwError = NetFtpPut(&waiter, pSend->szFolder, NameOf(pSend, i), pSend->bReplace, Source, pSend, szUrl);
@@ -156,28 +137,75 @@ MayReplace(HWND hwnd, SEND *pSend, NETISTHERE pfnIsThere)
    return pSend->bReplace;
 }
 
-DWORD
-NetSend(HWND hwnd, LPCWSTR pszFolder, NETISTHERE pfnIsThere, LPWSTR pszLast, LPWSTR pszName)
+/* What the user chooses: one path, or a folder and then the names in it. Makes whole paths of them. */
+static DWORD
+AskWhich(HWND hwnd, LPWSTR *ppszPaths)
 {
-   SEND *pSend = LocalAlloc(LPTR, sizeof(*pSend));
+   LPWSTR pszChosen = LocalAlloc(LPTR, FILES_CCH * sizeof(WCHAR)), psz;
+   LPCWSTR pszName;
+   DWORD dwError = pszChosen ? NetFileAskWhich(hwnd, pszChosen, FILES_CCH - 1) : ERROR_NOT_ENOUGH_MEMORY;
+   SIZE_T cch, cchFolder, cLeft;
+
+   if (dwError) {
+      LocalFree(pszChosen);
+      return dwError;
+   }
+   cchFolder = lstrlenW(pszChosen);
+   pszName = pszChosen + cchFolder + 1;
+   if (!*pszName) {
+      *ppszPaths = pszChosen;
+      return NO_ERROR;
+   }
+   for (cch = 1; *pszName; pszName += lstrlenW(pszName) + 1)
+      cch += cchFolder + lstrlenW(pszName) + 2;
+   *ppszPaths = psz = LocalAlloc(LPTR, cch * sizeof(WCHAR));
+   if (psz)
+      for (pszName = pszChosen + cchFolder + 1, cLeft = cch; *pszName; pszName += lstrlenW(pszName) + 1) {
+         /* A drive has its backslash already. */
+         INT c = wnsprintfW(psz, (INT)cLeft, pszChosen[cchFolder - 1] == L'\\' ? L"%s%s" : L"%s\\%s", pszChosen,
+            pszName);
+
+         psz += c + 1;
+         cLeft -= c + 1;
+      }
+   LocalFree(pszChosen);
+   return *ppszPaths ? NO_ERROR : ERROR_NOT_ENOUGH_MEMORY;
+}
+
+DWORD
+NetSend(HWND hwnd, LPCWSTR pszFolder, LPCWSTR pszPaths, NETISTHERE pfnIsThere, LPWSTR pszLast, LPWSTR pszName)
+{
+   LPWSTR pszAsked = NULL;
+   LPCWSTR psz;
+   SEND *pSend;
    DWORD dwError;
+   INT c = 0;
 
    pszLast[0] = pszName[0] = CHAR_NULL;
+   if (!pszPaths) {
+      dwError = AskWhich(hwnd, &pszAsked);
+      if (dwError)
+         return dwError;
+      pszPaths = pszAsked;
+   }
+   for (psz = pszPaths; *psz; psz += lstrlenW(psz) + 1)
+      c++;
+   pSend = LocalAlloc(LPTR, sizeof(*pSend) + (psz - pszPaths) * sizeof(WCHAR));
+   if (pSend)
+      CopyMemory(pSend->szPaths, pszPaths, (psz - pszPaths) * sizeof(WCHAR));
+   LocalFree(pszAsked);
    if (!pSend)
       return ERROR_NOT_ENOUGH_MEMORY;
+
+   pSend->cFiles = c;
    pSend->progress.pfnWork = Work;
    pSend->progress.pfnTitle = Title;
    lstrcpynW(pSend->szFolder, pszFolder, COUNTOF(pSend->szFolder));
-   dwError = NetFileAskWhich(hwnd, pSend->szFiles, COUNTOF(pSend->szFiles) - 1);
-   if (!dwError) {
-      CountFiles(pSend);
-      if (MayReplace(hwnd, pSend, pfnIsThere)) {
-         dwError = NetProgressRun(hwnd, &pSend->progress);
-         lstrcpynW(pszLast, pSend->aszLast[pSend->iLast], NETPATH_CCH);
-         lstrcpynW(pszName, NameOf(pSend, pSend->iNow), NETTITLE_CCH);
-      }
-      else
-         dwError = ERROR_CANCELLED;
+   dwError = ERROR_CANCELLED;
+   if (MayReplace(hwnd, pSend, pfnIsThere)) {
+      dwError = NetProgressRun(hwnd, &pSend->progress);
+      lstrcpynW(pszLast, pSend->aszLast[pSend->iLast], NETPATH_CCH);
+      lstrcpynW(pszName, NameOf(pSend, pSend->iNow), NETTITLE_CCH);
    }
    NetProgressFree(&pSend->progress);
    return dwError;

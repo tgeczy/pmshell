@@ -23,6 +23,7 @@
 #include "wfnetdrive.h"
 #include "wfnetweb.h"
 #include "wfnetsave.h"
+#include "wfnetclip.h"
 #include "wfnetsend.h"
 #include "wfnetprogress.h"
 #include "wfnetftp.h"
@@ -35,6 +36,7 @@
 #define UM_LISTED       (WM_APP + 2)
 #define UM_ENTERED      (WM_APP + 3)
 #define UM_PAGED        (WM_APP + 4)
+#define UM_PASTE        (WM_APP + 5)
 
 #define COMPUTERS_MAX   256
 #define ID_WAITTIMER    1
@@ -108,8 +110,8 @@ ShowWords(HWND hwnd)
    SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
 }
 
-static VOID
-ShowErrorOf(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszPath)
+VOID
+NetworkShowError(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszName)
 {
    WCHAR szWhy[TEXT_CCH], szText[2 * TEXT_CCH], szCaption[64];
 
@@ -121,13 +123,15 @@ ShowErrorOf(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszPath)
       Say(szWhy, COUNTOF(szWhy), IDS_NET_GUESTBLOCKED, NULL);
    else if (dwError == ERROR_SMB1_NOT_AVAILABLE)
       Say(szWhy, COUNTOF(szWhy), IDS_NET_SMB1OFF, NULL);
+   else if (dwError == ERROR_ACCESS_DENIED && ids == IDS_NET_CANNOTSAVE)
+      Say(szWhy, COUNTOF(szWhy), IDS_NET_NOTTAKEN, NULL);
    else if (NetWebError(dwError, szWhy, COUNTOF(szWhy)))
       ;
    else if (!FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError, 0, szWhy,
       COUNTOF(szWhy), NULL))
       wnsprintfW(szWhy, COUNTOF(szWhy), L"%lu", dwError);
 
-   Say(szText, COUNTOF(szText), ids, pszPath);
+   Say(szText, COUNTOF(szText), ids, pszName);
    StrCatBuffW(szText, L"\n\n", COUNTOF(szText));
    StrCatBuffW(szText, szWhy, COUNTOF(szText));
    Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
@@ -137,7 +141,7 @@ ShowErrorOf(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszPath)
 static VOID
 ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
 {
-   ShowErrorOf(hwnd, IDS_NET_CANNOTOPEN, dwError, pszPath);
+   NetworkShowError(hwnd, IDS_NET_CANNOTOPEN, dwError, pszPath);
 }
 
 /* ---- The list ---- */
@@ -629,13 +633,13 @@ SaveFile(HWND hwnd)
       return;
    }
    lstrcpyn(szName, pItem->szName, COUNTOF(szName));
-   dwError = NetSave(hwnd, pItem->szPath, szName);
+   dwError = NetSave(hwnd, pItem->szPath, szName, NULL);
    if (!dwError) {
       Say(sz, COUNTOF(sz), IDS_NET_ISSAVED, szName);
       SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
    }
    else
-      ShowErrorOf(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
+      NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
 }
 
 /* The folder of an FTP server is shown, and not only one file of it. */
@@ -659,8 +663,9 @@ IsInList(LPCWSTR pszName)
 }
 
 /* Files of this PC, into the folder that is shown. The line goes to the last of them. */
+/* pszPaths as for NetSend. */
 static VOID
-Upload(HWND hwnd)
+Upload(HWND hwnd, LPCWSTR pszPaths)
 {
    WCHAR szFolder[NETPATH_CCH], szLast[NETPATH_CCH], szName[NETTITLE_CCH];
    DWORD dwError;
@@ -670,11 +675,54 @@ Upload(HWND hwnd)
       return;
    }
    lstrcpyn(szFolder, s_szServer, COUNTOF(szFolder));
-   dwError = NetSend(hwnd, szFolder, IsInList, szLast, szName);
+   dwError = NetSend(hwnd, szFolder, pszPaths, IsInList, szLast, szName);
    if (dwError)
-      ShowErrorOf(hwnd, IDS_NET_CANNOTSEND, dwError, szName);
+      NetworkShowError(hwnd, IDS_NET_CANNOTSEND, dwError, szName);
    if (szLast[0])
       OpenWebFolder(hwnd, szFolder, szLast);
+}
+
+/* ---- Copy and paste ---- */
+
+static VOID
+Copy(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+
+   if (!pItem || !pItem->szPath[0] ||
+      !NetClipCopy(hwnd, pItem->szPath, pItem->nKind == KIND_WEBFILE ? pItem->szName : NULL))
+      MessageBeep(MB_OK);
+}
+
+static BOOL
+HasFolder(LPCWSTR pszPaths)
+{
+   for (; *pszPaths; pszPaths += lstrlen(pszPaths) + 1)
+      if (PathIsDirectory(pszPaths))
+         return TRUE;
+   return FALSE;
+}
+
+static VOID
+Paste(HWND hwnd)
+{
+   LPWSTR pszPaths = NetClipFiles(hwnd);
+   BOOL bServer = NetClipIs();
+   WCHAR sz[256], szCaption[64];
+   UINT ids = 0;
+
+   if (NetWebIs(s_szServer) && (pszPaths || bServer))
+      ids = !CanUpload() ? IDS_NET_ONLYFTP : bServer ? IDS_NET_ONLYTOPC : HasFolder(pszPaths) ? IDS_NET_NOFOLDERS : 0;
+   if (ids) {
+      Say(sz, COUNTOF(sz), ids, NULL);
+      Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
+      MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONEXCLAMATION);
+   }
+   else if (pszPaths && CanUpload())
+      Upload(hwnd, pszPaths);
+   else
+      MessageBeep(MB_OK);
+   LocalFree(pszPaths);
 }
 
 /* A new place, or another name for this one. */
@@ -902,6 +950,14 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
       case VK_F5:
          Refresh(hwnd);
          break;
+      case 'C':
+         if (GetKeyState(VK_CONTROL) < 0)
+            Copy(hwnd);
+         break;
+      case 'V':
+         if (GetKeyState(VK_CONTROL) < 0)
+            PostMessage(hwnd, UM_PASTE, 0, 0);
+         break;
       case 'S':
          if (GetKeyState(VK_CONTROL) < 0)
             PostMessage(hwnd, WM_COMMAND, IDC_NET_SAVE, 0);
@@ -937,6 +993,10 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
    case WM_TIMER:
       ShowWaiting(hwnd);
+      return TRUE;
+
+   case UM_PASTE:
+      Paste(hwnd);
       return TRUE;
 
    case UM_FOUND:
@@ -977,7 +1037,7 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          SaveFile(hwnd);
          break;
       case IDC_NET_UPLOAD:
-         Upload(hwnd);
+         Upload(hwnd, NULL);
          break;
       case IDC_NET_DRIVE:
          GiveDrive(hwnd);

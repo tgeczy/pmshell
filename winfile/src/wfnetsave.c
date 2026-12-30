@@ -120,10 +120,29 @@ Title(const NETPROGRESS *pWork, LPWSTR psz, INT cch)
    wnsprintfW(psz, cch, szFormat, ((const SAVE *)pWork)->szName);
 }
 
+/* The path for it in this folder, if one that is there may go. */
+static DWORD
+PathIn(HWND hwnd, LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszPath)
+{
+   WCHAR szFormat[128], sz[NETPROGRESS_CCH], szHead[64];
+   INT cch = lstrlenW(pszFolder);
+
+   if (cch + lstrlenW(pszName) + 2 > PATH_CCH)
+      return ERROR_FILENAME_EXCED_RANGE;
+   wnsprintfW(pszPath, PATH_CCH, cch && pszFolder[cch - 1] == L'\\' ? L"%s%s" : L"%s\\%s", pszFolder, pszName);
+   if (GetFileAttributesW(pszPath) == INVALID_FILE_ATTRIBUTES)
+      return NO_ERROR;
+   LoadString(hAppInstance, IDS_NET_REPLACE, szFormat, COUNTOF(szFormat));
+   wnsprintfW(sz, COUNTOF(sz), szFormat, pszName);
+   LoadString(hAppInstance, IDS_NET_TITLE, szHead, COUNTOF(szHead));
+   return MessageBox(hwnd, sz, szHead, MB_YESNO | MB_ICONQUESTION) == IDYES ? NO_ERROR : ERROR_CANCELLED;
+}
+
 DWORD
-NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName)
+NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder)
 {
    SAVE *pSave = LocalAlloc(LPTR, sizeof(*pSave));
+   WCHAR szName[MAX_PATH];
    LPWSTR psz;
    DWORD dwError;
 
@@ -134,11 +153,16 @@ NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName)
    pSave->progress.pfnStopped = Stopped;
    lstrcpynW(pSave->szUrl, pszUrl, COUNTOF(pSave->szUrl));
    lstrcpynW(pSave->szName, pszName, COUNTOF(pSave->szName));
-   lstrcpynW(pSave->szPath, pszName, MAX_PATH);
-   for (psz = pSave->szPath; *psz; psz++)
+   lstrcpynW(szName, pszName, COUNTOF(szName));
+   for (psz = szName; *psz; psz++)
       if (*psz < L' ' || StrChrW(L"\\/:*?\"<>|", *psz))
          *psz = L'_';
-   dwError = NetFileAskWhere(hwnd, pSave->szPath, COUNTOF(pSave->szPath));
+   if (pszFolder)
+      dwError = PathIn(hwnd, pszFolder, szName, pSave->szPath);
+   else {
+      lstrcpynW(pSave->szPath, szName, COUNTOF(pSave->szPath));
+      dwError = NetFileAskWhere(hwnd, pSave->szPath, COUNTOF(pSave->szPath));
+   }
    if (!dwError) {
       wnsprintfW(pSave->szPart, COUNTOF(pSave->szPart), L"%s.%08lx.part", pSave->szPath, GetTickCount());
       dwError = NetProgressRun(hwnd, &pSave->progress);

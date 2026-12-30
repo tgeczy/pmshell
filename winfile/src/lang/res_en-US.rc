@@ -736,7 +736,7 @@ BEGIN
     IDS_NET_SENDING,              "Uploading %s"
     IDS_NET_SENDINGOF,            "Uploading %s, %d of %d"
     IDS_NET_CANNOTSEND,           "%s cannot be uploaded."
-    IDS_NET_NOTTAKEN,             "The server does not let you put files in this folder."
+    IDS_NET_NOTTAKEN,             "You do not have permission to put files in this folder."
     IDS_NET_NOROOM,               "The server has no room for it."
     IDS_NET_REPLACE,              "%s is there already. Do you want to replace it?"
     IDS_NET_REPLACEMANY,          "%d of these files are there already. Do you want to replace them?"
@@ -745,6 +745,9 @@ BEGIN
     IDS_NET_NOTLS,                "The server has no encryption. Without it, its address begins with ftp://."
     IDS_NET_NOLONGERTLS,          "This server was encrypted the last time, and now it is not. Your password was not sent."
     IDS_NET_RENAME,               "Rename a Place"
+    IDS_NET_ONLYFTP,              "Files cannot be pasted here. The Network window can only put files on FTP servers."
+    IDS_NET_ONLYTOPC,             "A file from a server can only be pasted into a folder in File Manager. From there you can put it on another server."
+    IDS_NET_NOFOLDERS,            "Folders cannot be uploaded, only files. Open the folder and copy the files in it."
 END
 
 // The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c

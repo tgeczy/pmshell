@@ -435,8 +435,8 @@ AskForPort(FTP *pFtp, WORD *pnPort)
    return dwError || *pnPort ? dwError : ERROR_INVALID_DATA;
 }
 
-/* Only now does the server say whether it all went well. dwError is what went wrong before, or 0. If that was with a file
-   on this PC (bOurs), it counts more than what the server says to it. */
+/* Only now does the server say whether it all went well. dwError is what went wrong before, or 0. If that was with a
+   file on this PC (bOurs), it counts more than what the server says to it. */
 static DWORD
 CloseData(FTP *pFtp, NETLINE *pData, DWORD dwError, BOOL bOurs, BOOL bSent)
 {

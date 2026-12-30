@@ -180,7 +180,7 @@ Fill(NETPLACE *pPlace, LPCWSTR pszName, LPCWSTR pszPath)
       *psz = L' ';
 }
 
-/* The place pszOldPath gets this name and path. Without a name it goes, and one that is not there yet comes at the end. */
+/* The place pszOldPath gets this name and path. Without a name it goes, and a new one comes at the end. */
 BOOL
 NetPlaceChange(LPCWSTR pszOldPath, LPCWSTR pszName, LPCWSTR pszPath)
 {
