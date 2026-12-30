@@ -2,8 +2,9 @@
 
    wfnetftp.h
 
-   Folders and files on an FTP server, with the FTP client of Windows,
-   which is loaded when it is needed.
+   Folders and files on an FTP server. Every server is asked for
+   encryption (FTP over TLS) first, which the FTP client of Windows cannot
+   do, so this is one of our own.
 
    Written for PMShell; not part of Microsoft's File Manager.
 
@@ -20,7 +21,8 @@
 #include "wfnetwho.h"
 #include "../../src/update/http.h"
 
-BOOL NetFtpIs(LPCWSTR pszPath);     /* "ftp://..." */
+BOOL NetFtpIs(LPCWSTR pszPath);        /* "ftp://..." or "ftps://..." */
+BOOL NetFtpIsSecure(LPCWSTR pszPath);  /* only the second one: never without encryption */
 
 /* Both wait for the server, so they are for a thread. They go in as "anonymous", and ask for a name if that is refused,
    or if the address has a name in it. They return 0 or an error, for NetFtpError if it is of the server.

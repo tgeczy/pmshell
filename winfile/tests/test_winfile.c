@@ -2806,6 +2806,13 @@ static const char *FtpList(const char *pszFolder, BOOL fFoo)
     return "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n";
 }
 
+/* The same in the form for programs, which not every server has: here for one folder only. */
+static const char c_szFtpFacts[] =
+    "type=cdir;modify=20251206120000; .\r\n"
+    "Type=file;Size=300000;Modify=20251206120000; a b.bin\r\n"
+    "Type=dir;Modify=20251206120000; hidden\r\n"
+    "Type=dir;Modify=20251206120000; caf\xc3\xa9\r\n";
+
 static BOOL FtpIsFolder(const char *psz)
 {
     return strcmp(psz, "pub") == 0 || strcmp(psz, "pub/hidden") == 0 || strcmp(psz, "pub/caf\xc3\xa9") == 0;
@@ -2893,6 +2900,8 @@ static DWORD WINAPI FtpTalk(void *pv)
             getsockname(hData, (struct sockaddr *)&sa, &cbAddress);
             FtpSay(h, "227 Here (127,0,0,1,%d,%d)\r\n", ntohs(sa.sin_port) >> 8, ntohs(sa.sin_port) & 255);
         }
+        else if (strcmp(sz, "MLSD") == 0 && strcmp(szFolder, "pub") == 0)
+            FtpSend(h, hData, c_szFtpFacts, (int)strlen(c_szFtpFacts));
         else if (strncmp(sz, "LIST", 4) == 0 && FtpList(szFolder, fFoo) != NULL)
             FtpSend(h, hData, FtpList(szFolder, fFoo), (int)strlen(FtpList(szFolder, fFoo)));
         else if (strncmp(sz, "SIZE ", 5) == 0 && (strcmp(pszName, "pub/a b.bin") == 0 ||

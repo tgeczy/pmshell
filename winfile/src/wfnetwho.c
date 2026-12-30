@@ -71,7 +71,7 @@ NetWhoConfirm(LPCWSTR pszOrigin, BOOL bRight)
 }
 
 DWORD
-NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain)
+NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
 {
    PROMPTPROC pfnPrompt = (PROMPTPROC)CredUI("CredUIPromptForCredentialsW");
    WCHAR szTarget[NETORIGIN_CCH + 16], szFormat[256], szAsk[NETORIGIN_CCH + 512], szCaption[CREDUI_MAX_CAPTION_LENGTH];
@@ -80,7 +80,7 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain)
    LPCWSTR pszHost = StrStrW(pszOrigin, L"//") + 2, pszAt = StrRChrW(pszHost, NULL, L'@');
    CREDUI_INFOW ui;
    DWORD dwError;
-   BOOL bSave = FALSE, bOpen = StrCmpNIW(pszOrigin, L"https://", 8) != 0;
+   BOOL bSave = FALSE;
 
    if (!pfnPrompt)
       return ERROR_CALL_NOT_IMPLEMENTED;
@@ -92,9 +92,9 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain)
    LoadString(hAppInstance, IDS_NET_ASKWHO, szFormat, COUNTOF(szFormat));
    wnsprintfW(szAsk, COUNTOF(szAsk), szFormat, pszOrigin);
    /* The title has all of it too: a screen reader reads that, but not the text. */
-   LoadString(hAppInstance, bOpen ? IDS_NET_SIGNINOPEN : IDS_NET_SIGNIN, szFormat, COUNTOF(szFormat));
+   LoadString(hAppInstance, bSecure ? IDS_NET_SIGNIN : IDS_NET_SIGNINOPEN, szFormat, COUNTOF(szFormat));
    wnsprintfW(szCaption, COUNTOF(szCaption), szFormat, pszAt ? pszAt + 1 : pszHost);
-   if (bOpen && LoadString(hAppInstance, IDS_NET_NOTSECRET, szFormat, COUNTOF(szFormat)))
+   if (!bSecure && LoadString(hAppInstance, IDS_NET_NOTSECRET, szFormat, COUNTOF(szFormat)))
       StrCatBuffW(szAsk, szFormat, COUNTOF(szAsk));
 
    ZeroMemory(&ui, sizeof(ui));

@@ -17,85 +17,57 @@
 
 #include "winfile.h"
 #include "wfnetftp.h"
+#include "wfnetftplist.h"
+#include "wfnetline.h"
+#include "wfnettrust.h"
 
 #include <shlwapi.h>
-#include <wininet.h>
 
-#define TIMEOUT_MS      30000
-#define CB_BLOCK        0x10000
-#define ASKED_MAX       6
+#define PORT_FTP        21
+#define PORT_FTPS       990               /* encrypted from the first word on */
+#define CB_BLOCK        0x8000
+#define LIST_MAX        (8 * 1024 * 1024)
+#define ASKED_MAX       12
 #define PATH_CB         (NETPATH_CCH * 3)
+#define ANSWER_CB       512
 #define E_ANSWER        0x20020000        /* and the answer of the server */
 #define E_NOTSHOWN      0x20030000
 #define E_NOTTAKEN      0x20040000
 #define E_NOROOM        0x20050000
-#define FLAGS_FRESH     (INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE)
+#define E_NOTSECURE     0x20060000
 
 typedef struct {
+   WCHAR szName[256];
    CHAR szHost[256];
-   INTERNET_PORT nPort;
+   WORD nPort;                            /* 0 if the address has none */
+   BOOL bMust;                            /* "ftps://": never without encryption */
    CHAR szPath[PATH_CB];                  /* without the slashes at both ends */
    BOOL bSlash;                           /* there was one at the end */
 } ADDRESS;
 
-typedef HINTERNET (WINAPI *OPENPROC)(LPCSTR, DWORD, LPCSTR, LPCSTR, DWORD);
-typedef HINTERNET (WINAPI *CONNECTPROC)(HINTERNET, LPCSTR, INTERNET_PORT, LPCSTR, LPCSTR, DWORD, DWORD, DWORD_PTR);
-typedef BOOL (WINAPI *SETOPTIONPROC)(HINTERNET, DWORD, LPVOID, DWORD);
-typedef BOOL (WINAPI *CLOSEPROC)(HINTERNET);
-typedef BOOL (WINAPI *LASTANSWERPROC)(LPDWORD, LPSTR, LPDWORD);
-typedef BOOL (WINAPI *SETFOLDERPROC)(HINTERNET, LPCSTR);
-typedef HINTERNET (WINAPI *FINDFIRSTPROC)(HINTERNET, LPCSTR, LPWIN32_FIND_DATAA, DWORD, DWORD_PTR);
-typedef BOOL (WINAPI *FINDNEXTPROC)(HINTERNET, LPVOID);
-typedef BOOL (WINAPI *COMMANDPROC)(HINTERNET, BOOL, DWORD, LPCSTR, DWORD_PTR, HINTERNET *);
-typedef HINTERNET (WINAPI *OPENFILEPROC)(HINTERNET, LPCSTR, DWORD, DWORD, DWORD_PTR);
-typedef DWORD (WINAPI *FILESIZEPROC)(HINTERNET, LPDWORD);
-typedef BOOL (WINAPI *READPROC)(HINTERNET, LPVOID, DWORD, LPDWORD);
-typedef BOOL (WINAPI *WRITEPROC)(HINTERNET, LPCVOID, DWORD, LPDWORD);
-typedef BOOL (WINAPI *DELETEPROC)(HINTERNET, LPCSTR);
+/* A server we talk to. */
+typedef struct {
+   const NETWAITER *pWaiter;
+   const ADDRESS *pAddress;
+   NETLINE *pLine;
+   WORD nPort;
+   BOOL bSecure;
+   INT nAnswer;                           /* the number of the last answer, */
+   CHAR szAnswer[ANSWER_CB];              /* and its last line */
+   BYTE ab[1024];
+   DWORD cb, i;
+} FTP;
 
-static struct {
-   OPENPROC       Open;
-   CONNECTPROC    Connect;
-   SETOPTIONPROC  SetOption;
-   CLOSEPROC      Close;
-   LASTANSWERPROC LastAnswer;
-   SETFOLDERPROC  SetFolder;
-   FINDFIRSTPROC  FindFirst;
-   FINDNEXTPROC   FindNext;
-   COMMANDPROC    Command;
-   OPENFILEPROC   OpenFile;
-   FILESIZEPROC   FileSize;
-   READPROC       Read;
-   WRITEPROC      Write;
-   DELETEPROC     Delete;
-} s_ftp;
-
-static const LPCSTR c_apszNames[] = {
-   "InternetOpenA", "InternetConnectA", "InternetSetOptionA", "InternetCloseHandle", "InternetGetLastResponseInfoA",
-   "FtpSetCurrentDirectoryA", "FtpFindFirstFileA", "InternetFindNextFileA", "FtpCommandA", "FtpOpenFileA",
-   "FtpGetFileSize", "InternetReadFile", "InternetWriteFile", "FtpDeleteFileA"
-};
+BOOL
+NetFtpIsSecure(LPCWSTR pszPath)
+{
+   return StrCmpNIW(pszPath, L"ftps://", 7) == 0;
+}
 
 BOOL
 NetFtpIs(LPCWSTR pszPath)
 {
-   return StrCmpNIW(pszPath, L"ftp://", 6) == 0;
-}
-
-static BOOL
-Load(VOID)
-{
-   HMODULE hModule = LoadLibraryW(L"wininet.dll");
-   FARPROC *ppfn = (FARPROC *)&s_ftp;
-   INT i;
-
-   C_ASSERT(sizeof(s_ftp) == sizeof(c_apszNames));
-   for (i = 0; i < (INT)COUNTOF(c_apszNames); i++) {
-      ppfn[i] = hModule ? GetProcAddress(hModule, c_apszNames[i]) : NULL;
-      if (!ppfn[i])
-         return FALSE;
-   }
-   return TRUE;
+   return StrCmpNIW(pszPath, L"ftp://", 6) == 0 || NetFtpIsSecure(pszPath);
 }
 
 /* ---- Addresses ---- */
@@ -114,6 +86,7 @@ ReadAddress(LPCWSTR pszUrl, ADDRESS *pAddress)
 {
    WCHAR szOrigin[NETORIGIN_CCH];
    LPWSTR pszHost, pszPort;
+   INT cchScheme = NetFtpIsSecure(pszUrl) ? 7 : 6;
    LPCWSTR pszPath;
    LPSTR psz = pAddress->szPath, pszTo = psz;
 
@@ -121,12 +94,14 @@ ReadAddress(LPCWSTR pszUrl, ADDRESS *pAddress)
    pszPath = pszUrl + lstrlenW(szOrigin);
    while (*pszPath == L'/')
       pszPath++;
-   pszHost = StrRChrW(szOrigin + 6, NULL, L'@');
-   pszHost = pszHost ? pszHost + 1 : szOrigin + 6;
+   pszHost = StrRChrW(szOrigin + cchScheme, NULL, L'@');
+   pszHost = pszHost ? pszHost + 1 : szOrigin + cchScheme;
    pszPort = StrRChrW(pszHost, NULL, L':');
-   pAddress->nPort = pszPort ? (INTERNET_PORT)StrToIntW(pszPort + 1) : INTERNET_DEFAULT_FTP_PORT;
+   pAddress->nPort = pszPort ? (WORD)StrToIntW(pszPort + 1) : 0;
+   pAddress->bMust = NetFtpIsSecure(pszUrl);
    if (pszPort)
       *pszPort = CHAR_NULL;
+   lstrcpynW(pAddress->szName, pszHost, COUNTOF(pAddress->szName));
    if (!WideCharToMultiByte(CP_ACP, 0, pszHost, -1, pAddress->szHost, sizeof(pAddress->szHost), NULL, NULL) ||
       !WideCharToMultiByte(CP_UTF8, 0, pszPath, -1, psz, PATH_CB, NULL, NULL))
       return FALSE;
@@ -174,180 +149,436 @@ WriteAddress(LPCWSTR pszFolder, LPCSTR pszName, LPWSTR pszOut)
    return TRUE;
 }
 
-/* ---- The connection ---- */
+/* ---- Talking ---- */
 
-/* The number that the last line of the answer begins with: "550 Permission denied." 0 if there is none. In pcb comes the
-   number behind it, as in "213 4711". */
-static INT
-LastAnswer(LONGLONG *pcb)
+/* What does not fit is dropped. */
+static DWORD
+ReadAnswerLine(FTP *pFtp)
 {
-   CHAR szAnswer[2048];
-   DWORD dw, cb = sizeof(szAnswer) - 1;
-   LPCSTR psz = szAnswer;
-   INT n = 0;
+   DWORD dwError, c = 0;
+   CHAR ch;
 
-   ZeroMemory(szAnswer, sizeof(szAnswer));
-   if (!s_ftp.LastAnswer(&dw, szAnswer, &cb))
-      return 0;
-   while (psz && *psz) {
-      if (StrToIntA(psz) >= 100 && StrToIntA(psz) < 600 && (psz[3] == ' ' || psz[3] == '\r')) {
-         n = StrToIntA(psz);
-         if (pcb && !StrToInt64ExA(psz + 3 + StrSpnA(psz + 3, " "), STIF_DEFAULT, pcb))
-            *pcb = 0;
+   for (;;) {
+      if (pFtp->i >= pFtp->cb) {
+         pFtp->i = 0;
+         dwError = NetLineRead(pFtp->pLine, pFtp->ab, sizeof(pFtp->ab), &pFtp->cb);
+         if (dwError)
+            return dwError;
+         if (!pFtp->cb)
+            return WSAECONNRESET;
       }
-      psz = StrChrA(psz, '\n');
-      if (psz)
-         psz++;
+      ch = (CHAR)pFtp->ab[pFtp->i++];
+      if (ch == '\n')
+         break;
+      if (ch != '\r' && c < ANSWER_CB - 1)
+         pFtp->szAnswer[c++] = ch;
    }
-   return n;
+   pFtp->szAnswer[c] = '\0';
+   return NO_ERROR;
+}
+
+/* "230-Welcome" goes on until a line begins with "230 ". */
+static DWORD
+ReadAnswer(FTP *pFtp)
+{
+   DWORD dwError;
+   INT n, nFirst = 0, cLines = 0;
+
+   for (;;) {
+      dwError = ReadAnswerLine(pFtp);
+      if (dwError)
+         return dwError;
+      n = lstrlenA(pFtp->szAnswer) >= 3 && pFtp->szAnswer[0] >= '1' && pFtp->szAnswer[0] <= '5' ?
+         StrToIntA(pFtp->szAnswer) : 0;
+      if (!nFirst)
+         nFirst = n;
+      if (n >= 100 && n == nFirst && pFtp->szAnswer[3] != '-')
+         break;
+      if (!nFirst || ++cLines > 5000)
+         return ERROR_INVALID_DATA;       /* whoever this is does not speak FTP */
+   }
+   pFtp->nAnswer = n;
+   return n >= 400 ? E_ANSWER | n : NO_ERROR;
 }
 
 static DWORD
-LastProblem(VOID)
+Do(FTP *pFtp, LPCSTR pszCommand, LPCSTR pszArgument)
 {
-   DWORD dwError = GetLastError();
-   INT n;
+   CHAR sz[PATH_CB + 16];
+   DWORD dwError;
 
-   if (dwError == ERROR_INTERNET_LOGIN_FAILURE || dwError == ERROR_INTERNET_INCORRECT_PASSWORD ||
-      dwError == ERROR_INTERNET_INCORRECT_USER_NAME)
-      return E_ANSWER | 530;
-   if (dwError == ERROR_INTERNET_EXTENDED_ERROR && (n = LastAnswer(NULL)) >= 400)
-      return E_ANSWER | n;
-   return dwError ? dwError : ERROR_INTERNET_EXTENDED_ERROR;
+   lstrcpynA(sz, pszCommand, sizeof(sz));
+   if (pszArgument) {
+      StrCatBuffA(sz, " ", sizeof(sz));
+      StrCatBuffA(sz, pszArgument, sizeof(sz) - 2);
+   }
+   StrCatBuffA(sz, "\r\n", sizeof(sz));
+   dwError = NetLineWrite(pFtp->pLine, (const BYTE *)sz, lstrlenA(sz));
+   SecureZeroMemory(sz, sizeof(sz));
+   return dwError ? dwError : ReadAnswer(pFtp);
 }
 
-static HINTERNET
-GetSession(VOID)
+static BOOL
+IsAnswer(DWORD dwError)
 {
-   static HINTERNET s_hSession;
-   DWORD dwTimeout = TIMEOUT_MS, dwOnce = 1;
+   return (dwError & 0xFFFF0000) == E_ANSWER;
+}
 
-   if (!s_hSession) {
-      s_hSession = s_ftp.Open("PMShell", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-      s_ftp.SetOption(s_hSession, INTERNET_OPTION_CONNECT_TIMEOUT, &dwTimeout, sizeof(dwTimeout));
-      s_ftp.SetOption(s_hSession, INTERNET_OPTION_RECEIVE_TIMEOUT, &dwTimeout, sizeof(dwTimeout));
-      s_ftp.SetOption(s_hSession, INTERNET_OPTION_DATA_RECEIVE_TIMEOUT, &dwTimeout, sizeof(dwTimeout));
-      s_ftp.SetOption(s_hSession, INTERNET_OPTION_CONNECT_RETRIES, &dwOnce, sizeof(dwOnce));
+/* ---- Going in ---- */
+
+static VOID
+Leave(FTP *pFtp)
+{
+   if (pFtp->pLine) {
+      if (!pFtp->pWaiter || NetWaits(pFtp->pWaiter))
+         NetLineWrite(pFtp->pLine, (const BYTE *)"QUIT\r\n", 6);
+      NetLineClose(pFtp->pLine, FALSE);
    }
-   return s_hSession;
+   pFtp->pLine = NULL;
+}
+
+static DWORD
+Secure(FTP *pFtp)
+{
+   DWORD dwError = NetLineSecure(pFtp->pLine, pFtp->pAddress->szHost);
+
+   pFtp->bSecure = !dwError;
+   return dwError;
+}
+
+static DWORD
+Greet(FTP *pFtp, WORD nPort, BOOL bPlain)
+{
+   DWORD dwError;
+
+   pFtp->bSecure = FALSE;
+   pFtp->cb = pFtp->i = 0;
+   pFtp->nPort = nPort;
+   dwError = NetLineOpen(pFtp->pWaiter, pFtp->pAddress->szHost, nPort, NULL, &pFtp->pLine);
+   if (!dwError && nPort == PORT_FTPS)
+      dwError = Secure(pFtp);
+   if (!dwError)
+      dwError = ReadAnswer(pFtp);
+   if (dwError || pFtp->bSecure || bPlain)
+      return dwError;
+
+   dwError = Do(pFtp, "AUTH TLS", NULL);
+   if (IsAnswer(dwError))
+      return pFtp->pAddress->bMust ? E_NOTSECURE : NO_ERROR;
+   if (dwError)
+      return dwError;
+   pFtp->cb = pFtp->i = 0;                /* nothing said in the open counts from here on */
+   return Secure(pFtp);
+}
+
+/* Every server is asked for encryption. One that has none, or none that this Windows can do, is gone into without it,
+   unless the address is "ftps://". */
+static DWORD
+Open(FTP *pFtp)
+{
+   const ADDRESS *pAddress = pFtp->pAddress;
+   DWORD dwError = Greet(pFtp, pAddress->nPort ? pAddress->nPort : PORT_FTP, FALSE), dwFirst = dwError;
+   BOOL bTalked = pFtp->pLine != NULL;
+
+   if (!dwError || dwError == ERROR_CANCELLED)
+      return dwError;
+   Leave(pFtp);
+   if (!pAddress->bMust && bTalked)
+      dwError = Greet(pFtp, pAddress->nPort ? pAddress->nPort : PORT_FTP, TRUE);
+   else if (pAddress->bMust && !pAddress->nPort && !bTalked)
+      dwError = Greet(pFtp, PORT_FTPS, FALSE);
+   else
+      return dwError;
+   return dwError ? dwFirst : NO_ERROR;
+}
+
+static DWORD
+SignIn(FTP *pFtp, LPCWSTR pszUser, LPCWSTR pszPassword)
+{
+   CHAR szUser[512] = "anonymous", szPassword[512] = "guest@";
+   DWORD dwError;
+
+   if (pszUser && (!WideCharToMultiByte(CP_UTF8, 0, pszUser, -1, szUser, sizeof(szUser), NULL, NULL) ||
+      !WideCharToMultiByte(CP_UTF8, 0, pszPassword, -1, szPassword, sizeof(szPassword), NULL, NULL) ||
+      StrPBrkA(szUser, "\r\n") || StrPBrkA(szPassword, "\r\n")))
+      return ERROR_INVALID_PASSWORD;
+   dwError = Do(pFtp, "USER", szUser);
+   if (!dwError && pFtp->nAnswer >= 300)
+      dwError = Do(pFtp, "PASS", szPassword);
+   SecureZeroMemory(szPassword, sizeof(szPassword));
+   if (dwError || !pFtp->bSecure)
+      return dwError;
+
+   /* The files are to be encrypted as well. */
+   dwError = Do(pFtp, "PBSZ", "0");
+   if (!dwError)
+      dwError = Do(pFtp, "PROT", "P");
+   return dwError;
 }
 
 /* Signed in, or an error. */
 static DWORD
-Connect(const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAddress, HINTERNET *ph)
+Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAddress)
 {
    WCHAR szOrigin[NETORIGIN_CCH];
-   CHAR szUser[512], szPassword[512];
    LPCWSTR pszUser, pszPassword;
    DWORD dwError = ERROR_CANCELLED;
-   BOOL bKnown, bAsked = FALSE;
+   BOOL bKnown, bName, bSecure, bAsked = FALSE, bAskedTrust;
    INT i;
 
+   ZeroMemory(pFtp, sizeof(*pFtp));
+   pFtp->pWaiter = pWaiter;
+   pFtp->pAddress = pAddress;
    NetWhoOrigin(pszUrl, szOrigin);
+   bName = StrChrW(szOrigin, L'@') != NULL;
    for (i = 0; i < ASKED_MAX && NetWaits(pWaiter); i++) {
+      dwError = Open(pFtp);
+      if (dwError)
+         break;
       bKnown = NetWhoKnown(szOrigin, &pszUser, &pszPassword);
-      if (bKnown || !StrChrW(szOrigin, L'@')) {
-         lstrcpynA(szUser, "anonymous", sizeof(szUser));
-         lstrcpynA(szPassword, "guest@", sizeof(szPassword));
-         if (bKnown && (!WideCharToMultiByte(CP_UTF8, 0, pszUser, -1, szUser, sizeof(szUser), NULL, NULL) ||
-            !WideCharToMultiByte(CP_UTF8, 0, pszPassword, -1, szPassword, sizeof(szPassword), NULL, NULL)))
-            return ERROR_INVALID_PASSWORD;
-         *ph = s_ftp.Connect(GetSession(), pAddress->szHost, pAddress->nPort, szUser, szPassword, INTERNET_SERVICE_FTP,
-            INTERNET_FLAG_PASSIVE, 0);
-         dwError = *ph ? NO_ERROR : LastProblem();
-         SecureZeroMemory(szPassword, sizeof(szPassword));
-         if (bAsked && (*ph || dwError == (E_ANSWER | 530)))
-            NetWhoConfirm(szOrigin, *ph != NULL);
-         if (dwError != (E_ANSWER | 530) || !NetWaits(pWaiter))
+      bName |= bKnown;
+      if (bName) {
+         dwError = NetTrustCheck(pWaiter, pAddress->szName, pFtp->nPort, pFtp->bSecure ? pFtp->pLine : NULL,
+            &bAskedTrust);
+         if (dwError)
             break;
+         if (bAskedTrust) {               /* the server may not have waited for so long */
+            Leave(pFtp);
+            continue;
+         }
       }
-      dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown);
+      if (!bName || bKnown) {
+         dwError = SignIn(pFtp, bKnown ? pszUser : NULL, pszPassword);
+         if (bAsked && (!dwError || dwError == (E_ANSWER | 530))) {
+            NetWhoConfirm(szOrigin, !dwError);
+            bAsked = FALSE;
+         }
+         if (dwError != (E_ANSWER | 530))
+            break;
+         if (!bName) {
+            bName = TRUE;
+            Leave(pFtp);
+            continue;
+         }
+      }
+      bSecure = pFtp->bSecure;
+      Leave(pFtp);
+      if (!NetWaits(pWaiter))
+         break;
+      dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown, bSecure);
       if (dwError == ERROR_CALL_NOT_IMPLEMENTED)
          dwError = E_ANSWER | 530;
       if (dwError)
          break;
       bAsked = TRUE;
    }
+   if (!dwError && !pFtp->pLine)
+      dwError = ERROR_CANCELLED;
+   if (!dwError) {
+      /* What it says to these two does not matter. */
+      dwError = Do(pFtp, "OPTS UTF8 ON", NULL);
+      if (!dwError || IsAnswer(dwError))
+         dwError = Do(pFtp, "TYPE I", NULL);
+      if (IsAnswer(dwError))
+         dwError = NO_ERROR;
+   }
+   if (dwError)
+      Leave(pFtp);
    return dwError;
+}
+
+/* ---- The second line, for lists and files ---- */
+
+/* "227 Entering Passive Mode (10,0,0,5,195,80)". The address in it is often one from behind a router, so only the port
+   counts. */
+static WORD
+ReadPassivePort(LPCSTR psz)
+{
+   INT an[6], i;
+
+   for (psz += 3; *psz && !(*psz >= '0' && *psz <= '9'); psz++)
+      ;
+   for (i = 0; i < 6; i++) {
+      an[i] = StrToIntA(psz);
+      psz += StrSpnA(psz, "0123456789");
+      if (i < 5 && *psz++ != ',')
+         return 0;
+   }
+   return an[4] >= 0 && an[4] < 256 && an[5] >= 0 && an[5] < 256 ? (WORD)(an[4] * 256 + an[5]) : 0;
+}
+
+/* "229 Entering Extended Passive Mode (|||50000|)" */
+static WORD
+ReadExtendedPort(LPCSTR psz)
+{
+   psz = StrStrA(psz, "(|||");
+   return psz ? (WORD)StrToIntA(psz + 4) : 0;
+}
+
+/* PASV has no room for an address of IPv6, and the server of GNU hangs up when it is asked for it there. */
+static DWORD
+AskForPort(FTP *pFtp, WORD *pnPort)
+{
+   DWORD dwError = E_ANSWER;
+
+   *pnPort = 0;
+   if (!NetLineIsSix(pFtp->pLine) && (dwError = Do(pFtp, "PASV", NULL)) == NO_ERROR)
+      *pnPort = ReadPassivePort(pFtp->szAnswer);
+   if (IsAnswer(dwError) && (dwError = Do(pFtp, "EPSV", NULL)) == NO_ERROR)
+      *pnPort = ReadExtendedPort(pFtp->szAnswer);
+   return dwError || *pnPort ? dwError : ERROR_INVALID_DATA;
+}
+
+/* Says the command, and opens the line on which its files go. */
+static DWORD
+OpenData(FTP *pFtp, LPCSTR pszCommand, LPCSTR pszArgument, NETLINE **ppData)
+{
+   WORD nPort;
+   DWORD dwError = AskForPort(pFtp, &nPort), dwSaid;
+
+   *ppData = NULL;
+   if (!dwError)
+      dwError = NetLineOpen(pFtp->pWaiter, NULL, nPort, pFtp->pLine, ppData);
+   if (!dwError)
+      dwError = Do(pFtp, pszCommand, pszArgument);
+   if (!dwError && pFtp->bSecure) {
+      dwError = NetLineSecure(*ppData, pFtp->pAddress->szHost);
+      if (dwError && dwError != ERROR_CANCELLED) {
+         /* The server may say why. */
+         NetLineClose(*ppData, FALSE);
+         *ppData = NULL;
+         dwSaid = ReadAnswer(pFtp);
+         if (IsAnswer(dwSaid))
+            dwError = dwSaid;
+      }
+   }
+   if (dwError) {
+      NetLineClose(*ppData, FALSE);
+      *ppData = NULL;
+   }
+   return dwError;
+}
+
+/* Only now does the server say whether it all went well. dwError is what went wrong on this side, or 0. */
+static DWORD
+CloseData(FTP *pFtp, NETLINE *pData, DWORD dwError, BOOL bSent)
+{
+   DWORD dwSaid;
+
+   NetLineClose(pData, bSent && !dwError);
+   if (dwError == ERROR_CANCELLED)
+      return dwError;
+   dwSaid = pFtp->nAnswer >= 200 ? NO_ERROR : ReadAnswer(pFtp);
+   return IsAnswer(dwSaid) || !dwError ? dwSaid : dwError;
 }
 
 /* ---- Lists ---- */
 
 static BOOL
-ReadEntry(LPCWSTR pszFolder, const WIN32_FIND_DATAA *pfd, NETENTRY *pEntry)
+ReadEntry(LPCWSTR pszFolder, LPSTR psz, BOOL bFacts, NETENTRY *pEntry)
 {
-   LPCSTR pszName = pfd->cFileName;
+   NETFTPLINE line;
 
    ZeroMemory(pEntry, sizeof(*pEntry));
-   if (!lstrcmpA(pszName, ".") || !lstrcmpA(pszName, "..") || !*pszName || StrPBrkA(pszName, "/\\\r\n") ||
-      !WriteAddress(pszFolder, pszName, pEntry->szUrl))
+   if (!(bFacts ? NetFtpReadFacts(psz, &line) : NetFtpReadLine(psz, &line)) ||
+      !lstrcmpA(line.pszName, ".") || !lstrcmpA(line.pszName, "..") || StrPBrkA(line.pszName, "/\\") ||
+      !WriteAddress(pszFolder, line.pszName, pEntry->szUrl))
       return FALSE;
-   /* A link has no attributes at all, and where it leads is not told. Folders seldom have a dot in their names. */
-   pEntry->bFolder = (pfd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-      (!pfd->dwFileAttributes && !StrChrA(pszName, '.'));
+   pEntry->bFolder = line.bFolder;
    NetIndexName(pEntry->szUrl, pEntry->szName, COUNTOF(pEntry->szName));
    if (pEntry->bFolder)
       StrCatBuffW(pEntry->szUrl, L"/", COUNTOF(pEntry->szUrl));
-   NetIndexAbout(pEntry, ((LONGLONG)pfd->nFileSizeHigh << 32) | pfd->nFileSizeLow, &pfd->ftLastWriteTime);
+   NetIndexAbout(pEntry, line.cb, &line.ft);
    return pEntry->szName[0] != CHAR_NULL;
 }
 
+/* All of it, with a zero behind, to be LocalFree'd. */
 static DWORD
-ReadFolder(HINTERNET hServer, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
+ReadText(NETLINE *pData, LPSTR *ppsz)
 {
-   WIN32_FIND_DATAA fd;
-   HINTERNET hFind = s_ftp.FindFirst(hServer, NULL, &fd, FLAGS_FRESH, 0);
-   NETENTRY *pEntries = NULL;
-   DWORD dwError = NO_ERROR;
-   INT c = 0, cRoom = 0;
+   LPSTR psz = LocalAlloc(LMEM_FIXED, CB_BLOCK + 1), pszNew;
+   DWORD cb = 0, cbRoom = CB_BLOCK, cbNow, dwError = psz ? NO_ERROR : ERROR_NOT_ENOUGH_MEMORY;
 
-   if (!hFind) {
-      dwError = LastProblem();
-      return dwError == ERROR_NO_MORE_FILES ? NO_ERROR : dwError >= E_ANSWER ? E_NOTSHOWN : dwError;
-   }
-   while (NetIndexRoom(&pEntries, c, &cRoom)) {
-      if (ReadEntry(pszFolder, &fd, &pEntries[c]))
-         c++;
-      if (!s_ftp.FindNext(hFind, &fd)) {
-         dwError = GetLastError();
-         if (dwError == ERROR_NO_MORE_FILES)
-            dwError = NO_ERROR;
+   while (!dwError) {
+      dwError = NetLineRead(pData, (BYTE *)psz + cb, cbRoom - cb, &cbNow);
+      if (dwError || !cbNow)
          break;
+      cb += cbNow;
+      if (cb == cbRoom) {
+         pszNew = cbRoom < LIST_MAX ? LocalAlloc(LMEM_FIXED, cbRoom * 2 + 1) : NULL;
+         if (!pszNew)
+            dwError = ERROR_NOT_ENOUGH_MEMORY;
+         else {
+            CopyMemory(pszNew, psz, cb);
+            LocalFree(psz);
+            psz = pszNew;
+            cbRoom *= 2;
+         }
       }
    }
-   s_ftp.Close(hFind);
-   if (!pEntries)
-      return ERROR_NOT_ENOUGH_MEMORY;
    if (dwError) {
-      LocalFree(pEntries);
-      return dwError;
+      LocalFree(psz);
+      psz = NULL;
    }
-   NetIndexSort(pEntries, c);
-   *ppEntries = pEntries;
-   *pc = c;
-   return NO_ERROR;
+   else
+      psz[cb] = '\0';
+   *ppsz = psz;
+   return dwError;
+}
+
+static DWORD
+ReadFolder(FTP *pFtp, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
+{
+   NETLINE *pData;
+   LPSTR pszText = NULL, psz, pszNext;
+   BOOL bFacts = TRUE;
+   DWORD dwError = OpenData(pFtp, "MLSD", NULL, &pData);
+   INT cRoom = 0;
+
+   if (IsAnswer(dwError)) {
+      bFacts = FALSE;
+      dwError = OpenData(pFtp, "LIST", NULL, &pData);
+   }
+   if (dwError)
+      return IsAnswer(dwError) && (dwError & 0xFFFF) >= 500 ? E_NOTSHOWN : dwError;
+   dwError = ReadText(pData, &pszText);
+   dwError = CloseData(pFtp, pData, dwError, FALSE);
+   for (psz = pszText; !dwError && psz && *psz; psz = pszNext) {
+      pszNext = psz + StrCSpnA(psz, "\r\n");
+      if (*pszNext)
+         *pszNext++ = '\0';
+      if (!NetIndexRoom(ppEntries, *pc, &cRoom))
+         dwError = ERROR_NOT_ENOUGH_MEMORY;
+      else if (ReadEntry(pszFolder, psz, bFacts, &(*ppEntries)[*pc]))
+         (*pc)++;
+   }
+   LocalFree(pszText);
+   if (dwError) {
+      LocalFree(*ppEntries);
+      *ppEntries = NULL;
+      *pc = 0;
+   }
+   else
+      NetIndexSort(*ppEntries, *pc);
+   return dwError;
 }
 
 /* FALSE if there is no such file, or the server does not say. */
 static BOOL
-SizeOf(HINTERNET hServer, LPCSTR pszPath, LONGLONG *pcb)
+SizeOf(FTP *pFtp, LPCSTR pszPath, LONGLONG *pcb)
 {
-   CHAR szCommand[PATH_CB + 8];
-   HINTERNET h;
-
    *pcb = 0;
-   s_ftp.Command(hServer, FALSE, FTP_TRANSFER_TYPE_BINARY, "TYPE I", 0, &h);
-   wnsprintfA(szCommand, sizeof(szCommand), "SIZE %s", pszPath);
-   return s_ftp.Command(hServer, FALSE, FTP_TRANSFER_TYPE_BINARY, szCommand, 0, &h) && LastAnswer(pcb) == 213;
+   return Do(pFtp, "SIZE", pszPath) == NO_ERROR && pFtp->nAnswer == 213 &&
+      StrToInt64ExA(pFtp->szAnswer + 4, STIF_DEFAULT, pcb);
 }
 
 /* The address of a file: a list with nothing but that. FALSE if there is no such file. */
 static BOOL
-ReadFileLine(HINTERNET hServer, LPCWSTR pszUrl, LPCSTR pszPath, NETENTRY **ppEntries, INT *pc)
+ReadFileLine(FTP *pFtp, LPCWSTR pszUrl, LPCSTR pszPath, NETENTRY **ppEntries, INT *pc)
 {
    LONGLONG cb;
 
-   if (!SizeOf(hServer, pszPath, &cb) || (*ppEntries = LocalAlloc(LPTR, sizeof(NETENTRY))) == NULL)
+   if (!SizeOf(pFtp, pszPath, &cb) || (*ppEntries = LocalAlloc(LPTR, sizeof(NETENTRY))) == NULL)
       return FALSE;
    lstrcpynW((*ppEntries)->szUrl, pszUrl, NETPATH_CCH);
    NetIndexName(pszUrl, (*ppEntries)->szName, NETTITLE_CCH);
@@ -360,97 +591,57 @@ DWORD
 NetFtpList(const NETWAITER *pWaiter, LPWSTR pszUrl, NETENTRY **ppEntries, INT *pc)
 {
    ADDRESS address;
-   HINTERNET hServer = NULL;
+   FTP ftp;
    DWORD dwError;
 
    *ppEntries = NULL;
    *pc = 0;
-   if (!Load())
-      return ERROR_MOD_NOT_FOUND;
    if (!ReadAddress(pszUrl, &address))
       return ERROR_BAD_PATHNAME;
-   dwError = Connect(pWaiter, pszUrl, &address, &hServer);
+   dwError = Connect(&ftp, pWaiter, pszUrl, &address);
    if (dwError)
       return dwError;
 
-   if (!address.szPath[0] || s_ftp.SetFolder(hServer, address.szPath)) {
+   dwError = address.szPath[0] ? Do(&ftp, "CWD", address.szPath) : NO_ERROR;
+   if (!dwError) {
       if (pszUrl[lstrlenW(pszUrl) - 1] != L'/')
          StrCatBuffW(pszUrl, L"/", NETPATH_CCH);
-      dwError = ReadFolder(hServer, pszUrl, ppEntries, pc);
+      dwError = ReadFolder(&ftp, pszUrl, ppEntries, pc);
    }
-   else {
-      dwError = LastProblem();
-      if (!address.bSlash && ReadFileLine(hServer, pszUrl, address.szPath, ppEntries, pc))
-         dwError = NO_ERROR;
-   }
-   s_ftp.Close(hServer);
+   else if (IsAnswer(dwError) && !address.bSlash && ReadFileLine(&ftp, pszUrl, address.szPath, ppEntries, pc))
+      dwError = NO_ERROR;
+   Leave(&ftp);
    return dwError;
 }
 
 /* ---- Files ---- */
 
-static DWORD
-ReadAll(HINTERNET hFile, HTTPSINK pfnSink, VOID *pvSink)
-{
-   BYTE *pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
-   DWORD cb, cbHigh = 0, cbLow, dwError = NO_ERROR;
-   ULONGLONG cbAll;
-
-   if (!pb)
-      return ERROR_NOT_ENOUGH_MEMORY;
-   cbLow = s_ftp.FileSize(hFile, &cbHigh);
-   cbAll = cbLow == INVALID_FILE_SIZE ? 0 : ((ULONGLONG)cbHigh << 32) | cbLow;
-   for (;;) {
-      if (!s_ftp.Read(hFile, pb, CB_BLOCK, &cb)) {
-         dwError = LastProblem();
-         break;
-      }
-      if (!cb)
-         break;
-      dwError = pfnSink(pvSink, pb, cb, cbAll);
-      if (dwError)
-         break;
-   }
-   LocalFree(pb);
-   return dwError;
-}
-
 DWORD
 NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink)
 {
    ADDRESS address;
-   HINTERNET hServer = NULL, hFile;
-   DWORD dwError;
+   FTP ftp;
+   NETLINE *pData;
+   BYTE *pb;
+   LONGLONG cbAll;
+   DWORD dwError, cb;
 
-   if (!Load())
-      return ERROR_MOD_NOT_FOUND;
    if (!ReadAddress(pszUrl, &address))
       return ERROR_BAD_PATHNAME;
-   dwError = Connect(pWaiter, pszUrl, &address, &hServer);
-   if (dwError)
-      return dwError;
-   hFile = s_ftp.OpenFile(hServer, address.szPath, GENERIC_READ, FTP_TRANSFER_TYPE_BINARY | FLAGS_FRESH, 0);
-   dwError = hFile ? ReadAll(hFile, pfnSink, pvSink) : LastProblem();
-   if (hFile)
-      s_ftp.Close(hFile);
-   s_ftp.Close(hServer);
-   return dwError;
-}
-
-static DWORD
-WriteAll(HINTERNET hFile, NETSOURCE pfnSource, VOID *pvSource, LONGLONG *pcbAll)
-{
-   BYTE *pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
-   DWORD cb, cbWritten, dwError;
-
+   pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
    if (!pb)
       return ERROR_NOT_ENOUGH_MEMORY;
-   while ((dwError = pfnSource(pvSource, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
-      if (!s_ftp.Write(hFile, pb, cb, &cbWritten) || cbWritten != cb) {
-         dwError = LastProblem();
-         break;
+   dwError = Connect(&ftp, pWaiter, pszUrl, &address);
+   if (!dwError) {
+      SizeOf(&ftp, address.szPath, &cbAll);
+      dwError = OpenData(&ftp, "RETR", address.szPath, &pData);
+      if (!dwError) {
+         while ((dwError = NetLineRead(pData, pb, CB_BLOCK, &cb)) == NO_ERROR && cb)
+            if ((dwError = pfnSink(pvSink, pb, cb, cbAll)) != NO_ERROR)
+               break;
+         dwError = CloseData(&ftp, pData, dwError, FALSE);
       }
-      *pcbAll += cb;
+      Leave(&ftp);
    }
    LocalFree(pb);
    return dwError;
@@ -477,27 +668,31 @@ PutProblem(DWORD dwError)
    return dwError;
 }
 
-/* Only when the file is closed does the server say whether it has all of it. */
 static DWORD
-PutFile(HINTERNET hServer, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource)
+PutFile(FTP *pFtp, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
 {
-   HINTERNET hFile = s_ftp.OpenFile(hServer, pszPath, GENERIC_WRITE, FTP_TRANSFER_TYPE_BINARY, 0);
-   LONGLONG cb = 0, cbThere;
-   DWORD dwError;
-   INT n;
+   NETLINE *pData;
+   LONGLONG cbAll = 0, cbThere;
+   DWORD dwError = OpenData(pFtp, "STOR", pszPath, &pData), cb;
 
-   if (!hFile)
-      return LastProblem();
-   dwError = WriteAll(hFile, pfnSource, pvSource, &cb);
-   if (!s_ftp.Close(hFile) && !dwError)
-      dwError = LastProblem();
-   n = LastAnswer(NULL);
-   if (dwError != ERROR_CANCELLED && n >= 400)
-      dwError = E_ANSWER | n;
-   if (!dwError && SizeOf(hServer, pszPath, &cbThere) && cbThere != cb)
-      dwError = ERROR_WRITE_FAULT;
    if (dwError)
-      s_ftp.Delete(hServer, pszPath);
+      return dwError;
+   while ((dwError = pfnSource(pvSource, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
+      dwError = NetLineWrite(pData, pb, cb);
+      if (dwError)
+         break;
+      cbAll += cb;
+   }
+   dwError = CloseData(pFtp, pData, dwError, TRUE);
+   if (!dwError && SizeOf(pFtp, pszPath, &cbThere) && cbThere != cbAll)
+      dwError = ERROR_WRITE_FAULT;
+   if (dwError) {
+      /* The answer to the file comes first, if it has not come yet. */
+      NetLineKeepOn(pFtp->pLine);
+      if (dwError == ERROR_CANCELLED)
+         ReadAnswer(pFtp);
+      Do(pFtp, "DELE", pszPath);
+   }
    return dwError;
 }
 
@@ -506,12 +701,11 @@ NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, NETSOURC
    LPWSTR pszUrl)
 {
    ADDRESS address;
+   FTP ftp;
    CHAR szName[MAX_PATH * 3];
-   HINTERNET hServer = NULL;
+   BYTE *pb;
    DWORD dwError;
 
-   if (!Load())
-      return ERROR_MOD_NOT_FOUND;
    if (!ReadAddress(pszFolder, &address) || !WideCharToMultiByte(CP_UTF8, 0, pszName, -1, szName, sizeof(szName), NULL,
       NULL) || !WriteAddress(pszFolder, szName, pszUrl) ||
       lstrlenA(address.szPath) + lstrlenA(szName) + 2 > (INT)sizeof(address.szPath))
@@ -520,11 +714,15 @@ NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, NETSOURC
       StrCatBuffA(address.szPath, "/", sizeof(address.szPath));
    StrCatBuffA(address.szPath, szName, sizeof(address.szPath));
 
-   dwError = Connect(pWaiter, pszFolder, &address, &hServer);
-   if (dwError)
-      return dwError;
-   dwError = PutProblem(PutFile(hServer, address.szPath, pfnSource, pvSource));
-   s_ftp.Close(hServer);
+   pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
+   if (!pb)
+      return ERROR_NOT_ENOUGH_MEMORY;
+   dwError = Connect(&ftp, pWaiter, pszFolder, &address);
+   if (!dwError) {
+      dwError = PutProblem(PutFile(&ftp, address.szPath, pfnSource, pvSource, pb));
+      Leave(&ftp);
+   }
+   LocalFree(pb);
    return dwError;
 }
 
@@ -534,7 +732,11 @@ NetFtpError(DWORD dwError, LPWSTR pszText, INT cch)
    WCHAR szFormat[256];
    UINT ids = IDS_NET_HTTPERROR;
 
-   if (dwError == E_NOTSHOWN)
+   if (dwError == E_NOTSECURE)
+      ids = IDS_NET_NOTLS;
+   else if (dwError == E_NOLONGERSECURE)
+      ids = IDS_NET_NOLONGERTLS;
+   else if (dwError == E_NOTSHOWN)
       ids = IDS_NET_NOTSHOWN;
    else if (dwError == E_NOTTAKEN)
       ids = IDS_NET_NOTTAKEN;

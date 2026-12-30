@@ -645,6 +645,10 @@
 #define IDS_NET_NOROOM        3302
 #define IDS_NET_REPLACE       3303
 #define IDS_NET_REPLACEMANY   3304
+#define IDS_NET_CERTUNKNOWN   3305
+#define IDS_NET_CERTCHANGED   3306
+#define IDS_NET_NOTLS         3307
+#define IDS_NET_NOLONGERTLS   3308
 
 #if defined(JAPAN) && defined(i386)
 //

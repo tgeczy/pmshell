@@ -20,7 +20,7 @@ HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/te
           $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdav wfnetdrive wfnetfile wfnetfind wfnetftp wfnetindex wfnetplace wfnetprogress wfnetsave wfnetsend wfnetshare wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
+OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdav wfnetdrive wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetline wfnetplace wfnetprogress wfnetsave wfnetsend wfnetshare wfnettrust wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
 SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
@@ -34,7 +34,7 @@ OURS     = -Os -Wall -Wextra -Werror -Wno-unknown-pragmas -Wno-attributes $(DEFI
 
 LDFLAGS = -s -mwindows -static
 LIBS    = -lgdi32 -luser32 -ladvapi32 -lcomctl32 -lole32 -lshlwapi -lshell32 \
-          -loleaut32 -lversion -lsecur32 -luuid -lnetapi32 -lmpr -lws2_32
+          -loleaut32 -lversion -lsecur32 -luuid -lnetapi32 -lmpr -lws2_32 -lcrypt32
 
 all: $(EXE)
 

@@ -67,8 +67,9 @@ legacy long forgotten, and it is still a good one to build on.
 - FTP servers, which browsers and Explorer have given up, open there as well: add
   ftp://ftp.gnu.org, for example. Enter saves a file, and Ctrl+S does so for web
   folders too. Where the server allows it, Ctrl+U or the Upload button puts files of
-  yours there. This is plain FTP, without encryption, and the question for your
-  password says so; FTP over TLS is not there yet.
+  yours there. The connection is encrypted (FTP over TLS) with every server that can
+  do that; with one that cannot, the question for your password says so, and an address
+  with ftps:// never goes there without. SFTP, which is FTP over SSH, is not there.
 - A folder or drive you open in File Manager has the keyboard in its list of files.
   Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
@@ -618,7 +619,7 @@ which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.
 `wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
 reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add,
 `wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfnetdav.c`, which does so for WebDAV, `wfnetftp.c`, FTP
-servers, `wfnetsave.c`, which saves files from both, `wfnetsend.c`, which uploads them, `wfnetprogress.c`, which shows how far that is, `wfnetfile.c`, which asks for the files, `wfnetwho.c`, which asks for name and password, `wfonce.c`, one window for one place,
+servers, `wfnetftplist.c`, which reads their lists, `wfnetline.c`, the connection to them, encrypted if they can, `wfnettrust.c`, which looks at their certificates, `wfnetsave.c`, which saves files from both, `wfnetsend.c`, which uploads them, `wfnetprogress.c`, which shows how far that is, `wfnetfile.c`, which asks for the files, `wfnetwho.c`, which asks for name and password, `wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the

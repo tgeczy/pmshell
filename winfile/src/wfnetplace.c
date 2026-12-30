@@ -31,7 +31,8 @@ ReadWeb(LPWSTR psz, LPWSTR pszPath, INT cchPath)
       *pszAt = CHAR_NULL;
    pszSlash = StrChrW(pszHost, L'/');
    pszAt = StrRChrW(pszHost, pszSlash, L'@');
-   if (pszAt && StrCmpNIW(psz, L"ftp:", 4) == 0 && pszAt > pszHost && *pszHost != L':') {
+   if (pszAt && (StrCmpNIW(psz, L"ftp:", 4) == 0 || StrCmpNIW(psz, L"ftps:", 5) == 0) &&
+      pszAt > pszHost && *pszHost != L':') {
       pszColon = StrChrW(pszHost, L':');
       if (pszColon && pszColon < pszAt)
          MoveMemory(pszColon, pszAt, (lstrlen(pszAt) + 1) * sizeof(WCHAR));
@@ -56,7 +57,10 @@ NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath)
       MoveMemory(sz + 6, sz, (lstrlen(sz) + 1) * sizeof(WCHAR));
       CopyMemory(sz, L"ftp://", 6 * sizeof(WCHAR));
    }
-   if (StrCmpNIW(sz, L"http://", 7) == 0 || StrCmpNIW(sz, L"https://", 8) == 0 || StrCmpNIW(sz, L"ftp://", 6) == 0)
+   if (StrCmpNIW(sz, L"ftpes://", 8) == 0)       /* what some programs call the same */
+      MoveMemory(sz + 3, sz + 4, (lstrlen(sz + 4) + 1) * sizeof(WCHAR));
+   if (StrCmpNIW(sz, L"http://", 7) == 0 || StrCmpNIW(sz, L"https://", 8) == 0 || StrCmpNIW(sz, L"ftp://", 6) == 0 ||
+      StrCmpNIW(sz, L"ftps://", 7) == 0)
       return ReadWeb(sz, pszPath, cchPath);
    if (StrCmpNIW(psz, L"smb://", 6) == 0)
       psz += 6;

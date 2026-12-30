@@ -36,7 +36,10 @@
 <li>Enter or Ctrl+S on a file saves it on this PC. You choose where, and Cancel stops it.</li>
 <li>Ctrl+U or the Upload button puts files from this PC into the folder you are in. You can choose several at once. If the server has a file with that name already, you are asked before it is replaced. Many servers let you upload only with a name and a password, or not at all; then a message says so.</li>
 <li>Some servers do not show which files they have. If you know the address of a file, add that as a place: then you can save it.</li>
-<li>FTP has no encryption, neither for the password nor for the files. Servers that only allow FTP with encryption cannot be opened.</li>
+<li>If the server can encrypt (FTP over TLS, also called FTPS), the password and the files are encrypted, without your doing anything. If it cannot, the title of the question for your password says "not encrypted".</li>
+<li>With ftps:// in front of the address, PMShell never goes to that server without encryption.</li>
+<li>Many small servers and network drives have a certificate that they have made themselves. Before your password is sent, you are asked once whether you want to connect to such a server. If its certificate is another one later, you are asked again. If a server that was encrypted before suddenly is not, your password is not sent.</li>
+<li>SFTP is something else, FTP over SSH, and cannot be opened.</li>
 </ul>
 <h2>If a folder cannot be opened</h2>
 <ul>

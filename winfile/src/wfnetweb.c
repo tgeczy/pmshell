@@ -81,7 +81,7 @@ GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
       NetWhoOrigin(pszUrl, szOrigin);
       if (!bKnown && NetWhoKnown(szOrigin, &pszUser, &pszPassword))
          continue;
-      dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown);
+      dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown, StrCmpNIW(szOrigin, L"https://", 8) == 0);
       if (dwError == ERROR_CALL_NOT_IMPLEMENTED)
          dwError = 401;
       if (dwError != NO_ERROR)

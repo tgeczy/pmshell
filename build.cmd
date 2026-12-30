@@ -104,7 +104,7 @@ rem is taken as it is, warnings and all; ours, the files named in WF_OURS, is no
 set WF_OURS=wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdav wfnetdrive wfnetfind wfnetftp wfnetindex wfnetplace wfnetsave wfnetshare wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit
 set WF=%ROOT%winfile\src
 set WFDEF=/DUNICODE /D_UNICODE /DLFN /DFASTMOVE /DUSELASTDOT /DMEMDOUBLE /DSTRSAFE_NO_DEPRECATE /DWINVER=0x0601 /D_WIN32_WINNT=0x0601
-set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib netapi32.lib mpr.lib ws2_32.lib
+set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib netapi32.lib mpr.lib ws2_32.lib crypt32.lib
 set WF_SRC=
 set WF_OUR_SRC="%ROOT%src\dialogs\viewer.c" "%ROOT%src\dialogs\textdlg.c" "%ROOT%src\apps\frontpass.c" "%ROOT%src\apps\standin.c" "%ROOT%src\update\http.c"
 set WF_OUR_OBJ=viewer.obj textdlg.obj frontpass.obj standin.obj http.obj
