@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "드라이브 포맷(&F)...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "드라이브 선택(&S)...", IDM_DRIVESMORE
+    MENUITEM    "네트워크(&N)...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "트리(&T)"
     BEGIN

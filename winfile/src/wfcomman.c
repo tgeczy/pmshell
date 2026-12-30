@@ -13,6 +13,7 @@
 #include "wflabels.h"
 #include "lfn.h"
 #include "wfcopy.h"
+#include "wfnetwork.h"
 #include "wnetcaps.h"              // WNetGetCaps()
 #include "wfdrop.h"
 #include "wfmenu.h"
@@ -2247,6 +2248,10 @@ CHECK_OPTION:
 
     case IDM_ABOUT:
        DialogBox(hAppInstance, (LPTSTR)MAKEINTRESOURCE(ABOUTDLG), hwndFrame, AboutDlgProc);
+       break;
+
+    case IDM_NETWORK:
+       NetworkOpen(hwndFrame);
        break;
 
     case IDM_DRIVESMORE:

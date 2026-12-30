@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "&Formatar Disco...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "&Seleccionar Unidade...", IDM_DRIVESMORE
+    MENUITEM    "&Rede...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "Ár&vore"
     BEGIN

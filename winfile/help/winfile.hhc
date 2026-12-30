@@ -12,6 +12,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The View menu"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Sort files"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Drives and the Disk menu"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="The Network window"><param name="Local" value="network.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The Options menu"><param name="Local" value="options.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows"><param name="Local" value="windows.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Keyboard shortcuts"><param name="Local" value="keys.htm"></OBJECT>

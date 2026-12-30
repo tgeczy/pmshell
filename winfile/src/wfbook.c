@@ -35,6 +35,9 @@ PageOfCommand(UINT idm)
    case IDM_INDEXONLAUNCH:
       return L"goto.htm";
 
+   case IDM_NETWORK:
+      return L"network.htm";
+
    case IDM_SEARCH:
       return L"search.htm";
 

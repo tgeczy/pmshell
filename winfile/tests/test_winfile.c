@@ -2067,7 +2067,8 @@ static BOOL CALLBACK FindSecondProc(HWND hwnd, LPARAM lParam)
 
     GetWindowThreadProcessId(hwnd, &idProcess);
     GetClassNameW(hwnd, szClass, 64);
-    if (idProcess != s_idSecond || lstrcmpW(szClass, L"WFS_Frame") != 0 || !IsWindowVisible(hwnd))
+    if (idProcess != s_idSecond || (lstrcmpW(szClass, L"WFS_Frame") != 0 && lstrcmpW(szClass, L"WFS_Network") != 0) ||
+        !IsWindowVisible(hwnd))
         return TRUE;
     *phwnd = hwnd;
     return FALSE;
@@ -2328,6 +2329,71 @@ static void ctrl_w_closes_the_windows_and_then_file_manager(void)
     TerminateProcess(pi.hProcess, 1);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+}
+
+/* The line the keyboard rests on in the Network window. */
+static const WCHAR *NetworkLine(void)
+{
+    HWND hwndList = GetDlgItem(s_hwndFrame, IDC_NET_LIST);
+    int i = (int)SendMessageW(hwndList, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED | LVNI_FOCUSED);
+
+    CHECK(FocusWindow() == hwndList);
+    CHECK(i >= 0);
+    return NameOf(hwndList, i + 1);
+}
+
+/* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
+static void the_network_window_goes_in_and_back_and_keeps_places(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndDialog, hwndFirst = s_hwndFrame;
+    WCHAR szLine[256];
+    DWORD dwStart;
+
+    WritePrivateProfileStringW(L"Network", L"1", L"\\\\127.0.0.1|This one", IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+    CHECK(NetworkLine()[0] != L'\0');
+    CHECK(IsNotNeeded(L"/network"));
+
+    Key(VK_END);
+    CHECK_STR(NetworkLine(), L"Add a place...");
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"This one");
+
+    Key(VK_RETURN);
+    CHECK_STR(TextOf(s_hwndFrame), L"This one - Network");
+    dwStart = GetTickCount();
+    while (BeginsWith(NetworkLine(), L"Looking at") && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(100);
+    CHECK(!BeginsWith(NetworkLine(), L"Looking at"));
+    CHECK(NetworkLine()[0] != L'\0');
+    Key(VK_BACK);
+    CHECK_STR(TextOf(s_hwndFrame), L"Network");
+    CHECK_STR(NetworkLine(), L"This one");
+
+    Key(VK_DELETE);
+    CHECK_STR(NetworkLine(), L"Add a place...");
+    CHECK(!GetPrivateProfileStringW(L"Network", L"1", L"", szLine, ARRAYSIZE(szLine), IniFile()));
+
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDOK, 0);
+    hwndDialog = FindDeleteDialog();
+    CHECK(hwndDialog != NULL);
+    SendMessageW(GetDlgItem(hwndDialog, IDC_NET_PATH), WM_SETTEXT, 0, (LPARAM)L"smb://nas/music/");
+    PostMessageW(hwndDialog, WM_COMMAND, IDOK, 0);
+    Settle();
+    CHECK_STR(NetworkLine(), L"\\\\nas\\music");
+    GetPrivateProfileStringW(L"Network", L"1", L"", szLine, ARRAYSIZE(szLine), IniFile());
+    CHECK_STR(szLine, L"\\\\nas\\music|\\\\nas\\music");
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_pi = piFirst;
+    s_hwndFrame = hwndFirst;
 }
 
 /* It asked once more for the folder, for each file in it, and for the one that is write protected. */
@@ -2757,6 +2823,7 @@ int main(void)
     RUN(it_can_start_in_a_chosen_folder);
     RUN(a_program_shows_a_file_in_its_folder);
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
+    RUN(the_network_window_goes_in_and_back_and_keeps_places);
     RUN(deleting_for_good_asks_once);
     RUN(one_place_has_one_window);
     RUN(a_shortcut_to_a_folder_opens_as_that_folder);

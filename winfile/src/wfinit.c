@@ -18,6 +18,7 @@
 #include "wfmenu.h"
 #include "wfgotoset.h"
 #include "wfmark.h"
+#include "wfnetwork.h"
 #include "wfonce.h"
 #include "wfshow.h"
 #include "lfn.h"
@@ -1191,6 +1192,12 @@ JAPANEND
 
    if (OleInitialize(0) != NOERROR)
       return FALSE;
+
+   if (lstrcmpi(lpCmdLine, NETWORK_SWITCH) == 0)
+   {
+      NetworkRun();
+      return FALSE;
+   }
 
    //
    // Remember the current directory.

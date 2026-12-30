@@ -49,6 +49,8 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="moving files"><param name="Local" value="files.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="name, sorting by"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="network drives"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="network, computers on it"><param name="Local" value="network.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shared folders"><param name="Local" value="network.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new folder"><param name="Local" value="files.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="new window"><param name="Local" value="windows.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Open With"><param name="Local" value="files.htm"></OBJECT>

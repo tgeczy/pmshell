@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "Datenträger &formatieren...",                    IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "Laufwerk aus&wählen...",                         IDM_DRIVESMORE
+    MENUITEM    "&Netzwerk...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "&Verzeichnisse"
     BEGIN

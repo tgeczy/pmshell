@@ -1,0 +1,28 @@
+/********************************************************************
+
+   wfnetwork.h
+
+   The Network window: the computers of your own network, the places you
+   have added, and the shared folders in them. It is a File Manager of
+   its own, "winfile.exe /network", so that a computer which does not
+   answer holds up nothing else.
+
+   Written for PMShell; not part of Microsoft's File Manager.
+
+   Copyright (c) 2026 Tamas Geczy
+   Licensed under the MIT License.
+
+********************************************************************/
+
+#pragma once
+
+#include <windows.h>
+
+#define NETWORK_SWITCH  L"/network"
+#define NETWORK_CLASS   L"WFS_Network"
+
+/* From File Manager: opens the window, or brings the one there is to the front. */
+VOID NetworkOpen(HWND hwnd);
+
+/* The window itself; returns when it is closed. */
+VOID NetworkRun(VOID);

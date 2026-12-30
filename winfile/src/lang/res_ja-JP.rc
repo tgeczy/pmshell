@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "ドライブのフォーマット(&F)...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "ドライブを選択(&S)...", IDM_DRIVESMORE
+    MENUITEM    "ネットワーク(&N)...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "ツリー(&T)"
     BEGIN

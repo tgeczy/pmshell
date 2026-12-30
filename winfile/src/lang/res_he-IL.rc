@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "&איתחול כונן...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "&בחירת כונן...", IDM_DRIVESMORE
+    MENUITEM    "&רשת...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "&עץ"
     BEGIN

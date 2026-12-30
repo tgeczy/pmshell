@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "&Format Drive...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "&Select Drive...", IDM_DRIVESMORE
+    MENUITEM    "&Network...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "&Tree"
     BEGIN
@@ -578,6 +579,7 @@ BEGIN
     MH_MYITEMS+IDM_STOPSHARE,   "Stops sharing a directory"
 
     MH_MYITEMS+IDM_DRIVESMORE,  "Selects a different drive"
+    MH_MYITEMS+IDM_NETWORK,     "Shows the computers and shared folders on your network"
 
     MH_MYITEMS+IDM_EXPONE,      "Displays another level of a directory"
     MH_MYITEMS+IDM_EXPSUB,      "Displays all levels of a directory"
@@ -680,6 +682,35 @@ BEGIN
     IDS_FOREVERFILE,              "Delete ""%s"" for good?"
     IDS_FOREVERFOLDER,            "Delete ""%s"" and everything in it for good?"
     IDS_FOREVERMANY,              "Delete %d items for good?"
+END
+
+// The Network window, wfnetwork.c
+
+STRINGTABLE
+BEGIN
+    IDS_NET_TITLE,                "Network"
+    IDS_NET_TITLEOF,              "%s - Network"
+    IDS_NET_PLACES,               "&Computers and places:"
+    IDS_NET_FOLDERSOF,            "&Shared folders of %s:"
+    IDS_NET_LOOKING,              "Looking for computers..."
+    IDS_NET_LOOKINGAT,            "Looking at %s..."
+    IDS_NET_NOCOMPUTER,           "No computer answered. You can add one by its name or address."
+    IDS_NET_ONECOMPUTER,          "1 computer found."
+    IDS_NET_COMPUTERS,            "%s computers found."
+    IDS_NET_COMPUTER,             "Computer"
+    IDS_NET_COMPUTERIN,           "Computer in %s"
+    IDS_NET_ADDED,                "Added by you"
+    IDS_NET_ADD,                  "Add a place..."
+    IDS_NET_SHARE,                "Shared folder"
+    IDS_NET_NOSHARES,             "No shared folders"
+    IDS_NET_ONESHARE,             "1 shared folder."
+    IDS_NET_SHARES,               "%s shared folders."
+    IDS_NET_COLNAME,              "Name"
+    IDS_NET_COLABOUT,             "About"
+    IDS_NET_CANNOTOPEN,           "%s cannot be opened."
+    IDS_NET_GUESTBLOCKED,         "This computer lets everyone in without a password, and Windows on this PC does not allow that."
+    IDS_NET_SMB1OFF,              "This computer only speaks SMB 1, an old kind of file sharing that is turned off in Windows on this PC."
+    IDS_NET_NOTAPLACE,            "Type a computer, or a computer and a folder, like nas or \\\\nas\\music."
 END
 
 // The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c

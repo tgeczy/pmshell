@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "格式化磁盘(&F)...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "选择驱动器(&S)...", IDM_DRIVESMORE
+    MENUITEM    "网络(&N)...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "目录树(&T)"
     BEGIN

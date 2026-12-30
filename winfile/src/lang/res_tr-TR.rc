@@ -55,6 +55,7 @@ BEGIN
         MENUITEM    "Sürücü &Biçimlendir...",       IDM_FORMAT
         MENUITEM    SEPARATOR
         MENUITEM    "&Sürücü Seç...",               IDM_DRIVESMORE
+        MENUITEM    "&Ağ...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "&Ağaç"
     BEGIN

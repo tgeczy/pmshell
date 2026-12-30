@@ -1,0 +1,643 @@
+/********************************************************************
+
+   wfnetwork.c
+
+   The Network window: see wfnetwork.h.
+
+   A list with two levels: computers and places, and the shared folders
+   of one computer. It is never empty, so there is always a line for the
+   keyboard to rest on. Everything that waits for the network does so in
+   a thread, and an answer that nobody waits for any more is dropped.
+
+   Copyright (c) 2026 Tamas Geczy
+   Licensed under the MIT License.
+
+********************************************************************/
+
+#include "winfile.h"
+#include "wfnetwork.h"
+#include "wfnetfind.h"
+#include "wfnetshare.h"
+#include "wfnetplace.h"
+#include "../../src/apps/frontpass.h"
+
+#include <commctrl.h>
+#include <shlwapi.h>
+
+#define UM_FOUND        (WM_APP + 1)
+#define UM_LISTED       (WM_APP + 2)
+#define UM_ENTERED      (WM_APP + 3)
+
+#define COMPUTERS_MAX   256
+#define TEXT_CCH        (NETPATH_CCH + 256)
+
+enum { KIND_COMPUTER, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT };
+
+typedef struct {
+   INT nKind;
+   WCHAR szName[NETTITLE_CCH];
+   WCHAR szPath[NETPATH_CCH];
+} ITEM;
+
+static HWND s_hwndList;
+static NETCOMPUTER s_aComputers[COMPUTERS_MAX];    /* by name */
+static INT s_cComputers;
+static WPARAM s_nSearch, s_nJob;
+static BOOL s_bSearching, s_bEntering;
+static BOOL s_bTouched;                            /* the user has begun: the line does not move by itself any more */
+static WCHAR s_szServer[NETPATH_CCH];              /* whose folders are shown; empty for the computers */
+static WCHAR s_szServerName[NETTITLE_CCH];
+static ITEM s_entering;                            /* what is being opened; the line may be on another one by then */
+
+/* ---- Words ---- */
+
+static VOID
+Say(LPWSTR pszOut, INT cch, UINT ids, LPCWSTR psz)
+{
+   WCHAR szFormat[256];
+
+   if (!LoadString(hAppInstance, ids, szFormat, COUNTOF(szFormat)))
+      szFormat[0] = CHAR_NULL;
+   wnsprintfW(pszOut, cch, szFormat, psz);
+}
+
+static VOID
+SayCount(LPWSTR pszOut, INT cch, UINT idsNone, UINT idsOne, UINT idsMany, INT c)
+{
+   WCHAR szCount[16];
+
+   wnsprintfW(szCount, COUNTOF(szCount), L"%d", c);
+   Say(pszOut, cch, c == 0 ? idsNone : c == 1 ? idsOne : idsMany, szCount);
+}
+
+static VOID
+ShowWords(HWND hwnd)
+{
+   WCHAR sz[TEXT_CCH];
+
+   Say(sz, COUNTOF(sz), s_szServer[0] ? IDS_NET_TITLEOF : IDS_NET_TITLE, s_szServerName);
+   SetWindowText(hwnd, sz);
+   Say(sz, COUNTOF(sz), s_szServer[0] ? IDS_NET_FOLDERSOF : IDS_NET_PLACES, s_szServerName);
+   SetDlgItemText(hwnd, IDC_NET_LABEL, sz);
+
+   if (s_szServer[0])
+      sz[0] = CHAR_NULL;
+   else if (s_bSearching)
+      Say(sz, COUNTOF(sz), IDS_NET_LOOKING, NULL);
+   else
+      SayCount(sz, COUNTOF(sz), IDS_NET_NOCOMPUTER, IDS_NET_ONECOMPUTER, IDS_NET_COMPUTERS, s_cComputers);
+   SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
+}
+
+static VOID
+ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
+{
+   WCHAR szWhy[TEXT_CCH], szText[2 * TEXT_CCH], szCaption[64];
+
+   if (dwError == ERROR_CANCELLED)
+      return;
+
+   szWhy[0] = CHAR_NULL;
+   if (dwError == ERROR_SMB_GUEST_LOGON_BLOCKED)
+      Say(szWhy, COUNTOF(szWhy), IDS_NET_GUESTBLOCKED, NULL);
+   else if (dwError == ERROR_SMB1_NOT_AVAILABLE)
+      Say(szWhy, COUNTOF(szWhy), IDS_NET_SMB1OFF, NULL);
+   else if (!FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError, 0, szWhy,
+      COUNTOF(szWhy), NULL))
+      wnsprintfW(szWhy, COUNTOF(szWhy), L"%lu", dwError);
+
+   Say(szText, COUNTOF(szText), IDS_NET_CANNOTOPEN, pszPath);
+   StrCatBuffW(szText, L"\n\n", COUNTOF(szText));
+   StrCatBuffW(szText, szWhy, COUNTOF(szText));
+   Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
+   MessageBox(hwnd, szText, szCaption, MB_OK | MB_ICONEXCLAMATION);
+}
+
+/* ---- The list ---- */
+
+static ITEM *
+ItemAt(INT i)
+{
+   LVITEM lvi;
+
+   ZeroMemory(&lvi, sizeof(lvi));
+   lvi.mask = LVIF_PARAM;
+   lvi.iItem = i;
+   return i >= 0 && ListView_GetItem(s_hwndList, &lvi) ? (ITEM *)lvi.lParam : NULL;
+}
+
+static INT
+Selected(VOID)
+{
+   return ListView_GetNextItem(s_hwndList, -1, LVNI_SELECTED);
+}
+
+static VOID
+Select(INT i)
+{
+   ListView_SetItemState(s_hwndList, i, LVIS_FOCUSED | LVIS_SELECTED, LVIS_FOCUSED | LVIS_SELECTED);
+   ListView_EnsureVisible(s_hwndList, i, FALSE);
+}
+
+static VOID
+Add(INT i, INT nKind, LPCWSTR pszName, LPCWSTR pszPath, LPCWSTR pszAbout)
+{
+   ITEM *pItem = LocalAlloc(LPTR, sizeof(*pItem));
+   LVITEM lvi;
+
+   if (!pItem)
+      return;
+   pItem->nKind = nKind;
+   lstrcpyn(pItem->szName, pszName, COUNTOF(pItem->szName));
+   lstrcpyn(pItem->szPath, pszPath, COUNTOF(pItem->szPath));
+
+   ZeroMemory(&lvi, sizeof(lvi));
+   lvi.mask = LVIF_TEXT | LVIF_PARAM;
+   lvi.iItem = i;
+   lvi.pszText = pItem->szName;
+   lvi.lParam = (LPARAM)pItem;
+   i = ListView_InsertItem(s_hwndList, &lvi);
+   if (i < 0)
+      LocalFree(pItem);
+   else
+      ListView_SetItemText(s_hwndList, i, 1, (LPWSTR)pszAbout);
+}
+
+static VOID
+AddComputer(INT i)
+{
+   const NETCOMPUTER *pComputer = &s_aComputers[i];
+   WCHAR szPath[NETPATH_CCH], szAbout[NETTITLE_CCH];
+
+   wnsprintfW(szPath, COUNTOF(szPath), L"\\\\%s", pComputer->szAddress);
+   Say(szAbout, COUNTOF(szAbout), pComputer->szGroup[0] ? IDS_NET_COMPUTERIN : IDS_NET_COMPUTER, pComputer->szGroup);
+   Add(i, KIND_COMPUTER, pComputer->szName, szPath, szAbout);
+}
+
+/* The computers and places, with the line on the one with this path. */
+static VOID
+ShowTop(HWND hwnd, LPCWSTR pszPath)
+{
+   NETPLACE *pPlaces = LocalAlloc(LPTR, NETPLACES_MAX * sizeof(NETPLACE));
+   WCHAR sz[NETTITLE_CCH];
+   INT i, c, iSelect = 0;
+
+   s_nJob++;
+   s_bEntering = FALSE;
+   s_szServer[0] = s_szServerName[0] = CHAR_NULL;
+   ShowWords(hwnd);
+
+   SendMessage(s_hwndList, WM_SETREDRAW, FALSE, 0);
+   ListView_DeleteAllItems(s_hwndList);
+   for (i = 0; i < s_cComputers; i++)
+      AddComputer(i);
+   c = pPlaces ? NetPlacesLoad(pPlaces, NETPLACES_MAX) : 0;
+   for (i = 0; i < c; i++) {
+      Say(sz, COUNTOF(sz), IDS_NET_ADDED, NULL);
+      Add(s_cComputers + i, KIND_PLACE, pPlaces[i].szName, pPlaces[i].szPath,
+         lstrcmpi(pPlaces[i].szName, pPlaces[i].szPath) ? pPlaces[i].szPath : sz);
+   }
+   LocalFree(pPlaces);
+   Say(sz, COUNTOF(sz), IDS_NET_ADD, NULL);
+   Add(s_cComputers + c, KIND_ADD, sz, L"", L"");
+
+   for (i = 0; pszPath && i < s_cComputers + c; i++)
+      if (ItemAt(i) && lstrcmpi(ItemAt(i)->szPath, pszPath) == 0)
+         iSelect = i;
+   SendMessage(s_hwndList, WM_SETREDRAW, TRUE, 0);
+   Select(iSelect);
+}
+
+static VOID
+Search(HWND hwnd)
+{
+   s_cComputers = 0;
+   s_bTouched = FALSE;
+   s_bSearching = NetFindBegin(hwnd, UM_FOUND, ++s_nSearch);
+   ShowTop(hwnd, NULL);
+}
+
+static VOID
+OnFound(HWND hwnd, NETCOMPUTER *pComputer)
+{
+   ITEM *pItem;
+   INT i, iAt = 0;
+
+   if (!pComputer)
+      s_bSearching = FALSE;
+   else if (s_cComputers < COMPUTERS_MAX) {
+      for (i = 0; i < s_cComputers; i++) {
+         if (!lstrcmpi(s_aComputers[i].szAddress, pComputer->szAddress))
+            return;
+         if (lstrcmpi(s_aComputers[i].szName, pComputer->szName) <= 0)
+            iAt = i + 1;
+      }
+      MoveMemory(&s_aComputers[iAt + 1], &s_aComputers[iAt], (s_cComputers - iAt) * sizeof(NETCOMPUTER));
+      s_aComputers[iAt] = *pComputer;
+      s_cComputers++;
+      if (!s_szServer[0]) {
+         pItem = ItemAt(Selected());
+         AddComputer(iAt);
+         if (!s_bTouched && s_cComputers == 1 && pItem && pItem->nKind == KIND_ADD)
+            Select(0);
+      }
+   }
+   if (!s_szServer[0])
+      ShowWords(hwnd);
+}
+
+/* ---- Going in ---- */
+
+static VOID
+OpenServer(HWND hwnd, LPCWSTR pszPath, LPCWSTR pszName)
+{
+   WCHAR sz[TEXT_CCH], szPath[NETPATH_CCH], szName[NETTITLE_CCH];
+
+   /* Both may be in the line that goes now. */
+   lstrcpyn(szPath, pszPath, COUNTOF(szPath));
+   lstrcpyn(szName, pszName, COUNTOF(szName));
+   lstrcpyn(s_szServer, szPath, COUNTOF(s_szServer));
+   lstrcpyn(s_szServerName, szName, COUNTOF(s_szServerName));
+   s_bEntering = FALSE;
+   ShowWords(hwnd);
+
+   ListView_DeleteAllItems(s_hwndList);
+   Say(sz, COUNTOF(sz), IDS_NET_LOOKINGAT, szName);
+   Add(0, KIND_WAIT, sz, L"", L"");
+   Select(0);
+   if (!NetShareList(hwnd, UM_LISTED, ++s_nJob, szPath))
+      ShowTop(hwnd, szPath);
+}
+
+static VOID
+OnListed(HWND hwnd, const NETANSWER *pAnswer)
+{
+   WCHAR sz[NETTITLE_CCH], szPath[NETPATH_CCH];
+   INT i;
+
+   if (pAnswer->dwError) {
+      WCHAR szName[NETTITLE_CCH];
+
+      lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
+      lstrcpyn(szName, s_szServerName, COUNTOF(szName));
+      ShowTop(hwnd, szPath);
+      ShowError(hwnd, pAnswer->dwError, szName);
+      return;
+   }
+
+   ListView_DeleteAllItems(s_hwndList);
+   for (i = 0; i < pAnswer->cShares; i++) {
+      wnsprintfW(szPath, COUNTOF(szPath), L"%s\\%s", s_szServer, pAnswer->aShares[i].szName);
+      Say(sz, COUNTOF(sz), IDS_NET_SHARE, NULL);
+      Add(i, KIND_SHARE, pAnswer->aShares[i].szName, szPath,
+         pAnswer->aShares[i].szRemark[0] ? pAnswer->aShares[i].szRemark : sz);
+   }
+   if (!pAnswer->cShares) {
+      Say(sz, COUNTOF(sz), IDS_NET_NOSHARES, NULL);
+      Add(0, KIND_NONE, sz, L"", L"");
+   }
+   Select(0);
+   SayCount(sz, COUNTOF(sz), IDS_NET_NOSHARES, IDS_NET_ONESHARE, IDS_NET_SHARES, pAnswer->cShares);
+   SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
+}
+
+static BOOL
+Start(LPCWSTR pszArgument)
+{
+   WCHAR szExe[MAX_PATH], szCommand[MAX_PATH + NETPATH_CCH + 8];
+   STARTUPINFO si;
+   PROCESS_INFORMATION pi;
+
+   if (!GetModuleFileName(NULL, szExe, COUNTOF(szExe)))
+      return FALSE;
+   wnsprintfW(szCommand, COUNTOF(szCommand), L"\"%s\" %s", szExe, pszArgument);
+   ZeroMemory(&si, sizeof(si));
+   si.cb = sizeof(si);
+   FrontPass_Give();
+   if (!CreateProcess(szExe, szCommand, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+      return FALSE;
+   CloseHandle(pi.hThread);
+   CloseHandle(pi.hProcess);
+   return TRUE;
+}
+
+static VOID
+Enter(HWND hwnd, const ITEM *pItem)
+{
+   if (s_bEntering)
+      return;
+   s_entering = *pItem;
+   s_bEntering = NetShareEnter(hwnd, UM_ENTERED, ++s_nJob, s_entering.szPath);
+   if (s_bEntering)
+      SetCursor(LoadCursor(NULL, IDC_WAIT));
+}
+
+static VOID
+OnEntered(HWND hwnd, const NETANSWER *pAnswer)
+{
+   WCHAR szQuoted[NETPATH_CCH + 4];
+
+   s_bEntering = FALSE;
+   SetCursor(LoadCursor(NULL, IDC_ARROW));
+   if (pAnswer->dwError)
+      ShowError(hwnd, pAnswer->dwError, s_entering.szName);
+   else {
+      wnsprintfW(szQuoted, COUNTOF(szQuoted), L"\"%s\"", s_entering.szPath);
+      if (!Start(szQuoted))
+         ShowError(hwnd, GetLastError(), s_entering.szName);
+   }
+}
+
+static INT_PTR CALLBACK
+AddDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+   WCHAR szTyped[NETPATH_CCH], szPath[NETPATH_CCH], szName[NETTITLE_CCH], sz[256];
+
+   switch (uMsg) {
+   case WM_INITDIALOG:
+      SetWindowLongPtr(hwnd, DWLP_USER, lParam);
+      SendDlgItemMessage(hwnd, IDC_NET_PATH, EM_LIMITTEXT, NETPATH_CCH - 4, 0);
+      SendDlgItemMessage(hwnd, IDC_NET_NAME, EM_LIMITTEXT, NETTITLE_CCH - 1, 0);
+      return TRUE;
+
+   case WM_COMMAND:
+      if (LOWORD(wParam) == IDCANCEL)
+         EndDialog(hwnd, FALSE);
+      if (LOWORD(wParam) != IDOK)
+         break;
+      GetDlgItemText(hwnd, IDC_NET_PATH, szTyped, COUNTOF(szTyped));
+      GetDlgItemText(hwnd, IDC_NET_NAME, szName, COUNTOF(szName));
+      StrTrimW(szName, L" \t");
+      if (NetPlaceRead(szTyped, szPath, COUNTOF(szPath)) && NetPlaceAdd(szName, szPath)) {
+         lstrcpyn((LPWSTR)GetWindowLongPtr(hwnd, DWLP_USER), szPath, NETPATH_CCH);
+         EndDialog(hwnd, TRUE);
+      }
+      else {
+         Say(sz, COUNTOF(sz), IDS_NET_NOTAPLACE, NULL);
+         GetWindowText(hwnd, szName, COUNTOF(szName));
+         MessageBox(hwnd, sz, szName, MB_OK | MB_ICONEXCLAMATION);
+         SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwnd, IDC_NET_PATH), TRUE);
+      }
+      return TRUE;
+   }
+   return FALSE;
+}
+
+static VOID
+Choose(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR szPath[NETPATH_CCH];
+
+   if (!pItem)
+      return;
+   s_bTouched = TRUE;
+   switch (pItem->nKind) {
+   case KIND_PLACE:
+      if (StrChrW(pItem->szPath + 2, L'\\')) {
+         Enter(hwnd, pItem);
+         break;
+      }
+      /* fall through */
+   case KIND_COMPUTER:
+      OpenServer(hwnd, pItem->szPath, pItem->szName);
+      break;
+
+   case KIND_SHARE:
+      Enter(hwnd, pItem);
+      break;
+
+   case KIND_ADD:
+      if (DialogBoxParam(hAppInstance, L"NETPLACEDLG", hwnd, AddDlgProc, (LPARAM)szPath) == TRUE)
+         ShowTop(hwnd, szPath);
+      break;
+
+   case KIND_NONE:
+      lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
+      ShowTop(hwnd, szPath);
+      break;
+   }
+}
+
+static VOID
+GoUp(HWND hwnd)
+{
+   WCHAR szPath[NETPATH_CCH];
+
+   if (!s_szServer[0]) {
+      MessageBeep(MB_OK);
+      return;
+   }
+   lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
+   ShowTop(hwnd, szPath);
+}
+
+static VOID
+Remove(VOID)
+{
+   INT i = Selected();
+   const ITEM *pItem = ItemAt(i);
+
+   if (pItem && pItem->nKind == KIND_PLACE && NetPlaceRemove(pItem->szPath)) {
+      ListView_DeleteItem(s_hwndList, i);
+      Select(i);
+   }
+   else
+      MessageBeep(MB_OK);
+}
+
+static VOID
+Refresh(HWND hwnd)
+{
+   if (s_szServer[0])
+      OpenServer(hwnd, s_szServer, s_szServerName);
+   else
+      Search(hwnd);
+}
+
+static VOID
+ShowButtons(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), s_szServer[0] != CHAR_NULL);
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
+}
+
+static VOID
+OnInit(HWND hwnd)
+{
+   static const INT s_aidsColumns[] = { IDS_NET_COLNAME, IDS_NET_COLABOUT };
+   HICON hicon = LoadIcon(hAppInstance, MAKEINTRESOURCE(APPICON));
+   WCHAR sz[64];
+   LVCOLUMN lvc;
+   RECT rc;
+   INT i;
+
+   SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)hicon);
+   s_hwndList = GetDlgItem(hwnd, IDC_NET_LIST);
+   ListView_SetExtendedListViewStyle(s_hwndList, LVS_EX_FULLROWSELECT);
+   GetClientRect(s_hwndList, &rc);
+   ZeroMemory(&lvc, sizeof(lvc));
+   lvc.mask = LVCF_WIDTH | LVCF_TEXT | LVCF_SUBITEM;
+   for (i = 0; i < 2; i++) {
+      Say(sz, COUNTOF(sz), s_aidsColumns[i], NULL);
+      lvc.pszText = sz;
+      lvc.iSubItem = i;
+      lvc.cx = (rc.right - GetSystemMetrics(SM_CXVSCROLL)) / 2;
+      ListView_InsertColumn(s_hwndList, i, &lvc);
+   }
+   Search(hwnd);
+   ShowButtons(hwnd);
+}
+
+static INT_PTR
+OnNotify(HWND hwnd, const NMHDR *pnm)
+{
+   if (pnm->idFrom != IDC_NET_LIST)
+      return FALSE;
+
+   switch (pnm->code) {
+   case LVN_DELETEITEM:
+      LocalFree((HLOCAL)((const NMLISTVIEW *)pnm)->lParam);
+      break;
+
+   case LVN_ITEMCHANGED:
+      ShowButtons(hwnd);
+      break;
+
+   case NM_CLICK:
+      s_bTouched = TRUE;
+      if (Selected() < 0)              /* a click beside the lines takes the selection away */
+         Select(max(0, ListView_GetNextItem(s_hwndList, -1, LVNI_FOCUSED)));
+      break;
+
+   case NM_DBLCLK:
+      Choose(hwnd);
+      break;
+
+   case LVN_KEYDOWN:
+      s_bTouched = TRUE;
+      switch (((const NMLVKEYDOWN *)pnm)->wVKey) {
+      case VK_BACK:
+         GoUp(hwnd);
+         break;
+      case VK_DELETE:
+         Remove();
+         break;
+      case VK_F5:
+         Refresh(hwnd);
+         break;
+      }
+      break;
+   }
+   return FALSE;
+}
+
+static INT_PTR CALLBACK
+NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+   switch (uMsg) {
+   case WM_INITDIALOG:
+      OnInit(hwnd);
+      SetFocus(s_hwndList);
+      return FALSE;
+
+   case WM_NOTIFY:
+      return OnNotify(hwnd, (const NMHDR *)lParam);
+
+   case WM_SETCURSOR:
+      if (!s_bEntering)
+         return FALSE;
+      SetCursor(LoadCursor(NULL, IDC_WAIT));
+      SetWindowLongPtr(hwnd, DWLP_MSGRESULT, TRUE);
+      return TRUE;
+
+   case UM_FOUND:
+      if (wParam == s_nSearch)
+         OnFound(hwnd, (NETCOMPUTER *)lParam);
+      LocalFree((HLOCAL)lParam);
+      return TRUE;
+
+   case UM_LISTED:
+   case UM_ENTERED:
+      if (wParam == s_nJob) {
+         if (uMsg == UM_LISTED)
+            OnListed(hwnd, (const NETANSWER *)lParam);
+         else
+            OnEntered(hwnd, (const NETANSWER *)lParam);
+      }
+      LocalFree((HLOCAL)lParam);
+      return TRUE;
+
+   case WM_COMMAND:
+      switch (LOWORD(wParam)) {
+      case IDCANCEL:
+         EndDialog(hwnd, 0);
+         return TRUE;
+      case IDOK:
+         Choose(hwnd);
+         break;
+      case IDC_NET_UP:
+         GoUp(hwnd);
+         break;
+      case IDC_NET_REMOVE:
+         Remove();
+         break;
+      case IDC_NET_REFRESH:
+         Refresh(hwnd);
+         break;
+      default:
+         return FALSE;
+      }
+      /* The button may be off now, and what was chosen is in the list. */
+      SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)s_hwndList, TRUE);
+      return TRUE;
+   }
+   return FALSE;
+}
+
+/* ---- For the rest of File Manager ---- */
+
+static BOOL
+ShowOpenOne(VOID)
+{
+   HWND hwnd = FindWindow(NETWORK_CLASS, NULL);
+
+   if (!hwnd)
+      return FALSE;
+   if (IsIconic(hwnd))
+      ShowWindow(hwnd, SW_RESTORE);
+   SetForegroundWindow(GetLastActivePopup(hwnd));
+   return TRUE;
+}
+
+VOID
+NetworkOpen(HWND hwnd)
+{
+   if (!ShowOpenOne() && !Start(NETWORK_SWITCH))
+      ShowError(hwnd, GetLastError(), NETWORK_SWITCH);
+}
+
+VOID
+NetworkRun(VOID)
+{
+   INITCOMMONCONTROLSEX icc;
+   WNDCLASS wc;
+
+   if (ShowOpenOne())
+      return;
+
+   icc.dwSize = sizeof(icc);
+   icc.dwICC = ICC_LISTVIEW_CLASSES;
+   InitCommonControlsEx(&icc);
+
+   /* A dialog like any other, but one that can be found. */
+   if (!GetClassInfo(NULL, WC_DIALOG, &wc))
+      return;
+   wc.style &= ~CS_GLOBALCLASS;
+   wc.hInstance = hAppInstance;
+   wc.lpszClassName = NETWORK_CLASS;
+   if (RegisterClass(&wc))
+      DialogBox(hAppInstance, L"NETWORKDLG", NULL, NetworkDlgProc);
+}

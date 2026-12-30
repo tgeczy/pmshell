@@ -55,6 +55,7 @@ BEGIN
     MENUITEM    "&Formatuj dysk...",   IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "&Wybierz dysk...",    IDM_DRIVESMORE
+    MENUITEM    "&Sieć...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "D&rzewo"
     BEGIN

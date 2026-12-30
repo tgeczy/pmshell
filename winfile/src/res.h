@@ -112,6 +112,7 @@
 //#define IDM_SYSDISK         204
 #define IDM_CONNECT         205
 #define IDM_DISCONNECT      206
+#define IDM_NETWORK         207
 #define IDM_DRIVESMORE      251
 #define IDM_CONNECTIONS     252
 #define IDM_SHAREDDIR       253
@@ -202,6 +203,16 @@
 #define IDM_HELPPROCS       0x0021
 #define IDM_HELPKEYS        1802    // was IDM_HELPHELP
 #define IDM_ABOUT           1803
+
+/* The Network window, wfnetwork.c */
+#define IDC_NET_LABEL       2101
+#define IDC_NET_LIST        2102
+#define IDC_NET_STATUS      2103
+#define IDC_NET_UP          2104
+#define IDC_NET_REMOVE      2105
+#define IDC_NET_REFRESH     2106
+#define IDC_NET_PATH        2107
+#define IDC_NET_NAME        2108
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 
@@ -578,6 +589,29 @@
 #define IDS_FOREVERFILE       3250
 #define IDS_FOREVERFOLDER     3251
 #define IDS_FOREVERMANY       3252
+#define IDS_NET_TITLE         3253
+#define IDS_NET_TITLEOF       3254
+#define IDS_NET_PLACES        3255
+#define IDS_NET_FOLDERSOF     3256
+#define IDS_NET_LOOKING       3257
+#define IDS_NET_LOOKINGAT     3258
+#define IDS_NET_NOCOMPUTER    3259
+#define IDS_NET_ONECOMPUTER   3260
+#define IDS_NET_COMPUTERS     3261
+#define IDS_NET_COMPUTER      3262
+#define IDS_NET_COMPUTERIN    3263
+#define IDS_NET_ADDED         3264
+#define IDS_NET_ADD           3265
+#define IDS_NET_SHARE         3266
+#define IDS_NET_NOSHARES      3267
+#define IDS_NET_ONESHARE      3268
+#define IDS_NET_SHARES        3269
+#define IDS_NET_COLNAME       3270
+#define IDS_NET_COLABOUT      3271
+#define IDS_NET_CANNOTOPEN    3272
+#define IDS_NET_GUESTBLOCKED  3273
+#define IDS_NET_SMB1OFF       3274
+#define IDS_NET_NOTAPLACE     3275
 
 #if defined(JAPAN) && defined(i386)
 //
