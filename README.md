@@ -57,7 +57,8 @@ legacy long forgotten, and it is still a good one to build on.
   their labels, on the screen and in what is read.
 - Ctrl+Shift+K in File Manager (Disk menu, Network) lists the computers on your own
   network and their shared folders. Those without a password open at once. A computer
-  or folder that is not found by itself can be added by its name or address.
+  or folder that is not found by itself can be added by its name or address, and a
+  shared folder can have a drive letter.
 - A folder or drive you open in File Manager has the keyboard in its list of files.
   Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
@@ -600,7 +601,7 @@ shows the help and the keys, `wfcolumns.c`, which has the columns of the details
 `wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
 which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
 `wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
-reads their shared folders, `wfnetplace.c`, the places you add, `wfonce.c`, one window for one place,
+reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add, `wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the

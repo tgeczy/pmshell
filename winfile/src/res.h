@@ -213,6 +213,7 @@
 #define IDC_NET_REFRESH     2106
 #define IDC_NET_PATH        2107
 #define IDC_NET_NAME        2108
+#define IDC_NET_DRIVE       2109
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 
@@ -612,6 +613,8 @@
 #define IDS_NET_GUESTBLOCKED  3273
 #define IDS_NET_SMB1OFF       3274
 #define IDS_NET_NOTAPLACE     3275
+#define IDS_NET_DRIVE         3276
+#define IDS_NET_NOTCONNECTED  3277
 
 #if defined(JAPAN) && defined(i386)
 //

@@ -2360,6 +2360,7 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
     CHECK_STR(NetworkLine(), L"Add a place...");
     Key(VK_UP);
     CHECK_STR(NetworkLine(), L"This one");
+    CHECK(!IsWindowEnabled(GetDlgItem(s_hwndFrame, IDC_NET_DRIVE)));
 
     Key(VK_RETURN);
     CHECK_STR(TextOf(s_hwndFrame), L"This one - Network");
@@ -2386,6 +2387,21 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
     GetPrivateProfileStringW(L"Network", L"1", L"", szLine, ARRAYSIZE(szLine), IniFile());
     CHECK_STR(szLine, L"\\\\nas\\music|\\\\nas\\music");
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+
+    /* A folder can have a drive letter. Windows asks for it, and nothing is connected here. */
+    CHECK(IsWindowEnabled(GetDlgItem(s_hwndFrame, IDC_NET_DRIVE)));
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDC_NET_DRIVE, 0);
+    dwStart = GetTickCount();
+    while (((hwndDialog = GetLastActivePopup(s_hwndFrame)) == s_hwndFrame || !IsWindowVisible(hwndDialog)) &&
+        GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    CHECK(hwndDialog != s_hwndFrame);
+    PostMessageW(hwndDialog, WM_CLOSE, 0, 0);
+    dwStart = GetTickCount();
+    while (IsWindow(hwndDialog) && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    Settle();
+    CHECK_STR(NetworkLine(), L"\\\\nas\\music");
 
     PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
     CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);

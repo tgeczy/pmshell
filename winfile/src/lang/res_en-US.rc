@@ -702,6 +702,8 @@ BEGIN
     IDS_NET_ADDED,                "Added by you"
     IDS_NET_ADD,                  "Add a place..."
     IDS_NET_SHARE,                "Shared folder"
+    IDS_NET_DRIVE,                "Drive %s:"
+    IDS_NET_NOTCONNECTED,         "Not connected, %s"
     IDS_NET_NOSHARES,             "No shared folders"
     IDS_NET_ONESHARE,             "1 shared folder."
     IDS_NET_SHARES,               "%s shared folders."

@@ -4,8 +4,8 @@
 
    The Network window: see wfnetwork.h.
 
-   A list with two levels: computers and places, and the shared folders
-   of one computer. It is never empty, so there is always a line for the
+   A list with two levels: computers, drives and places, and the shared
+   folders of one computer. It is never empty, so there is always a line for the
    keyboard to rest on. Everything that waits for the network does so in
    a thread, and an answer that nobody waits for any more is dropped.
 
@@ -19,6 +19,7 @@
 #include "wfnetfind.h"
 #include "wfnetshare.h"
 #include "wfnetplace.h"
+#include "wfnetdrive.h"
 #include "../../src/apps/frontpass.h"
 
 #include <commctrl.h>
@@ -31,7 +32,7 @@
 #define COMPUTERS_MAX   256
 #define TEXT_CCH        (NETPATH_CCH + 256)
 
-enum { KIND_COMPUTER, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT };
+enum { KIND_COMPUTER, KIND_DRIVE, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT };
 
 typedef struct {
    INT nKind;
@@ -174,13 +175,33 @@ AddComputer(INT i)
    Add(i, KIND_COMPUTER, pComputer->szName, szPath, szAbout);
 }
 
-/* The computers and places, with the line on the one with this path. */
+/* The drives that are shared folders: "Z: music". Returns how many. */
+static INT
+AddDrives(INT iAt)
+{
+   NETDRIVE *pDrives = LocalAlloc(LPTR, NETDRIVES_MAX * sizeof(NETDRIVE));
+   INT i, c = pDrives ? NetDrivesLoad(pDrives, NETDRIVES_MAX) : 0;
+   WCHAR szName[NETTITLE_CCH], szAbout[TEXT_CCH];
+
+   for (i = 0; i < c; i++) {
+      wnsprintfW(szName, COUNTOF(szName), L"%c: %s", pDrives[i].chDrive, PathFindFileName(pDrives[i].szPath));
+      if (pDrives[i].bConnected)
+         lstrcpyn(szAbout, pDrives[i].szPath, COUNTOF(szAbout));
+      else
+         Say(szAbout, COUNTOF(szAbout), IDS_NET_NOTCONNECTED, pDrives[i].szPath);
+      Add(iAt + i, KIND_DRIVE, szName, pDrives[i].szPath, szAbout);
+   }
+   LocalFree(pDrives);
+   return c;
+}
+
+/* The computers, drives and places, with the line on the one with this path. */
 static VOID
 ShowTop(HWND hwnd, LPCWSTR pszPath)
 {
    NETPLACE *pPlaces = LocalAlloc(LPTR, NETPLACES_MAX * sizeof(NETPLACE));
    WCHAR sz[NETTITLE_CCH];
-   INT i, c, iSelect = 0;
+   INT i, c, cAbove, iSelect = 0;
 
    s_nJob++;
    s_bEntering = FALSE;
@@ -191,17 +212,18 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
    ListView_DeleteAllItems(s_hwndList);
    for (i = 0; i < s_cComputers; i++)
       AddComputer(i);
+   cAbove = s_cComputers + AddDrives(s_cComputers);
    c = pPlaces ? NetPlacesLoad(pPlaces, NETPLACES_MAX) : 0;
    for (i = 0; i < c; i++) {
       Say(sz, COUNTOF(sz), IDS_NET_ADDED, NULL);
-      Add(s_cComputers + i, KIND_PLACE, pPlaces[i].szName, pPlaces[i].szPath,
+      Add(cAbove + i, KIND_PLACE, pPlaces[i].szName, pPlaces[i].szPath,
          lstrcmpi(pPlaces[i].szName, pPlaces[i].szPath) ? pPlaces[i].szPath : sz);
    }
    LocalFree(pPlaces);
    Say(sz, COUNTOF(sz), IDS_NET_ADD, NULL);
-   Add(s_cComputers + c, KIND_ADD, sz, L"", L"");
+   Add(cAbove + c, KIND_ADD, sz, L"", L"");
 
-   for (i = 0; pszPath && i < s_cComputers + c; i++)
+   for (i = 0; pszPath && i < cAbove + c; i++)
       if (ItemAt(i) && lstrcmpi(ItemAt(i)->szPath, pszPath) == 0)
          iSelect = i;
    SendMessage(s_hwndList, WM_SETREDRAW, TRUE, 0);
@@ -272,7 +294,7 @@ OpenServer(HWND hwnd, LPCWSTR pszPath, LPCWSTR pszName)
 static VOID
 OnListed(HWND hwnd, const NETANSWER *pAnswer)
 {
-   WCHAR sz[NETTITLE_CCH], szPath[NETPATH_CCH];
+   WCHAR sz[NETTITLE_CCH], szPath[NETPATH_CCH], szDrive[2] = L"";
    INT i;
 
    if (pAnswer->dwError) {
@@ -288,9 +310,12 @@ OnListed(HWND hwnd, const NETANSWER *pAnswer)
    ListView_DeleteAllItems(s_hwndList);
    for (i = 0; i < pAnswer->cShares; i++) {
       wnsprintfW(szPath, COUNTOF(szPath), L"%s\\%s", s_szServer, pAnswer->aShares[i].szName);
-      Say(sz, COUNTOF(sz), IDS_NET_SHARE, NULL);
+      if ((szDrive[0] = NetDriveOf(szPath)) != 0)
+         Say(sz, COUNTOF(sz), IDS_NET_DRIVE, szDrive);
+      else
+         Say(sz, COUNTOF(sz), IDS_NET_SHARE, NULL);
       Add(i, KIND_SHARE, pAnswer->aShares[i].szName, szPath,
-         pAnswer->aShares[i].szRemark[0] ? pAnswer->aShares[i].szRemark : sz);
+         pAnswer->aShares[i].szRemark[0] && !szDrive[0] ? pAnswer->aShares[i].szRemark : sz);
    }
    if (!pAnswer->cShares) {
       Say(sz, COUNTOF(sz), IDS_NET_NOSHARES, NULL);
@@ -335,14 +360,17 @@ Enter(HWND hwnd, const ITEM *pItem)
 static VOID
 OnEntered(HWND hwnd, const NETANSWER *pAnswer)
 {
-   WCHAR szQuoted[NETPATH_CCH + 4];
+   WCHAR szQuoted[NETPATH_CCH + 4], szRoot[] = L"?:\\";
 
    s_bEntering = FALSE;
    SetCursor(LoadCursor(NULL, IDC_ARROW));
    if (pAnswer->dwError)
       ShowError(hwnd, pAnswer->dwError, s_entering.szName);
    else {
-      wnsprintfW(szQuoted, COUNTOF(szQuoted), L"\"%s\"", s_entering.szPath);
+      /* A drive opens as the drive it is. */
+      szRoot[0] = s_entering.szName[0];
+      wnsprintfW(szQuoted, COUNTOF(szQuoted), L"\"%s\"",
+         s_entering.nKind == KIND_DRIVE && GetDriveType(szRoot) == DRIVE_REMOTE ? szRoot : s_entering.szPath);
       if (!Start(szQuoted))
          ShowError(hwnd, GetLastError(), s_entering.szName);
    }
@@ -403,6 +431,7 @@ Choose(HWND hwnd)
       OpenServer(hwnd, pItem->szPath, pItem->szName);
       break;
 
+   case KIND_DRIVE:
    case KIND_SHARE:
       Enter(hwnd, pItem);
       break;
@@ -446,6 +475,49 @@ Remove(VOID)
       MessageBeep(MB_OK);
 }
 
+/* A shared folder can have a drive letter; a computer cannot. */
+static BOOL
+IsFolder(const ITEM *pItem)
+{
+   return pItem && (pItem->nKind == KIND_SHARE || pItem->nKind == KIND_PLACE) &&
+      StrChrW(pItem->szPath + 2, L'\\') != NULL;
+}
+
+/* The dialog of Windows, with the folder filled in: it asks for the letter, and whether to connect again at sign-in. */
+static VOID
+GiveDrive(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   CONNECTDLGSTRUCT cds;
+   NETRESOURCE nr;
+   WCHAR szPath[NETPATH_CCH], szName[NETTITLE_CCH], szText[NETTITLE_CCH], szDrive[2] = L"";
+   DWORD dwError;
+
+   if (!IsFolder(pItem))
+      return;
+   lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
+   lstrcpyn(szName, pItem->szName, COUNTOF(szName));
+   ZeroMemory(&nr, sizeof(nr));
+   nr.dwType = RESOURCETYPE_DISK;
+   nr.lpRemoteName = szPath;
+   ZeroMemory(&cds, sizeof(cds));
+   cds.cbStructure = sizeof(cds);
+   cds.hwndOwner = hwnd;
+   cds.lpConnRes = &nr;
+   cds.dwFlags = CONNDLG_RO_PATH;
+   dwError = WNetConnectionDialog1(&cds);
+   if (dwError == NO_ERROR) {
+      if (!s_szServer[0])
+         ShowTop(hwnd, szPath);
+      else if ((szDrive[0] = NetDriveOf(szPath)) != 0) {
+         Say(szText, COUNTOF(szText), IDS_NET_DRIVE, szDrive);
+         ListView_SetItemText(s_hwndList, Selected(), 1, szText);
+      }
+   }
+   else if (dwError != (DWORD)-1)      /* -1: cancelled */
+      ShowError(hwnd, dwError, szName);
+}
+
 static VOID
 Refresh(HWND hwnd)
 {
@@ -461,6 +533,7 @@ ShowButtons(HWND hwnd)
    const ITEM *pItem = ItemAt(Selected());
 
    EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), s_szServer[0] != CHAR_NULL);
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
 }
 
@@ -580,6 +653,9 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          break;
       case IDC_NET_UP:
          GoUp(hwnd);
+         break;
+      case IDC_NET_DRIVE:
+         GiveDrive(hwnd);
          break;
       case IDC_NET_REMOVE:
          Remove();
