@@ -76,6 +76,56 @@ NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath)
    return TRUE;
 }
 
+/* "co.uk" and the like end an address together. */
+static BOOL
+IsDoubleEnd(LPCWSTR pszBefore, LPCWSTR pszLast)
+{
+   static const LPCWSTR s_apsz[] = { L".co.", L".com.", L".org.", L".net.", L".ac.", L".gov.", L".edu." };
+   INT i;
+
+   if (lstrlen(pszLast) != 3)
+      return FALSE;
+   for (i = 0; i < (INT)COUNTOF(s_apsz); i++)
+      if (StrCmpNIW(pszBefore, s_apsz[i], lstrlen(s_apsz[i])) == 0)
+         return TRUE;
+   return FALSE;
+}
+
+VOID
+NetPlaceName(LPCWSTR pszPath, LPWSTR pszName, INT cchName)
+{
+   LPCWSTR pszHost = StrStrW(pszPath, L"://"), pszAt, pszEnd;
+   LPWSTR pszDot, pszBefore;
+
+   if (!pszHost) {
+      lstrcpyn(pszName, pszPath + StrSpnW(pszPath, L"\\"), cchName);
+      return;
+   }
+   pszHost += 3;
+   pszEnd = pszHost + StrCSpnW(pszHost, L"/");
+   pszAt = StrRChrW(pszHost, pszEnd, L'@');
+   if (pszAt)
+      pszHost = pszAt + 1;
+   lstrcpyn(pszName, pszHost, (INT)min(pszEnd - pszHost + 1, cchName));
+
+   if (pszName[0] == L'[')
+      return;
+   pszName[StrCSpnW(pszName, L":")] = CHAR_NULL;
+
+   /* A number has no part that says nothing. */
+   if (!pszName[StrSpnW(pszName, L"0123456789.")])
+      return;
+   if ((StrCmpNIW(pszName, L"www.", 4) == 0 || StrCmpNIW(pszName, L"ftp.", 4) == 0) && StrChrW(pszName + 4, L'.'))
+      MoveMemory(pszName, pszName + 4, (lstrlen(pszName + 4) + 1) * sizeof(WCHAR));
+   pszDot = StrRChrW(pszName, NULL, L'.');
+   if (!pszDot || pszDot == pszName)
+      return;
+   pszBefore = StrRChrW(pszName, pszDot, L'.');
+   if (pszBefore && pszBefore > pszName && IsDoubleEnd(pszBefore, pszDot))
+      pszDot = pszBefore;
+   *pszDot = CHAR_NULL;
+}
+
 INT
 NetPlacesLoad(NETPLACE *pPlaces, INT cMax)
 {

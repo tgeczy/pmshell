@@ -990,9 +990,9 @@ STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSM
 CAPTION "Add a Place"
 FONT 8, "MS Shell Dlg"
 BEGIN
-    LTEXT           "&Address, like nas, \\\\nas\\music or https://host/music:", -1, 7, 7, 226, 8
+    LTEXT           "&Address, from FTP, SMB, WebDAV, Apache or nginx index:", -1, 7, 7, 226, 8
     EDITTEXT        IDC_NET_PATH, 7, 17, 226, 12, ES_AUTOHSCROLL
-    LTEXT           "&Name, if you want another one:", -1, 7, 36, 226, 8
+    LTEXT           "&Name:", -1, 7, 36, 226, 8
     EDITTEXT        IDC_NET_NAME, 7, 46, 226, 12, ES_AUTOHSCROLL
     DEFPUSHBUTTON   "OK", IDOK, 126, 71, 52, 14
     PUSHBUTTON      "Cancel", IDCANCEL, 181, 71, 52, 14

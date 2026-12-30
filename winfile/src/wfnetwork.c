@@ -517,6 +517,21 @@ OnEntered(HWND hwnd, const NETANSWER *pAnswer)
    }
 }
 
+/* The name goes with the address, until the user has written another one. */
+static VOID
+SuggestName(HWND hwnd)
+{
+   HWND hwndName = GetDlgItem(hwnd, IDC_NET_NAME);
+   WCHAR szTyped[NETPATH_CCH], szPath[NETPATH_CCH], szName[NETTITLE_CCH] = L"";
+
+   if (SendMessage(hwndName, EM_GETMODIFY, 0, 0) && GetWindowTextLength(hwndName))
+      return;
+   GetDlgItemText(hwnd, IDC_NET_PATH, szTyped, COUNTOF(szTyped));
+   if (NetPlaceRead(szTyped, szPath, COUNTOF(szPath)))
+      NetPlaceName(szPath, szName, COUNTOF(szName));
+   SetWindowText(hwndName, szName);
+}
+
 static INT_PTR CALLBACK
 AddDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -532,6 +547,8 @@ AddDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
    case WM_COMMAND:
       if (LOWORD(wParam) == IDCANCEL)
          EndDialog(hwnd, FALSE);
+      if (LOWORD(wParam) == IDC_NET_PATH && HIWORD(wParam) == EN_CHANGE)
+         SuggestName(hwnd);
       if (LOWORD(wParam) != IDOK)
          break;
       GetDlgItemText(hwnd, IDC_NET_PATH, szTyped, COUNTOF(szTyped));

@@ -2961,6 +2961,35 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     closesocket(s_hFtp);
 }
 
+/* The name comes from the address by itself, and one that the user has written stays. */
+static void CheckNames(HWND hwndDialog)
+{
+    static const struct { const WCHAR *pszAddress; const WCHAR *pszName; } c_a[] = {
+        { L"https://www.example.com/synths/", L"example" },
+        { L"https://files.example.net/", L"files.example" },
+        { L"http://example.co.uk:8080/a.b/c", L"example" },
+        { L"ftp.example.org", L"example" },
+        { L"ftp://me@example.org/pub", L"example" },
+        { L"https://192.168.1.20:5006/dav", L"192.168.1.20" },
+        { L"https://", L"" },
+        { L"nas", L"nas" },
+    };
+    HWND hwndPath = GetDlgItem(hwndDialog, IDC_NET_PATH);
+    HWND hwndName = GetDlgItem(hwndDialog, IDC_NET_NAME);
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_a); i++)
+    {
+        SendMessageW(hwndPath, WM_SETTEXT, 0, (LPARAM)c_a[i].pszAddress);
+        CHECK_STR(TextOf(hwndName), c_a[i].pszName);
+    }
+
+    SendMessageW(hwndName, WM_CHAR, L'x', 0);
+    SendMessageW(hwndPath, WM_SETTEXT, 0, (LPARAM)L"https://example.com/");
+    CHECK_STR(TextOf(hwndName), L"xnas");
+    SendMessageW(hwndName, WM_SETTEXT, 0, (LPARAM)L"");
+}
+
 /* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
 static void the_network_window_goes_in_and_back_and_keeps_places(void)
 {
@@ -3000,12 +3029,13 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
     PostMessageW(s_hwndFrame, WM_COMMAND, IDOK, 0);
     hwndDialog = FindDeleteDialog();
     CHECK(hwndDialog != NULL);
+    CheckNames(hwndDialog);
     SendMessageW(GetDlgItem(hwndDialog, IDC_NET_PATH), WM_SETTEXT, 0, (LPARAM)L"smb://nas/music/");
     PostMessageW(hwndDialog, WM_COMMAND, IDOK, 0);
     Settle();
-    CHECK_STR(NetworkLine(), L"\\\\nas\\music");
+    CHECK_STR(NetworkLine(), L"nas\\music");
     GetPrivateProfileStringW(L"Network", L"1", L"", szLine, ARRAYSIZE(szLine), IniFile());
-    CHECK_STR(szLine, L"\\\\nas\\music|\\\\nas\\music");
+    CHECK_STR(szLine, L"\\\\nas\\music|nas\\music");
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
 
     /* A folder can have a drive letter. Windows asks for it, and nothing is connected here. */
@@ -3017,7 +3047,7 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
     while (IsWindow(hwndDialog) && GetTickCount() - dwStart < WAIT_MS)
         Sleep(50);
     Settle();
-    CHECK_STR(NetworkLine(), L"\\\\nas\\music");
+    CHECK_STR(NetworkLine(), L"nas\\music");
 
     PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
     CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);

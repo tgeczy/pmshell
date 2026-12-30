@@ -30,6 +30,10 @@ typedef struct {
    and an address of the web. */
 BOOL NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath);
 
+/* A name for a path that NetPlaceRead has made: "example" for "https://www.example.com/synths", and "nas\music"
+   for "\\nas\music". */
+VOID NetPlaceName(LPCWSTR pszPath, LPWSTR pszName, INT cchName);
+
 INT NetPlacesLoad(NETPLACE *pPlaces, INT cMax);
 BOOL NetPlaceAdd(LPCWSTR pszName, LPCWSTR pszPath);
 BOOL NetPlaceRemove(LPCWSTR pszPath);
