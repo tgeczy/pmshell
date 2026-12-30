@@ -15,12 +15,12 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/frontpass.o $(OBJ)/standin.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/frontpass.o $(OBJ)/http.o $(OBJ)/standin.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
 HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/textdlg.h $(SHARED)/apps/frontpass.h \
-          $(SHARED)/apps/standin.h
+          $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdrive wfnetfind wfnetplace wfnetshare wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
+OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdrive wfnetfind wfnetindex wfnetplace wfnetshare wfnetweb wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
 SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
@@ -51,6 +51,9 @@ $(OBJ)/textdlg.o: $(SHARED)/dialogs/textdlg.c $(SHARED)/dialogs/textdlg.h | $(OB
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/frontpass.o: $(SHARED)/apps/frontpass.c $(SHARED)/apps/frontpass.h | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/http.o: $(SHARED)/update/http.c $(SHARED)/update/http.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/standin.o: $(SHARED)/apps/standin.c $(SHARED)/apps/standin.h | $(OBJ)
@@ -84,7 +87,7 @@ test: $(TEST_EXE) $(EXE)
 
 $(TEST_EXE): tests/test_winfile.c $(HEADERS) | $(OBJ)
 	$(CC) -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -mconsole -o $@ $< \
-		-lshell32 -lshlwapi -lole32 -loleaut32 -loleacc -luuid
+		-lshell32 -lshlwapi -lole32 -loleaut32 -loleacc -luuid -lws2_32
 
 clean:
 	rm -rf $(OBJ) $(EXE) $(TEST_EXE)

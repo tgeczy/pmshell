@@ -613,6 +613,20 @@
 #define IDS_NET_NOTAPLACE     3275
 #define IDS_NET_DRIVE         3276
 #define IDS_NET_NOTCONNECTED  3277
+#define IDS_NET_NOTALIST      3270
+#define IDS_NET_NOPAGE        3271
+#define IDS_NET_NOTALLOWED    3278
+#define IDS_NET_HTTPERROR     3279
+#define IDS_NET_FILESIN       3280
+#define IDS_NET_NOFILES       3281
+#define IDS_NET_ONEFILE       3282
+#define IDS_NET_FILES         3283
+#define IDS_NET_FOLDER        3284
+#define IDS_NET_FOLDERABOUT   3285
+#define IDS_NET_ASKWHO        3286
+#define IDS_NET_NOTSECRET     3287
+#define IDS_NET_SIGNIN        3288
+#define IDS_NET_SIGNINOPEN    3289
 
 #if defined(JAPAN) && defined(i386)
 //

@@ -5,8 +5,9 @@
    The Network window: see wfnetwork.h.
 
    A list with two levels: computers, drives and places, and the shared
-   folders of one computer. It is never empty, so there is always a line for the
-   keyboard to rest on. Everything that waits for the network does so in
+   folders of one computer. A place on the web has as many levels as it has
+   folders. The list is never empty, so there is always a line for the keyboard
+   to rest on. Everything that waits for the network does so in
    a thread, and an answer that nobody waits for any more is dropped.
 
    Copyright (c) 2026 Tamas Geczy
@@ -20,6 +21,7 @@
 #include "wfnetshare.h"
 #include "wfnetplace.h"
 #include "wfnetdrive.h"
+#include "wfnetweb.h"
 #include "../../src/apps/frontpass.h"
 
 #include <commctrl.h>
@@ -28,13 +30,15 @@
 #define UM_FOUND        (WM_APP + 1)
 #define UM_LISTED       (WM_APP + 2)
 #define UM_ENTERED      (WM_APP + 3)
+#define UM_PAGED        (WM_APP + 4)
 
 #define COMPUTERS_MAX   256
 #define ID_WAITTIMER    1
 #define WAIT_LINE_MS    500
 #define TEXT_CCH        (NETPATH_CCH + 256)
 
-enum { KIND_COMPUTER, KIND_DRIVE, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT };
+enum { KIND_COMPUTER, KIND_DRIVE, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT, KIND_WEBFOLDER,
+   KIND_WEBFILE };
 
 typedef struct {
    INT nKind;
@@ -51,6 +55,12 @@ static BOOL s_bAsking;                             /* a computer has been asked 
 static BOOL s_bTouched;                            /* the user has begun: the line does not move by itself any more */
 static WCHAR s_szServer[NETPATH_CCH];              /* whose folders are shown; empty for the computers */
 static WCHAR s_szServerName[NETTITLE_CCH];
+static WCHAR s_szPlace[NETPATH_CCH];               /* the line it was opened from */
+static WCHAR s_szPlaceName[NETTITLE_CCH];
+static WCHAR s_szRoot[NETPATH_CCH];                /* on the web: where the place begins, */
+static WCHAR s_szBefore[NETPATH_CCH];              /* the folder that is shown until the next one has come, */
+static WCHAR s_szCameFrom[NETPATH_CCH];            /* and the line for the keyboard, if it is on the way back */
+static BOOL s_bCleared;                            /* the list has given way to "Looking at..." */
 static ITEM s_entering;                            /* what is being opened; the line may be on another one by then */
 
 /* ---- Words ---- */
@@ -81,7 +91,8 @@ ShowWords(HWND hwnd)
 
    Say(sz, COUNTOF(sz), s_szServer[0] ? IDS_NET_TITLEOF : IDS_NET_TITLE, s_szServerName);
    SetWindowText(hwnd, sz);
-   Say(sz, COUNTOF(sz), s_szServer[0] ? IDS_NET_FOLDERSOF : IDS_NET_PLACES, s_szServerName);
+   Say(sz, COUNTOF(sz), NetWebIs(s_szServer) ? IDS_NET_FILESIN : s_szServer[0] ? IDS_NET_FOLDERSOF : IDS_NET_PLACES,
+      s_szServerName);
    SetDlgItemText(hwnd, IDC_NET_LABEL, sz);
 
    if (s_szServer[0])
@@ -106,6 +117,8 @@ ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
       Say(szWhy, COUNTOF(szWhy), IDS_NET_GUESTBLOCKED, NULL);
    else if (dwError == ERROR_SMB1_NOT_AVAILABLE)
       Say(szWhy, COUNTOF(szWhy), IDS_NET_SMB1OFF, NULL);
+   else if (NetWebError(dwError, szWhy, COUNTOF(szWhy)))
+      ;
    else if (!FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError, 0, szWhy,
       COUNTOF(szWhy), NULL))
       wnsprintfW(szWhy, COUNTOF(szWhy), L"%lu", dwError);
@@ -209,6 +222,7 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
    INT i, c, cAbove, iSelect = 0;
 
    s_nJob++;
+   NetWebForget();
    s_bEntering = s_bAsking = FALSE;
    KillTimer(hwnd, ID_WAITTIMER);
    s_szServer[0] = s_szServerName[0] = CHAR_NULL;
@@ -290,13 +304,44 @@ OpenServer(HWND hwnd, LPCWSTR pszPath, LPCWSTR pszName)
    lstrcpyn(s_szServer, szPath, COUNTOF(s_szServer));
    lstrcpyn(s_szServerName, szName, COUNTOF(s_szServerName));
    s_bEntering = FALSE;
+   s_bCleared = FALSE;
    ShowWords(hwnd);
 
-   s_bAsking = NetShareList(hwnd, UM_LISTED, ++s_nJob, szPath);
+   s_bAsking = NetWebIs(szPath) ? NetWebList(hwnd, UM_PAGED, ++s_nJob, szPath) :
+      NetShareList(hwnd, UM_LISTED, ++s_nJob, szPath);
    if (s_bAsking)
       SetTimer(hwnd, ID_WAITTIMER, WAIT_LINE_MS, NULL);
    else
-      ShowTop(hwnd, szPath);
+      ShowTop(hwnd, s_szPlace);
+}
+
+/* From the list of computers and places. */
+static VOID
+OpenPlace(HWND hwnd, const ITEM *pItem)
+{
+   if (s_bAsking)
+      return;
+   lstrcpyn(s_szPlace, pItem->szPath, COUNTOF(s_szPlace));
+   lstrcpyn(s_szPlaceName, pItem->szName, COUNTOF(s_szPlaceName));
+   s_szRoot[0] = s_szBefore[0] = s_szCameFrom[0] = CHAR_NULL;
+   OpenServer(hwnd, s_szPlace, s_szPlaceName);
+}
+
+/* From one folder on the web to another. If that fails, the first one is still there. */
+static VOID
+OpenWebFolder(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszCameFrom)
+{
+   WCHAR szName[NETTITLE_CCH];
+
+   if (s_bAsking)
+      return;
+   lstrcpyn(s_szCameFrom, pszCameFrom, COUNTOF(s_szCameFrom));
+   lstrcpyn(s_szBefore, s_szServer, COUNTOF(s_szBefore));
+   if (lstrcmp(pszUrl, s_szRoot) == 0)
+      lstrcpyn(szName, s_szPlaceName, COUNTOF(szName));
+   else
+      NetIndexName(pszUrl, szName, COUNTOF(szName));
+   OpenServer(hwnd, pszUrl, szName);
 }
 
 /* Only if it takes a moment: a line that is gone at once made the next one be read twice. */
@@ -308,6 +353,7 @@ ShowWaiting(HWND hwnd)
    KillTimer(hwnd, ID_WAITTIMER);
    if (!s_bAsking)
       return;
+   s_bCleared = TRUE;
    ListView_DeleteAllItems(s_hwndList);
    Say(sz, COUNTOF(sz), IDS_NET_LOOKINGAT, s_szServerName);
    Add(0, KIND_WAIT, sz, L"", L"");
@@ -325,9 +371,8 @@ OnListed(HWND hwnd, const NETANSWER *pAnswer)
    if (pAnswer->dwError) {
       WCHAR szName[NETTITLE_CCH];
 
-      lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
       lstrcpyn(szName, s_szServerName, COUNTOF(szName));
-      ShowTop(hwnd, szPath);
+      ShowTop(hwnd, s_szPlace);
       ShowError(hwnd, pAnswer->dwError, szName);
       return;
    }
@@ -348,6 +393,68 @@ OnListed(HWND hwnd, const NETANSWER *pAnswer)
    }
    Select(0);
    SayCount(sz, COUNTOF(sz), IDS_NET_NOSHARES, IDS_NET_ONESHARE, IDS_NET_SHARES, pAnswer->cShares);
+   SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
+}
+
+/* The page did not come: back to where we were. */
+static VOID
+OnNoPage(HWND hwnd, DWORD dwError)
+{
+   WCHAR szName[NETTITLE_CCH], szBefore[NETPATH_CCH];
+
+   lstrcpyn(szName, s_szServerName, COUNTOF(szName));
+   lstrcpyn(szBefore, s_szBefore, COUNTOF(szBefore));
+   s_szBefore[0] = CHAR_NULL;
+   if (!szBefore[0])
+      ShowTop(hwnd, s_szPlace);
+   else {
+      lstrcpyn(s_szServer, szBefore, COUNTOF(s_szServer));
+      if (lstrcmp(szBefore, s_szRoot) == 0)
+         lstrcpyn(s_szServerName, s_szPlaceName, COUNTOF(s_szServerName));
+      else
+         NetIndexName(szBefore, s_szServerName, COUNTOF(s_szServerName));
+      if (s_bCleared)
+         OpenServer(hwnd, s_szServer, s_szServerName);
+      else
+         ShowWords(hwnd);
+   }
+   ShowError(hwnd, dwError, szName);
+}
+
+static VOID
+OnPaged(HWND hwnd, const NETPAGE *pPage)
+{
+   WCHAR sz[NETTITLE_CCH];
+   INT i, iSelect = 0;
+
+   s_bAsking = FALSE;
+   KillTimer(hwnd, ID_WAITTIMER);
+   if (pPage->dwError) {
+      OnNoPage(hwnd, pPage->dwError);
+      return;
+   }
+
+   lstrcpyn(s_szServer, pPage->szUrl, COUNTOF(s_szServer));
+   if (!s_szRoot[0])
+      lstrcpyn(s_szRoot, s_szServer, COUNTOF(s_szRoot));
+   SendMessage(s_hwndList, WM_SETREDRAW, FALSE, 0);
+   ListView_DeleteAllItems(s_hwndList);
+   for (i = 0; i < pPage->cEntries; i++) {
+      const NETENTRY *pEntry = &pPage->pEntries[i];
+
+      if (pEntry->bFolder)
+         Say(sz, COUNTOF(sz), pEntry->szAbout[0] ? IDS_NET_FOLDERABOUT : IDS_NET_FOLDER, pEntry->szAbout);
+      else
+         lstrcpyn(sz, pEntry->szAbout, COUNTOF(sz));
+      Add(i, pEntry->bFolder ? KIND_WEBFOLDER : KIND_WEBFILE, pEntry->szName, pEntry->szUrl, sz);
+      if (lstrcmp(pEntry->szUrl, s_szCameFrom) == 0)
+         iSelect = i;
+   }
+   SayCount(sz, COUNTOF(sz), IDS_NET_NOFILES, IDS_NET_ONEFILE, IDS_NET_FILES, pPage->cEntries);
+   if (!pPage->cEntries)
+      Add(0, KIND_NONE, sz, L"", L"");
+   SendMessage(s_hwndList, WM_SETREDRAW, TRUE, 0);
+   Select(iSelect);
    SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
 }
 
@@ -436,6 +543,28 @@ AddDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
    return FALSE;
 }
 
+/* On the web one folder up, but not further than the place begins. */
+static VOID
+GoUp(HWND hwnd)
+{
+   WCHAR szUp[NETPATH_CCH], szFrom[NETPATH_CCH];
+   INT cch;
+
+   if (!s_szServer[0])
+      MessageBeep(MB_OK);
+   else if (!s_bAsking && s_szRoot[0] && lstrlen(s_szServer) > lstrlen(s_szRoot) &&
+      StrCmpNW(s_szServer, s_szRoot, lstrlen(s_szRoot)) == 0) {
+      lstrcpyn(szFrom, s_szServer, COUNTOF(szFrom));
+      lstrcpyn(szUp, s_szServer, COUNTOF(szUp));
+      for (cch = lstrlen(szUp) - 1; cch > 0 && szUp[cch - 1] != L'/'; cch--)
+         ;
+      szUp[cch] = CHAR_NULL;
+      OpenWebFolder(hwnd, szUp, szFrom);
+   }
+   else
+      ShowTop(hwnd, s_szPlace);
+}
+
 static VOID
 Choose(HWND hwnd)
 {
@@ -447,13 +576,22 @@ Choose(HWND hwnd)
    s_bTouched = TRUE;
    switch (pItem->nKind) {
    case KIND_PLACE:
-      if (StrChrW(pItem->szPath + 2, L'\\')) {
+      if (!NetWebIs(pItem->szPath) && StrChrW(pItem->szPath + 2, L'\\')) {
          Enter(hwnd, pItem);
          break;
       }
       /* fall through */
    case KIND_COMPUTER:
-      OpenServer(hwnd, pItem->szPath, pItem->szName);
+      OpenPlace(hwnd, pItem);
+      break;
+
+   case KIND_WEBFOLDER:
+      OpenWebFolder(hwnd, pItem->szPath, L"");
+      break;
+
+   case KIND_WEBFILE:
+      if (!NetWebOpen(hwnd, pItem->szPath))
+         ShowError(hwnd, GetLastError(), pItem->szName);
       break;
 
    case KIND_DRIVE:
@@ -467,23 +605,9 @@ Choose(HWND hwnd)
       break;
 
    case KIND_NONE:
-      lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
-      ShowTop(hwnd, szPath);
+      GoUp(hwnd);
       break;
    }
-}
-
-static VOID
-GoUp(HWND hwnd)
-{
-   WCHAR szPath[NETPATH_CCH];
-
-   if (!s_szServer[0]) {
-      MessageBeep(MB_OK);
-      return;
-   }
-   lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
-   ShowTop(hwnd, szPath);
 }
 
 static VOID
@@ -548,7 +672,14 @@ GiveDrive(HWND hwnd)
 static VOID
 Refresh(HWND hwnd)
 {
-   if (s_szServer[0])
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR szPath[NETPATH_CCH];
+
+   if (NetWebIs(s_szServer) && !s_bAsking) {
+      lstrcpyn(szPath, s_szServer, COUNTOF(szPath));
+      OpenWebFolder(hwnd, szPath, pItem ? pItem->szPath : L"");
+   }
+   else if (s_szServer[0])
       OpenServer(hwnd, s_szServer, s_szServerName);
    else
       Search(hwnd);
@@ -669,6 +800,12 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             OnEntered(hwnd, (const NETANSWER *)lParam);
       }
       LocalFree((HLOCAL)lParam);
+      return TRUE;
+
+   case UM_PAGED:
+      if (wParam == s_nJob)
+         OnPaged(hwnd, (const NETPAGE *)lParam);
+      NetWebFree((NETPAGE *)lParam);
       return TRUE;
 
    case WM_COMMAND:

@@ -16,7 +16,7 @@
 
 #include <windows.h>
 
-#define NETPATH_CCH     512
+#define NETPATH_CCH     1000
 #define NETSHARE_CCH    84
 #define NETREMARK_CCH   128
 

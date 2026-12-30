@@ -21,6 +21,7 @@
 
 #define COBJMACROS
 
+#include <winsock2.h>
 #include <windows.h>
 #include <objbase.h>
 #include <shlobj.h>
@@ -2439,6 +2440,217 @@ static HWND OpenDriveDialog(void)
     return hwnd;
 }
 
+static void WaitUntilGone(HWND hwnd)
+{
+    DWORD dwStart = GetTickCount();
+
+    while (IsWindow(hwnd) && IsWindowVisible(hwnd) && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+}
+
+/* ---- A web server with a folder that everyone may see and one that asks who it is ---- */
+
+typedef struct WEBPAGE { const char *pszPath, *pszHead, *pszBody; } WEBPAGE;
+
+static const WEBPAGE c_aPages[] = {
+    { "/music", "301 Moved\r\nLocation: /music/", "" },
+    { "/music/", "200 OK", "<html><head><title>Index of /music</title></head><body><pre>"
+        "<a href=\"?C=N;O=D\">Name</a> <a href=\"/\">Parent Directory</a>\n"
+        "<a href=\"a%20song.mp3\">a song.mp3</a>  2026-12-06 07:22  2.5M  \n"
+        "<a href=\"other/\">other/</a>  2026-12-07 07:22    -  \n"
+        "<a href=\"secret/\">secret/</a>  2026-12-08 07:22    -  \n"
+        "<a href=\"plain/\">plain/</a>  2026-12-09 07:22    -  \n</pre></body></html>" },
+    { "/music/other/", "200 OK", "<title>Index of /music/other</title><a href=\"../\">../</a>\n<a href=\"b.txt\">b.txt</a>\n" },
+    { "/music/plain/", "200 OK", "<p>Hello</p>" },
+    { "/music/secret/", "200 OK", "<title>Index of /music/secret</title><a href=\"c.txt\">c.txt</a>\n" }
+};
+
+static SOCKET s_hWeb = INVALID_SOCKET;
+
+static DWORD WINAPI WebThread(void *pv)
+{
+    char szAsk[4096], szAnswer[4096];
+    SOCKET h;
+
+    (void)pv;
+    while ((h = accept(s_hWeb, NULL, NULL)) != INVALID_SOCKET)
+    {
+        const WEBPAGE *pPage = NULL;
+        const char *pszHead = "404 Not Found", *pszBody = "";
+        char *pszEnd;
+        int cb = 0, cbMore, i;
+
+        while (cb < (int)sizeof(szAsk) - 1 && (cbMore = recv(h, szAsk + cb, sizeof(szAsk) - 1 - cb, 0)) > 0)
+        {
+            cb += cbMore;
+            szAsk[cb] = '\0';
+            if (strstr(szAsk, "\r\n\r\n") != NULL)
+                break;
+        }
+        szAsk[cb] = '\0';
+        pszEnd = cb > 4 ? strchr(szAsk + 4, ' ') : NULL;
+        for (i = 0; pszEnd != NULL && i < (int)ARRAYSIZE(c_aPages); i++)
+            if ((int)strlen(c_aPages[i].pszPath) == pszEnd - (szAsk + 4) &&
+                strncmp(szAsk + 4, c_aPages[i].pszPath, pszEnd - (szAsk + 4)) == 0)
+                pPage = &c_aPages[i];
+        if (pPage != NULL && strstr(pPage->pszPath, "secret") != NULL && strstr(szAsk, "Basic Zm9vOmJhcg==") == NULL)
+            pszHead = "401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"Test\"";     /* it wants foo and bar */
+        else if (pPage != NULL)
+            pszHead = pPage->pszHead, pszBody = pPage->pszBody;
+        snprintf(szAnswer, sizeof(szAnswer), "HTTP/1.1 %s\r\nContent-Type: text/html\r\nContent-Length: %d\r\n"
+            "Connection: close\r\n\r\n%s", pszHead, (int)strlen(pszBody), pszBody);
+        send(h, szAnswer, (int)strlen(szAnswer), 0);
+        shutdown(h, SD_SEND);
+        while (recv(h, szAsk, sizeof(szAsk), 0) > 0)
+            ;
+        closesocket(h);
+    }
+    return 0;
+}
+
+/* Returns its port, or 0. */
+static int StartWeb(void)
+{
+    struct sockaddr_in sa;
+    int cb = sizeof(sa);
+    WSADATA wsa;
+
+    ZeroMemory(&sa, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0 || (s_hWeb = socket(AF_INET, SOCK_STREAM, 0)) == INVALID_SOCKET ||
+        bind(s_hWeb, (struct sockaddr *)&sa, sizeof(sa)) != 0 || listen(s_hWeb, 8) != 0 ||
+        getsockname(s_hWeb, (struct sockaddr *)&sa, &cb) != 0)
+        return 0;
+    CloseHandle(CreateThread(NULL, 0, WebThread, NULL, 0, NULL));
+    return ntohs(sa.sin_port);
+}
+
+static const WCHAR *NetworkLine(void);
+
+static BOOL WaitForNetworkLine(const WCHAR *pszLine)
+{
+    DWORD dwStart = GetTickCount();
+
+    while (lstrcmpW(NetworkLine(), pszLine) != 0 && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    if (s_fShow)
+        printf("    \"%ls\" in \"%ls\"\n", NetworkLine(), TextOf(s_hwndFrame));
+    return lstrcmpW(NetworkLine(), pszLine) == 0;
+}
+
+static HWND WaitForNetworkQuestion(void)
+{
+    DWORD dwStart = GetTickCount();
+    HWND hwnd;
+
+    while (((hwnd = GetLastActivePopup(s_hwndFrame)) == s_hwndFrame || !IsWindowVisible(hwnd)) &&
+        GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    Sleep(200);
+    return hwnd != s_hwndFrame ? hwnd : NULL;
+}
+
+static BOOL CALLBACK FillInWho(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szClass[32];
+
+    GetClassNameW(hwnd, szClass, 32);
+    if (lstrcmpiW(szClass, L"Edit") == 0 && IsWindowVisible(hwnd))
+        SendMessageW(hwnd, WM_SETTEXT, 0,
+            (LPARAM)(GetWindowLongPtrW(hwnd, GWL_STYLE) & ES_PASSWORD ? (const WCHAR *)lParam : L"foo"));
+    return TRUE;
+}
+
+static void AnswerWho(const WCHAR *pszPassword)
+{
+    HWND hwnd = WaitForNetworkQuestion();
+
+    CHECK(hwnd != NULL);
+    if (hwnd == NULL)
+        return;
+    if (pszPassword != NULL)
+        EnumChildWindows(hwnd, FillInWho, (LPARAM)pszPassword);
+    PostMessageW(hwnd, WM_COMMAND, pszPassword != NULL ? IDOK : IDCANCEL, 0);
+    WaitUntilGone(hwnd);
+}
+
+/* A page of a web server that lists files is gone through like a folder. */
+static void a_folder_on_the_web_opens_in_the_network_window(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwnd, hwndFirst = s_hwndFrame;
+    WCHAR szPlace[128];
+    int nPort = StartWeb();
+
+    CHECK(nPort != 0);
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/music|Songs", nPort);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+
+    /* Folders first; the links that are neither file nor folder are not there. */
+    Key(VK_END);
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Songs");
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"other"));
+    CHECK(SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) == 4);
+    CHECK_STR(TextOf(s_hwndFrame), L"Songs - Network");
+    Key(VK_END);
+    CHECK_STR(NetworkLine(), L"a song.mp3");
+
+    /* In and out again: the line is on the folder one came from. */
+    Key(VK_HOME);
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"b.txt"));
+    CHECK_STR(TextOf(s_hwndFrame), L"other - Network");
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"other"));
+
+    /* A page that is no list is told, and nothing is lost. */
+    Key(VK_DOWN);
+    CHECK_STR(NetworkLine(), L"plain");
+    Key(VK_RETURN);
+    hwnd = WaitForNetworkQuestion();
+    CHECK(hwnd != NULL);
+    PostMessageW(hwnd, WM_COMMAND, IDCANCEL, 0);
+    WaitUntilGone(hwnd);
+    CHECK(WaitForNetworkLine(L"plain"));
+    CHECK_STR(TextOf(s_hwndFrame), L"Songs - Network");
+
+    /* Who will not say who they are stays outside; a wrong password is asked for again. */
+    Key(VK_DOWN);
+    CHECK_STR(NetworkLine(), L"secret");
+    Key(VK_RETURN);
+    AnswerWho(NULL);
+    CHECK(WaitForNetworkLine(L"secret"));
+    Key(VK_RETURN);
+    AnswerWho(L"wrong");
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"c.txt"));
+
+    /* It is known now. Backspace from where the place begins leads back to the places. */
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"secret"));
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"c.txt"));
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"secret"));
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"Songs"));
+
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
+    closesocket(s_hWeb);
+}
+
 /* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
 static void the_network_window_goes_in_and_back_and_keeps_places(void)
 {
@@ -2909,6 +3121,7 @@ static void RunAll(void)
     RUN(a_program_shows_a_file_in_its_folder);
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
+    RUN(a_folder_on_the_web_opens_in_the_network_window);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);
     RUN(one_place_has_one_window);

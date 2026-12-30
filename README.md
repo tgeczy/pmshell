@@ -59,6 +59,9 @@ legacy long forgotten, and it is still a good one to build on.
   network and their shared folders. Those without a password open at once. A computer
   or folder that is not found by itself can be added by its name or address, and a
   shared folder can have a drive letter.
+- A web server that lists its files on an "Index of" page can be added there too. You go
+  through it like through a folder; songs play from the web in your own player, and
+  everything else opens in the browser. If it wants a password, Windows asks for it.
 - A folder or drive you open in File Manager has the keyboard in its list of files.
   Enter in the tree goes there as well; the arrow keys open and close folders.
 - File Manager remembers for each folder how you sorted it (View menu); the
@@ -573,7 +576,8 @@ thing:
 | `release.c` | Which release is the newest one for this computer |
 | `install.c` | Puts the new files in the place of the old ones, and back |
 | `handover.c` | Starts the new version, and waits until it is up |
-| `web.c` | Gets a file over a secure connection |
+| `web.c` | Gets a file for the updater, over a secure connection only |
+| `http.c` | Gets a page or a file from a web server; File Manager uses it too |
 | `json.c` | Reads what GitHub answers |
 | `unzip.c` | Takes the files out of the zip |
 | `sha256.c` | The checksum of the zip |
@@ -601,7 +605,8 @@ shows the help and the keys, `wfcolumns.c`, which has the columns of the details
 `wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
 which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
 `wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
-reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add, `wfonce.c`, one window for one place,
+reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add,
+`wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfonce.c`, one window for one place,
 `wfopenwith.c`, the programs in Open With,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the

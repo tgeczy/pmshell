@@ -1,0 +1,281 @@
+/*
+ * HTTP.C
+ *   Gets a page or a file with WinHTTP, which is loaded when it is needed:
+ *   most of the time it is not.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "http.h"
+#include <winhttp.h>
+#include <shlwapi.h>
+
+#define TIMEOUT_MS      30000
+#define CB_MORE         0x10000
+#define URL_CCH         1200        /* two pages of stack would need the C runtime */
+
+/* Newer than the headers of some compilers. */
+#define PROXY_AUTOMATIC 4           /* Windows 8.1 and later */
+#define TLS_1_2         0x00000800
+#define TLS_1_3         0x00002000  /* Windows 11 */
+
+typedef HINTERNET (WINAPI *OPENPROC)(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, DWORD);
+typedef HINTERNET (WINAPI *CONNECTPROC)(HINTERNET, LPCWSTR, INTERNET_PORT, DWORD);
+typedef HINTERNET (WINAPI *OPENREQUESTPROC)(HINTERNET, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR *, DWORD);
+typedef BOOL (WINAPI *SENDPROC)(HINTERNET, LPCWSTR, DWORD, LPVOID, DWORD, DWORD, DWORD_PTR);
+typedef BOOL (WINAPI *RECEIVEPROC)(HINTERNET, LPVOID);
+typedef BOOL (WINAPI *QUERYHEADERSPROC)(HINTERNET, DWORD, LPCWSTR, LPVOID, LPDWORD, LPDWORD);
+typedef BOOL (WINAPI *READPROC)(HINTERNET, LPVOID, DWORD, LPDWORD);
+typedef BOOL (WINAPI *SETOPTIONPROC)(HINTERNET, DWORD, LPVOID, DWORD);
+typedef BOOL (WINAPI *SETTIMEOUTSPROC)(HINTERNET, int, int, int, int);
+typedef BOOL (WINAPI *GETIEPROXYPROC)(WINHTTP_CURRENT_USER_IE_PROXY_CONFIG *);
+typedef BOOL (WINAPI *CLOSEPROC)(HINTERNET);
+typedef BOOL (WINAPI *CRACKPROC)(LPCWSTR, DWORD, DWORD, LPURL_COMPONENTS);
+typedef BOOL (WINAPI *QUERYOPTIONPROC)(HINTERNET, DWORD, LPVOID, LPDWORD);
+typedef BOOL (WINAPI *QUERYSCHEMESPROC)(HINTERNET, LPDWORD, LPDWORD, LPDWORD);
+typedef BOOL (WINAPI *SETCREDENTIALSPROC)(HINTERNET, DWORD, DWORD, LPCWSTR, LPCWSTR, LPVOID);
+
+static struct {
+    OPENPROC         Open;
+    CONNECTPROC      Connect;
+    OPENREQUESTPROC  OpenRequest;
+    SENDPROC         Send;
+    RECEIVEPROC      Receive;
+    QUERYHEADERSPROC QueryHeaders;
+    READPROC         Read;
+    SETOPTIONPROC    SetOption;
+    SETTIMEOUTSPROC  SetTimeouts;
+    GETIEPROXYPROC   GetIEProxy;
+    CLOSEPROC        Close;
+    CRACKPROC        Crack;
+    QUERYOPTIONPROC  QueryOption;
+    QUERYSCHEMESPROC QuerySchemes;
+    SETCREDENTIALSPROC SetCredentials;
+} s_http;
+
+static const char *const c_apszNames[] = {
+    "WinHttpOpen", "WinHttpConnect", "WinHttpOpenRequest", "WinHttpSendRequest", "WinHttpReceiveResponse",
+    "WinHttpQueryHeaders", "WinHttpReadData", "WinHttpSetOption", "WinHttpSetTimeouts",
+    "WinHttpGetIEProxyConfigForCurrentUser", "WinHttpCloseHandle", "WinHttpCrackUrl", "WinHttpQueryOption",
+    "WinHttpQueryAuthSchemes", "WinHttpSetCredentials"
+};
+
+static BOOL Load(void)
+{
+    HMODULE hModule = LoadLibraryW(L"winhttp.dll");
+    FARPROC *ppfn = (FARPROC *)&s_http;
+    UINT i;
+
+    C_ASSERT(sizeof(s_http) == sizeof(c_apszNames));
+    for (i = 0; i < ARRAYSIZE(c_apszNames); i++)
+    {
+        ppfn[i] = hModule != NULL ? GetProcAddress(hModule, c_apszNames[i]) : NULL;
+        if (ppfn[i] == NULL)
+            return FALSE;
+    }
+    return TRUE;
+}
+
+/* The first one is kept: Windows 7 leaves three handles behind for each. */
+static HINTERNET volatile s_hSession;
+
+/* By the proxy the user has set for the web, if there is one. */
+static HINTERNET MakeSession(const WCHAR *pszAgent)
+{
+    WINHTTP_CURRENT_USER_IE_PROXY_CONFIG proxy;
+    DWORD dwProtocols = TLS_1_2 | TLS_1_3;
+    HINTERNET hSession = s_http.Open(pszAgent, PROXY_AUTOMATIC, NULL, NULL, 0);
+
+    if (hSession == NULL)
+    {
+        ZeroMemory(&proxy, sizeof(proxy));
+        s_http.GetIEProxy(&proxy);
+        hSession = s_http.Open(pszAgent,
+            proxy.lpszProxy != NULL ? WINHTTP_ACCESS_TYPE_NAMED_PROXY : WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+            proxy.lpszProxy, proxy.lpszProxyBypass, 0);
+        GlobalFree(proxy.lpszAutoConfigUrl);
+        GlobalFree(proxy.lpszProxy);
+        GlobalFree(proxy.lpszProxyBypass);
+    }
+    if (hSession == NULL)
+        return NULL;
+
+    /* Windows 7 can do 1.2, but does so only when it is asked to. */
+    if (!s_http.SetOption(hSession, WINHTTP_OPTION_SECURE_PROTOCOLS, &dwProtocols, sizeof(dwProtocols)))
+    {
+        dwProtocols = TLS_1_2;
+        s_http.SetOption(hSession, WINHTTP_OPTION_SECURE_PROTOCOLS, &dwProtocols, sizeof(dwProtocols));
+    }
+    s_http.SetTimeouts(hSession, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS);
+    return hSession;
+}
+
+static HINTERNET GetSession(const WCHAR *pszAgent)
+{
+    HINTERNET hSession = s_hSession;
+
+    if (hSession == NULL)
+    {
+        hSession = MakeSession(pszAgent);
+        if (hSession != NULL && InterlockedCompareExchangePointer((void *volatile *)&s_hSession, hSession, NULL) != NULL)
+        {
+            s_http.Close(hSession);
+            hSession = s_hSession;
+        }
+    }
+    return hSession;
+}
+
+/* All of the answer. 0, or what went wrong. */
+static DWORD ReadAll(HINTERNET hRequest, DWORD cbMax, BYTE **ppb, DWORD *pcb)
+{
+    BYTE *pbAll = NULL;
+    DWORD cbAll = 0;
+    DWORD dwError = 0;
+
+    for (;;)
+    {
+        BYTE *pbMore = pbAll == NULL ? HeapAlloc(GetProcessHeap(), 0, CB_MORE) :
+            HeapReAlloc(GetProcessHeap(), 0, pbAll, cbAll + CB_MORE);
+        DWORD cb = 0;
+
+        if (pbMore == NULL)
+        {
+            dwError = ERROR_NOT_ENOUGH_MEMORY;
+            break;
+        }
+        pbAll = pbMore;
+        if (!s_http.Read(hRequest, pbAll + cbAll, CB_MORE, &cb))
+        {
+            dwError = GetLastError();
+            break;
+        }
+        if (cb == 0)
+            break;
+        cbAll += cb;
+        if (cbAll > cbMax)
+        {
+            dwError = ERROR_FILE_TOO_LARGE;
+            break;
+        }
+    }
+
+    if (dwError != 0)
+    {
+        if (pbAll != NULL)
+            HeapFree(GetProcessHeap(), 0, pbAll);
+        return dwError;
+    }
+    *ppb = pbAll;
+    *pcb = cbAll;
+    return 0;
+}
+
+/* The best way of proving who we are that the server and Windows both know. */
+static BOOL GiveName(HINTERNET hRequest, const HTTPGET *pGet)
+{
+    static const DWORD c_adwBest[] = { WINHTTP_AUTH_SCHEME_DIGEST, WINHTTP_AUTH_SCHEME_BASIC, WINHTTP_AUTH_SCHEME_NTLM,
+        WINHTTP_AUTH_SCHEME_NEGOTIATE };
+    DWORD dwSupported = 0, dwFirst = 0, dwTarget = 0;
+    UINT i;
+
+    if (!s_http.QuerySchemes(hRequest, &dwSupported, &dwFirst, &dwTarget) || dwTarget != WINHTTP_AUTH_TARGET_SERVER)
+        return FALSE;
+    for (i = 0; i < ARRAYSIZE(c_adwBest); i++)
+    {
+        if (dwSupported & c_adwBest[i])
+            return s_http.SetCredentials(hRequest, dwTarget, c_adwBest[i], pGet->pszUser, pGet->pszPassword, NULL);
+    }
+    return FALSE;
+}
+
+/* What the server answers. 0 if it does not: GetLastError has the reason. */
+static DWORD Send(HINTERNET hRequest)
+{
+    DWORD dwStatus = 0;
+    DWORD cb = sizeof(dwStatus);
+
+    if (!s_http.Send(hRequest, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !s_http.Receive(hRequest, NULL) ||
+        !s_http.QueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            WINHTTP_HEADER_NAME_BY_INDEX, &dwStatus, &cb, WINHTTP_NO_HEADER_INDEX))
+        return 0;
+    return dwStatus;
+}
+
+/* Where it came from, or where we are sent to. */
+static void TellEnd(HINTERNET hRequest, DWORD dwStatus, HTTPGET *pGet)
+{
+    WCHAR szTo[URL_CCH];
+    DWORD cb = sizeof(szTo);
+    DWORD cch = pGet->cchEnd;
+
+    if (pGet->pszEnd == NULL)
+        return;
+    if (dwStatus >= 300 && dwStatus < 400 && s_http.QueryHeaders(hRequest, WINHTTP_QUERY_LOCATION,
+        WINHTTP_HEADER_NAME_BY_INDEX, szTo, &cb, WINHTTP_NO_HEADER_INDEX) &&
+        SUCCEEDED(UrlCombineW(pGet->pszUrl, szTo, pGet->pszEnd, &cch, 0)))
+        return;
+    cb = pGet->cchEnd * sizeof(WCHAR);
+    if (!s_http.QueryOption(hRequest, WINHTTP_OPTION_URL, pGet->pszEnd, &cb))
+        lstrcpynW(pGet->pszEnd, pGet->pszUrl, (int)pGet->cchEnd);
+}
+
+static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
+{
+    DWORD dwNever = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    DWORD dwNobody = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
+    DWORD dwStatus;
+
+    /* Nobody is told who is signed in to Windows. */
+    s_http.SetOption(hRequest, WINHTTP_OPTION_AUTOLOGON_POLICY, &dwNobody, sizeof(dwNobody));
+    if (pGet->pszUser != NULL && !s_http.SetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &dwNever, sizeof(dwNever)))
+        return GetLastError();
+
+    dwStatus = Send(hRequest);
+    if (dwStatus == HTTP_STATUS_DENIED && pGet->pszUser != NULL && GiveName(hRequest, pGet))
+        dwStatus = Send(hRequest);
+    if (dwStatus == 0)
+    {
+        dwStatus = GetLastError();
+        return dwStatus != 0 ? dwStatus : ERROR_WINHTTP_INVALID_SERVER_RESPONSE;
+    }
+
+    TellEnd(hRequest, dwStatus, pGet);
+    return dwStatus == HTTP_STATUS_OK ? ReadAll(hRequest, pGet->cbMax, &pGet->pb, &pGet->cb) : dwStatus;
+}
+
+DWORD Http_Get(HTTPGET *pGet)
+{
+    WCHAR szHost[256], szPath[URL_CCH];
+    URL_COMPONENTS url;
+    HINTERNET hSession, hConnection, hRequest;
+    DWORD dwError;
+
+    pGet->pb = NULL;
+    pGet->cb = 0;
+    if (!Load())
+        return ERROR_MOD_NOT_FOUND;
+
+    ZeroMemory(&url, sizeof(url));
+    url.dwStructSize = sizeof(url);
+    url.lpszHostName = szHost;
+    url.dwHostNameLength = ARRAYSIZE(szHost);
+    url.lpszUrlPath = szPath;                   /* what comes after a "?" too */
+    url.dwUrlPathLength = ARRAYSIZE(szPath);
+    if (!s_http.Crack(pGet->pszUrl, 0, 0, &url))
+        return GetLastError();
+
+    hSession = GetSession(pGet->pszAgent);
+    hConnection = hSession != NULL ? s_http.Connect(hSession, szHost, url.nPort, 0) : NULL;
+    hRequest = hConnection != NULL ? s_http.OpenRequest(hConnection, NULL, szPath, NULL, WINHTTP_NO_REFERER,
+        WINHTTP_DEFAULT_ACCEPT_TYPES, url.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : NULL;
+    dwError = hRequest != NULL ? Ask(hRequest, pGet) : GetLastError();
+
+    if (hRequest != NULL)
+        s_http.Close(hRequest);
+    if (hConnection != NULL)
+        s_http.Close(hConnection);
+    return dwError;
+}

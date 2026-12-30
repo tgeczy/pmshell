@@ -19,14 +19,15 @@
 #include "wfnetshare.h"
 
 #define NETPLACES_MAX   64
-#define NETTITLE_CCH    128
+#define NETTITLE_CCH    256
 
 typedef struct {
    WCHAR szName[NETTITLE_CCH];      /* what the user calls it; the path if nothing was written */
-   WCHAR szPath[NETPATH_CCH];       /* "\\server" or "\\server\share\folder" */
+   WCHAR szPath[NETPATH_CCH];       /* "\\server", "\\server\share\folder" or "https://host/folder" */
 } NETPLACE;
 
-/* What was typed as a path: "nas", "nas/music", "smb://nas/music" and "\\nas\music\" are all understood. */
+/* What was typed as a path: "nas", "nas/music", "smb://nas/music" and "\\nas\music\" are all understood,
+   and an address of the web. */
 BOOL NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath);
 
 INT NetPlacesLoad(NETPLACE *pPlaces, INT cMax);

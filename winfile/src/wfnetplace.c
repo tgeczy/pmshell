@@ -19,6 +19,24 @@
 
 #define SECTION   L"Network"
 
+/* An address of the web, without what belongs to one page only. A password in it would lie open in the settings. */
+static BOOL
+ReadWeb(LPWSTR psz, LPWSTR pszPath, INT cchPath)
+{
+   LPWSTR pszHost = StrStrW(psz, L"//") + 2, pszAt, pszSlash;
+   DWORD cch = cchPath;
+
+   if ((pszAt = StrPBrkW(pszHost, L"?#")) != NULL)
+      *pszAt = CHAR_NULL;
+   pszSlash = StrChrW(pszHost, L'/');
+   pszAt = StrRChrW(pszHost, pszSlash, L'@');
+   if (pszAt)
+      MoveMemory(pszHost, pszAt + 1, (lstrlen(pszAt + 1) + 1) * sizeof(WCHAR));
+   if (!*pszHost || *pszHost == L'/' || StrPBrkW(psz, L"\"<>|\\"))
+      return FALSE;
+   return SUCCEEDED(UrlEscapeW(psz, pszPath, &cch, URL_ESCAPE_SPACES_ONLY));
+}
+
 BOOL
 NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath)
 {
@@ -28,6 +46,8 @@ NetPlaceRead(LPCWSTR pszTyped, LPWSTR pszPath, INT cchPath)
 
    lstrcpyn(sz, pszTyped, COUNTOF(sz));
    StrTrimW(sz, L" \t\"");
+   if (StrCmpNIW(sz, L"http://", 7) == 0 || StrCmpNIW(sz, L"https://", 8) == 0)
+      return ReadWeb(sz, pszPath, cchPath);
    if (StrCmpNIW(psz, L"smb://", 6) == 0)
       psz += 6;
    else if (StrCmpNIW(psz, L"file://", 7) == 0)
