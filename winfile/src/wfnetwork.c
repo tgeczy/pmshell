@@ -30,6 +30,8 @@
 #define UM_ENTERED      (WM_APP + 3)
 
 #define COMPUTERS_MAX   256
+#define ID_WAITTIMER    1
+#define WAIT_LINE_MS    500
 #define TEXT_CCH        (NETPATH_CCH + 256)
 
 enum { KIND_COMPUTER, KIND_DRIVE, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT };
@@ -45,6 +47,7 @@ static NETCOMPUTER s_aComputers[COMPUTERS_MAX];    /* by name */
 static INT s_cComputers;
 static WPARAM s_nSearch, s_nJob;
 static BOOL s_bSearching, s_bEntering;
+static BOOL s_bAsking;                             /* a computer has been asked for its folders */
 static BOOL s_bTouched;                            /* the user has begun: the line does not move by itself any more */
 static WCHAR s_szServer[NETPATH_CCH];              /* whose folders are shown; empty for the computers */
 static WCHAR s_szServerName[NETTITLE_CCH];
@@ -171,7 +174,9 @@ AddComputer(INT i)
    WCHAR szPath[NETPATH_CCH], szAbout[NETTITLE_CCH];
 
    wnsprintfW(szPath, COUNTOF(szPath), L"\\\\%s", pComputer->szAddress);
-   Say(szAbout, COUNTOF(szAbout), pComputer->szGroup[0] ? IDS_NET_COMPUTERIN : IDS_NET_COMPUTER, pComputer->szGroup);
+   /* Nearly every home is in "WORKGROUP": that tells nobody anything. */
+   Say(szAbout, COUNTOF(szAbout), pComputer->szGroup[0] && lstrcmpi(pComputer->szGroup, L"WORKGROUP") ?
+      IDS_NET_COMPUTERIN : IDS_NET_COMPUTER, pComputer->szGroup);
    Add(i, KIND_COMPUTER, pComputer->szName, szPath, szAbout);
 }
 
@@ -204,7 +209,8 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
    INT i, c, cAbove, iSelect = 0;
 
    s_nJob++;
-   s_bEntering = FALSE;
+   s_bEntering = s_bAsking = FALSE;
+   KillTimer(hwnd, ID_WAITTIMER);
    s_szServer[0] = s_szServerName[0] = CHAR_NULL;
    ShowWords(hwnd);
 
@@ -273,7 +279,10 @@ OnFound(HWND hwnd, NETCOMPUTER *pComputer)
 static VOID
 OpenServer(HWND hwnd, LPCWSTR pszPath, LPCWSTR pszName)
 {
-   WCHAR sz[TEXT_CCH], szPath[NETPATH_CCH], szName[NETTITLE_CCH];
+   WCHAR szPath[NETPATH_CCH], szName[NETTITLE_CCH];
+
+   if (s_bAsking)
+      return;
 
    /* Both may be in the line that goes now. */
    lstrcpyn(szPath, pszPath, COUNTOF(szPath));
@@ -283,12 +292,26 @@ OpenServer(HWND hwnd, LPCWSTR pszPath, LPCWSTR pszName)
    s_bEntering = FALSE;
    ShowWords(hwnd);
 
+   s_bAsking = NetShareList(hwnd, UM_LISTED, ++s_nJob, szPath);
+   if (s_bAsking)
+      SetTimer(hwnd, ID_WAITTIMER, WAIT_LINE_MS, NULL);
+   else
+      ShowTop(hwnd, szPath);
+}
+
+/* Only if it takes a moment: a line that is gone at once made the next one be read twice. */
+static VOID
+ShowWaiting(HWND hwnd)
+{
+   WCHAR sz[TEXT_CCH];
+
+   KillTimer(hwnd, ID_WAITTIMER);
+   if (!s_bAsking)
+      return;
    ListView_DeleteAllItems(s_hwndList);
-   Say(sz, COUNTOF(sz), IDS_NET_LOOKINGAT, szName);
+   Say(sz, COUNTOF(sz), IDS_NET_LOOKINGAT, s_szServerName);
    Add(0, KIND_WAIT, sz, L"", L"");
    Select(0);
-   if (!NetShareList(hwnd, UM_LISTED, ++s_nJob, szPath))
-      ShowTop(hwnd, szPath);
 }
 
 static VOID
@@ -297,6 +320,8 @@ OnListed(HWND hwnd, const NETANSWER *pAnswer)
    WCHAR sz[NETTITLE_CCH], szPath[NETPATH_CCH], szDrive[2] = L"";
    INT i;
 
+   s_bAsking = FALSE;
+   KillTimer(hwnd, ID_WAITTIMER);
    if (pAnswer->dwError) {
       WCHAR szName[NETTITLE_CCH];
 
@@ -490,7 +515,7 @@ GiveDrive(HWND hwnd)
    const ITEM *pItem = ItemAt(Selected());
    CONNECTDLGSTRUCT cds;
    NETRESOURCE nr;
-   WCHAR szPath[NETPATH_CCH], szName[NETTITLE_CCH], szText[NETTITLE_CCH], szDrive[2] = L"";
+   WCHAR szPath[NETPATH_CCH], szName[NETTITLE_CCH], szText[NETTITLE_CCH], szProvider[128], szDrive[2] = L"";
    DWORD dwError;
 
    if (!IsFolder(pItem))
@@ -500,6 +525,8 @@ GiveDrive(HWND hwnd)
    ZeroMemory(&nr, sizeof(nr));
    nr.dwType = RESOURCETYPE_DISK;
    nr.lpRemoteName = szPath;
+   NetShareProvider(szProvider, COUNTOF(szProvider));
+   nr.lpProvider = szProvider[0] ? szProvider : NULL;
    ZeroMemory(&cds, sizeof(cds));
    cds.cbStructure = sizeof(cds);
    cds.hwndOwner = hwnd;
@@ -540,9 +567,7 @@ ShowButtons(HWND hwnd)
 static VOID
 OnInit(HWND hwnd)
 {
-   static const INT s_aidsColumns[] = { IDS_NET_COLNAME, IDS_NET_COLABOUT };
    HICON hicon = LoadIcon(hAppInstance, MAKEINTRESOURCE(APPICON));
-   WCHAR sz[64];
    LVCOLUMN lvc;
    RECT rc;
    INT i;
@@ -552,10 +577,9 @@ OnInit(HWND hwnd)
    ListView_SetExtendedListViewStyle(s_hwndList, LVS_EX_FULLROWSELECT);
    GetClientRect(s_hwndList, &rc);
    ZeroMemory(&lvc, sizeof(lvc));
-   lvc.mask = LVCF_WIDTH | LVCF_TEXT | LVCF_SUBITEM;
+   /* The columns have no names: they would be read on every line, and say nothing that the lines do not. */
+   lvc.mask = LVCF_WIDTH | LVCF_SUBITEM;
    for (i = 0; i < 2; i++) {
-      Say(sz, COUNTOF(sz), s_aidsColumns[i], NULL);
-      lvc.pszText = sz;
       lvc.iSubItem = i;
       lvc.cx = (rc.right - GetSystemMetrics(SM_CXVSCROLL)) / 2;
       ListView_InsertColumn(s_hwndList, i, &lvc);
@@ -624,6 +648,10 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          return FALSE;
       SetCursor(LoadCursor(NULL, IDC_WAIT));
       SetWindowLongPtr(hwnd, DWLP_MSGRESULT, TRUE);
+      return TRUE;
+
+   case WM_TIMER:
+      ShowWaiting(hwnd);
       return TRUE;
 
    case UM_FOUND:

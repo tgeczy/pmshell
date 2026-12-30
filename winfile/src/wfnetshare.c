@@ -123,12 +123,19 @@ GetRoot(LPCWSTR pszPath, LPWSTR pszRoot, INT cch)
       *psz = L'\0';
 }
 
+VOID
+NetShareProvider(LPWSTR pszProvider, DWORD cch)
+{
+   if (WNetGetProviderNameW(WNNC_NET_LANMAN, pszProvider, &cch) != NO_ERROR)
+      pszProvider[0] = L'\0';
+}
+
 static DWORD WINAPI
 JobThread(LPVOID pv)
 {
    JOB *pJob = pv;
    NETANSWER *pAnswer = Try(pJob);
-   WCHAR szRoot[NETPATH_CCH + 8];
+   WCHAR szRoot[NETPATH_CCH + 8], szProvider[128];
    NETRESOURCEW nr;
    DWORD dwError;
 
@@ -137,6 +144,8 @@ JobThread(LPVOID pv)
       ZeroMemory(&nr, sizeof(nr));
       nr.dwType = pJob->bList ? RESOURCETYPE_ANY : RESOURCETYPE_DISK;
       nr.lpRemoteName = szRoot;
+      NetShareProvider(szProvider, ARRAYSIZE(szProvider));
+      nr.lpProvider = szProvider[0] ? szProvider : NULL;
 
       if (s_szGuest[0]) {
          WNetCancelConnection2W(s_szGuest, 0, FALSE);

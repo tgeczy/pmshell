@@ -707,8 +707,6 @@ BEGIN
     IDS_NET_NOSHARES,             "No shared folders"
     IDS_NET_ONESHARE,             "1 shared folder."
     IDS_NET_SHARES,               "%s shared folders."
-    IDS_NET_COLNAME,              "Name"
-    IDS_NET_COLABOUT,             "About"
     IDS_NET_CANNOTOPEN,           "%s cannot be opened."
     IDS_NET_GUESTBLOCKED,         "This computer lets everyone in without a password, and Windows on this PC does not allow that."
     IDS_NET_SMB1OFF,              "This computer only speaks SMB 1, an old kind of file sharing that is turned off in Windows on this PC."

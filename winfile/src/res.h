@@ -607,8 +607,6 @@
 #define IDS_NET_NOSHARES      3267
 #define IDS_NET_ONESHARE      3268
 #define IDS_NET_SHARES        3269
-#define IDS_NET_COLNAME       3270
-#define IDS_NET_COLABOUT      3271
 #define IDS_NET_CANNOTOPEN    3272
 #define IDS_NET_GUESTBLOCKED  3273
 #define IDS_NET_SMB1OFF       3274

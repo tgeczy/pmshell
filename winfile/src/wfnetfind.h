@@ -30,7 +30,7 @@ typedef struct {
    which is then the window's to LocalFree; a last one with 0 says that these were all. wParam is always nSearch. */
 BOOL NetFindBegin(HWND hwnd, UINT uMsg, WPARAM nSearch);
 
-/* What a computer says of itself: "NAME/Workgroup:GROUP" or "NAME\Domain:GROUP" in <pub:Computer>. FALSE if there is none. */
+/* What a computer says of itself in <pub:Computer>: "NAME/Workgroup:GROUP" or "NAME\Domain:GROUP". FALSE without it. */
 BOOL NetFindReadName(LPCSTR pszAnswer, NETCOMPUTER *pComputer);
 
 /* The port and the path of a web address in the answer, if it is one of the computer that sent it. */
