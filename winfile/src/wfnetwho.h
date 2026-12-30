@@ -34,8 +34,7 @@ VOID NetWhoOrigin(LPCWSTR pszUrl, LPWSTR pszOrigin);
 BOOL NetWhoKnown(LPCWSTR pszOrigin, LPCWSTR *ppszUser, LPCWSTR *ppszPassword);
 
 /* Asks, or takes what Windows has kept. After that they are known. bAgain: the last ones were wrong. bSecure: they
-   are sent encrypted; the question says so if not. Returns an error of Windows: ERROR_CANCELLED, or
-   ERROR_CALL_NOT_IMPLEMENTED where Windows has no such question. */
+   are sent encrypted; the question says so if not. Returns 0 or an error of Windows, mostly ERROR_CANCELLED. */
 DWORD NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure);
 
 /* Whether the server took them. Only then does Windows keep them, if the user wanted that. */

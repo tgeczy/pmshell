@@ -2416,9 +2416,14 @@ static void a_new_window_tells_only_the_line_it_begins_on(void)
 static const WCHAR *NetworkLine(void)
 {
     HWND hwndList = GetDlgItem(s_hwndFrame, IDC_NET_LIST);
-    int i = (int)SendMessageW(hwndList, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED | LVNI_FOCUSED);
+    DWORD dwStart = GetTickCount();
+    int i;
 
+    /* When a message has just closed, Windows takes a moment to give the keyboard back. */
+    while (FocusWindow() != hwndList && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(10);
     CHECK(FocusWindow() == hwndList);
+    i = (int)SendMessageW(hwndList, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED | LVNI_FOCUSED);
     CHECK(i >= 0);
     return NameOf(hwndList, i + 1);
 }
@@ -2991,6 +2996,21 @@ static void ChooseUpload(const WCHAR *pszPath)
     WaitUntilGone(hwnd);
 }
 
+/* The tests of other builds may run beside these, and there is one clipboard for all. */
+static HANDLE TakeClipboard(void)
+{
+    HANDLE hMutex = CreateMutexW(NULL, FALSE, L"winfile-tests-clipboard");
+
+    WaitForSingleObject(hMutex, 60000);
+    return hMutex;
+}
+
+static void GiveClipboard(HANDLE hMutex)
+{
+    ReleaseMutex(hMutex);
+    CloseHandle(hMutex);
+}
+
 /* Copied as every program does it, and pasted with the key. */
 static void PasteUpload(const WCHAR *pszPath)
 {
@@ -3015,6 +3035,7 @@ static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
     PROCESS_INFORMATION pi, piNetwork = s_pi;
     HWND hwndFocus, hwndNetwork = s_hwndFrame;
     WCHAR szFolder[MAX_PATH + 2], szPath[MAX_PATH];
+    HANDLE hMutex = TakeClipboard();
     DWORD dwStart;
 
     PathCombineW(szPath, InRoot(L"files\\Beta"), pszName);
@@ -3026,6 +3047,7 @@ static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
     for (dwStart = GetTickCount(); SizeOfFile(szPath) != cb && GetTickCount() - dwStart < WAIT_MS; )
         Sleep(50);
     CHECK(SizeOfFile(szPath) == cb);
+    GiveClipboard(hMutex);
     Settle();
     StopSecond(s_hwndFrame, &pi);
     DeleteFileW(szPath);
@@ -3036,6 +3058,7 @@ static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
 /* In the folder of foo, who may. A refusal and a server that is full are told, and nothing half is left there. */
 static void CheckUploads(void)
 {
+    HANDLE hMutex = TakeClipboard();
     WCHAR szPath[MAX_PATH];
     DWORD dwStart;
 
@@ -3050,6 +3073,7 @@ static void CheckUploads(void)
     /* A folder is not taken, and that is told. */
     PasteUpload(InRoot(L"files"));
     CHECK(AnswerBox(IDCANCEL));
+    GiveClipboard(hMutex);
 
     /* It is there now. No leaves it as it is, and Yes puts the other one there. */
     MakeSized(szPath, 70000);

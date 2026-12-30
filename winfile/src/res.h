@@ -218,6 +218,9 @@
 #define IDC_NET_PROGRESS    2111
 #define IDC_NET_UPLOAD      2112
 #define IDC_NET_RENAME      2113
+#define IDC_NET_USER        2114
+#define IDC_NET_PASSWORD    2115
+#define IDC_NET_REMEMBER    2116
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 

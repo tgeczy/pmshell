@@ -284,7 +284,8 @@ NameThread(LPVOID pv)
    WCHAR szServer[20];
 
    if (pComputer) {
-      SHAnsiToUnicode(inet_ntoa(pAnswer->addr), pComputer->szAddress, ARRAYSIZE(pComputer->szAddress));
+      MultiByteToWideChar(CP_ACP, 0, inet_ntoa(pAnswer->addr), -1, pComputer->szAddress,
+         ARRAYSIZE(pComputer->szAddress));
       if (!pAnswer->usPort || !AskName(pAnswer, pComputer)) {
          wsprintfW(szServer, L"\\\\%s", pComputer->szAddress);
          if (NetWkstaGetInfo(szServer, 100, (LPBYTE *)&pInfo) == NERR_Success && pInfo) {

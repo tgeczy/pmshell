@@ -26,6 +26,20 @@ ServerFormat(VOID)
    return RegisterClipboardFormatW(L"PMShell file on a server");
 }
 
+/* Another program may have it open just now, as those do that keep what is copied. */
+static BOOL
+Open(HWND hwnd)
+{
+   INT i;
+
+   for (i = 0; !OpenClipboard(hwnd); i++) {
+      if (i == 10)
+         return FALSE;
+      Sleep(50);
+   }
+   return TRUE;
+}
+
 static BOOL
 Put(UINT uFormat, LPCWSTR pszAddress, LPCWSTR pszName)
 {
@@ -51,7 +65,7 @@ NetClipCopy(HWND hwnd, LPCWSTR pszAddress, LPCWSTR pszName)
 {
    BOOL bDone;
 
-   if (!OpenClipboard(hwnd))
+   if (!Open(hwnd))
       return FALSE;
    EmptyClipboard();
    bDone = Put(CF_UNICODETEXT, pszAddress, NULL) && (!pszName || Put(ServerFormat(), pszAddress, pszName));
@@ -92,7 +106,7 @@ NetClipPaste(HWND hwnd, LPCWSTR pszFolder)
    BOOL bRead = FALSE;
    DWORD dwError;
 
-   if (!OpenClipboard(hwnd))
+   if (!Open(hwnd))
       return;
    hMem = GetClipboardData(ServerFormat());
    psz = hMem ? GlobalLock(hMem) : NULL;
@@ -115,7 +129,7 @@ NetClipFiles(HWND hwnd)
    HDROP hDrop;
    UINT i, c, cch = 1;
 
-   if (!OpenClipboard(hwnd))
+   if (!Open(hwnd))
       return NULL;
    hDrop = GetClipboardData(CF_HDROP);
    c = hDrop ? DragQueryFileW(hDrop, 0xFFFFFFFF, NULL, 0) : 0;

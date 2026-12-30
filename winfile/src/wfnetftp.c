@@ -371,8 +371,6 @@ Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAdd
       if (!NetWaits(pWaiter))
          break;
       dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown, bSecure);
-      if (dwError == ERROR_CALL_NOT_IMPLEMENTED)
-         dwError = E_ANSWER | 530;
       if (dwError)
          break;
       bAsked = TRUE;

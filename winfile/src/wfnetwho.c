@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "wfnetwho.h"
+#include "wfnetvault.h"
 
 #include <shlwapi.h>
 #include <wincred.h>
@@ -44,7 +45,7 @@ NetWhoKnown(LPCWSTR pszOrigin, LPCWSTR *ppszUser, LPCWSTR *ppszPassword)
    return TRUE;
 }
 
-/* Not there on Windows 2000. */
+/* Not there on Windows 2000: then wfnetvault.c does it. */
 static ANYPROC
 CredUI(LPCSTR pszName)
 {
@@ -68,6 +69,8 @@ NetWhoConfirm(LPCWSTR pszOrigin, BOOL bRight)
    Target(szTarget, COUNTOF(szTarget), pszOrigin);
    if (pfnConfirm)
       pfnConfirm(szTarget, bRight);
+   else
+      NetVaultConfirm(pszOrigin, s_szUser, s_szPassword, bRight);
 }
 
 DWORD
@@ -82,8 +85,6 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
    DWORD dwError;
    BOOL bSave = FALSE;
 
-   if (!pfnPrompt)
-      return ERROR_CALL_NOT_IMPLEMENTED;
    if (bAgain)
       dwFlags |= CREDUI_FLAGS_INCORRECT_PASSWORD | CREDUI_FLAGS_ALWAYS_SHOW_UI;
    else
@@ -104,8 +105,12 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
    ui.pszCaptionText = szCaption;
    Target(szTarget, COUNTOF(szTarget), pszOrigin);
    s_szOrigin[0] = s_szPassword[0] = CHAR_NULL;
-   dwError = pfnPrompt(&ui, szTarget, NULL, 0, s_szUser, COUNTOF(s_szUser), s_szPassword, COUNTOF(s_szPassword), &bSave,
-      dwFlags);
+   if (pfnPrompt)
+      dwError = pfnPrompt(&ui, szTarget, NULL, 0, s_szUser, COUNTOF(s_szUser), s_szPassword, COUNTOF(s_szPassword),
+         &bSave, dwFlags);
+   else
+      dwError = NetVaultAsk(hwnd, pszOrigin, szAsk, szCaption, bAgain, s_szUser, COUNTOF(s_szUser), s_szPassword,
+         COUNTOF(s_szPassword));
    if (dwError == NO_ERROR)
       lstrcpynW(s_szOrigin, pszOrigin, COUNTOF(s_szOrigin));
    else
