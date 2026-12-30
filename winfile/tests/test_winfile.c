@@ -1535,6 +1535,22 @@ static BOOL CALLBACK CountFolderWindow(HWND hwnd, LPARAM lParam)
     return TRUE;
 }
 
+/* Asks the window to close, if one is given, until that many are left. */
+static BOOL WaitForFolderWindows(HWND hwndMDI, HWND hwndClose, int cWanted)
+{
+    DWORD dwStart = GetTickCount();
+
+    do
+    {
+        if (hwndClose != NULL)
+            PostMessageW(hwndClose, WM_SYSCOMMAND, SC_CLOSE, 0);
+        Settle();
+        s_cFolderWindows = 0;
+        EnumChildWindows(hwndMDI, CountFolderWindow, (LPARAM)hwndMDI);
+    } while (s_cFolderWindows != cWanted && GetTickCount() - dwStart < WAIT_MS);
+    return s_cFolderWindows == cWanted;
+}
+
 /* The first and the third of three, folders all: a test starts no other programs. */
 /* By the box on F3, which must show that it is the other way round so far. */
 static void SwitchSeveralFiles(BOOL fOn)
@@ -1587,13 +1603,13 @@ static void ctrl_space_marks_and_enter_opens_all(void)
 
     hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
     Key(VK_RETURN);
-    EnumChildWindows(hwndMDI, CountFolderWindow, (LPARAM)hwndMDI);
-    CHECK(s_cFolderWindows == 3);       /* this one, a and c */
-    for (i = 0; i < 2; i++)
+    CHECK(WaitForFolderWindows(hwndMDI, NULL, 3));    /* this one, a and c */
+
+    /* Closed as by hand: a window that still reads its folders does not go, and one that is made to go then crashes. */
+    for (i = 2; i > 0; i--)
     {
         hwnd = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
-        SendMessageW(hwndMDI, WM_MDIDESTROY, (WPARAM)hwnd, 0);
-        Settle();
+        CHECK(WaitForFolderWindows(hwndMDI, hwnd, i));
     }
 
     /* Windows XP keeps the settings for the next run too. */
@@ -2406,6 +2422,23 @@ static const WCHAR *NetworkLine(void)
     return NameOf(hwndList, i + 1);
 }
 
+/* Windows shows this dialog once at a time for all programs, and otherwise does nothing: the tests of another build may
+   have it open, so it is asked for again. */
+static HWND OpenDriveDialog(void)
+{
+    HWND hwnd = s_hwndFrame;
+    int i;
+
+    for (i = 0; i < 200 && (hwnd == s_hwndFrame || !IsWindowVisible(hwnd)); i++)
+    {
+        if (i % 20 == 0 && hwnd == s_hwndFrame && IsWindowEnabled(s_hwndFrame))
+            PostMessageW(s_hwndFrame, WM_COMMAND, IDC_NET_DRIVE, 0);
+        Sleep(50);
+        hwnd = GetLastActivePopup(s_hwndFrame);
+    }
+    return hwnd;
+}
+
 /* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
 static void the_network_window_goes_in_and_back_and_keeps_places(void)
 {
@@ -2455,11 +2488,7 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
 
     /* A folder can have a drive letter. Windows asks for it, and nothing is connected here. */
     CHECK(IsWindowEnabled(GetDlgItem(s_hwndFrame, IDC_NET_DRIVE)));
-    PostMessageW(s_hwndFrame, WM_COMMAND, IDC_NET_DRIVE, 0);
-    dwStart = GetTickCount();
-    while (((hwndDialog = GetLastActivePopup(s_hwndFrame)) == s_hwndFrame || !IsWindowVisible(hwndDialog)) &&
-        GetTickCount() - dwStart < WAIT_MS)
-        Sleep(50);
+    hwndDialog = OpenDriveDialog();
     CHECK(hwndDialog != s_hwndFrame);
     PostMessageW(hwndDialog, WM_CLOSE, 0, 0);
     dwStart = GetTickCount();
@@ -2592,7 +2621,7 @@ static void OpenLink(const WCHAR *pszTarget)
     WCHAR szArguments[MAX_PATH + 16];
     PROCESS_INFORMATION pi;
     HWND hwndFocus, hwndFrame;
-    int iLast;
+    int iLast, i;
 
     CHECK(MakeLink(InRoot(L"files\\Beta\\links\\Zz top.lnk"), pszTarget));
     wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Beta\\links"));
@@ -2605,6 +2634,10 @@ static void OpenLink(const WCHAR *pszTarget)
     PostMessageW(hwndFocus, WM_KEYDOWN, VK_RETURN, 1);
 
     CHECK(WaitForTitle(hwndFrame, pszTarget));
+
+    /* It waits for the files, a third of a second at most. */
+    for (i = 0; i < 20 && GetDlgCtrlID(FocusOf(hwndFrame)) != IDC_FILELIST; i++)
+        Sleep(50);
     CHECK(GetDlgCtrlID(FocusOf(hwndFrame)) == IDC_FILELIST);
     StopSecond(hwndFrame, &pi);
 }
