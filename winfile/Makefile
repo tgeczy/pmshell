@@ -20,7 +20,7 @@ HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/te
           $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdav wfnetdrive wfnetfind wfnetftp wfnetindex wfnetplace wfnetsave wfnetshare wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
+OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetdav wfnetdrive wfnetfile wfnetfind wfnetftp wfnetindex wfnetplace wfnetprogress wfnetsave wfnetsend wfnetshare wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
 SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \

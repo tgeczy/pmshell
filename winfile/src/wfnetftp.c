@@ -27,6 +27,8 @@
 #define PATH_CB         (NETPATH_CCH * 3)
 #define E_ANSWER        0x20020000        /* and the answer of the server */
 #define E_NOTSHOWN      0x20030000
+#define E_NOTTAKEN      0x20040000
+#define E_NOROOM        0x20050000
 #define FLAGS_FRESH     (INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE)
 
 typedef struct {
@@ -48,6 +50,8 @@ typedef BOOL (WINAPI *COMMANDPROC)(HINTERNET, BOOL, DWORD, LPCSTR, DWORD_PTR, HI
 typedef HINTERNET (WINAPI *OPENFILEPROC)(HINTERNET, LPCSTR, DWORD, DWORD, DWORD_PTR);
 typedef DWORD (WINAPI *FILESIZEPROC)(HINTERNET, LPDWORD);
 typedef BOOL (WINAPI *READPROC)(HINTERNET, LPVOID, DWORD, LPDWORD);
+typedef BOOL (WINAPI *WRITEPROC)(HINTERNET, LPCVOID, DWORD, LPDWORD);
+typedef BOOL (WINAPI *DELETEPROC)(HINTERNET, LPCSTR);
 
 static struct {
    OPENPROC       Open;
@@ -62,12 +66,14 @@ static struct {
    OPENFILEPROC   OpenFile;
    FILESIZEPROC   FileSize;
    READPROC       Read;
+   WRITEPROC      Write;
+   DELETEPROC     Delete;
 } s_ftp;
 
 static const LPCSTR c_apszNames[] = {
    "InternetOpenA", "InternetConnectA", "InternetSetOptionA", "InternetCloseHandle", "InternetGetLastResponseInfoA",
    "FtpSetCurrentDirectoryA", "FtpFindFirstFileA", "InternetFindNextFileA", "FtpCommandA", "FtpOpenFileA",
-   "FtpGetFileSize", "InternetReadFile"
+   "FtpGetFileSize", "InternetReadFile", "InternetWriteFile", "FtpDeleteFileA"
 };
 
 BOOL
@@ -322,18 +328,26 @@ ReadFolder(HINTERNET hServer, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
    return NO_ERROR;
 }
 
+/* FALSE if there is no such file, or the server does not say. */
+static BOOL
+SizeOf(HINTERNET hServer, LPCSTR pszPath, LONGLONG *pcb)
+{
+   CHAR szCommand[PATH_CB + 8];
+   HINTERNET h;
+
+   *pcb = 0;
+   s_ftp.Command(hServer, FALSE, FTP_TRANSFER_TYPE_BINARY, "TYPE I", 0, &h);
+   wnsprintfA(szCommand, sizeof(szCommand), "SIZE %s", pszPath);
+   return s_ftp.Command(hServer, FALSE, FTP_TRANSFER_TYPE_BINARY, szCommand, 0, &h) && LastAnswer(pcb) == 213;
+}
+
 /* The address of a file: a list with nothing but that. FALSE if there is no such file. */
 static BOOL
 ReadFileLine(HINTERNET hServer, LPCWSTR pszUrl, LPCSTR pszPath, NETENTRY **ppEntries, INT *pc)
 {
-   CHAR szCommand[PATH_CB + 8];
-   LONGLONG cb = 0;
-   HINTERNET h;
+   LONGLONG cb;
 
-   s_ftp.Command(hServer, FALSE, FTP_TRANSFER_TYPE_BINARY, "TYPE I", 0, &h);
-   wnsprintfA(szCommand, sizeof(szCommand), "SIZE %s", pszPath);
-   if (!s_ftp.Command(hServer, FALSE, FTP_TRANSFER_TYPE_BINARY, szCommand, 0, &h) || LastAnswer(&cb) != 213 ||
-      (*ppEntries = LocalAlloc(LPTR, sizeof(NETENTRY))) == NULL)
+   if (!SizeOf(hServer, pszPath, &cb) || (*ppEntries = LocalAlloc(LPTR, sizeof(NETENTRY))) == NULL)
       return FALSE;
    lstrcpynW((*ppEntries)->szUrl, pszUrl, NETPATH_CCH);
    NetIndexName(pszUrl, (*ppEntries)->szName, NETTITLE_CCH);
@@ -423,6 +437,97 @@ NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSi
    return dwError;
 }
 
+static DWORD
+WriteAll(HINTERNET hFile, NETSOURCE pfnSource, VOID *pvSource, LONGLONG *pcbAll)
+{
+   BYTE *pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
+   DWORD cb, cbWritten, dwError;
+
+   if (!pb)
+      return ERROR_NOT_ENOUGH_MEMORY;
+   while ((dwError = pfnSource(pvSource, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
+      if (!s_ftp.Write(hFile, pb, cb, &cbWritten) || cbWritten != cb) {
+         dwError = LastProblem();
+         break;
+      }
+      *pcbAll += cb;
+   }
+   LocalFree(pb);
+   return dwError;
+}
+
+/* The numbers say something else here than when a file is asked for. */
+static DWORD
+PutProblem(DWORD dwError)
+{
+   if ((dwError & 0xFFFF0000) != E_ANSWER)
+      return dwError;
+   switch (dwError & 0xFFFF) {
+   case 452:
+   case 552:
+      return E_NOROOM;
+   case 500:
+   case 502:
+   case 530:
+   case 532:
+   case 550:
+   case 553:
+      return E_NOTTAKEN;
+   }
+   return dwError;
+}
+
+/* Only when the file is closed does the server say whether it has all of it. */
+static DWORD
+PutFile(HINTERNET hServer, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource)
+{
+   HINTERNET hFile = s_ftp.OpenFile(hServer, pszPath, GENERIC_WRITE, FTP_TRANSFER_TYPE_BINARY, 0);
+   LONGLONG cb = 0, cbThere;
+   DWORD dwError;
+   INT n;
+
+   if (!hFile)
+      return LastProblem();
+   dwError = WriteAll(hFile, pfnSource, pvSource, &cb);
+   if (!s_ftp.Close(hFile) && !dwError)
+      dwError = LastProblem();
+   n = LastAnswer(NULL);
+   if (dwError != ERROR_CANCELLED && n >= 400)
+      dwError = E_ANSWER | n;
+   if (!dwError && SizeOf(hServer, pszPath, &cbThere) && cbThere != cb)
+      dwError = ERROR_WRITE_FAULT;
+   if (dwError)
+      s_ftp.Delete(hServer, pszPath);
+   return dwError;
+}
+
+DWORD
+NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, NETSOURCE pfnSource, VOID *pvSource,
+   LPWSTR pszUrl)
+{
+   ADDRESS address;
+   CHAR szName[MAX_PATH * 3];
+   HINTERNET hServer = NULL;
+   DWORD dwError;
+
+   if (!Load())
+      return ERROR_MOD_NOT_FOUND;
+   if (!ReadAddress(pszFolder, &address) || !WideCharToMultiByte(CP_UTF8, 0, pszName, -1, szName, sizeof(szName), NULL,
+      NULL) || !WriteAddress(pszFolder, szName, pszUrl) ||
+      lstrlenA(address.szPath) + lstrlenA(szName) + 2 > (INT)sizeof(address.szPath))
+      return ERROR_BAD_PATHNAME;
+   if (address.szPath[0])
+      StrCatBuffA(address.szPath, "/", sizeof(address.szPath));
+   StrCatBuffA(address.szPath, szName, sizeof(address.szPath));
+
+   dwError = Connect(pWaiter, pszFolder, &address, &hServer);
+   if (dwError)
+      return dwError;
+   dwError = PutProblem(PutFile(hServer, address.szPath, pfnSource, pvSource));
+   s_ftp.Close(hServer);
+   return dwError;
+}
+
 BOOL
 NetFtpError(DWORD dwError, LPWSTR pszText, INT cch)
 {
@@ -431,6 +536,10 @@ NetFtpError(DWORD dwError, LPWSTR pszText, INT cch)
 
    if (dwError == E_NOTSHOWN)
       ids = IDS_NET_NOTSHOWN;
+   else if (dwError == E_NOTTAKEN)
+      ids = IDS_NET_NOTTAKEN;
+   else if (dwError == E_NOROOM)
+      ids = IDS_NET_NOROOM;
    else if ((dwError & 0xFFFF0000) != E_ANSWER)
       return FALSE;
    else if ((dwError & 0xFFFF) == 530)

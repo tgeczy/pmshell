@@ -216,6 +216,7 @@
 #define IDC_NET_DRIVE       2109
 #define IDC_NET_SAVE        2110
 #define IDC_NET_PROGRESS    2111
+#define IDC_NET_UPLOAD      2112
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 
@@ -637,6 +638,13 @@
 #define IDS_NET_ISSAVED       3295
 #define IDS_NET_CANNOTSAVE    3296
 #define IDS_NET_ALLFILES      3297
+#define IDS_NET_SENDING       3298
+#define IDS_NET_SENDINGOF     3299
+#define IDS_NET_CANNOTSEND    3300
+#define IDS_NET_NOTTAKEN      3301
+#define IDS_NET_NOROOM        3302
+#define IDS_NET_REPLACE       3303
+#define IDS_NET_REPLACEMANY   3304
 
 #if defined(JAPAN) && defined(i386)
 //

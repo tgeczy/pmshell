@@ -15,40 +15,22 @@
 
 #include "winfile.h"
 #include "wfnetsave.h"
+#include "wfnetfile.h"
+#include "wfnetprogress.h"
 #include "wfnetweb.h"
-#include "wfnetftp.h"
 
-#include <commctrl.h>
-#include <commdlg.h>
 #include <shlwapi.h>
 
-#define UM_DONE         (WM_APP + 1)
-#define ID_TIMER        1
-#define TIMER_MS        500
 #define PATH_CCH        1024
 
 typedef struct {
-   LONG cOwners;                          /* the thread and the dialog; the last one frees it */
-   volatile LONG bStopped;
-   HWND hwnd;
+   NETPROGRESS progress;
    HANDLE hFile;
-   DWORD dwError;
-   ULONGLONG cbDone, cbAll;               /* cbAll is 0 if the server does not tell */
    WCHAR szUrl[NETPATH_CCH];
    WCHAR szName[NETTITLE_CCH];
    WCHAR szPath[PATH_CCH];
    WCHAR szPart[PATH_CCH + 8];
 } SAVE;
-
-typedef BOOL (WINAPI *SAVENAMEPROC)(LPOPENFILENAMEW);
-typedef VOID (*ANYPROC)(VOID);
-
-static VOID
-Release(SAVE *pSave)
-{
-   if (InterlockedDecrement(&pSave->cOwners) == 0)
-      LocalFree(pSave);
-}
 
 /* ---- The thread ---- */
 
@@ -58,14 +40,14 @@ Sink(VOID *pv, const BYTE *pb, DWORD cb, ULONGLONG cbAll)
    SAVE *pSave = pv;
    DWORD cbWritten;
 
-   if (pSave->bStopped)
+   if (pSave->progress.bStopped)
       return ERROR_CANCELLED;
    if (!WriteFile(pSave->hFile, pb, cb, &cbWritten, NULL))
       return GetLastError();
    if (cbWritten != cb)
       return ERROR_DISK_FULL;
-   pSave->cbAll = cbAll;
-   pSave->cbDone += cb;
+   pSave->progress.cbAll = cbAll;
+   pSave->progress.cbDone += cb;
    return NO_ERROR;
 }
 
@@ -86,166 +68,74 @@ MarkAsFromElsewhere(LPCWSTR pszPath)
    }
 }
 
-static DWORD WINAPI
-SaveThread(LPVOID pv)
+static DWORD
+Work(NETPROGRESS *pWork)
 {
-   SAVE *pSave = pv;
+   SAVE *pSave = (SAVE *)pWork;
    NETWAITER waiter;
+   DWORD dwError;
 
-   waiter.hwnd = pSave->hwnd;
-   waiter.pnNow = &pSave->bStopped;
+   waiter.hwnd = pWork->hwnd;
+   waiter.pnNow = &pWork->bStopped;
    waiter.nJob = FALSE;
-   pSave->dwError = NetWebGet(&waiter, pSave->szUrl, Sink, pSave);
-   if (!pSave->dwError && pSave->cbAll && pSave->cbDone != pSave->cbAll)
-      pSave->dwError = ERROR_HANDLE_EOF;
+   pSave->hFile = CreateFileW(pSave->szPart, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
+      FILE_ATTRIBUTE_NORMAL, NULL);
+   if (pSave->hFile == INVALID_HANDLE_VALUE)
+      return GetLastError();
+   dwError = NetWebGet(&waiter, pSave->szUrl, Sink, pSave);
+   if (!dwError && pWork->cbAll && pWork->cbDone != pWork->cbAll)
+      dwError = ERROR_HANDLE_EOF;
    CloseHandle(pSave->hFile);
 
-   if (!pSave->dwError && !pSave->bStopped) {
+   if (!dwError && !pWork->bStopped) {
       MarkAsFromElsewhere(pSave->szPart);
       if (!MoveFileExW(pSave->szPart, pSave->szPath, MOVEFILE_REPLACE_EXISTING))
-         pSave->dwError = GetLastError();
+         dwError = GetLastError();
    }
-   if (pSave->dwError || pSave->bStopped)
+   if (dwError || pWork->bStopped)
       DeleteFileW(pSave->szPart);
-   if (!pSave->bStopped)
-      PostMessage(pSave->hwnd, UM_DONE, 0, 0);
-   Release(pSave);
-   return 0;
+   return dwError;
 }
 
-/* ---- The dialog ---- */
+/* The thread may be waiting for the server. The file goes when it lets go of it, or when the program ends. */
+static VOID
+Stopped(NETPROGRESS *pWork)
+{
+   DeleteFileW(((SAVE *)pWork)->szPart);
+}
 
 static VOID
-ShowHowFar(HWND hwnd, const SAVE *pSave)
+Title(const NETPROGRESS *pWork, LPWSTR psz, INT cch)
 {
-   WCHAR szDone[40], szAll[40], szFormat[128], sz[256];
+   WCHAR szFormat[128];
 
-   StrFormatByteSizeW((LONGLONG)pSave->cbDone, szDone, COUNTOF(szDone));
-   StrFormatByteSizeW((LONGLONG)pSave->cbAll, szAll, COUNTOF(szAll));
-   LoadString(hAppInstance, pSave->cbAll ? IDS_NET_SAVEDOF : IDS_NET_SAVED, szFormat, COUNTOF(szFormat));
-   wnsprintfW(sz, COUNTOF(sz), szFormat, szDone, szAll);
-   SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
-   if (pSave->cbAll)
-      SendDlgItemMessage(hwnd, IDC_NET_PROGRESS, PBM_SETPOS, (WPARAM)(pSave->cbDone * 100 / pSave->cbAll), 0);
-}
-
-static BOOL
-Begin(HWND hwnd, SAVE *pSave)
-{
-   HANDLE hThread;
-
-   pSave->hwnd = hwnd;
-   pSave->cOwners = 2;
-   hThread = CreateThread(NULL, 0, SaveThread, pSave, 0, NULL);
-   if (!hThread) {
-      pSave->dwError = GetLastError();
-      pSave->cOwners = 1;
-      CloseHandle(pSave->hFile);
-      DeleteFileW(pSave->szPart);
-      return FALSE;
-   }
-   CloseHandle(hThread);
-   return TRUE;
-}
-
-static INT_PTR CALLBACK
-SaveDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
-{
-   SAVE *pSave = (SAVE *)GetWindowLongPtr(hwnd, DWLP_USER);
-   WCHAR szFormat[128], sz[NETTITLE_CCH + 128];
-
-   switch (uMsg) {
-   case WM_INITDIALOG:
-      pSave = (SAVE *)lParam;
-      SetWindowLongPtr(hwnd, DWLP_USER, lParam);
-      LoadString(hAppInstance, IDS_NET_SAVING, szFormat, COUNTOF(szFormat));
-      wnsprintfW(sz, COUNTOF(sz), szFormat, pSave->szName);
-      SetWindowText(hwnd, sz);
-      if (!Begin(hwnd, pSave))
-         EndDialog(hwnd, 0);
-      ShowHowFar(hwnd, pSave);
-      SetTimer(hwnd, ID_TIMER, TIMER_MS, NULL);
-      return TRUE;
-
-   case WM_TIMER:
-      ShowHowFar(hwnd, pSave);
-      return TRUE;
-
-   case UM_DONE:
-      EndDialog(hwnd, 0);
-      return TRUE;
-
-   case WM_COMMAND:
-      if (LOWORD(wParam) != IDCANCEL)
-         break;
-      /* The thread may be waiting for the server. The file goes when it lets go of it, or when the program ends. */
-      InterlockedExchange(&pSave->bStopped, TRUE);
-      DeleteFileW(pSave->szPart);
-      EndDialog(hwnd, ERROR_CANCELLED);
-      return TRUE;
-   }
-   return FALSE;
-}
-
-/* ---- Where to ---- */
-
-static DWORD
-AskWhere(HWND hwnd, SAVE *pSave)
-{
-   HMODULE hModule = LoadLibraryW(L"comdlg32.dll");
-   SAVENAMEPROC pfnSaveName = hModule ? (SAVENAMEPROC)(ANYPROC)GetProcAddress(hModule, "GetSaveFileNameW") : NULL;
-   WCHAR szFilter[64];
-   OPENFILENAMEW ofn;
-   LPWSTR psz;
-
-   if (!pfnSaveName)
-      return ERROR_MOD_NOT_FOUND;
-   lstrcpynW(pSave->szPath, pSave->szName, MAX_PATH);
-   for (psz = pSave->szPath; *psz; psz++)
-      if (*psz < L' ' || StrChrW(L"\\/:*?\"<>|", *psz))
-         *psz = L'_';
-
-   ZeroMemory(szFilter, sizeof(szFilter));
-   LoadString(hAppInstance, IDS_NET_ALLFILES, szFilter, COUNTOF(szFilter) - 8);
-   lstrcpynW(szFilter + lstrlenW(szFilter) + 1, L"*.*", 4);
-   ZeroMemory(&ofn, sizeof(ofn));
-   ofn.lStructSize = sizeof(ofn);
-   ofn.hwndOwner = hwnd;
-   ofn.lpstrFilter = szFilter;
-   ofn.lpstrFile = pSave->szPath;
-   ofn.nMaxFile = COUNTOF(pSave->szPath);
-   ofn.Flags = OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-   return pfnSaveName(&ofn) ? NO_ERROR : ERROR_CANCELLED;
+   LoadString(hAppInstance, IDS_NET_SAVING, szFormat, COUNTOF(szFormat));
+   wnsprintfW(psz, cch, szFormat, ((const SAVE *)pWork)->szName);
 }
 
 DWORD
 NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName)
 {
    SAVE *pSave = LocalAlloc(LPTR, sizeof(*pSave));
-   INITCOMMONCONTROLSEX icc;
+   LPWSTR psz;
    DWORD dwError;
 
    if (!pSave)
       return ERROR_NOT_ENOUGH_MEMORY;
-   pSave->cOwners = 1;
+   pSave->progress.pfnWork = Work;
+   pSave->progress.pfnTitle = Title;
+   pSave->progress.pfnStopped = Stopped;
    lstrcpynW(pSave->szUrl, pszUrl, COUNTOF(pSave->szUrl));
    lstrcpynW(pSave->szName, pszName, COUNTOF(pSave->szName));
-   dwError = AskWhere(hwnd, pSave);
+   lstrcpynW(pSave->szPath, pszName, MAX_PATH);
+   for (psz = pSave->szPath; *psz; psz++)
+      if (*psz < L' ' || StrChrW(L"\\/:*?\"<>|", *psz))
+         *psz = L'_';
+   dwError = NetFileAskWhere(hwnd, pSave->szPath, COUNTOF(pSave->szPath));
    if (!dwError) {
       wnsprintfW(pSave->szPart, COUNTOF(pSave->szPart), L"%s.part", pSave->szPath);
-      pSave->hFile = CreateFileW(pSave->szPart, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
-         FILE_ATTRIBUTE_NORMAL, NULL);
-      if (pSave->hFile == INVALID_HANDLE_VALUE)
-         dwError = GetLastError();
+      dwError = NetProgressRun(hwnd, &pSave->progress);
    }
-   if (!dwError) {
-      icc.dwSize = sizeof(icc);
-      icc.dwICC = ICC_PROGRESS_CLASS;
-      InitCommonControlsEx(&icc);
-      dwError = (DWORD)DialogBoxParam(hAppInstance, L"NETSAVEDLG", hwnd, SaveDlgProc, (LPARAM)pSave);
-      if (!dwError)
-         dwError = pSave->dwError;
-   }
-   Release(pSave);
+   NetProgressFree(&pSave->progress);
    return dwError;
 }

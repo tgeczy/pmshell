@@ -733,6 +733,13 @@ BEGIN
     IDS_NET_ISSAVED,              "%s is saved."
     IDS_NET_CANNOTSAVE,           "%s cannot be saved."
     IDS_NET_ALLFILES,             "All files"
+    IDS_NET_SENDING,              "Uploading %s"
+    IDS_NET_SENDINGOF,            "Uploading %s, %d of %d"
+    IDS_NET_CANNOTSEND,           "%s cannot be uploaded."
+    IDS_NET_NOTTAKEN,             "The server does not let you put files in this folder."
+    IDS_NET_NOROOM,               "The server has no room for it."
+    IDS_NET_REPLACE,              "%s is there already. Do you want to replace it?"
+    IDS_NET_REPLACEMANY,          "%d of these files are there already. Do you want to replace them?"
 END
 
 // The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c

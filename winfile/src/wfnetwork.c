@@ -23,6 +23,8 @@
 #include "wfnetdrive.h"
 #include "wfnetweb.h"
 #include "wfnetsave.h"
+#include "wfnetsend.h"
+#include "wfnetftp.h"
 #include "../../src/apps/frontpass.h"
 
 #include <commctrl.h>
@@ -613,6 +615,44 @@ SaveFile(HWND hwnd)
       ShowErrorOf(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
 }
 
+/* The folder of an FTP server is shown, and not only one file of it. */
+static BOOL
+CanUpload(VOID)
+{
+   return NetFtpIs(s_szServer) && !s_bAsking && s_szServer[lstrlen(s_szServer) - 1] == L'/';
+}
+
+static BOOL
+IsInList(LPCWSTR pszName)
+{
+   const ITEM *pItem;
+   INT i;
+
+   for (i = 0; (pItem = ItemAt(i)) != NULL; i++)
+      if (pItem->nKind == KIND_WEBFILE && lstrcmp(pItem->szName, pszName) == 0)
+         return TRUE;
+   return FALSE;
+}
+
+/* Files of this PC, into the folder that is shown. The line goes to the last of them. */
+static VOID
+Upload(HWND hwnd)
+{
+   WCHAR szFolder[NETPATH_CCH], szLast[NETPATH_CCH], szName[NETTITLE_CCH];
+   DWORD dwError;
+
+   if (!CanUpload()) {
+      MessageBeep(MB_OK);
+      return;
+   }
+   lstrcpyn(szFolder, s_szServer, COUNTOF(szFolder));
+   dwError = NetSend(hwnd, szFolder, IsInList, szLast, szName);
+   if (dwError)
+      ShowErrorOf(hwnd, IDS_NET_CANNOTSEND, dwError, szName);
+   if (szLast[0])
+      OpenWebFolder(hwnd, szFolder, szLast);
+}
+
 static VOID
 Choose(HWND hwnd)
 {
@@ -742,6 +782,7 @@ ShowButtons(HWND hwnd)
 
    EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), s_szServer[0] != CHAR_NULL);
    EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), pItem && pItem->nKind == KIND_WEBFILE);
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_UPLOAD), CanUpload());
    EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
 }
@@ -811,6 +852,10 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
          if (GetKeyState(VK_CONTROL) < 0)
             PostMessage(hwnd, WM_COMMAND, IDC_NET_SAVE, 0);
          break;
+      case 'U':
+         if (GetKeyState(VK_CONTROL) < 0)
+            PostMessage(hwnd, WM_COMMAND, IDC_NET_UPLOAD, 0);
+         break;
       }
       break;
    }
@@ -876,6 +921,9 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          break;
       case IDC_NET_SAVE:
          SaveFile(hwnd);
+         break;
+      case IDC_NET_UPLOAD:
+         Upload(hwnd);
          break;
       case IDC_NET_DRIVE:
          GiveDrive(hwnd);

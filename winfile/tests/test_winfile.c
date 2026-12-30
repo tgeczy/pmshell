@@ -2768,6 +2768,12 @@ static void a_webdav_folder_opens_in_the_network_window(void)
 
 static SOCKET s_hFtp = INVALID_SOCKET;
 
+/* What has been put there, by foo only; "big.bin" is more than the server takes. */
+#define FTP_BIG         "big.bin"
+static char s_szFtpPut[256];
+static volatile LONG s_cbFtpPut;
+static volatile LONG s_cFtpDeleted;
+
 static void FtpSay(SOCKET h, const char *pszFormat, int n1, int n2)
 {
     char sz[256];
@@ -2787,7 +2793,17 @@ static const char *FtpList(const char *pszFolder, BOOL fFoo)
             "drwxr-xr-x 1 0 0 4096 Dec 06 2025 caf\xc3\xa9\r\n";
     if (strcmp(pszFolder, "pub/caf\xc3\xa9") == 0)
         return "-rw-r--r-- 1 0 0 12 Dec 06 2025 menu.txt\r\n";
-    return fFoo ? "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n" : "";
+    if (!fFoo)
+        return "";
+    if (s_szFtpPut[0] != '\0')
+    {
+        static char s_szList[512];
+
+        snprintf(s_szList, sizeof(s_szList), "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n"
+            "-rw-r--r-- 1 0 0 %ld Dec 06 2025 %s\r\n", (long)s_cbFtpPut, s_szFtpPut);
+        return s_szList;
+    }
+    return "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n";
 }
 
 static BOOL FtpIsFolder(const char *psz)
@@ -2803,6 +2819,28 @@ static void FtpSend(SOCKET h, SOCKET hData, const char *pb, int cb)
     send(hTo, pb, cb, 0);
     shutdown(hTo, SD_SEND);
     closesocket(hTo);
+    FtpSay(h, "226 Done\r\n", 0, 0);
+}
+
+static void FtpTake(SOCKET h, SOCKET hData, const char *pszName)
+{
+    static char s_ab[4096];
+    SOCKET hFrom;
+    LONG cbAll = 0;
+    int cb;
+
+    FtpSay(h, "150 Send it\r\n", 0, 0);
+    hFrom = accept(hData, NULL, NULL);
+    while ((cb = recv(hFrom, s_ab, sizeof(s_ab), 0)) > 0)
+        cbAll += cb;
+    closesocket(hFrom);
+    if (strcmp(pszName, FTP_BIG) == 0)
+    {
+        FtpSay(h, "552 No room\r\n", 0, 0);
+        return;
+    }
+    lstrcpynA(s_szFtpPut, pszName, sizeof(s_szFtpPut));
+    s_cbFtpPut = cbAll;
     FtpSay(h, "226 Done\r\n", 0, 0);
 }
 
@@ -2860,6 +2898,15 @@ static DWORD WINAPI FtpTalk(void *pv)
         else if (strncmp(sz, "SIZE ", 5) == 0 && (strcmp(pszName, "pub/a b.bin") == 0 ||
             strcmp(pszName, "pub/hidden/known.bin") == 0))
             FtpSay(h, "213 %d\r\n", FTP_FILE_CB, 0);
+        else if (strncmp(sz, "SIZE ", 5) == 0 && s_szFtpPut[0] != '\0' && strcmp(pszName, s_szFtpPut) == 0)
+            FtpSay(h, "213 %d\r\n", (int)s_cbFtpPut, 0);
+        else if (strncmp(sz, "STOR ", 5) == 0 && fFoo)
+            FtpTake(h, hData, pszName);
+        else if (strncmp(sz, "DELE ", 5) == 0 && fFoo)
+        {
+            InterlockedIncrement(&s_cFtpDeleted);
+            FtpSay(h, "250 Gone\r\n", 0, 0);
+        }
         else if (strcmp(sz, "RETR pub/a b.bin") == 0)
         {
             memset(s_abFile, 'x', sizeof(s_abFile));
@@ -2886,12 +2933,92 @@ static DWORD WINAPI FtpThread(void *pv)
     return 0;
 }
 
-/* An FTP server is gone through like a folder, and a file of it can be saved. */
+static void MakeSized(const WCHAR *pszPath, DWORD cb)
+{
+    HANDLE hFile = CreateFileW(pszPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+
+    SetFilePointer(hFile, (LONG)cb, NULL, FILE_BEGIN);
+    CHECK(SetEndOfFile(hFile));
+    CloseHandle(hFile);
+}
+
+/* A message or a question, and not the window that shows how far it is. */
+static BOOL AnswerBox(int idButton)
+{
+    DWORD dwStart = GetTickCount();
+    HWND hwnd;
+
+    while (((hwnd = GetLastActivePopup(s_hwndFrame)) == s_hwndFrame || !IsWindowVisible(hwnd) ||
+        lstrcmpW(TextOf(hwnd), L"Network") != 0) && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    if (hwnd == s_hwndFrame || lstrcmpW(TextOf(hwnd), L"Network") != 0)
+        return FALSE;
+    Sleep(200);
+    PostMessageW(hwnd, WM_COMMAND, (WPARAM)idButton, 0);
+    WaitUntilGone(hwnd);
+    return TRUE;
+}
+
+static void ChooseUpload(const WCHAR *pszPath)
+{
+    HWND hwnd;
+
+    CHECK(IsWindowEnabled(GetDlgItem(s_hwndFrame, IDC_NET_UPLOAD)));
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDC_NET_UPLOAD, 0);
+    hwnd = WaitForNetworkQuestion();
+    CHECK(hwnd != NULL);
+    if (hwnd == NULL)
+        return;
+    EnumChildWindows(hwnd, FillInName, (LPARAM)pszPath);
+    PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
+    WaitUntilGone(hwnd);
+}
+
+/* In the folder of foo, who may. A refusal and a server that is full are told, and nothing half is left there. */
+static void CheckUploads(void)
+{
+    WCHAR szPath[MAX_PATH];
+    DWORD dwStart;
+
+    s_szFtpPut[0] = '\0';
+    s_cFtpDeleted = 0;
+    PathCombineW(szPath, s_szRoot, L"new \x00fc.bin");
+    MakeSized(szPath, 200000);
+    ChooseUpload(szPath);
+    CHECK(WaitForNetworkLine(L"new \x00fc.bin"));
+    CHECK(strcmp(s_szFtpPut, "new \xc3\xbc.bin") == 0);
+    CHECK(s_cbFtpPut == 200000);
+
+    /* It is there now. No leaves it as it is, and Yes puts the other one there. */
+    MakeSized(szPath, 70000);
+    ChooseUpload(szPath);
+    CHECK(AnswerBox(IDNO));
+    CHECK(s_cbFtpPut == 200000);
+    ChooseUpload(szPath);
+    CHECK(AnswerBox(IDYES));
+    for (dwStart = GetTickCount(); s_cbFtpPut != 70000 && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    Sleep(1000);        /* the list is read again */
+    CHECK(WaitForNetworkLine(L"new \x00fc.bin"));
+    CHECK(s_cbFtpPut == 70000);
+    CHECK(s_cFtpDeleted == 0);
+    DeleteFileW(szPath);
+
+    PathCombineW(szPath, s_szRoot, L"big.bin");
+    MakeSized(szPath, 150000);
+    ChooseUpload(szPath);
+    CHECK(AnswerBox(IDCANCEL));
+    CHECK(s_cFtpDeleted == 1);
+    CHECK_STR(NetworkLine(), L"new \x00fc.bin");
+    DeleteFileW(szPath);
+}
+
+/* An FTP server is gone through like a folder, a file of it can be saved, and others put there. */
 static void an_ftp_server_opens_and_its_files_can_be_saved(void)
 {
     PROCESS_INFORMATION pi, piFirst = s_pi;
     HWND hwndFocus, hwnd, hwndFirst = s_hwndFrame;
-    WCHAR szPlace[128];
+    WCHAR szPlace[MAX_PATH];
     int nPort = Listen(&s_hFtp, FtpThread);
 
     CHECK(nPort != 0);
@@ -2920,8 +3047,10 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     AnswerWho(L"wrong");
     AnswerWho(L"bar");
     CHECK(WaitForNetworkLine(L"mine.txt"));
+    CheckUploads();
     Key(VK_BACK);
     CHECK(WaitForNetworkLine(L"Mine"));
+    CHECK(!IsWindowEnabled(GetDlgItem(s_hwndFrame, IDC_NET_UPLOAD)));
 
     /* Everyone may see this one. */
     Key(VK_UP);
@@ -2930,6 +3059,12 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     CHECK(WaitForNetworkLine(L"caf\x00e9"));
     Key(VK_RETURN);
     CHECK(WaitForNetworkLine(L"menu.txt"));
+    PathCombineW(szPlace, s_szRoot, L"no.bin");
+    MakeSized(szPlace, 10);
+    ChooseUpload(szPlace);
+    CHECK(AnswerBox(IDCANCEL));
+    DeleteFileW(szPlace);
+    CHECK_STR(NetworkLine(), L"menu.txt");
     Key(VK_BACK);
     CHECK(WaitForNetworkLine(L"caf\x00e9"));
 
