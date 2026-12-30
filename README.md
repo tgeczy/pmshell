@@ -80,7 +80,7 @@ legacy long forgotten, and it is still a good one to build on.
 - PMShell can open by itself after you sign in: F3 puts it in your Startup
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
-  good, and the title of its dialog says so.
+  good, and the title of its dialog says so. It asks once, with the name of the file, and the keyboard is on OK.
 - Several files at once, if you turn it on with F3 in File Manager: Ctrl with Up and Down goes on without changing what
   is selected, Ctrl+Space selects one more or takes it out, and Enter opens them all. Shift with the arrows always selects.
 - The Applications key on a file in File Manager has Open With, with the programs for that kind of file, and all that
@@ -325,7 +325,7 @@ Groups:
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
 | Shift+Delete on a minimized group | The same, but for good: it does not go to the Recycle Bin |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
-| Ctrl+F4 | Put the group away as an icon, and go back to the window you were in before. With no other open, you are on the icon |
+| Ctrl+F4, Ctrl+W | Put the group away as an icon, and go back to the window you were in before. With no other open, you are on the icon |
 | Alt+W | The Window menu, with the groups that the workspace shows at its end |
 | Shift+F5 | Cascade |
 | Shift+F4 | Tile |
@@ -635,6 +635,11 @@ code was lifted from any of them:
   which Windows keys Explorer answers.
 - [nickel](https://github.com/shortontech/nickel): a desktop for Windows
   and Linux that opens Store apps without Explorer, by services of its own.
+- [Heirloom](https://github.com/brianluft/heirloom): Program Manager and File Manager for
+  today's Windows, the second from Microsoft's code as ours is; zip archives made and
+  unpacked from its menu.
+- [ReProgman](https://github.com/mayuki/ReProgman): the Program Manager of Windows 3.1 for
+  Windows 11 and the Mac, true to the look of the old one.
 - [Program Manager by bhuebschen](https://github.com/bhuebschen/Program-Manager):
   the Start Menu's folders as groups.
 

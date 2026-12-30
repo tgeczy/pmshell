@@ -583,11 +583,20 @@ JAPANEND
 
          SendDlgItemMessage(hDlg, iCtrl, EM_LIMITTEXT, COUNTOF(szTo) - 1, 0L);
          LocalFree((HANDLE)p);
+
+         if (dwSuperDlgMode == IDM_DELETE) {
+            RecycleSayQuestion(hDlg);
+            RecycleFocus(hDlg);
+            return FALSE;
+         }
          break;
       }
 
    case WM_SIZE:
       {
+         if (dwSuperDlgMode == IDM_DELETE)
+            RecycleSayQuestion(hDlg);
+         else
          SetDlgDirectory(hDlg, NULL);
 	 break;
       }
@@ -649,6 +658,12 @@ JAPANEND
 
       case IDD_HELP:
          goto DoHelp;
+
+      case IDD_FROM:
+         if (dwSuperDlgMode != IDM_DELETE || GET_WM_COMMAND_CMD(wParam, lParam) != EN_CHANGE)
+            return FALSE;
+         RecycleSayQuestion(hDlg);
+         break;
 
       case IDCANCEL:
 
@@ -767,6 +782,7 @@ Error:
                break;
             case IDM_DELETE:
                pCopyInfo->dwFunc = FUNC_DELETE;
+               pCopyInfo->bAsked = RecycleWasAsked(hDlg);
                break;
             case IDM_RENAME:
                pCopyInfo->dwFunc = FUNC_RENAME;

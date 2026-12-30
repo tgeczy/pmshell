@@ -277,6 +277,22 @@ static void ctrl_f4_minimizes_the_group_and_stays_on_it(void)
     CHECK_STR(Focus(), L"list of Main");
 }
 
+/* Asked for by a user, who knows it from Explorer. */
+static void ctrl_w_does_what_ctrl_f4_does(void)
+{
+    Fixture_Reset();
+
+    Key('W', WITH_CTRL);
+
+    CHECK_INT(GroupWnd_GetState(Group(L"Main")), GS_MINIMIZED);
+    CHECK_STR(AccessibleName(g_hwndMDI), L"Main, minimized group");
+
+    Key(VK_RETURN, 0);
+    CHECK_STR(Focus(), L"list of Main");
+    Key('W', WITH_CTRL | WITH_ALT);
+    CHECK_INT(GroupWnd_GetState(Group(L"Main")), GS_NORMAL);
+}
+
 /* ---- The list of all groups ---- */
 
 static void LookAtAllGroupsAndPickGames(HWND hwndDlg)
@@ -1171,6 +1187,7 @@ void Tests_Groups(void)
     RUN(on_a_minimized_group_home_and_end_go_to_the_first_and_last_group);
     RUN(from_a_minimized_group_no_key_falls_into_an_open_one);
     RUN(ctrl_f4_minimizes_the_group_and_stays_on_it);
+    RUN(ctrl_w_does_what_ctrl_f4_does);
     RUN(f6_lists_every_group_with_how_it_stands_and_opens_the_one_picked);
     RUN(after_f6_only_the_group_picked_gets_the_keyboard);
     RUN(escape_from_the_list_of_groups_changes_nothing);

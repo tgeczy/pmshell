@@ -315,6 +315,7 @@ typedef struct _COPYINFO {
    LPTSTR pTo;
    DWORD dwFunc;
    BOOL bUserAbort;
+   BOOL bAsked;         // to delete: the dialog has asked about these files
 } COPYINFO, *PCOPYINFO;
 
 typedef enum eISELTYPE {

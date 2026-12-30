@@ -415,10 +415,25 @@ void Workspace_PutAway(PMGROUP *pg)
     SendMessageW(g_hwndMDI, WM_MDIACTIVATE, (WPARAM)pg->hwnd, 0);
 }
 
+/* Windows has Ctrl+F4 for this; web browsers and Explorer have taught people Ctrl+W. AltGr is Ctrl and Alt. */
+static BOOL TakeCtrlW(const MSG *pmsg)
+{
+    MSG msg = *pmsg;
+
+    if (pmsg->wParam != 'W' || GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_MENU) < 0)
+        return FALSE;
+
+    msg.wParam = VK_F4;
+    TranslateMDISysAccel(g_hwndMDI, &msg);
+    return TRUE;
+}
+
 BOOL Workspace_PreTranslate(const MSG *pmsg)
 {
-    if (pmsg->message != WM_KEYDOWN || pmsg->wParam != VK_TAB || GetKeyState(VK_CONTROL) >= 0)
+    if (pmsg->message != WM_KEYDOWN || GetKeyState(VK_CONTROL) >= 0)
         return FALSE;
+    if (pmsg->wParam != VK_TAB)
+        return TakeCtrlW(pmsg);
 
     Workspace_StepOpen(GetKeyState(VK_SHIFT) < 0);
     return TRUE;

@@ -572,6 +572,12 @@
 #define IDS_ADDRESS           3244
 #define IDS_CHOOSEAPP         3245
 #define IDS_OPENMANY          3246
+#define IDS_RECYCLEFILE       3247
+#define IDS_RECYCLEFOLDER     3248
+#define IDS_RECYCLEMANY       3249
+#define IDS_FOREVERFILE       3250
+#define IDS_FOREVERFOLDER     3251
+#define IDS_FOREVERMANY       3252
 
 #if defined(JAPAN) && defined(i386)
 //

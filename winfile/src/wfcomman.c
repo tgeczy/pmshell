@@ -1237,6 +1237,13 @@ AppCommandProc(DWORD id)
 
            hwndActive = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
 
+         // The last one cannot be closed by itself: File Manager goes with it, as in Explorer.
+         if (IsLastWindow() && (INT)GetWindowLongPtr(hwndActive, GWL_TYPE) >= 0)
+         {
+            PostMessage(hwndFrame, WM_CLOSE, 0, 0L);
+            break;
+         }
+
          SendMessage(hwndActive, FS_GETDIRECTORY, COUNTOF(szPath), (LPARAM)szPath);
          if (ISUNCPATH(szPath))
          {

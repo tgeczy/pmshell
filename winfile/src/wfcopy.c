@@ -2270,6 +2270,9 @@ WFMoveCopyDriverThread(LPVOID lpParameter)
 
    SwitchToSafeDrive();
 
+   if (pCopyInfo->bAsked)
+      bDeleteAll = bSubtreeDelAll = bDeleteReadOnlyAll = bSubtreeDelReadOnlyAll = TRUE;
+
    szDest[0] = szSource[0] = CHAR_NULL;
    SendMessage(hwndFrame, FS_DISABLEFSC, 0, 0L);
 

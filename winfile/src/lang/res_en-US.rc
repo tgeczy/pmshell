@@ -674,6 +674,12 @@ BEGIN
     IDS_A11Y_CURRENT,             "current"
     IDS_A11Y_PLACE,               "%d of %d"
     IDS_DELETEFOREVER,            "Delete for Good"
+    IDS_RECYCLEFILE,              "Move ""%s"" to the Recycle Bin?"
+    IDS_RECYCLEFOLDER,            "Move ""%s"" and everything in it to the Recycle Bin?"
+    IDS_RECYCLEMANY,              "Move %d items to the Recycle Bin?"
+    IDS_FOREVERFILE,              "Delete ""%s"" for good?"
+    IDS_FOREVERFOLDER,            "Delete ""%s"" and everything in it for good?"
+    IDS_FOREVERMANY,              "Delete %d items for good?"
 END
 
 // The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c

@@ -1876,18 +1876,41 @@ static HWND FindDeleteDialog(void)
 }
 
 static WCHAR s_szTitle[64];
+static WCHAR s_szQuestion[TEXT_CCH];
 
-static void AskToDelete(void)
+static HWND OpenDeleteDialog(void)
 {
     HWND hwnd;
 
     PostMessageW(s_hwndFrame, WM_COMMAND, IDM_DELETE, 0);
     hwnd = FindDeleteDialog();
     CHECK(hwnd != NULL);
+    Settle();
     s_szTitle[0] = L'\0';
     GetWindowTextW(hwnd, s_szTitle, 64);
+    lstrcpynW(s_szQuestion, TextOf(GetDlgItem(hwnd, IDD_DIR)), TEXT_CCH);
+
+    /* In the box with the names, Space for OK took them away. */
+    CHECK(FocusWindow() == GetDlgItem(hwnd, IDOK));
+    return hwnd;
+}
+
+static void AskToDelete(void)
+{
+    HWND hwnd = OpenDeleteDialog();
+
+    /* Of what is typed in by hand it knows nothing. */
+    CHECK(StrChrW(s_szQuestion, L'?') != NULL);
+    PostMessageW(GetDlgItem(hwnd, IDD_FROM), WM_CHAR, L'x', 1);
+    Settle();
+    CHECK(StrChrW(TextOf(GetDlgItem(hwnd, IDD_DIR)), L'?') == NULL);
     PostMessageW(hwnd, WM_COMMAND, IDCANCEL, 0);
     Settle();
+}
+
+static void SayYesToDelete(void)
+{
+    PostMessageW(OpenDeleteDialog(), WM_COMMAND, IDOK, 0);
 }
 
 /* It is only asked for: what is deleted here would lie in the Recycle Bin of whoever runs the tests. */
@@ -2275,6 +2298,69 @@ static HWND FocusOf(HWND hwndFrame)
     gui.cbSize = sizeof(gui);
     GetGUIThreadInfo(GetWindowThreadProcessId(hwndFrame, NULL), &gui);
     return gui.hwndFocus;
+}
+
+/* On the last one it did nothing. The settings may bring back more than one, so it is pressed until none is left. */
+static void ctrl_w_closes_the_windows_and_then_file_manager(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFrame, hwndClient, hwnd;
+    int cWindows = 0, cPressed = 0;
+
+    hwndFrame = StartSecond(L"/drives", &pi, &hwndFocus);
+    s_pi = pi;
+    hwndClient = FindWindowExW(hwndFrame, NULL, L"MDICLIENT", NULL);
+    for (hwnd = GetWindow(hwndClient, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+        cWindows += GetWindow(hwnd, GW_OWNER) == NULL;
+
+    do
+    {
+        CtrlKey('W');
+        cPressed++;
+    }
+    while (WaitForSingleObject(pi.hProcess, 1500) != WAIT_OBJECT_0 && cPressed < cWindows + 2);
+
+    s_pi = piFirst;
+    if (s_fShow || cPressed != cWindows)
+        printf("    %d windows, pressed %d times\n", cWindows, cPressed);
+    CHECK(cPressed == cWindows);
+    CHECK(WaitForSingleObject(pi.hProcess, 0) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
+/* It asked once more for the folder, for each file in it, and for the one that is write protected. */
+static void deleting_for_good_asks_once(void)
+{
+    WCHAR szArguments[MAX_PATH + 16];
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFirst = s_hwndFrame;
+    DWORD dwStart;
+
+    CreateDirectoryW(InRoot(L"files\\Beta\\bin"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Beta\\bin\\old things"), NULL);
+    MakeFile(L"files\\Beta\\bin\\old things\\one.txt", "1");
+    MakeFile(L"files\\Beta\\bin\\old things\\two.txt", "2");
+    SetFileAttributesW(InRoot(L"files\\Beta\\bin\\old things\\two.txt"), FILE_ATTRIBUTE_READONLY);
+
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\"", InRoot(L"files\\Beta\\bin\\old things"));
+    s_hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
+    s_pi = pi;
+    WithShift(SayYesToDelete);
+    CHECK_STR(s_szQuestion, L"Delete \"old things\" and everything in it for good?");
+
+    dwStart = GetTickCount();
+    while (PathFileExistsW(InRoot(L"files\\Beta\\bin\\old things")) && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(50);
+    CHECK(!PathFileExistsW(InRoot(L"files\\Beta\\bin\\old things")));
+
+    Settle();
+    StopSecond(s_hwndFrame, &pi);
+    s_pi = piFirst;
+    s_hwndFrame = hwndFirst;
+    SetFileAttributesW(InRoot(L"files\\Beta\\bin\\old things\\two.txt"), FILE_ATTRIBUTE_NORMAL);
+    RemoveDirectoryW(InRoot(L"files\\Beta\\bin"));
 }
 
 /* Windows+E twice, or a folder that is opened again: two windows of the same place are one too many. */
@@ -2669,6 +2755,8 @@ int main(void)
     RUN(it_can_start_at_the_drives);
     RUN(it_can_start_in_a_chosen_folder);
     RUN(a_program_shows_a_file_in_its_folder);
+    RUN(ctrl_w_closes_the_windows_and_then_file_manager);
+    RUN(deleting_for_good_asks_once);
     RUN(one_place_has_one_window);
     RUN(a_shortcut_to_a_folder_opens_as_that_folder);
     RUN(a_double_click_in_the_tree_opens_and_closes_the_folder);

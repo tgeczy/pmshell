@@ -50,7 +50,7 @@ void Workspace_PutAway(PMGROUP *pg);
  */
 void Workspace_StepOpen(BOOL fBack);
 
-/* Takes Ctrl+Tab. TRUE if the message was that. */
+/* Takes Ctrl+Tab, and Ctrl+W, which is Ctrl+F4 by another name. TRUE if the message was one of them. */
 BOOL Workspace_PreTranslate(const MSG *pmsg);
 
 /* As Workspace_OpenGroup, for a group the user asked for by itself; it counts as a visit. */
