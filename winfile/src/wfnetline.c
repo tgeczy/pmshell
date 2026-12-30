@@ -38,6 +38,7 @@
 #define TLS_10          0x00000080        /* the names are not in every header */
 #define TLS_11          0x00000200
 #define TLS_12          0x00000800
+#define TLS_ALERT       21                /* the first byte of such a message */
 #define STRONG_CRYPTO   0x00400000
 #define MANUAL_CHECK    0x00080000
 
@@ -592,8 +593,13 @@ SayEnd(NETLINE *pLine)
    token.pvBuffer = NULL;
    token.cbBuffer = 0;
    if (!FAILED(s_pSecurity->InitializeSecurityContextA(&s_credentials, &pLine->context, NULL, CONTEXT_FLAGS, 0, 0, NULL,
-      0, NULL, &out, &ulFlags, &ts)))
+      0, NULL, &out, &ulFlags, &ts))) {
+      /* Windows XP with TLS 1.2 puts the room for a header in front of it and cuts off as much at the end. A server that
+         is not strict takes the file without it, but none does with half of it. */
+      if (token.pvBuffer && *(BYTE *)token.pvBuffer != TLS_ALERT)
+         token.cbBuffer = 0;
       SendToken(pLine, &token);
+   }
 }
 
 VOID
