@@ -24,6 +24,7 @@
 #include <windows.h>
 #include <security.h>
 #include <schannel.h>
+#include <wincrypt.h>
 
 #include "wfnetline.h"
 
@@ -178,28 +179,27 @@ ConnectBeside(NETLINE *pLine, const NETLINE *pBeside, WORD nPort)
 DWORD
 NetLineOpen(const NETWAITER *pWaiter, LPCSTR pszHost, WORD nPort, const NETLINE *pBeside, NETLINE **ppLine)
 {
-   static LONG s_bStarted;
    NETLINE *pLine;
    WSADATA data;
    DWORD dwError;
 
    *ppLine = NULL;
-   if (!InterlockedExchange(&s_bStarted, TRUE)) {
-      dwError = WSAStartup(MAKEWORD(2, 2), &data);
-      if (dwError) {
-         s_bStarted = FALSE;
-         return dwError;
-      }
-   }
+   dwError = WSAStartup(MAKEWORD(2, 2), &data);       /* it counts, and NetLineClose counts back */
+   if (dwError)
+      return dwError;
    pLine = LocalAlloc(LPTR, sizeof(*pLine));
-   if (!pLine)
+   if (!pLine) {
+      WSACleanup();
       return ERROR_NOT_ENOUGH_MEMORY;
+   }
    pLine->pWaiter = pWaiter;
    pLine->dwTimeout = ANSWER_MS;
    pLine->s = INVALID_SOCKET;
    dwError = pBeside ? ConnectBeside(pLine, pBeside, nPort) : ConnectByName(pLine, pszHost, nPort);
-   if (dwError)
+   if (dwError) {
       LocalFree(pLine);
+      WSACleanup();
+   }
    else
       *ppLine = pLine;
    return dwError;
@@ -417,6 +417,20 @@ NetLineCertificate(NETLINE *pLine)
    return pv;
 }
 
+BOOL
+NetLineIsSameServer(NETLINE *pLine, NETLINE *pOther)
+{
+   PCCERT_CONTEXT pCert = NetLineCertificate(pLine), pCertOther = NetLineCertificate(pOther);
+   BOOL bSame = pCert && pCertOther && pCert->cbCertEncoded == pCertOther->cbCertEncoded &&
+      !memcmp(pCert->pbCertEncoded, pCertOther->pbCertEncoded, pCert->cbCertEncoded);
+
+   if (pCert)
+      CertFreeCertificateContext(pCert);
+   if (pCertOther)
+      CertFreeCertificateContext(pCertOther);
+   return bSame;
+}
+
 /* All that was decrypted has been read: what is behind it moves to the front. */
 static VOID
 DropRead(NETLINE *pLine)
@@ -600,4 +614,5 @@ NetLineClose(NETLINE *pLine, BOOL bSent)
       s_pSecurity->DeleteSecurityContext(&pLine->context);
    LocalFree(pLine->pbOut);
    LocalFree(pLine);
+   WSACleanup();
 }

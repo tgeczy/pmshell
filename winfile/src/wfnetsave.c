@@ -26,10 +26,11 @@
 typedef struct {
    NETPROGRESS progress;
    HANDLE hFile;
+   volatile LONG bMade;                   /* szPart is there, and ours */
    WCHAR szUrl[NETPATH_CCH];
    WCHAR szName[NETTITLE_CCH];
    WCHAR szPath[PATH_CCH];
-   WCHAR szPart[PATH_CCH + 8];
+   WCHAR szPart[PATH_CCH + 24];
 } SAVE;
 
 /* ---- The thread ---- */
@@ -75,13 +76,16 @@ Work(NETPROGRESS *pWork)
    NETWAITER waiter;
    DWORD dwError;
 
+   if (pWork->bStopped)
+      return ERROR_CANCELLED;
    waiter.hwnd = pWork->hwnd;
    waiter.pnNow = &pWork->bStopped;
    waiter.nJob = FALSE;
-   pSave->hFile = CreateFileW(pSave->szPart, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
+   pSave->hFile = CreateFileW(pSave->szPart, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, CREATE_NEW,
       FILE_ATTRIBUTE_NORMAL, NULL);
    if (pSave->hFile == INVALID_HANDLE_VALUE)
       return GetLastError();
+   InterlockedExchange(&pSave->bMade, TRUE);
    dwError = NetWebGet(&waiter, pSave->szUrl, Sink, pSave);
    if (!dwError && pWork->cbAll && pWork->cbDone != pWork->cbAll)
       dwError = ERROR_HANDLE_EOF;
@@ -101,7 +105,10 @@ Work(NETPROGRESS *pWork)
 static VOID
 Stopped(NETPROGRESS *pWork)
 {
-   DeleteFileW(((SAVE *)pWork)->szPart);
+   SAVE *pSave = (SAVE *)pWork;
+
+   if (pSave->bMade)
+      DeleteFileW(pSave->szPart);
 }
 
 static VOID
@@ -133,7 +140,7 @@ NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName)
          *psz = L'_';
    dwError = NetFileAskWhere(hwnd, pSave->szPath, COUNTOF(pSave->szPath));
    if (!dwError) {
-      wnsprintfW(pSave->szPart, COUNTOF(pSave->szPart), L"%s.part", pSave->szPath);
+      wnsprintfW(pSave->szPart, COUNTOF(pSave->szPart), L"%s.%08lx.part", pSave->szPath, GetTickCount());
       dwError = NetProgressRun(hwnd, &pSave->progress);
    }
    NetProgressFree(&pSave->progress);

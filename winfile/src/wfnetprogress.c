@@ -20,6 +20,9 @@
 #define UM_DONE         (WM_APP + 1)
 #define ID_TIMER        1
 #define TIMER_MS        500
+#define WAIT_MS         8000
+
+static LONG s_cRunning;
 
 static VOID
 Release(NETPROGRESS *pWork)
@@ -37,6 +40,7 @@ WorkThread(LPVOID pv)
    if (!pWork->bStopped)
       PostMessage(pWork->hwnd, UM_DONE, 0, 0);
    Release(pWork);
+   InterlockedDecrement(&s_cRunning);
    return 0;
 }
 
@@ -66,10 +70,12 @@ Begin(HWND hwnd, NETPROGRESS *pWork)
 
    pWork->hwnd = hwnd;
    InterlockedIncrement(&pWork->cOwners);
+   InterlockedIncrement(&s_cRunning);
    hThread = CreateThread(NULL, 0, WorkThread, pWork, 0, NULL);
    if (!hThread) {
       pWork->dwError = GetLastError();
       InterlockedDecrement(&pWork->cOwners);
+      InterlockedDecrement(&s_cRunning);
       return FALSE;
    }
    CloseHandle(hThread);
@@ -122,6 +128,15 @@ NetProgressRun(HWND hwnd, NETPROGRESS *pWork)
    InitCommonControlsEx(&icc);
    dwError = (DWORD)DialogBoxParam(hAppInstance, L"NETSAVEDLG", hwnd, WorkDlgProc, (LPARAM)pWork);
    return dwError ? dwError : pWork->dwError;
+}
+
+VOID
+NetProgressWait(VOID)
+{
+   DWORD dwStart = GetTickCount();
+
+   while (InterlockedExchangeAdd(&s_cRunning, 0) > 0 && GetTickCount() - dwStart < WAIT_MS)
+      Sleep(50);
 }
 
 VOID

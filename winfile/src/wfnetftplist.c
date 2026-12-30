@@ -102,17 +102,25 @@ IsDigit(CHAR ch)
    return ch >= '0' && ch <= '9';
 }
 
+/* TRUE if the text begins like that, with any digit for a 0. Never looks behind the end of the text. */
+static BOOL
+IsLike(LPCSTR psz, LPCSTR pszForm)
+{
+   for (; *pszForm; psz++, pszForm++)
+      if (*pszForm == '0' ? !IsDigit(*psz) : *psz != *pszForm)
+         return FALSE;
+   return TRUE;
+}
+
 /* "2025", or "14:05" of the last twelve months. 0 if it is neither. */
 static INT
 YearOf(LPCSTR psz, INT nMonth, INT nDay)
 {
    SYSTEMTIME st;
 
-   if (!IsDigit(*psz))
-      return 0;
-   if (IsDigit(psz[1]) && IsDigit(psz[2]) && IsDigit(psz[3]))
+   if (IsLike(psz, "0000"))
       return StrToIntA(psz);
-   if (psz[1] != ':' && psz[2] != ':')
+   if (!IsLike(psz, "0:") && !IsLike(psz, "00:"))
       return 0;
    GetSystemTime(&st);
    /* One day ahead may be another time zone. */
@@ -126,7 +134,7 @@ ReadDate(LPSTR *ppszWords, INT c, NETFTPLINE *pLine)
    LPCSTR psz = ppszWords[0];
    INT nYear, nMonth, nDay;
 
-   if (c >= 2 && IsDigit(psz[0]) && psz[4] == '-' && IsDigit(psz[5]) && psz[7] == '-' && StrChrA(ppszWords[1], ':')) {
+   if (c >= 2 && IsLike(psz, "0000-00-00") && StrChrA(ppszWords[1], ':')) {
       SetDate(pLine, StrToIntA(psz), StrToIntA(psz + 5), StrToIntA(psz + 8));
       return 2;
    }
@@ -193,6 +201,8 @@ ReadDos(LPSTR psz, NETFTPLINE *pLine)
    psz += StrSpnA(psz, " ");
    psz += StrCSpnA(psz, " ");
    psz += StrSpnA(psz, " ");
+   if (!StrCmpNIA(psz, "AM ", 3) || !StrCmpNIA(psz, "PM ", 3))
+      psz += 2 + StrSpnA(psz + 2, " ");
    pLine->bFolder = StrCmpNIA(psz, "<DIR>", 5) == 0;
    if (!pLine->bFolder) {
       if (!IsDigit(*psz))

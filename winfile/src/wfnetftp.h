@@ -35,9 +35,10 @@ DWORD NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID
 /* Gives a file piece by piece: 0 with *pcb at 0 is its end, and anything but 0 ends it with that as the error. */
 typedef DWORD (WINAPI *NETSOURCE)(VOID *pv, BYTE *pb, DWORD cbMax, DWORD *pcb);
 
-/* Puts a file into a folder, in place of one that has the name already. pszUrl, of NETPATH_CCH, gets its address, as the
-   list has it. If it fails half way, what is there of the file is deleted. */
-DWORD NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, NETSOURCE pfnSource, VOID *pvSource,
-   LPWSTR pszUrl);
+/* Puts a file into a folder. pszUrl, of NETPATH_CCH, gets its address, as the list has it. If it fails half way, what is
+   there of the file is deleted. If there is one with this name, bReplace has to be TRUE, or it is ERROR_FILE_EXISTS; that
+   one stays until the new one is there as a whole. */
+DWORD NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, BOOL bReplace, NETSOURCE pfnSource,
+   VOID *pvSource, LPWSTR pszUrl);
 
 BOOL NetFtpError(DWORD dwError, LPWSTR pszText, INT cch);

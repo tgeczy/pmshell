@@ -36,6 +36,9 @@ DWORD NetLineSecure(NETLINE *pLine, LPCSTR pszHost);
 /* The certificate of the server, a PCCERT_CONTEXT for CertFreeCertificateContext, or NULL. */
 const VOID *NetLineCertificate(NETLINE *pLine);
 
+/* TRUE if both have shown the same certificate. */
+BOOL NetLineIsSameServer(NETLINE *pLine, NETLINE *pOther);
+
 /* *pcb is 0 at the end. */
 DWORD NetLineRead(NETLINE *pLine, BYTE *pb, DWORD cbMax, DWORD *pcb);
 DWORD NetLineWrite(NETLINE *pLine, const BYTE *pb, DWORD cb);

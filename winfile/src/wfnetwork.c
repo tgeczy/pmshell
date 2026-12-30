@@ -24,6 +24,7 @@
 #include "wfnetweb.h"
 #include "wfnetsave.h"
 #include "wfnetsend.h"
+#include "wfnetprogress.h"
 #include "wfnetftp.h"
 #include "../../src/apps/frontpass.h"
 
@@ -622,6 +623,7 @@ CanUpload(VOID)
    return NetFtpIs(s_szServer) && !s_bAsking && s_szServer[lstrlen(s_szServer) - 1] == L'/';
 }
 
+/* "Report.txt" and "report.txt" are the same file on many servers. */
 static BOOL
 IsInList(LPCWSTR pszName)
 {
@@ -629,7 +631,7 @@ IsInList(LPCWSTR pszName)
    INT i;
 
    for (i = 0; (pItem = ItemAt(i)) != NULL; i++)
-      if (pItem->nKind == KIND_WEBFILE && lstrcmp(pItem->szName, pszName) == 0)
+      if (pItem->nKind == KIND_WEBFILE && lstrcmpi(pItem->szName, pszName) == 0)
          return TRUE;
    return FALSE;
 }
@@ -987,4 +989,5 @@ NetworkRun(VOID)
    wc.lpszClassName = NETWORK_CLASS;
    if (RegisterClass(&wc))
       DialogBox(hAppInstance, L"NETWORKDLG", NULL, NetworkDlgProc);
+   NetProgressWait();
 }

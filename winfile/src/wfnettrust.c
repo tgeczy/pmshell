@@ -72,18 +72,19 @@ IsTrustedByWindows(PCCERT_CONTEXT pCert, LPCWSTR pszHost)
 static BOOL
 Ask(HWND hwnd, LPCWSTR pszHost, LPCWSTR pszPrint, BOOL bChanged)
 {
-   WCHAR szFormat[400], sz[800], szTitle[64];
+   WCHAR szFormat[400], sz[800], szHead[64];
 
    LoadString(hAppInstance, bChanged ? IDS_NET_CERTCHANGED : IDS_NET_CERTUNKNOWN, szFormat, COUNTOF(szFormat));
    wnsprintfW(sz, COUNTOF(sz), szFormat, pszHost, pszPrint);
-   LoadString(hAppInstance, IDS_NET_TITLE, szTitle, COUNTOF(szTitle));
-   return MessageBox(hwnd, sz, szTitle, bChanged ? MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2 :
+   LoadString(hAppInstance, IDS_NET_TITLE, szHead, COUNTOF(szHead));
+   return MessageBox(hwnd, sz, szHead, bChanged ? MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2 :
       MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
 
 DWORD
 NetTrustCheck(const NETWAITER *pWaiter, LPCWSTR pszHost, WORD nPort, NETLINE *pLine, BOOL *pbAsked)
 {
+   static WCHAR s_szKey[300], s_szYes[PRINT_CCH];     /* the last yes, if the settings cannot be written */
    WCHAR szKey[300], szBefore[PRINT_CCH], szNow[PRINT_CCH] = TRUSTED;
    PCCERT_CONTEXT pCert = pLine ? NetLineCertificate(pLine) : NULL;
 
@@ -98,12 +99,14 @@ NetTrustCheck(const NETWAITER *pWaiter, LPCWSTR pszHost, WORD nPort, NETLINE *pL
    CertFreeCertificateContext(pCert);
    if (!szNow[0])
       return E_NOLONGERSECURE;
-   if (lstrcmpi(szNow, szBefore) == 0)
+   if (lstrcmpi(szNow, szBefore) == 0 || (!lstrcmpi(szKey, s_szKey) && !lstrcmpi(szNow, s_szYes)))
       return NO_ERROR;
    if (lstrcmp(szNow, TRUSTED)) {
       *pbAsked = TRUE;
       if (!NetWaits(pWaiter) || !Ask(pWaiter->hwnd, pszHost, szNow, szBefore[0] != CHAR_NULL))
          return ERROR_CANCELLED;
+      lstrcpynW(s_szKey, szKey, COUNTOF(s_szKey));
+      lstrcpynW(s_szYes, szNow, COUNTOF(s_szYes));
    }
    WritePrivateProfileString(SECTION, szKey, szNow, szTheINIFile);
    return NO_ERROR;

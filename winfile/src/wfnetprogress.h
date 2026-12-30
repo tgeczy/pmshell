@@ -34,3 +34,6 @@ typedef struct NETPROGRESS {
    still be waiting for the server, and pWork has to live on. So it is let go of with NetProgressFree, always. */
 DWORD NetProgressRun(HWND hwnd, NETPROGRESS *pWork);
 VOID NetProgressFree(NETPROGRESS *pWork);
+
+/* Before the program ends: what was stopped may still be putting things in order. Waits a few seconds at most. */
+VOID NetProgressWait(VOID);

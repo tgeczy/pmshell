@@ -2624,10 +2624,11 @@ static BOOL WaitForNetworkText(const WCHAR *pszText)
 static void CheckSaved(const WCHAR *pszSays, DWORD cb)
 {
     WCHAR szSaved[MAX_PATH], szPart[MAX_PATH + 8];
+    WIN32_FIND_DATAW fd;
     HWND hwnd = WaitForNetworkQuestion();
 
     PathCombineW(szSaved, s_szRoot, L"saved.bin");
-    wnsprintfW(szPart, ARRAYSIZE(szPart), L"%s.part", szSaved);
+    wnsprintfW(szPart, ARRAYSIZE(szPart), L"%s.*.part", szSaved);
     CHECK(hwnd != NULL);
     if (hwnd == NULL)
         return;
@@ -2635,7 +2636,7 @@ static void CheckSaved(const WCHAR *pszSays, DWORD cb)
     PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
     CHECK(WaitForNetworkText(pszSays));
     CHECK(SizeOfFile(szSaved) == cb);
-    CHECK(!PathFileExistsW(szPart));
+    CHECK(FindFirstFileW(szPart, &fd) == INVALID_HANDLE_VALUE);
     DeleteFileW(szSaved);
 }
 
@@ -2768,11 +2769,10 @@ static void a_webdav_folder_opens_in_the_network_window(void)
 
 static SOCKET s_hFtp = INVALID_SOCKET;
 
-/* What has been put there, by foo only; "big.bin" is more than the server takes. */
-#define FTP_BIG         "big.bin"
-static char s_szFtpPut[256];
-static volatile LONG s_cbFtpPut;
-static volatile LONG s_cFtpDeleted;
+/* What has been put there, by foo only: one file, and one more that is still to get its name. */
+#define FTP_ROOM        400000
+typedef struct { char szName[256]; volatile LONG cb; } FTPFILE;
+static FTPFILE s_ftpPut, s_ftpPart;
 
 static void FtpSay(SOCKET h, const char *pszFormat, int n1, int n2)
 {
@@ -2795,12 +2795,12 @@ static const char *FtpList(const char *pszFolder, BOOL fFoo)
         return "-rw-r--r-- 1 0 0 12 Dec 06 2025 menu.txt\r\n";
     if (!fFoo)
         return "";
-    if (s_szFtpPut[0] != '\0')
+    if (s_ftpPut.szName[0] != '\0')
     {
         static char s_szList[512];
 
         snprintf(s_szList, sizeof(s_szList), "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n"
-            "-rw-r--r-- 1 0 0 %ld Dec 06 2025 %s\r\n", (long)s_cbFtpPut, s_szFtpPut);
+            "-rw-r--r-- 1 0 0 %ld Dec 06 2025 %s\r\n", (long)s_ftpPut.cb, s_ftpPut.szName);
         return s_szList;
     }
     return "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n";
@@ -2829,9 +2829,15 @@ static void FtpSend(SOCKET h, SOCKET hData, const char *pb, int cb)
     FtpSay(h, "226 Done\r\n", 0, 0);
 }
 
+static FTPFILE *FtpFind(const char *pszName)
+{
+    return strcmp(pszName, s_ftpPut.szName) == 0 ? &s_ftpPut : strcmp(pszName, s_ftpPart.szName) == 0 ? &s_ftpPart : NULL;
+}
+
 static void FtpTake(SOCKET h, SOCKET hData, const char *pszName)
 {
     static char s_ab[4096];
+    FTPFILE *pf = strstr(pszName, ".part") != NULL ? &s_ftpPart : &s_ftpPut;
     SOCKET hFrom;
     LONG cbAll = 0;
     int cb;
@@ -2841,14 +2847,9 @@ static void FtpTake(SOCKET h, SOCKET hData, const char *pszName)
     while ((cb = recv(hFrom, s_ab, sizeof(s_ab), 0)) > 0)
         cbAll += cb;
     closesocket(hFrom);
-    if (strcmp(pszName, FTP_BIG) == 0)
-    {
-        FtpSay(h, "552 No room\r\n", 0, 0);
-        return;
-    }
-    lstrcpynA(s_szFtpPut, pszName, sizeof(s_szFtpPut));
-    s_cbFtpPut = cbAll;
-    FtpSay(h, "226 Done\r\n", 0, 0);
+    lstrcpynA(pf->szName, pszName, sizeof(pf->szName));
+    pf->cb = min(cbAll, FTP_ROOM);
+    FtpSay(h, cbAll > FTP_ROOM ? "552 No room\r\n" : "226 Done\r\n", 0, 0);
 }
 
 static DWORD WINAPI FtpTalk(void *pv)
@@ -2884,8 +2885,6 @@ static DWORD WINAPI FtpTalk(void *pv)
             lstrcpynA(szFolder, pszName, sizeof(szFolder));
             FtpSay(h, "250 Yes\r\n", 0, 0);
         }
-        else if (strncmp(sz, "TYPE ", 5) == 0)
-            FtpSay(h, "200 Yes\r\n", 0, 0);
         else if (strcmp(sz, "PASV") == 0)
         {
             ZeroMemory(&sa, sizeof(sa));
@@ -2907,13 +2906,22 @@ static DWORD WINAPI FtpTalk(void *pv)
         else if (strncmp(sz, "SIZE ", 5) == 0 && (strcmp(pszName, "pub/a b.bin") == 0 ||
             strcmp(pszName, "pub/hidden/known.bin") == 0))
             FtpSay(h, "213 %d\r\n", FTP_FILE_CB, 0);
-        else if (strncmp(sz, "SIZE ", 5) == 0 && s_szFtpPut[0] != '\0' && strcmp(pszName, s_szFtpPut) == 0)
-            FtpSay(h, "213 %d\r\n", (int)s_cbFtpPut, 0);
+        else if (strncmp(sz, "TYPE ", 5) == 0 || strncmp(sz, "RNFR ", 5) == 0)
+            FtpSay(h, sz[0] == 'T' ? "200 Yes\r\n" : "350 And to?\r\n", 0, 0);
+        else if (strncmp(sz, "RNTO ", 5) == 0 && s_ftpPut.szName[0] == '\0')     /* only to a name that is free */
+        {
+            lstrcpynA(s_ftpPut.szName, pszName, sizeof(s_ftpPut.szName));
+            s_ftpPut.cb = s_ftpPart.cb;
+            s_ftpPart.szName[0] = '\0';
+            FtpSay(h, "250 Yes\r\n", 0, 0);
+        }
+        else if (strncmp(sz, "SIZE ", 5) == 0 && FtpFind(pszName) != NULL)
+            FtpSay(h, "213 %d\r\n", (int)FtpFind(pszName)->cb, 0);
         else if (strncmp(sz, "STOR ", 5) == 0 && fFoo)
             FtpTake(h, hData, pszName);
-        else if (strncmp(sz, "DELE ", 5) == 0 && fFoo)
+        else if (strncmp(sz, "DELE ", 5) == 0 && fFoo && FtpFind(pszName) != NULL)
         {
-            InterlockedIncrement(&s_cFtpDeleted);
+            FtpFind(pszName)->szName[0] = '\0';
             FtpSay(h, "250 Gone\r\n", 0, 0);
         }
         else if (strcmp(sz, "RETR pub/a b.bin") == 0)
@@ -2989,35 +2997,47 @@ static void CheckUploads(void)
     WCHAR szPath[MAX_PATH];
     DWORD dwStart;
 
-    s_szFtpPut[0] = '\0';
-    s_cFtpDeleted = 0;
+    s_ftpPut.szName[0] = s_ftpPart.szName[0] = '\0';
     PathCombineW(szPath, s_szRoot, L"new \x00fc.bin");
     MakeSized(szPath, 200000);
     ChooseUpload(szPath);
     CHECK(WaitForNetworkLine(L"new \x00fc.bin"));
-    CHECK(strcmp(s_szFtpPut, "new \xc3\xbc.bin") == 0);
-    CHECK(s_cbFtpPut == 200000);
+    CHECK(strcmp(s_ftpPut.szName, "new \xc3\xbc.bin") == 0);
+    CHECK(s_ftpPut.cb == 200000);
 
     /* It is there now. No leaves it as it is, and Yes puts the other one there. */
     MakeSized(szPath, 70000);
     ChooseUpload(szPath);
     CHECK(AnswerBox(IDNO));
-    CHECK(s_cbFtpPut == 200000);
+    CHECK(s_ftpPut.cb == 200000);
     ChooseUpload(szPath);
     CHECK(AnswerBox(IDYES));
-    for (dwStart = GetTickCount(); s_cbFtpPut != 70000 && GetTickCount() - dwStart < WAIT_MS; )
+    for (dwStart = GetTickCount(); s_ftpPut.cb != 70000 && GetTickCount() - dwStart < WAIT_MS; )
         Sleep(50);
     Sleep(1000);        /* the list is read again */
     CHECK(WaitForNetworkLine(L"new \x00fc.bin"));
-    CHECK(s_cbFtpPut == 70000);
-    CHECK(s_cFtpDeleted == 0);
+    CHECK(s_ftpPut.cb == 70000);
+    CHECK(s_ftpPart.szName[0] == '\0');
+
+    /* One that finds no room does not take the old one with it. */
+    MakeSized(szPath, FTP_ROOM + 100000);
+    ChooseUpload(szPath);
+    CHECK(AnswerBox(IDYES));
+    CHECK(AnswerBox(IDCANCEL));
+    CHECK(strcmp(s_ftpPut.szName, "new \xc3\xbc.bin") == 0);
+    CHECK(s_ftpPut.cb == 70000);
+    CHECK(s_ftpPart.szName[0] == '\0');
+    CHECK_STR(NetworkLine(), L"new \x00fc.bin");
     DeleteFileW(szPath);
 
+    /* A new one leaves nothing there. */
+    s_ftpPut.szName[0] = '\0';
+
     PathCombineW(szPath, s_szRoot, L"big.bin");
-    MakeSized(szPath, 150000);
+    MakeSized(szPath, FTP_ROOM + 1);
     ChooseUpload(szPath);
     CHECK(AnswerBox(IDCANCEL));
-    CHECK(s_cFtpDeleted == 1);
+    CHECK(s_ftpPut.szName[0] == '\0');
     CHECK_STR(NetworkLine(), L"new \x00fc.bin");
     DeleteFileW(szPath);
 }

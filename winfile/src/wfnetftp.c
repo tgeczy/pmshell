@@ -54,6 +54,9 @@ typedef struct {
    BOOL bSecure;
    INT nAnswer;                           /* the number of the last answer, */
    CHAR szAnswer[ANSWER_CB];              /* and its last line */
+   BOOL bOwed;                            /* there is one more to come, when the files have gone over */
+   BOOL bRefused, bBegun;                 /* the server did not take the last command about files, or it did */
+   BOOL bBinary;
    BYTE ab[1024];
    DWORD cb, i;
 } FTP;
@@ -188,7 +191,7 @@ ReadAnswer(FTP *pFtp)
       dwError = ReadAnswerLine(pFtp);
       if (dwError)
          return dwError;
-      n = lstrlenA(pFtp->szAnswer) >= 3 && pFtp->szAnswer[0] >= '1' && pFtp->szAnswer[0] <= '5' ?
+      n = StrSpnA(pFtp->szAnswer, "0123456789") == 3 && pFtp->szAnswer[0] >= '1' && pFtp->szAnswer[0] <= '5' ?
          StrToIntA(pFtp->szAnswer) : 0;
       if (!nFirst)
          nFirst = n;
@@ -258,7 +261,9 @@ Greet(FTP *pFtp, WORD nPort, BOOL bPlain)
    if (!dwError && nPort == PORT_FTPS)
       dwError = Secure(pFtp);
    if (!dwError)
-      dwError = ReadAnswer(pFtp);
+      do
+         dwError = ReadAnswer(pFtp);
+      while (!dwError && pFtp->nAnswer < 200);        /* "120 Ready in 2 minutes" */
    if (dwError || pFtp->bSecure || bPlain)
       return dwError;
 
@@ -379,6 +384,7 @@ Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAdd
       dwError = Do(pFtp, "OPTS UTF8 ON", NULL);
       if (!dwError || IsAnswer(dwError))
          dwError = Do(pFtp, "TYPE I", NULL);
+      pFtp->bBinary = !dwError;
       if (IsAnswer(dwError))
          dwError = NO_ERROR;
    }
@@ -429,27 +435,47 @@ AskForPort(FTP *pFtp, WORD *pnPort)
    return dwError || *pnPort ? dwError : ERROR_INVALID_DATA;
 }
 
+/* Only now does the server say whether it all went well. dwError is what went wrong before, or 0. If that was with a file
+   on this PC (bOurs), it counts more than what the server says to it. */
+static DWORD
+CloseData(FTP *pFtp, NETLINE *pData, DWORD dwError, BOOL bOurs, BOOL bSent)
+{
+   DWORD dwSaid = NO_ERROR;
+
+   NetLineClose(pData, bSent && !dwError);
+   if (dwError == ERROR_CANCELLED)
+      return dwError;
+   if (pFtp->bOwed)
+      dwSaid = ReadAnswer(pFtp);
+   pFtp->bOwed = FALSE;
+   return dwError && (bOurs || !IsAnswer(dwSaid)) ? dwError : dwSaid;
+}
+
 /* Says the command, and opens the line on which its files go. */
 static DWORD
 OpenData(FTP *pFtp, LPCSTR pszCommand, LPCSTR pszArgument, NETLINE **ppData)
 {
    WORD nPort;
-   DWORD dwError = AskForPort(pFtp, &nPort), dwSaid;
+   DWORD dwError = AskForPort(pFtp, &nPort);
 
    *ppData = NULL;
+   pFtp->bOwed = pFtp->bRefused = pFtp->bBegun = FALSE;
    if (!dwError)
       dwError = NetLineOpen(pFtp->pWaiter, NULL, nPort, pFtp->pLine, ppData);
-   if (!dwError)
+   if (!dwError) {
       dwError = Do(pFtp, pszCommand, pszArgument);
-   if (!dwError && pFtp->bSecure) {
+      pFtp->bRefused = IsAnswer(dwError);
+      pFtp->bBegun = !dwError;
+      pFtp->bOwed = !dwError && pFtp->nAnswer < 200;
+   }
+   /* An empty list may be done already, without anything on the second line. */
+   if (!dwError && pFtp->bSecure && pFtp->bOwed) {
       dwError = NetLineSecure(*ppData, pFtp->pAddress->szHost);
-      if (dwError && dwError != ERROR_CANCELLED) {
-         /* The server may say why. */
-         NetLineClose(*ppData, FALSE);
+      if (!dwError && !NetLineIsSameServer(pFtp->pLine, *ppData))
+         dwError = (DWORD)SEC_E_CERT_UNKNOWN;
+      if (dwError) {
+         dwError = CloseData(pFtp, *ppData, dwError, FALSE, FALSE);     /* the server may say why */
          *ppData = NULL;
-         dwSaid = ReadAnswer(pFtp);
-         if (IsAnswer(dwSaid))
-            dwError = dwSaid;
       }
    }
    if (dwError) {
@@ -457,19 +483,6 @@ OpenData(FTP *pFtp, LPCSTR pszCommand, LPCSTR pszArgument, NETLINE **ppData)
       *ppData = NULL;
    }
    return dwError;
-}
-
-/* Only now does the server say whether it all went well. dwError is what went wrong on this side, or 0. */
-static DWORD
-CloseData(FTP *pFtp, NETLINE *pData, DWORD dwError, BOOL bSent)
-{
-   DWORD dwSaid;
-
-   NetLineClose(pData, bSent && !dwError);
-   if (dwError == ERROR_CANCELLED)
-      return dwError;
-   dwSaid = pFtp->nAnswer >= 200 ? NO_ERROR : ReadAnswer(pFtp);
-   return IsAnswer(dwSaid) || !dwError ? dwSaid : dwError;
 }
 
 /* ---- Lists ---- */
@@ -529,24 +542,27 @@ ReadText(NETLINE *pData, LPSTR *ppsz)
 static DWORD
 ReadFolder(FTP *pFtp, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
 {
-   NETLINE *pData;
+   NETLINE *pData = NULL;
    LPSTR pszText = NULL, psz, pszNext;
    BOOL bFacts = TRUE;
    DWORD dwError = OpenData(pFtp, "MLSD", NULL, &pData);
    INT cRoom = 0;
 
-   if (IsAnswer(dwError)) {
+   if (IsAnswer(dwError) && pFtp->bRefused) {
       bFacts = FALSE;
       dwError = OpenData(pFtp, "LIST", NULL, &pData);
    }
    if (dwError)
-      return IsAnswer(dwError) && (dwError & 0xFFFF) >= 500 ? E_NOTSHOWN : dwError;
-   dwError = ReadText(pData, &pszText);
-   dwError = CloseData(pFtp, pData, dwError, FALSE);
+      return pFtp->bRefused && (dwError & 0xFFFF) >= 500 ? E_NOTSHOWN : dwError;
+   if (pFtp->bOwed)
+      dwError = ReadText(pData, &pszText);
+   dwError = CloseData(pFtp, pData, dwError, FALSE, FALSE);
    for (psz = pszText; !dwError && psz && *psz; psz = pszNext) {
       pszNext = psz + StrCSpnA(psz, "\r\n");
-      if (*pszNext)
+      while (*pszNext == '\r' || *pszNext == '\n')
          *pszNext++ = '\0';
+      if (!*psz)
+         continue;
       if (!NetIndexRoom(ppEntries, *pc, &cRoom))
          dwError = ERROR_NOT_ENOUGH_MEMORY;
       else if (ReadEntry(pszFolder, psz, bFacts, &(*ppEntries)[*pc]))
@@ -563,13 +579,16 @@ ReadFolder(FTP *pFtp, LPCWSTR pszFolder, NETENTRY **ppEntries, INT *pc)
    return dwError;
 }
 
-/* FALSE if there is no such file, or the server does not say. */
-static BOOL
+/* *pcb is -1 if there is no such file, or the server does not say. An error only if there was no answer at all: one that
+   comes later would be taken for that to the next command. */
+static DWORD
 SizeOf(FTP *pFtp, LPCSTR pszPath, LONGLONG *pcb)
 {
-   *pcb = 0;
-   return Do(pFtp, "SIZE", pszPath) == NO_ERROR && pFtp->nAnswer == 213 &&
-      StrToInt64ExA(pFtp->szAnswer + 4, STIF_DEFAULT, pcb);
+   DWORD dwError = Do(pFtp, "SIZE", pszPath);
+
+   if (dwError || pFtp->nAnswer != 213 || !StrToInt64ExA(pFtp->szAnswer + 4, STIF_DEFAULT, pcb))
+      *pcb = -1;
+   return IsAnswer(dwError) ? NO_ERROR : dwError;
 }
 
 /* The address of a file: a list with nothing but that. FALSE if there is no such file. */
@@ -578,7 +597,7 @@ ReadFileLine(FTP *pFtp, LPCWSTR pszUrl, LPCSTR pszPath, NETENTRY **ppEntries, IN
 {
    LONGLONG cb;
 
-   if (!SizeOf(pFtp, pszPath, &cb) || (*ppEntries = LocalAlloc(LPTR, sizeof(NETENTRY))) == NULL)
+   if (SizeOf(pFtp, pszPath, &cb) || cb < 0 || (*ppEntries = LocalAlloc(LPTR, sizeof(NETENTRY))) == NULL)
       return FALSE;
    lstrcpynW((*ppEntries)->szUrl, pszUrl, NETPATH_CCH);
    NetIndexName(pszUrl, (*ppEntries)->szName, NETTITLE_CCH);
@@ -621,10 +640,11 @@ NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSi
 {
    ADDRESS address;
    FTP ftp;
-   NETLINE *pData;
+   NETLINE *pData = NULL;
    BYTE *pb;
-   LONGLONG cbAll;
+   LONGLONG cbAll = -1, cbDone = 0;
    DWORD dwError, cb;
+   BOOL bOurs = FALSE;
 
    if (!ReadAddress(pszUrl, &address))
       return ERROR_BAD_PATHNAME;
@@ -633,13 +653,22 @@ NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSi
       return ERROR_NOT_ENOUGH_MEMORY;
    dwError = Connect(&ftp, pWaiter, pszUrl, &address);
    if (!dwError) {
-      SizeOf(&ftp, address.szPath, &cbAll);
-      dwError = OpenData(&ftp, "RETR", address.szPath, &pData);
+      dwError = SizeOf(&ftp, address.szPath, &cbAll);
+      if (!dwError && !ftp.bBinary)
+         dwError = E_ANSWER | 504;
+      if (!dwError)
+         dwError = OpenData(&ftp, "RETR", address.szPath, &pData);
       if (!dwError) {
-         while ((dwError = NetLineRead(pData, pb, CB_BLOCK, &cb)) == NO_ERROR && cb)
-            if ((dwError = pfnSink(pvSink, pb, cb, cbAll)) != NO_ERROR)
+         while ((dwError = NetLineRead(pData, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
+            cbDone += cb;
+            if ((dwError = pfnSink(pvSink, pb, cb, max(cbAll, 0))) != NO_ERROR) {
+               bOurs = TRUE;
                break;
-         dwError = CloseData(&ftp, pData, dwError, FALSE);
+            }
+         }
+         dwError = CloseData(&ftp, pData, dwError, bOurs, FALSE);
+         if (!dwError && cbAll >= 0 && cbDone != cbAll)
+            dwError = ERROR_HANDLE_EOF;
       }
       Leave(&ftp);
    }
@@ -669,36 +698,83 @@ PutProblem(DWORD dwError)
 }
 
 static DWORD
-PutFile(FTP *pFtp, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
+Send(FTP *pFtp, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
 {
-   NETLINE *pData;
-   LONGLONG cbAll = 0, cbThere;
-   DWORD dwError = OpenData(pFtp, "STOR", pszPath, &pData), cb;
+   NETLINE *pData = NULL;
+   LONGLONG cbAll = 0, cbThere = -1;
+   DWORD dwError = OpenData(pFtp, "STOR", pszPath, &pData), dwSaid, cb;
+   BOOL bOurs = FALSE;
+
+   if (!dwError) {
+      for (;;) {
+         dwError = pfnSource(pvSource, pb, CB_BLOCK, &cb);
+         bOurs = dwError != NO_ERROR;
+         if (dwError || !cb || (dwError = NetLineWrite(pData, pb, cb)) != NO_ERROR)
+            break;
+         cbAll += cb;
+      }
+      dwError = CloseData(pFtp, pData, dwError, bOurs, TRUE);
+      if (!dwError)
+         dwError = SizeOf(pFtp, pszPath, &cbThere);
+      if (!dwError && cbThere >= 0 && cbThere != cbAll)
+         dwError = ERROR_WRITE_FAULT;
+   }
+   if (dwError && pFtp->bBegun) {
+      /* The answer to the file comes first, if it has not come yet. */
+      NetLineKeepOn(pFtp->pLine);
+      dwSaid = pFtp->bOwed ? ReadAnswer(pFtp) : NO_ERROR;
+      if (!dwSaid || IsAnswer(dwSaid))
+         Do(pFtp, "DELE", pszPath);
+      pFtp->bOwed = FALSE;
+   }
+   return dwError;
+}
+
+static DWORD
+Rename(FTP *pFtp, LPCSTR pszFrom, LPCSTR pszTo)
+{
+   DWORD dwError = Do(pFtp, "RNFR", pszFrom);
+
+   return dwError ? dwError : Do(pFtp, "RNTO", pszTo);
+}
+
+/* A new file goes there under its name. One in place of another gets a name for the time being, and the other goes only
+   when all of it is there. */
+static DWORD
+PutFile(FTP *pFtp, LPCSTR pszPath, BOOL bReplace, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
+{
+   CHAR szPart[PATH_CB + 24];
+   LONGLONG cb;
+   DWORD dwError = SizeOf(pFtp, pszPath, &cb);
 
    if (dwError)
       return dwError;
-   while ((dwError = pfnSource(pvSource, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
-      dwError = NetLineWrite(pData, pb, cb);
-      if (dwError)
-         break;
-      cbAll += cb;
-   }
-   dwError = CloseData(pFtp, pData, dwError, TRUE);
-   if (!dwError && SizeOf(pFtp, pszPath, &cbThere) && cbThere != cbAll)
-      dwError = ERROR_WRITE_FAULT;
-   if (dwError) {
-      /* The answer to the file comes first, if it has not come yet. */
-      NetLineKeepOn(pFtp->pLine);
-      if (dwError == ERROR_CANCELLED)
-         ReadAnswer(pFtp);
-      Do(pFtp, "DELE", pszPath);
+   if (!pFtp->bBinary)
+      return E_ANSWER | 504;
+   if (cb >= 0 && !bReplace)
+      return ERROR_FILE_EXISTS;
+   if (cb < 0 && (!bReplace || pFtp->nAnswer == 550))
+      return Send(pFtp, pszPath, pfnSource, pvSource, pb);
+
+   wnsprintfA(szPart, sizeof(szPart), "%s.%08lx.part", pszPath, GetTickCount());
+   dwError = Send(pFtp, szPart, pfnSource, pvSource, pb);
+   if (dwError)
+      return dwError;
+   NetLineKeepOn(pFtp->pLine);
+   dwError = Rename(pFtp, szPart, pszPath);
+   if (IsAnswer(dwError)) {
+      /* Some servers rename only to a name that is free. */
+      if (pFtp->nAnswer == 502 || Do(pFtp, "DELE", pszPath))
+         Do(pFtp, "DELE", szPart);
+      else
+         dwError = Rename(pFtp, szPart, pszPath);
    }
    return dwError;
 }
 
 DWORD
-NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, NETSOURCE pfnSource, VOID *pvSource,
-   LPWSTR pszUrl)
+NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, BOOL bReplace, NETSOURCE pfnSource,
+   VOID *pvSource, LPWSTR pszUrl)
 {
    ADDRESS address;
    FTP ftp;
@@ -719,7 +795,7 @@ NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, NETSOURC
       return ERROR_NOT_ENOUGH_MEMORY;
    dwError = Connect(&ftp, pWaiter, pszFolder, &address);
    if (!dwError) {
-      dwError = PutProblem(PutFile(&ftp, address.szPath, pfnSource, pvSource, pb));
+      dwError = PutProblem(PutFile(&ftp, address.szPath, bReplace, pfnSource, pvSource, pb));
       Leave(&ftp);
    }
    LocalFree(pb);

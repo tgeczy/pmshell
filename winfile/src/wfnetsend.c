@@ -27,7 +27,9 @@ typedef struct {
    volatile LONG iNow;                    /* the one that is on its way */
    HANDLE hFile;
    WCHAR szFolder[NETPATH_CCH];           /* on the server */
-   WCHAR szLast[NETPATH_CCH];
+   BOOL bReplace;                         /* the user has said yes to that */
+   volatile LONG iLast;                   /* which of the two has the address of the last one that is there; the thread */
+   WCHAR aszLast[2][NETPATH_CCH];         /* writes the other one */
    WCHAR szFiles[FILES_CCH];              /* as NetFileAskWhich gives them */
 } SEND;
 
@@ -92,23 +94,27 @@ Work(NETPROGRESS *pWork)
    waiter.hwnd = pWork->hwnd;
    waiter.pnNow = &pWork->bStopped;
    waiter.nJob = FALSE;
-   for (i = 0; i < pSend->cFiles; i++) {
+   for (i = 0; i < pSend->cFiles && !pWork->bStopped; i++) {
       PathOf(pSend, i, szPath);
       if (GetFileAttributesExW(szPath, GetFileExInfoStandard, &fad))
          pWork->cbAll += ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
    }
 
    for (i = 0; i < pSend->cFiles && !dwError; i++) {
+      if (pWork->bStopped)
+         return ERROR_CANCELLED;
       InterlockedExchange(&pSend->iNow, i);
       PathOf(pSend, i, szPath);
       pSend->hFile = CreateFileW(szPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN,
          NULL);
       if (pSend->hFile == INVALID_HANDLE_VALUE)
          return GetLastError();
-      dwError = NetFtpPut(&waiter, pSend->szFolder, NameOf(pSend, i), Source, pSend, szUrl);
+      dwError = NetFtpPut(&waiter, pSend->szFolder, NameOf(pSend, i), pSend->bReplace, Source, pSend, szUrl);
       CloseHandle(pSend->hFile);
-      if (!dwError)
-         lstrcpynW(pSend->szLast, szUrl, COUNTOF(pSend->szLast));
+      if (!dwError) {
+         lstrcpynW(pSend->aszLast[!pSend->iLast], szUrl, NETPATH_CCH);
+         InterlockedExchange(&pSend->iLast, !pSend->iLast);
+      }
    }
    return dwError;
 }
@@ -118,17 +124,18 @@ Title(const NETPROGRESS *pWork, LPWSTR psz, INT cch)
 {
    const SEND *pSend = (const SEND *)pWork;
    WCHAR szFormat[128];
+   INT i = pSend->iNow;
 
    LoadString(hAppInstance, pSend->cFiles == 1 ? IDS_NET_SENDING : IDS_NET_SENDINGOF, szFormat, COUNTOF(szFormat));
-   wnsprintfW(psz, cch, szFormat, NameOf(pSend, pSend->iNow), (INT)pSend->iNow + 1, pSend->cFiles);
+   wnsprintfW(psz, cch, szFormat, NameOf(pSend, i), i + 1, pSend->cFiles);
 }
 
 /* ---- Before it begins ---- */
 
 static BOOL
-MayReplace(HWND hwnd, const SEND *pSend, NETISTHERE pfnIsThere)
+MayReplace(HWND hwnd, SEND *pSend, NETISTHERE pfnIsThere)
 {
-   WCHAR szFormat[128], sz[NETPROGRESS_CCH], szTitle[64];
+   WCHAR szFormat[128], sz[NETPROGRESS_CCH], szHead[64];
    LPCWSTR pszThere = NULL;
    INT i, c = 0;
 
@@ -144,8 +151,9 @@ MayReplace(HWND hwnd, const SEND *pSend, NETISTHERE pfnIsThere)
       wnsprintfW(sz, COUNTOF(sz), szFormat, pszThere);
    else
       wnsprintfW(sz, COUNTOF(sz), szFormat, c);
-   LoadString(hAppInstance, IDS_NET_TITLE, szTitle, COUNTOF(szTitle));
-   return MessageBox(hwnd, sz, szTitle, MB_YESNO | MB_ICONQUESTION) == IDYES;
+   LoadString(hAppInstance, IDS_NET_TITLE, szHead, COUNTOF(szHead));
+   pSend->bReplace = MessageBox(hwnd, sz, szHead, MB_YESNO | MB_ICONQUESTION) == IDYES;
+   return pSend->bReplace;
 }
 
 DWORD
@@ -165,7 +173,7 @@ NetSend(HWND hwnd, LPCWSTR pszFolder, NETISTHERE pfnIsThere, LPWSTR pszLast, LPW
       CountFiles(pSend);
       if (MayReplace(hwnd, pSend, pfnIsThere)) {
          dwError = NetProgressRun(hwnd, &pSend->progress);
-         lstrcpynW(pszLast, pSend->szLast, NETPATH_CCH);
+         lstrcpynW(pszLast, pSend->aszLast[pSend->iLast], NETPATH_CCH);
          lstrcpynW(pszName, NameOf(pSend, pSend->iNow), NETTITLE_CCH);
       }
       else

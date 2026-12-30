@@ -17,6 +17,7 @@
 #include <commdlg.h>
 
 typedef BOOL (WINAPI *ASKPROC)(LPOPENFILENAMEW);
+typedef DWORD (WINAPI *WHYPROC)(VOID);
 typedef VOID (*ANYPROC)(VOID);
 
 static DWORD
@@ -24,10 +25,12 @@ Ask(HWND hwnd, LPCSTR pszFunction, DWORD dwFlags, LPWSTR pszPath, DWORD cchPath)
 {
    HMODULE hModule = LoadLibraryW(L"comdlg32.dll");
    ASKPROC pfnAsk = hModule ? (ASKPROC)(ANYPROC)GetProcAddress(hModule, pszFunction) : NULL;
+   WHYPROC pfnWhy = hModule ? (WHYPROC)(ANYPROC)GetProcAddress(hModule, "CommDlgExtendedError") : NULL;
    WCHAR szFilter[64];
    OPENFILENAMEW ofn;
+   DWORD dwError = NO_ERROR;
 
-   if (!pfnAsk)
+   if (!pfnAsk || !pfnWhy)
       return ERROR_MOD_NOT_FOUND;
    ZeroMemory(szFilter, sizeof(szFilter));
    LoadString(hAppInstance, IDS_NET_ALLFILES, szFilter, COUNTOF(szFilter) - 8);
@@ -39,7 +42,10 @@ Ask(HWND hwnd, LPCSTR pszFunction, DWORD dwFlags, LPWSTR pszPath, DWORD cchPath)
    ofn.lpstrFile = pszPath;
    ofn.nMaxFile = cchPath;
    ofn.Flags = OFN_EXPLORER | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | dwFlags;
-   return pfnAsk(&ofn) ? NO_ERROR : ERROR_CANCELLED;
+   if (!pfnAsk(&ofn))
+      dwError = pfnWhy() ? ERROR_FILENAME_EXCED_RANGE : ERROR_CANCELLED;    /* more names than there is room for */
+   FreeLibrary(hModule);
+   return dwError;
 }
 
 DWORD

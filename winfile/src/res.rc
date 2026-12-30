@@ -99,7 +99,7 @@ END
 #define VER_FILEDESCRIPTION_STR     "File Manager"
 #define VER_INTERNALNAME_STR        "fileman\0"
 #define VER_ORIGINALFILENAME_STR    "WINFILE.EXE"
-#define VER_COMPANYNAME_STR         "Microsoft Corporation"
+#define VER_COMPANYNAME_STR         "Tamas Geczy"
 #define VER_PRODUCTNAME_STR         "File Manager"
 #define VER_LEGALCOPYRIGHT_STR      "Copyright (c) Microsoft Corporation. All rights reserved."
 
