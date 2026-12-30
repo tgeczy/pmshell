@@ -2609,6 +2609,20 @@ static BOOL CALLBACK FillInName(HWND hwnd, LPARAM lParam)
     return FALSE;
 }
 
+static BOOL CALLBACK ReadName(HWND hwnd, LPARAM lParam)
+{
+    WCHAR szClass[32];
+
+    GetClassNameW(GetParent(hwnd), szClass, 32);
+    if (lstrcmpiW(szClass, L"ComboBox") != 0 || !IsWindowVisible(hwnd))
+        return TRUE;
+    GetClassNameW(hwnd, szClass, 32);
+    if (lstrcmpiW(szClass, L"Edit") != 0)
+        return TRUE;
+    SendMessageW(hwnd, WM_GETTEXT, MAX_PATH, lParam);
+    return FALSE;
+}
+
 static DWORD SizeOfFile(const WCHAR *pszPath)
 {
     WIN32_FILE_ATTRIBUTE_DATA fad;
@@ -2628,7 +2642,8 @@ static BOOL WaitForNetworkText(const WCHAR *pszText)
 /* In the dialog that asks where to: into the work folder. Then the whole file is there, and nothing else. */
 static void CheckSaved(const WCHAR *pszSays, DWORD cb)
 {
-    WCHAR szSaved[MAX_PATH], szPart[MAX_PATH + 8];
+    WCHAR szSaved[MAX_PATH], szPart[MAX_PATH + 8], szName[MAX_PATH];
+    DWORD dwStart;
     WIN32_FIND_DATAW fd;
     HWND hwnd = WaitForNetworkQuestion();
 
@@ -2637,7 +2652,19 @@ static void CheckSaved(const WCHAR *pszSays, DWORD cb)
     CHECK(hwnd != NULL);
     if (hwnd == NULL)
         return;
+    /* The dialog puts in the name of the file itself, on some computers only a while after it has come up. */
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS; Sleep(50))
+    {
+        szName[0] = L'\0';
+        EnumChildWindows(hwnd, ReadName, (LPARAM)szName);
+        if (szName[0] != L'\0')
+            break;
+    }
+    Sleep(300);
     EnumChildWindows(hwnd, FillInName, (LPARAM)szSaved);
+    Sleep(100);
+    EnumChildWindows(hwnd, ReadName, (LPARAM)szName);
+    CHECK_STR(szName, szSaved);
     PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
     CHECK(WaitForNetworkText(pszSays));
     CHECK(SizeOfFile(szSaved) == cb);
