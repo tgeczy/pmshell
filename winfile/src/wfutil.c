@@ -110,6 +110,10 @@ pszRemoveSurroundingQuotes(
 
       len = wcslen(p);
 
+      // PowerShell's Start-Process puts a space behind the last quote.
+      while (len > 1 && (p[len - 1] == L' ' || p[len - 1] == L'\t'))
+         len--;
+
       // Length needs to be at least 2 to ensure there are 2 quotes rather
       // than counting the same quote twice
       if (len > 1 && p[len - 1] == CHAR_DQUOTE) {

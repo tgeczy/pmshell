@@ -640,6 +640,10 @@ code was lifted from any of them:
   unpacked from its menu.
 - [ReProgman](https://github.com/mayuki/ReProgman): the Program Manager of Windows 3.1 for
   Windows 11 and the Mac, true to the look of the old one.
+- [WinXShell](https://github.com/slorelee/PExplorer), from the Explorer of ReactOS: a shell for
+  Windows PE, the small Windows that installs and repairs the big one.
+- [Winlestia](https://github.com/lilidoxdev/winlestia): a new face for Windows 11, with a page
+  that lists every one of its keys.
 - [Program Manager by bhuebschen](https://github.com/bhuebschen/Program-Manager):
   the Start Menu's folders as groups.
 

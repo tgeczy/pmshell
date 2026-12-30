@@ -2344,7 +2344,8 @@ static void deleting_for_good_asks_once(void)
     MakeFile(L"files\\Beta\\bin\\old things\\two.txt", "2");
     SetFileAttributesW(InRoot(L"files\\Beta\\bin\\old things\\two.txt"), FILE_ATTRIBUTE_READONLY);
 
-    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\"", InRoot(L"files\\Beta\\bin\\old things"));
+    /* With a space at the end, as PowerShell starts it: the quotes stayed on, and it said there is no such folder. */
+    wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/select \"%s\" ", InRoot(L"files\\Beta\\bin\\old things"));
     s_hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
     s_pi = pi;
     WithShift(SayYesToDelete);
