@@ -65,6 +65,7 @@ FILETYPE        VFT_APP
     {
         BLOCK "040904B0"
         {
+            VALUE "CompanyName",        "Tamas Geczy"
             VALUE "FileDescription",    VER_FILEDESCRIPTION
             VALUE "FileVersion",        VER_STRING
             VALUE "InternalName",       VER_PRODUCTNAME

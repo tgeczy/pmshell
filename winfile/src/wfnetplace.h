@@ -37,3 +37,6 @@ VOID NetPlaceName(LPCWSTR pszPath, LPWSTR pszName, INT cchName);
 INT NetPlacesLoad(NETPLACE *pPlaces, INT cMax);
 BOOL NetPlaceAdd(LPCWSTR pszName, LPCWSTR pszPath);
 BOOL NetPlaceRemove(LPCWSTR pszPath);
+
+/* Another name for a place, or another address too. It stays where it is in the list. */
+BOOL NetPlaceChange(LPCWSTR pszOldPath, LPCWSTR pszName, LPCWSTR pszPath);

@@ -57,7 +57,8 @@ legacy long forgotten, and it is still a good one to build on.
   their labels, on the screen and in what is read.
 - Ctrl+Shift+K in File Manager (Disk menu, Network) lists the computers on your own
   network and their shared folders. Those without a password open at once. A computer
-  or folder that is not found by itself can be added by its name or address, and a
+  or folder that is not found by itself can be added by its name or address (F2 gives
+  it a name of your own), and a
   shared folder can have a drive letter.
 - A web server that lists its files on an "Index of" page can be added there too. You go
   through it like through a folder; songs play from the web in your own player, and
@@ -489,6 +490,7 @@ thing:
 | `tabs.c` | A row of tabs in a dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
+| `editkeys.c` | Ctrl+A in every edit field; File Manager uses it too |
 | `textdlg.c` | A longer text to read line by line: the list of keys, what is new in a version; File Manager uses it too |
 | `linelist.c` | The list in them: lines that come and go while it is open |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |

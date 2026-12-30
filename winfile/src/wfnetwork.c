@@ -535,17 +535,36 @@ SuggestName(HWND hwnd)
    SetWindowText(hwndName, szName);
 }
 
+/* What the box about a place begins with, and what comes of it. */
+typedef struct {
+   BOOL bChange;                          /* there is this one already */
+   WCHAR szPath[NETPATH_CCH];
+   WCHAR szName[NETTITLE_CCH];
+} PLACEBOX;
+
 static INT_PTR CALLBACK
-AddDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+PlaceDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
    WCHAR szTyped[NETPATH_CCH], szPath[NETPATH_CCH], szName[NETTITLE_CCH], sz[256];
+   PLACEBOX *pBox = (PLACEBOX *)GetWindowLongPtr(hwnd, DWLP_USER);
+   BOOL bRead;
 
    switch (uMsg) {
    case WM_INITDIALOG:
+      pBox = (PLACEBOX *)lParam;
       SetWindowLongPtr(hwnd, DWLP_USER, lParam);
       SendDlgItemMessage(hwnd, IDC_NET_PATH, EM_LIMITTEXT, NETPATH_CCH - 4, 0);
       SendDlgItemMessage(hwnd, IDC_NET_NAME, EM_LIMITTEXT, NETTITLE_CCH - 1, 0);
-      return TRUE;
+      if (!pBox->bChange)
+         return TRUE;
+      Say(sz, COUNTOF(sz), IDS_NET_RENAME, NULL);
+      SetWindowText(hwnd, sz);
+      SetDlgItemText(hwnd, IDC_NET_NAME, pBox->szName);
+      SendDlgItemMessage(hwnd, IDC_NET_NAME, EM_SETMODIFY, TRUE, 0);       /* it stays if the address changes */
+      SetDlgItemText(hwnd, IDC_NET_PATH, pBox->szPath);
+      SendDlgItemMessage(hwnd, IDC_NET_NAME, EM_SETSEL, 0, -1);
+      SetFocus(GetDlgItem(hwnd, IDC_NET_NAME));
+      return FALSE;
 
    case WM_COMMAND:
       if (LOWORD(wParam) == IDCANCEL)
@@ -557,8 +576,11 @@ AddDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       GetDlgItemText(hwnd, IDC_NET_PATH, szTyped, COUNTOF(szTyped));
       GetDlgItemText(hwnd, IDC_NET_NAME, szName, COUNTOF(szName));
       StrTrimW(szName, L" \t");
-      if (NetPlaceRead(szTyped, szPath, COUNTOF(szPath)) && NetPlaceAdd(szName, szPath)) {
-         lstrcpyn((LPWSTR)GetWindowLongPtr(hwnd, DWLP_USER), szPath, NETPATH_CCH);
+      bRead = NetPlaceRead(szTyped, szPath, COUNTOF(szPath));
+      if (bRead && !szName[0])
+         NetPlaceName(szPath, szName, COUNTOF(szName));
+      if (bRead && (pBox->bChange ? NetPlaceChange(pBox->szPath, szName, szPath) : NetPlaceAdd(szName, szPath))) {
+         lstrcpyn(pBox->szPath, szPath, COUNTOF(pBox->szPath));
          EndDialog(hwnd, TRUE);
       }
       else {
@@ -655,11 +677,26 @@ Upload(HWND hwnd)
       OpenWebFolder(hwnd, szFolder, szLast);
 }
 
+/* A new place, or another name for this one. */
+static VOID
+AskPlace(HWND hwnd, const ITEM *pItem)
+{
+   PLACEBOX box;
+
+   ZeroMemory(&box, sizeof(box));
+   if (pItem) {
+      box.bChange = TRUE;
+      lstrcpyn(box.szPath, pItem->szPath, COUNTOF(box.szPath));
+      lstrcpyn(box.szName, pItem->szName, COUNTOF(box.szName));
+   }
+   if (DialogBoxParam(hAppInstance, L"NETPLACEDLG", hwnd, PlaceDlgProc, (LPARAM)&box) == TRUE)
+      ShowTop(hwnd, box.szPath);
+}
+
 static VOID
 Choose(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
-   WCHAR szPath[NETPATH_CCH];
 
    if (!pItem)
       return;
@@ -692,14 +729,25 @@ Choose(HWND hwnd)
       break;
 
    case KIND_ADD:
-      if (DialogBoxParam(hAppInstance, L"NETPLACEDLG", hwnd, AddDlgProc, (LPARAM)szPath) == TRUE)
-         ShowTop(hwnd, szPath);
+      AskPlace(hwnd, NULL);
       break;
 
    case KIND_NONE:
       GoUp(hwnd);
       break;
    }
+}
+
+/* The computers have the names that they tell themselves. */
+static VOID
+Rename(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+
+   if (pItem && pItem->nKind == KIND_PLACE)
+      AskPlace(hwnd, pItem);
+   else
+      MessageBeep(MB_OK);
 }
 
 static VOID
@@ -786,6 +834,7 @@ ShowButtons(HWND hwnd)
    EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), pItem && pItem->nKind == KIND_WEBFILE);
    EnableWindow(GetDlgItem(hwnd, IDC_NET_UPLOAD), CanUpload());
    EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_RENAME), pItem && pItem->nKind == KIND_PLACE);
    EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
 }
 
@@ -846,6 +895,9 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
          break;
       case VK_DELETE:
          Remove();
+         break;
+      case VK_F2:
+         PostMessage(hwnd, WM_COMMAND, IDC_NET_RENAME, 0);
          break;
       case VK_F5:
          Refresh(hwnd);
@@ -929,6 +981,9 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          break;
       case IDC_NET_DRIVE:
          GiveDrive(hwnd);
+         break;
+      case IDC_NET_RENAME:
+         Rename(hwnd);
          break;
       case IDC_NET_REMOVE:
          Remove();

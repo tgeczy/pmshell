@@ -413,10 +413,6 @@ AddressOnMessage(PMSG pMsg)
    } else if (IsDown(VK_CONTROL)) {
       if (!IsEditKey(pMsg->wParam))
          return FALSE;
-      if (pMsg->wParam == 'A') {
-         SendMessage(s_hwndEdit, EM_SETSEL, 0, -1);
-         return TRUE;
-      }
    }
 
    TranslateMessage(pMsg);

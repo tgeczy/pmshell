@@ -3154,6 +3154,19 @@ static void CheckNames(HWND hwndDialog)
     SendMessageW(hwndName, WM_SETTEXT, 0, (LPARAM)L"");
 }
 
+static void CheckSelectAll(HWND hwndEdit)
+{
+    DWORD dwFrom = 0, dwTo = 0;
+
+    SetForegroundWindow(GetParent(hwndEdit));
+    SendMessageW(GetParent(hwndEdit), WM_NEXTDLGCTL, (WPARAM)hwndEdit, TRUE);
+    SendMessageW(hwndEdit, EM_SETSEL, 0, 0);
+    CHECK(FocusWindow() == hwndEdit);
+    CtrlKey('A');
+    SendMessageW(hwndEdit, EM_GETSEL, (WPARAM)&dwFrom, (LPARAM)&dwTo);
+    CHECK(dwFrom == 0 && dwTo != 0 && dwTo == (DWORD)SendMessageW(hwndEdit, WM_GETTEXTLENGTH, 0, 0));
+}
+
 /* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
 static void the_network_window_goes_in_and_back_and_keeps_places(void)
 {
@@ -3195,11 +3208,31 @@ static void the_network_window_goes_in_and_back_and_keeps_places(void)
     CHECK(hwndDialog != NULL);
     CheckNames(hwndDialog);
     SendMessageW(GetDlgItem(hwndDialog, IDC_NET_PATH), WM_SETTEXT, 0, (LPARAM)L"smb://nas/music/");
+    CheckSelectAll(GetDlgItem(hwndDialog, IDC_NET_PATH));
     PostMessageW(hwndDialog, WM_COMMAND, IDOK, 0);
     Settle();
     CHECK_STR(NetworkLine(), L"nas\\music");
+
+    /* F2 gives it another name, and leaves the address alone. */
+    PostMessageW(FocusWindow(), WM_KEYDOWN, VK_F2, 1);
+    hwndDialog = FindDeleteDialog();
+    CHECK(hwndDialog != NULL);
+    CHECK(FocusWindow() == GetDlgItem(hwndDialog, IDC_NET_NAME));
+    CHECK_STR(TextOf(GetDlgItem(hwndDialog, IDC_NET_PATH)), L"\\\\nas\\music");
+    CHECK_STR(TextOf(FocusWindow()), L"nas\\music");
+    SendMessageW(FocusWindow(), WM_SETTEXT, 0, (LPARAM)L"Songs");
+    PostMessageW(hwndDialog, WM_COMMAND, IDOK, 0);
+    Settle();
+    CHECK_STR(NetworkLine(), L"Songs");
     GetPrivateProfileStringW(L"Network", L"1", L"", szLine, ARRAYSIZE(szLine), IniFile());
-    CHECK_STR(szLine, L"\\\\nas\\music|nas\\music");
+    CHECK_STR(szLine, L"\\\\nas\\music|Songs");
+    CHECK(!GetPrivateProfileStringW(L"Network", L"2", L"", szLine, ARRAYSIZE(szLine), IniFile()));
+    PostMessageW(FocusWindow(), WM_KEYDOWN, VK_F2, 1);
+    hwndDialog = FindDeleteDialog();
+    SendMessageW(FocusWindow(), WM_SETTEXT, 0, (LPARAM)L"");
+    PostMessageW(hwndDialog, WM_COMMAND, IDOK, 0);
+    Settle();
+    CHECK_STR(NetworkLine(), L"nas\\music");
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
 
     /* A folder can have a drive letter. Windows asks for it, and nothing is connected here. */

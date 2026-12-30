@@ -744,6 +744,7 @@ BEGIN
     IDS_NET_CERTCHANGED,          "The certificate of %s is not the one it had the last time. Its owner may have a new one, or another computer pretends to be it, to get your password. Do you want to connect all the same?\n\nFingerprint: %s"
     IDS_NET_NOTLS,                "The server has no encryption. Without it, its address begins with ftp://."
     IDS_NET_NOLONGERTLS,          "This server was encrypted the last time, and now it is not. Your password was not sent."
+    IDS_NET_RENAME,               "Rename a Place"
 END
 
 // The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c

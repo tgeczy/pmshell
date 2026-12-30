@@ -73,9 +73,13 @@ static void the_search_does_not_mind_capital_letters(void)
     Fixture_Reset();
     Key('F', WITH_CTRL);
 
+    /* What was typed before is chosen with Ctrl+A, and goes. */
+    Type(L"zz");
+    Key('A', WITH_CTRL);
     Type(L"PAINT");
     LetTheTypingRest();
 
+    CHECK_STR(FindBoxText(), L"PAINT");
     CHECK_STR(FindBoxStatus(), L"Paint, Main, 1 of 1");
 }
 

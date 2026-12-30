@@ -16,6 +16,7 @@
 #include "wfopenwith.h"
 #include "wfonce.h"
 #include "wfshow.h"
+#include "../../src/dialogs/editkeys.h"
 #include <commctrl.h>
 #include <shlobj.h>
 
@@ -59,6 +60,7 @@ WinMain(
    HeapCheckInit();
 #endif
    pszCmdLine = GetCommandLine();
+   EditKeys_Start();
 
 #if defined(JAPAN) && defined(i386)
    RegGetMachineIdentifierValue( &gdwMachineId );

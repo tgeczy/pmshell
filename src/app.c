@@ -19,6 +19,7 @@
 #include "settings.h"
 #include "startmenu.h"
 #include "switcher.h"
+#include "editkeys.h"
 #include "tabs.h"
 #include "toolbar.h"
 #include "tray.h"
@@ -76,6 +77,7 @@ BOOL App_Init(void)
 
     g_sysint.UpdateEnvironment();
 
+    EditKeys_Start();
     s_hHook = SetWindowsHookExW(WH_MSGFILTER, OnDialogMessage, NULL, GetCurrentThreadId());
 
     Workspace_Load();

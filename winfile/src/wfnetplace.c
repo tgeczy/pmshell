@@ -169,9 +169,20 @@ Save(const NETPLACE *pPlaces, INT c)
    return bSaved;
 }
 
-/* The list without this path, and with it at the end if there is a name for it. */
-static BOOL
-Change(LPCWSTR pszPath, LPCWSTR pszName)
+static VOID
+Fill(NETPLACE *pPlace, LPCWSTR pszName, LPCWSTR pszPath)
+{
+   LPWSTR psz;
+
+   lstrcpyn(pPlace->szPath, pszPath, NETPATH_CCH);
+   lstrcpyn(pPlace->szName, pszName[0] ? pszName : pszPath, NETTITLE_CCH);
+   while ((psz = StrChrW(pPlace->szName, L'|')) != NULL)
+      *psz = L' ';
+}
+
+/* The place pszOldPath gets this name and path. Without a name it goes, and one that is not there yet comes at the end. */
+BOOL
+NetPlaceChange(LPCWSTR pszOldPath, LPCWSTR pszName, LPCWSTR pszPath)
 {
    NETPLACE *pPlaces = LocalAlloc(LPTR, (NETPLACES_MAX + 1) * sizeof(NETPLACE));
    BOOL bDone = FALSE;
@@ -180,21 +191,21 @@ Change(LPCWSTR pszPath, LPCWSTR pszName)
    if (!pPlaces)
       return FALSE;
    c = NetPlacesLoad(pPlaces, NETPLACES_MAX);
-   for (i = 0; i < c; i++)
-      if (lstrcmpi(pPlaces[i].szPath, pszPath) != 0)
-         MoveMemory(&pPlaces[cKept++], &pPlaces[i], sizeof(NETPLACE));
-   if (pszName && cKept < NETPLACES_MAX) {
-      LPWSTR psz;
+   for (i = 0; i < c; i++) {
+      BOOL bOld = lstrcmpi(pPlaces[i].szPath, pszOldPath) == 0;
 
-      lstrcpyn(pPlaces[cKept].szPath, pszPath, NETPATH_CCH);
-      lstrcpyn(pPlaces[cKept].szName, pszName[0] ? pszName : pszPath, NETTITLE_CCH);
-      while ((psz = StrChrW(pPlaces[cKept].szName, L'|')) != NULL)
-         *psz = L' ';
-      cKept++;
+      if (bOld && !bDone) {
+         bDone = TRUE;
+         if (pszName)
+            Fill(&pPlaces[cKept++], pszName, pszPath);
+      }
+      else if (!bOld && lstrcmpi(pPlaces[i].szPath, pszPath) != 0)
+         MoveMemory(&pPlaces[cKept++], &pPlaces[i], sizeof(NETPLACE));
+   }
+   if (!bDone && pszName && cKept < NETPLACES_MAX) {
+      Fill(&pPlaces[cKept++], pszName, pszPath);
       bDone = TRUE;
    }
-   else if (!pszName)
-      bDone = cKept < c;
    if (bDone)
       bDone = Save(pPlaces, cKept);
    LocalFree(pPlaces);
@@ -204,11 +215,11 @@ Change(LPCWSTR pszPath, LPCWSTR pszName)
 BOOL
 NetPlaceAdd(LPCWSTR pszName, LPCWSTR pszPath)
 {
-   return Change(pszPath, pszName);
+   return NetPlaceChange(pszPath, pszName, pszPath);
 }
 
 BOOL
 NetPlaceRemove(LPCWSTR pszPath)
 {
-   return Change(pszPath, NULL);
+   return NetPlaceChange(pszPath, NULL, pszPath);
 }
