@@ -2609,6 +2609,24 @@ static BOOL CALLBACK FillInName(HWND hwnd, LPARAM lParam)
     return FALSE;
 }
 
+/* As by hand: the Save dialog of Windows 11 does not take what is only put there. */
+static BOOL CALLBACK TypeName(HWND hwnd, LPARAM lParam)
+{
+    const WCHAR *psz = (const WCHAR *)lParam;
+    WCHAR szClass[32];
+
+    GetClassNameW(GetParent(hwnd), szClass, 32);
+    if (lstrcmpiW(szClass, L"ComboBox") != 0 || !IsWindowVisible(hwnd))
+        return TRUE;
+    GetClassNameW(hwnd, szClass, 32);
+    if (lstrcmpiW(szClass, L"Edit") != 0)
+        return TRUE;
+    SendMessageW(hwnd, EM_SETSEL, 0, -1);
+    while (*psz != L'\0')
+        SendMessageW(hwnd, WM_CHAR, *psz++, 1);
+    return FALSE;
+}
+
 static BOOL CALLBACK ReadName(HWND hwnd, LPARAM lParam)
 {
     WCHAR szClass[32];
@@ -2661,8 +2679,8 @@ static void CheckSaved(const WCHAR *pszSays, DWORD cb)
             break;
     }
     Sleep(300);
-    EnumChildWindows(hwnd, FillInName, (LPARAM)szSaved);
-    Sleep(100);
+    EnumChildWindows(hwnd, TypeName, (LPARAM)szSaved);
+    Sleep(300);
     EnumChildWindows(hwnd, ReadName, (LPARAM)szName);
     CHECK_STR(szName, szSaved);
     PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
