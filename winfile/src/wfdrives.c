@@ -13,6 +13,7 @@
 #include "winfile.h"
 #include "wfa11y.h"
 #include "wflabels.h"
+#include "wfpictures.h"
 #include "treectl.h"
 #include "lfn.h"
 #include "wfcopy.h"
@@ -400,8 +401,8 @@ DrawDrive(HDC hdc, INT x, INT y, DRIVEIND driveInd, BOOL bCurrent, BOOL bFocus)
 
    SetTextColor(hdc, rgb);
 
-   BitBlt(hdc, x + 4*dyBorder, y + (dyDrive - dyDriveBitmap) / 2, dxDriveBitmap, dyDriveBitmap,
-      hdcMem, aDriveInfo[drive].iOffset, 2 * dyFolder, SRCCOPY | NOMIRRORBITMAP);
+   PictureDraw(hdc, x + 4*dyBorder, y + (dyDrive - dyDriveBitmap) / 2, dxDriveBitmap, dyDriveBitmap,
+      aDriveInfo[drive].iOffset, 2 * dyFolder, SRCCOPY | NOMIRRORBITMAP);
 }
 
 

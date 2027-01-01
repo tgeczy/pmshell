@@ -23,6 +23,7 @@ VOID DocDestruct(PPDOCBUCKET ppDocBucket);
 INT DocInsert(PPDOCBUCKET ppDocBucket, LPTSTR lpszExt, LPTSTR lpszFileIcon);
 PDOCBUCKET DocFind(PPDOCBUCKET ppDocBucket, LPTSTR lpszExt);
 HICON DocGetIcon(PDOCBUCKET pDocBucket);
+VOID DocForgetIcons(PPDOCBUCKET ppDocBucket);
 
 #ifdef DOCENUM
 typedef struct _DOC_ENUM DOCENUM, *PDOCENUM;

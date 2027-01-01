@@ -11,6 +11,7 @@
 #include "winfile.h"
 #include "wfmark.h"
 #include "wfpair.h"
+#include "wfpictures.h"
 #include "wfup.h"
 #include "lfn.h"
 #include "wfa11y.h"
@@ -19,6 +20,7 @@
 #include "wfopenwith.h"
 #include "wfonce.h"
 #include "wfnetclip.h"
+#include "wftoolpics.h"
 #include "wfshow.h"
 #include "../../src/dialogs/editkeys.h"
 #include <commctrl.h>
@@ -520,6 +522,8 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
       return 0L;
    if (OnceOnMessage(wMsg, lParam, &lAnswer))
       return lAnswer;
+   if (wMsg == WM_MOVE || wMsg == WM_SIZE || wMsg == WM_DISPLAYCHANGE)
+      PicturesFollow(hwnd);
 
    switch (wMsg) {
    case WM_TIMER:
@@ -933,6 +937,7 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
 
          DeleteBitmaps();
          LoadBitmaps();
+         ToolPicsRenew();
 
          // we need to recreate the drives windows to change
          // the bitmaps

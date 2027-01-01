@@ -80,8 +80,8 @@ if errorlevel 1 goto failed
 
 rem File Manager's tests start the real program, so it is built first.
 cl /nologo /W4 /WX /O1 /utf-8 /DUNICODE /D_UNICODE /Fewinfile_tests.exe ^
-    "%ROOT%winfile\tests\test_winfile.c" ^
-    /link /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /MANIFEST:NO user32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib ws2_32.lib
+    "%ROOT%winfile\tests\test_winfile.c" "%ROOT%winfile\src\wfenlarge.c" ^
+    /link /SUBSYSTEM:CONSOLE /INCREMENTAL:NO /MANIFEST:NO user32.lib gdi32.lib shell32.lib shlwapi.lib ole32.lib oleaut32.lib oleacc.lib uuid.lib ws2_32.lib
 if errorlevel 1 goto failed
 
 popd
@@ -101,7 +101,7 @@ exit /b 0
 :winfile
 rem File Manager is Microsoft's own, with the C runtime linked in. Its code
 rem is taken as it is, warnings and all; ours, the files named in WF_OURS, is not.
-set WF_OURS=wfa11y wfaddress wfapps wfback wfbook wfcolumns wfgotoset wfheads wfinks wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfpair wfrecycle wfshow wfsort wfsplit wfup
+set WF_OURS=wfa11y wfaddress wfapps wfback wfbook wfcolumns wfenlarge wfgotoset wfheads wfinks wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfpair wfpictures wfrecycle wfshow wfsort wfsplit wftoolpics wfup
 set WF=%ROOT%winfile\src
 set WFDEF=/DUNICODE /D_UNICODE /DLFN /DFASTMOVE /DUSELASTDOT /DMEMDOUBLE /DSTRSAFE_NO_DEPRECATE /DWINVER=0x0601 /D_WIN32_WINNT=0x0601
 set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib netapi32.lib mpr.lib ws2_32.lib crypt32.lib

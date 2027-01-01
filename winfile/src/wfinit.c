@@ -20,6 +20,7 @@
 #include "wfmark.h"
 #include "wfnetwork.h"
 #include "wfonce.h"
+#include "wfpictures.h"
 #include "wfshow.h"
 #include "lfn.h"
 #include "wnetcaps.h"         // WNetGetCaps()
@@ -645,6 +646,8 @@ LoadBitmaps(VOID)
 #endif
 
    LocalFree(lpBitmapInfo);
+
+   PicturesEnlarge();
 
    return TRUE;
 }
@@ -1295,10 +1298,12 @@ JAPANEND
    dyBorderx2 = dyBorder * 2;
    dxFrame = GetSystemMetrics(SM_CXFRAME) - dyBorder;
 
-   dxDriveBitmap = DRIVES_WIDTH;
-   dyDriveBitmap = DRIVES_HEIGHT;
-   dxFolder = FILES_WIDTH;
-   dyFolder = FILES_HEIGHT;
+   dxDriveBitmap = PictureSize(DRIVES_WIDTH);
+   dyDriveBitmap = PictureSize(DRIVES_HEIGHT);
+   dxFolder = PictureSize(FILES_WIDTH);
+   dyFolder = PictureSize(FILES_HEIGHT);
+   dxDriveList = PictureSize(dxDriveList);
+   dxButtonSep = PictureSize(dxButtonSep);
 
    LoadUxTheme();
 
