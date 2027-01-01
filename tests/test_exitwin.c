@@ -10,6 +10,7 @@
 #include "test.h"
 #include "fixture.h"
 #include "sysint.h"
+#include "settings.h"
 
 static void AskToExitWindows(void)
 {
@@ -133,6 +134,93 @@ static void updates_that_wait_can_be_installed_on_the_way_out(void)
     CHECK_INT(g_outside.nExit, EXITWIN_UPDATEOFF);
 }
 
+/* As the keyboard does it, through the dialog. */
+static void KeyIn(HWND hwndDlg, UINT uMsg, WPARAM wKey)
+{
+    MSG msg;
+
+    ZeroMemory(&msg, sizeof(msg));
+    msg.hwnd = GetFocus();
+    msg.message = uMsg;
+    msg.wParam = wKey;
+    msg.lParam = 1;
+    IsDialogMessageW(hwndDlg, &msg);
+}
+
+static void CheckOn(const WCHAR *pszButton)
+{
+    WCHAR szName[64] = L"";
+
+    GetWindowTextW(GetFocus(), szName, ARRAYSIZE(szName));
+    CHECK_STR(szName, pszButton);
+}
+
+/* Two rows of three. The arrows go to the next one and to the next row, and Enter presses the one that has the keyboard. */
+static void EnterOnSignOut(HWND hwndDlg)
+{
+    WCHAR szTitle[64] = L"";
+
+    GetWindowTextW(hwndDlg, szTitle, ARRAYSIZE(szTitle));
+    CHECK_STR(szTitle, L"Exit Windows");
+    CheckOn(L"Sh&ut down");
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_RIGHT);
+    CheckOn(L"&Restart");
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_DOWN);
+    CheckOn(L"&Sleep");
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_UP);
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_TAB);
+    CheckOn(L"S&ign out");
+    CHECK_INT(g_outside.cExits, 0);
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_RETURN);
+}
+
+static void LetterH(HWND hwndDlg)
+{
+    KeyIn(hwndDlg, WM_CHAR, 'h');
+}
+
+static int s_cButtons;
+
+static void CountAndEscape(HWND hwndDlg)
+{
+    for (s_cButtons = 0; GetDlgItem(hwndDlg, IDC_EXITBUTTON + s_cButtons) != NULL; s_cButtons++)
+        ;
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_ESCAPE);
+}
+
+static void exit_windows_with_buttons_is_done_in_one_press(void)
+{
+    Fixture_Reset();
+    g_settings.nExitLook = EXITLOOK_BUTTONS;
+
+    OnNextDialog(EnterOnSignOut);
+    AskToExitWindows();
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cExits, 1);
+    CHECK_INT(g_outside.nExit, EXITWIN_SIGNOUT);
+
+    OnNextDialog(LetterH);
+    AskToExitWindows();
+    CHECK(DialogCameUp());
+    CHECK_INT(g_outside.cExits, 2);
+    CHECK_INT(g_outside.nExit, EXITWIN_HIBERNATE);
+
+    /* Only what the computer can do has a button, and Escape does nothing. */
+    g_outside.fNoSleep = TRUE;
+    OnNextDialog(CountAndEscape);
+    AskToExitWindows();
+    CHECK(DialogCameUp());
+    CHECK_INT(s_cButtons, 4);
+
+    g_outside.fUpdatesWait = TRUE;
+    OnNextDialog(CountAndEscape);
+    AskToExitWindows();
+    CHECK(DialogCameUp());
+    CHECK_INT(s_cButtons, 6);
+    CHECK_INT(g_outside.cExits, 2);
+    CHECK_STR(Focus(), L"list of Main");
+}
+
 static void a_refusal_is_told(void)
 {
     Fixture_Reset();
@@ -170,6 +258,7 @@ void Tests_ExitWin(void)
     RUN(exit_windows_does_what_was_chosen_once);
     RUN(what_the_computer_cannot_do_is_not_offered);
     RUN(updates_that_wait_can_be_installed_on_the_way_out);
+    RUN(exit_windows_with_buttons_is_done_in_one_press);
     RUN(a_refusal_is_told);
     RUN(ctrl_e_opens_file_manager_beside_pmshell);
 }

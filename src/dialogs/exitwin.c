@@ -8,7 +8,9 @@
 
 #include "pmshell.h"
 #include "exitwin.h"
+#include "exitbuttons.h"
 #include "desks.h"
+#include "settings.h"
 #include "sysint.h"
 #include "util.h"
 
@@ -110,9 +112,22 @@ void ExitWin_Leave(HWND hwndOwner, int nHow)
         Msg_Show(hwndOwner, IDS_EXITFAIL, NULL, NULL, MB_OK | MB_ICONERROR);
 }
 
+static INT_PTR AskWithButtons(HWND hwndOwner)
+{
+    int anHow[ARRAYSIZE(c_aChoices)];
+    UINT i, c = 0;
+
+    for (i = 0; i < ARRAYSIZE(c_aChoices); i++)
+        if (g_sysint.CanLeaveWindows(c_aChoices[i].nHow))
+            anHow[c++] = c_aChoices[i].nHow;
+
+    return ExitButtons_Ask(hwndOwner, anHow, c);
+}
+
 void ExitWin_Ask(HWND hwndOwner)
 {
-    INT_PTR nHow = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_EXITWIN), hwndOwner, ExitWinDlgProc, 0);
+    INT_PTR nHow = g_settings.nExitLook == EXITLOOK_BUTTONS ? AskWithButtons(hwndOwner) :
+        DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_EXITWIN), hwndOwner, ExitWinDlgProc, 0);
 
     /* 0 and -1 are how a dialog says that it could not be shown at all. */
     if (nHow > EXITWIN_NOTHING)

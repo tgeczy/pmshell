@@ -268,6 +268,15 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
 }
 
+/* The same with a button for each choice. They are made, and the dialog is given its size, in exitbuttons.c. */
+DLG_EXITBUTTONS DIALOGEX 0, 0, 226, 184
+STYLE DS_SHELLFONT | WS_POPUP | WS_BORDER | WS_SYSMENU
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "What do you want the computer to do?", IDC_TEXTABOVE, 12, 7, 202, 14, SS_NOPREFIX | SS_CENTERIMAGE
+    PUSHBUTTON      "Cancel", IDCANCEL, 164, 163, 50, 14, WS_GROUP
+}
+
 /* While PMShell looks for a new version, or gets it. */
 DLG_NEWS DIALOGEX 0, 0, 300, 202
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
@@ -312,6 +321,8 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "Look for a new version every so many &hours (0 never does):", -1, 14, 67, 206, 8
     EDITTEXT        IDC_UPDATEHOURS, 224, 64, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
     PUSHBUTTON      "&Check for a new version now...", IDC_UPDATENOW, 14, 85, 130, 14
+    LTEXT           "&Exit Windows (in place of Explorer) has:", -1, 14, 112, 140, 8
+    COMBOBOX        IDC_EXITLOOK, 158, 109, 96, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
     LTEXT           "&Groups in the workspace and Window menu:", IDC_GROUPSFIRST, 14, 35, 206, 8
     EDITTEXT        IDC_MENUGROUPS, 224, 32, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
@@ -541,6 +552,9 @@ STRINGTABLE
     IDS_EXIT_LOCK       "Lock"
     IDS_EXIT_SLEEP      "Sleep"
     IDS_EXIT_HIBERNATE  "Hibernate"
+    IDS_EXITTITLE       "Exit Windows"
+    IDS_EXITLOOK_LIST   "A list (classic)"
+    IDS_EXITLOOK_BUTTONS "Buttons (modern)"
     IDS_EXIT_UPDATEOFF  "Update and shut down"
     IDS_EXIT_UPDATERESTART "Update and restart"
     IDS_EXITFAIL        "Windows would not do that. Your account may not have the right to, a program may have stopped it, or somebody else may still be signed in."

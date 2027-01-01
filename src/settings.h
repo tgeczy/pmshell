@@ -43,6 +43,9 @@ enum {
     ALTTAB_COUNT
 };
 
+/* How Exit Windows looks, in the order of the list on F3. */
+enum { EXITLOOK_LIST, EXITLOOK_BUTTONS, EXITLOOK_COUNT };
+
 enum { NETWORKOPENS_LIST, NETWORKOPENS_CONNECTIONS, NETWORKOPENS_MENU };
 
 enum { VOLUMEOPENS_MIXER, VOLUMEOPENS_SOUND, VOLUMEOPENS_SETTINGS, VOLUMEOPENS_MENU, VOLUMEOPENS_COUNT };
@@ -58,6 +61,7 @@ typedef struct PMSETTINGS {
     int  nNetworkOpens;     /* the network on Windows+B and Windows+X: NETWORKOPENS_* */
     int  nVolumeOpens;      /* the volume on Windows+B: VOLUMEOPENS_* */
     int  nAltTab;           /* ALTTAB_* */
+    int  nExitLook;         /* EXITLOOK_* */
     int  nDeskKeys;         /* DESKKEYS_*, see desks.h */
     int  nDesksMost;        /* so many desktops at one time, from 1 to DESKS_MAX */
     BOOL fNoteSound;        /* notifications have a sound, the one Windows is set to */

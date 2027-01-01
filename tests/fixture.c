@@ -1636,6 +1636,7 @@ void Fixture_Reset(void)
     Desks_ShowAll();
     g_settings.nDeskKeys = DESKKEYS_WINCTRL;
     g_settings.nAltTab = ALTTAB_WINDOWS;
+    g_settings.nExitLook = EXITLOOK_LIST;
     g_settings.nDesksMost = DESKS_MAX;
     g_settings.fApps = FALSE;
     g_settings.fBackgroundApps = FALSE;

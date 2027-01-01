@@ -179,6 +179,9 @@ void Settings_Load(void)
     g_settings.nAltTab = ReadInt(c_szSettings, L"AltTab", ALTTAB_WINDOWS);
     if (g_settings.nAltTab < ALTTAB_WINDOWS || g_settings.nAltTab >= ALTTAB_COUNT)
         g_settings.nAltTab = ALTTAB_WINDOWS;
+    g_settings.nExitLook = ReadInt(c_szSettings, L"ExitLook", EXITLOOK_LIST);
+    if (g_settings.nExitLook < EXITLOOK_LIST || g_settings.nExitLook >= EXITLOOK_COUNT)
+        g_settings.nExitLook = EXITLOOK_LIST;
     /* On the older versions Windows+Ctrl with the arrows is what programs for the blind use, for Mastodon and others. */
     g_settings.nDeskKeys = ReadInt(c_szSettings, L"DesktopKeys",
         Windows_IsAtLeast(10, 0) ? DESKKEYS_WINCTRL : DESKKEYS_WINCTRLALT);
@@ -230,6 +233,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"VolumeOpens", g_settings.nVolumeOpens) &&
         WriteInt(c_szSettings, L"NotificationSound", g_settings.fNoteSound) &&
         WriteInt(c_szSettings, L"AltTab", g_settings.nAltTab) &&
+        WriteInt(c_szSettings, L"ExitLook", g_settings.nExitLook) &&
         WriteInt(c_szSettings, L"DesktopKeys", g_settings.nDeskKeys) &&
         WriteInt(c_szSettings, L"MostDesktops", g_settings.nDesksMost) &&
         WriteInt(c_szSettings, L"UseWorkspaces", g_settings.fWorkspaces) &&

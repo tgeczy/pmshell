@@ -68,6 +68,7 @@ static const struct {
     { IDC_VOLUME,        &g_settings.nVolumeOpens,      IDS_VOLUME_MIXER,   VOLUMEOPENS_COUNT },
     { IDC_DESKKEYS,      &g_settings.nDeskKeys,         IDS_DESKKEYS_NONE,  DESKKEYS_COUNT },
     { IDC_ALTTAB,        &g_settings.nAltTab,           IDS_ALTTAB_WINDOWS, ALTTAB_COUNT },
+    { IDC_EXITLOOK,      &g_settings.nExitLook,         IDS_EXITLOOK_LIST,  EXITLOOK_COUNT },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
     { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
     { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },

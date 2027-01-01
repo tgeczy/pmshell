@@ -1790,6 +1790,29 @@ static void two_folders_side_by_side_copy_into_each_other(void)
         Settle();
     }
     CHECK(!IsWindow(hwndRight));
+
+    /* A second window that was there before stays, and goes back to its place. */
+    SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndLeft, 0);
+    SendMessageW(s_hwndFrame, WM_COMMAND, IDM_NEWWINDOW, 0);
+    Settle();
+    hwndRight = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+    CHECK(hwndRight != hwndLeft);
+    SendMessageW(s_hwndFrame, WM_COMMAND, IDM_CASCADE, 0);
+    Settle();
+    GetWindowRect(hwndRight, &rcRight);
+    CtrlKey('2');
+    CHECK(GetWindowRect(hwndRight, &rcBefore) && !EqualRect(&rcBefore, &rcRight));
+    CtrlKey('2');
+    Settle();
+    CHECK(IsWindow(hwndRight) && GetWindowRect(hwndRight, &rcBefore) && EqualRect(&rcBefore, &rcRight));
+    SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndRight, 0);
+    dwStart = GetTickCount();
+    while (IsWindow(hwndRight) && GetTickCount() - dwStart < WAIT_MS)
+    {
+        PostMessageW(hwndRight, WM_SYSCOMMAND, SC_CLOSE, 0);
+        Settle();
+    }
+    CHECK(!IsWindow(hwndRight));
 }
 
 /* A file that was last written on the first of January of that year. */

@@ -148,6 +148,7 @@
 #define DLG_NUMBERS             213
 #define DLG_WSGROUPS            214
 #define DLG_GROUPICON           215
+#define DLG_EXITBUTTONS         216
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -241,6 +242,8 @@
 #define IDC_ICONS               1100
 #define IDC_ICONSPREVIOUS       1101
 #define IDC_ICONSNEXT           1102
+#define IDC_EXITLOOK            1103
+#define IDC_EXITBUTTON          1104    /* and the seven after it, see exitbuttons.h */
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -572,3 +575,6 @@
 #define IDS_ICONSWORD           340
 #define IDS_EXIT_UPDATEOFF      341
 #define IDS_EXIT_UPDATERESTART  342
+#define IDS_EXITTITLE           343
+#define IDS_EXITLOOK_LIST       344     /* and the one after it, in the order of EXITLOOK_* */
+#define IDS_EXITLOOK_BUTTONS    345

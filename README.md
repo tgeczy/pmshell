@@ -229,7 +229,7 @@ Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
 | Notifications | Windows+N |
 | The desktop | The Desktop window, Windows+D |
 | Folder windows | File Manager, Windows+E |
-| Shut down, restart, sign out | Exit Windows: Alt+F4 in PMShell |
+| Shut down, restart, sign out | Exit Windows: Alt+F4 in PMShell. A list, or on F3 buttons with pictures as in Windows XP. When updates of Windows wait, also Update and shut down, and Update and restart |
 
 ### Windows and desktops
 
@@ -615,6 +615,7 @@ thing:
 |---|---|
 | `frame.c` | The main window and where every command arrives |
 | `wayback.c` | Back to the program in which Windows+D or the Windows key was pressed |
+| `gradient.c` | Fills a part of a window with a colour that turns into another |
 | `flatbutton.c` | A button that looks like one of a toolbar: Groups, beside the actions |
 | `buttonpic.c` | A small picture on a button |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
@@ -667,6 +668,8 @@ thing:
 | `wifidlg.c` | The list of wireless networks |
 | `rundlg.c` | The Run dialog of Windows |
 | `exitwin.c` | The Exit Windows dialog |
+| `exitbuttons.c` | The same with a button for each choice |
+| `exitpic.c` | Draws the pictures on them |
 | `help.c` | The help file on F1, and the list of keys |
 | `viewer.c` | Shows a help file in the viewer of Windows; File Manager uses it too |
 
