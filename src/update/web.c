@@ -13,7 +13,7 @@
 #include "http.h"
 #include "web.h"
 
-DWORD Web_Get(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb)
+DWORD Web_Get(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb, volatile LONG *pcbDone)
 {
     static const WCHAR c_szSecure[] = L"https://";
     HTTPGET get;
@@ -28,6 +28,7 @@ DWORD Web_Get(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb)
     get.pszUrl = pszUrl;
     get.pszAgent = L"PMShell/" TEXT(VER_STRING);
     get.cbMax = cbMax;
+    get.pcbDone = pcbDone;
     dwError = Http_Get(&get);
     *ppb = get.pb;                  /* Mem_Free is for the same heap */
     *pcb = get.cb;

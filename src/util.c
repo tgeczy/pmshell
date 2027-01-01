@@ -229,6 +229,17 @@ void Menu_FormatEntry(UINT nDigit, const WCHAR *pszName, WCHAR *pszOut, UINT cch
     pszOut[cch] = L'\0';
 }
 
+HMODULE Library_LoadSystem(const WCHAR *pszName)
+{
+    WCHAR szFolder[MAX_PATH];
+    WCHAR szPath[MAX_PATH];
+
+    if (GetSystemDirectoryW(szFolder, ARRAYSIZE(szFolder)) == 0 ||
+        !Path_Join(szPath, ARRAYSIZE(szPath), szFolder, pszName))
+        return NULL;
+    return LoadLibraryW(szPath);
+}
+
 BOOL Windows_IsAtLeast(DWORD dwMajor, DWORD dwMinor)
 {
     DWORD dwVersion = GetVersion();

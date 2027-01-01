@@ -21,6 +21,7 @@
 #include "wfnetspeed.h"
 #include "wfnetwork.h"
 #include "wfa11y.h"
+#include "../../src/percentbar.h"
 
 #include <commctrl.h>
 #include <shlwapi.h>
@@ -184,17 +185,16 @@ ShowNumbers(BOOL bNow)
    HWND hwndText = GetDlgItem(s_hwnd, IDC_JOB_NUMBERS);
    const NETJOB *pJob = Chosen();
    WCHAR sz[TEXT_CCH] = L"", szBefore[TEXT_CCH];
-   ULONGLONG cbAll;
-   INT nPos = 0;
+   INT nPercent = PERCENT_UNKNOWN;
 
    if (pJob) {
       SayMore(pJob, sz, COUNTOF(sz));
       if (pJob->nState == JOB_DONE)
-         nPos = 100;
-      else if (pJob->nState == JOB_RUNNING && (cbAll = pJob->pWork->cbAll) != 0)
-         nPos = (INT)min(pJob->pWork->cbDone * 100 / cbAll, 100);
+         nPercent = 100;
+      else if (pJob->nState == JOB_RUNNING)
+         nPercent = NetProgressPercent(pJob->pWork);
    }
-   SendDlgItemMessage(s_hwnd, IDC_NET_PROGRESS, PBM_SETPOS, nPos, 0);
+   PercentBar_Set(GetDlgItem(s_hwnd, IDC_NET_PROGRESS), nPercent);
    GetWindowText(hwndText, szBefore, COUNTOF(szBefore));
    if (lstrcmp(sz, szBefore) && (bNow || GetFocus() != hwndText))
       SetWindowText(hwndText, sz);
@@ -355,6 +355,7 @@ OnInit(HWND hwnd)
    s_hwnd = hwnd;
    s_hwndList = GetDlgItem(hwnd, IDC_JOB_LIST);
    SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)LoadIcon(hAppInstance, L"TRANSFERICON"));
+   PercentBar_Begin(GetDlgItem(hwnd, IDC_NET_PROGRESS));
    ListView_SetExtendedListViewStyle(s_hwndList, LVS_EX_FULLROWSELECT);
    GetClientRect(s_hwndList, &rc);
    ZeroMemory(&lvc, sizeof(lvc));

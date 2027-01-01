@@ -85,9 +85,6 @@ typedef struct SYSINT {
     /* The system's own Run dialog. */
     void (*ShowRunDialog)(HWND hwndOwner);
 
-    /* The system's About box, with PMShell's name on it. */
-    void (*ShowAbout)(HWND hwndOwner);
-
     /* TRUE if PMShell stands in for Explorer in this session, now. */
     BOOL (*IsShell)(void);
 
@@ -269,7 +266,7 @@ typedef struct SYSINT {
     BOOL (*BrowseForFolder)(HWND hwndOwner, const WCHAR *pszWords, WCHAR *pszFolder);
 
     /* A file from the web, see web.h; and the start of a new version, see handover.h. */
-    DWORD (*GetFromWeb)(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb);
+    DWORD (*GetFromWeb)(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb, volatile LONG *pcbDone);
     BOOL (*StartNewVersion)(const WCHAR *pszCommand, BOOL fChosen);
 
     /* What takes the rights of an administrator; see rights.h, allusers.h and adminstart.h. */

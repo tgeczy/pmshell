@@ -4280,6 +4280,7 @@ static void an_upload_goes_on_when_the_window_is_closed(void)
         Sleep(50);
     CHECK(StoreFind("/store/last.bin") != NULL && StoreFind("/store/last.bin")->cb == 1000);
     CHECK_STR(TextOf(GetDlgItem(s_hwndJobs, IDC_NET_STATUS)), L"This transfer has completed.");
+    CHECK(SendMessageW(GetDlgItem(s_hwndJobs, IDC_NET_PROGRESS), PBM_GETPOS, 0, 0) == 100);
     DeleteFileW(szFile);
     OpenNetworkAgain();
     CHECK(WaitForShown(hwndNetwork, TRUE));

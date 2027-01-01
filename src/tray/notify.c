@@ -109,6 +109,30 @@ static void End(void)
     ShowNext();
 }
 
+/* ---- What it is ---- */
+
+DWORD Notify_GetKind(const NOTE *pn)
+{
+    DWORD dwKind = pn->dwFlags & 0x0F;      /* NIIF_ICON_MASK */
+
+    /* 4 is a picture of the program's own. That says nothing, and least of all that it is an error. */
+    return dwKind >= NIIF_INFO && dwKind <= NIIF_ERROR ? dwKind : NIIF_NONE;
+}
+
+void Notify_GetTitle(const NOTE *pn, WCHAR *pszOut, UINT cchOut)
+{
+    DWORD dwKind = Notify_GetKind(pn);
+    const WCHAR *pszKind = dwKind != NIIF_NONE ? Str_Load(IDS_NOTEKIND_INFO + dwKind - NIIF_INFO) : L"";
+
+    /* Many a program says so itself, and would be read twice. */
+    if (dwKind == NIIF_NONE || StrCmpNIW(pn->szTitle, pszKind, lstrlenW(pszKind)) == 0)
+        Str_Copy(pszOut, cchOut, pn->szTitle);
+    else if (pn->szTitle[0] == L'\0')
+        Str_Copy(pszOut, cchOut, pszKind);
+    else
+        wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_NOTEKIND), pszKind, pn->szTitle);
+}
+
 /* ---- The balloon ---- */
 
 static LRESULT CALLBACK TipProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -166,6 +190,7 @@ static void SetTurn(void)
 
 static BOOL MakeTip(const NOTE *pn)
 {
+    WCHAR szTitle[NOTE_TITLE];
     TOOLINFOW ti;
     RECT rcWork;
     RECT rcTip;
@@ -186,8 +211,11 @@ static BOOL MakeTip(const NOTE *pn)
 
     SendMessageW(s_hwndTip, TTM_SETMAXTIPWIDTH, 0, TIP_CX);
     SendMessageW(s_hwndTip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
-    if (pn->szTitle[0] != L'\0')
-        SendMessageW(s_hwndTip, TTM_SETTITLEW, min(pn->dwFlags & 0x0F, 3), (LPARAM)pn->szTitle);
+
+    /* TTI_INFO and so on, the pictures of Windows, have the same numbers as the kinds. */
+    Notify_GetTitle(pn, szTitle, ARRAYSIZE(szTitle));
+    if (szTitle[0] != L'\0')
+        SendMessageW(s_hwndTip, TTM_SETTITLEW, Notify_GetKind(pn), (LPARAM)szTitle);
 
     /* Where the notification area would be. */
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);

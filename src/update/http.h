@@ -33,6 +33,7 @@ typedef struct HTTPGET {
     DWORD        dwScheme;      /* gets how we have proved who we are. Given back with the next question to this server,
                                    that one proves it at once if it can, and a file does not go over twice. */
     DWORD        cbMax;         /* for pb */
+    volatile LONG *pcbDone;     /* NULL, or gets how much has come to pb so far */
     HTTPSINK     pfnSink;       /* NULL, or gets it all, and nothing goes to pb */
     void        *pvSink;
     WCHAR       *pszEnd;        /* NULL, or gets the address it came from in the end */

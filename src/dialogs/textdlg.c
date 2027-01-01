@@ -46,9 +46,15 @@ static void SetLines(HWND hwndField, const WCHAR *psz)
     LocalFree(pszLines);
 }
 
+void TextDlg_SetField(HWND hwndField, const WCHAR *pszText)
+{
+    s_pfnField = (WNDPROC)SetWindowLongPtrW(hwndField, GWLP_WNDPROC, (LONG_PTR)FieldProc);
+    SetLines(hwndField, pszText);
+    SetFocus(hwndField);
+}
+
 static INT_PTR CALLBACK TextDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-    HWND hwndField = GetDlgItem(hwndDlg, IDC_TEXTFIELD);
     const TEXTDLG *ptd = (const TEXTDLG *)lParam;
 
     switch (uMsg)
@@ -64,9 +70,7 @@ static INT_PTR CALLBACK TextDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         if (ptd->pszAbove != NULL)
             SetDlgItemTextW(hwndDlg, IDC_TEXTABOVE, ptd->pszAbove);
 
-        s_pfnField = (WNDPROC)SetWindowLongPtrW(hwndField, GWLP_WNDPROC, (LONG_PTR)FieldProc);
-        SetLines(hwndField, ptd->pszText);
-        SetFocus(hwndField);
+        TextDlg_SetField(GetDlgItem(hwndDlg, IDC_TEXTFIELD), ptd->pszText);
         return FALSE;
 
     case WM_COMMAND:

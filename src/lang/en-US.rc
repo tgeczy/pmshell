@@ -457,13 +457,25 @@ FONT 8, "MS Shell Dlg"
     DEFPUSHBUTTON   "Close", IDCANCEL, 283, 209, 50, 14
 }
 
-DLG_UPDATE DIALOGEX 0, 0, 200, 50
+DLG_ABOUT DIALOGEX 0, 0, 342, 166
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About PMShell"
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_ABOUTPICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 7, 85, 79
+    LTEXT           "&Version and license:", -1, 99, 7, 236, 8
+    EDITTEXT        IDC_TEXTFIELD, 99, 17, 236, 122, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+    DEFPUSHBUTTON   "Close", IDCANCEL, 285, 145, 50, 14
+}
+
+DLG_UPDATE DIALOGEX 0, 0, 200, 64
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "New Version of PMShell"
 FONT 8, "MS Shell Dlg"
 {
-    LTEXT           "", IDC_UPDATETEXT, 7, 9, 186, 8, SS_NOPREFIX
-    DEFPUSHBUTTON   "Cancel", IDCANCEL, 75, 29, 50, 14
+    LTEXT           "", IDC_UPDATETEXT, 7, 7, 186, 8, SS_NOPREFIX
+    CONTROL         "", IDC_UPDATEBAR, "msctls_progress32", NOT WS_VISIBLE, 7, 20, 186, 13
+    DEFPUSHBUTTON   "Cancel", IDCANCEL, 143, 43, 50, 14
 }
 
 DLG_SETTINGS DIALOGEX 0, 0, 268, 249
@@ -631,7 +643,34 @@ STRINGTABLE
     IDS_COPYTITLE       "Copy Program Item"
     /* The title of the help viewer. It is set in help\pmshell.hhp, and must be the same here. */
     IDS_HELPTITLE       "PMShell Help"
-    IDS_ABOUT           "A Program Manager for the Start Menu, made to work with a screen reader. Based on Program Manager II by Vortesys."
+
+    /* About PMShell, line by line. */
+    IDS_ABOUT_VERSION   "PMShell %s, %s\n"
+    IDS_ABOUT           "A Program Manager for the Start Menu, made to work with a screen reader. Based on Program Manager II by Vortesys.\n\n"
+    IDS_ABOUT_WINDOWS   "%s, version %u.%u, build %u, %s\n"
+    IDS_ABOUT_MEMORY    "Memory PMShell uses now: %s\n\n"
+    IDS_ABOUT_WEB       "https://github.com/tgeczy/pmshell\n\n"
+    IDS_ABOUT_LICENSE   "\nYou may use it, change it and pass it on, without any warranty. File Manager is Microsoft's, under the same license."
+    IDS_ABOUT_32BIT     "32-bit"
+    IDS_ABOUT_64BIT     "64-bit"
+    IDS_ABOUT_ARM       "64-bit ARM"
+    IDS_WINDOWS_ANY     "Windows"
+    IDS_WINDOWS_SERVER  "Windows Server"
+    IDS_WINDOWS_2000    "Windows 2000"
+    IDS_WINDOWS_XP      "Windows XP"
+    IDS_WINDOWS_VISTA   "Windows Vista"
+    IDS_WINDOWS_7       "Windows 7"
+    IDS_WINDOWS_8       "Windows 8"
+    IDS_WINDOWS_81      "Windows 8.1"
+    IDS_WINDOWS_10      "Windows 10"
+    IDS_WINDOWS_11      "Windows 11"
+
+    /* What a notification is, where its program says so: "Warning: Disk". */
+    IDS_NOTEKIND        "%s: %s"
+    IDS_NOTEKIND_INFO   "Information"
+    IDS_NOTEKIND_WARNING "Warning"
+    IDS_NOTEKIND_ERROR  "Error"
+
     IDS_FINDSTATUS      "%s, 1 of %d"
     IDS_FINDNOMATCH     "No match"
     /* What is seen on the button, and what a screen reader says. */

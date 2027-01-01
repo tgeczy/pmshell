@@ -48,6 +48,9 @@ VOID NetProgressFree(NETPROGRESS *pWork);
 BOOL NetProgressBegin(NETPROGRESS *pWork);
 VOID NetProgressStop(NETPROGRESS *pWork);
 
+/* How far it is, for a bar: 0 to 100, or PERCENT_UNKNOWN of percentbar.h. */
+INT NetProgressPercent(const NETPROGRESS *pWork);
+
 /* The work says so whenever it has moved some bytes. Waits while it is paused. 0, or ERROR_CANCELLED. */
 DWORD NetProgressStep(NETPROGRESS *pWork, DWORD cb);
 
