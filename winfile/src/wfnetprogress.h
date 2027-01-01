@@ -28,6 +28,7 @@ typedef struct NETPROGRESS {
    HWND hwndTell;                                              /* and this one gets uMsgTell with nTell in wParam when */
    UINT uMsgTell;                                              /* it is done, but not if it was stopped */
    WPARAM nTell;
+   volatile LONG bOver;                                        /* it is done: the message alone may come from anybody */
    volatile LONG bStopped, bPaused;
    volatile LONG bHeld;                                        /* it has been paused; set back by the work itself */
    volatile LONG cAgain;                                       /* how often a file had to begin again after that */
@@ -42,7 +43,8 @@ typedef struct NETPROGRESS {
 DWORD NetProgressRun(HWND hwnd, NETPROGRESS *pWork);
 VOID NetProgressFree(NETPROGRESS *pWork);
 
-/* The same without a window of its own. hwnd, hwndTell, uMsgTell and nTell are set before. FALSE if it has not begun. */
+/* The same without a window of its own. hwnd, hwndTell, uMsgTell and nTell are set before. FALSE if it has not
+   begun; then it is over, and dwError says why. */
 BOOL NetProgressBegin(NETPROGRESS *pWork);
 VOID NetProgressStop(NETPROGRESS *pWork);
 

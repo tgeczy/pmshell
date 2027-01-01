@@ -101,7 +101,7 @@ NetQueueOver(WPARAM id)
 {
    NETJOB *pJob = (NETJOB *)NetQueueNow();
 
-   if (!pJob || pJob->id != id)
+   if (!pJob || pJob->id != id || !pJob->pWork->bOver)
       return NULL;
    Finish(pJob, pJob->pWork->dwError ? JOB_FAILED : JOB_DONE, pJob->pWork->dwError);
    if (pJob->dwError == ERROR_CANCELLED)

@@ -41,6 +41,7 @@ WorkThread(LPVOID pv)
    NETPROGRESS *pWork = pv;
 
    pWork->dwError = pWork->pfnWork(pWork);
+   InterlockedExchange(&pWork->bOver, TRUE);
    if (!pWork->bStopped)
       PostMessage(pWork->hwndTell, pWork->uMsgTell, pWork->nTell, 0);
    Release(pWork);
@@ -77,6 +78,7 @@ NetProgressBegin(NETPROGRESS *pWork)
    hThread = CreateThread(NULL, 0, WorkThread, pWork, 0, NULL);
    if (!hThread) {
       pWork->dwError = GetLastError();
+      InterlockedExchange(&pWork->bOver, TRUE);
       InterlockedDecrement(&pWork->cOwners);
       InterlockedDecrement(&s_cRunning);
       return FALSE;
@@ -128,7 +130,8 @@ WorkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       return TRUE;
 
    case UM_DONE:
-      EndDialog(hwnd, 0);
+      if (pWork->bOver)
+         EndDialog(hwnd, 0);
       return TRUE;
 
    case WM_COMMAND:

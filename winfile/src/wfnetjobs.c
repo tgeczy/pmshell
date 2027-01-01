@@ -275,11 +275,13 @@ OnSecond(VOID)
          PutAway();
       return;
    }
-   if (pJob->id != s_idSpeed || NetQueuePaused()) {
+   if (pJob->id != s_idSpeed) {
       NetSpeedBegin();
       s_idSpeed = pJob->id;
       s_cAgain = 0;
    }
+   if (NetQueuePaused())
+      NetSpeedBegin();
    NetSpeedLook(pJob->pWork->cbMoved);
    if (pJob->pWork->cAgain != s_cAgain) {
       s_cAgain = pJob->pWork->cAgain;
@@ -327,9 +329,14 @@ static VOID
 OpenIts(VOID)
 {
    const NETJOB *pJob = Chosen();
+   WCHAR sz[TEXT_CCH];
 
-   if (!pJob || !IsWindowEnabled(GetDlgItem(s_hwnd, IDC_JOB_OPEN)))
+   if (!pJob)
       MessageBeep(MB_OK);
+   else if (!IsWindowEnabled(GetDlgItem(s_hwnd, IDC_JOB_OPEN))) {
+      SayEnd(pJob, sz, COUNTOF(sz));
+      Tell(sz);
+   }
    else if (pJob->bUpload)
       s_pOwner->pfnGoTo(pJob->szFolder);
    else
@@ -506,6 +513,11 @@ NetJobsIsShown(VOID)
 BOOL
 NetJobsKey(MSG *pMsg)
 {
+   /* Windows drops Enter while the button for it is off. */
+   if (s_hwnd && pMsg->hwnd == s_hwndList && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN) {
+      OpenIts();
+      return TRUE;
+   }
    return s_hwnd && IsDialogMessage(s_hwnd, pMsg);
 }
 

@@ -138,6 +138,13 @@ NetWhoConfirm(LPCWSTR pszOrigin, const NETWHO *pWho, BOOL bRight)
       NetVaultConfirm(pszOrigin, pWho->szUser, pWho->szPassword, bRight);
 }
 
+BOOL
+NetWhoMayAsk(HWND hwnd)
+{
+   /* A box that is just coming up counts as the window it belongs to. */
+   return hwnd && IsWindowVisible(GetAncestor(hwnd, GA_ROOTOWNER));
+}
+
 DWORD
 NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
 {
@@ -151,6 +158,8 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
    DWORD dwError;
    BOOL bSave = FALSE;
 
+   if (!NetWhoMayAsk(hwnd))
+      return ERROR_NOT_AUTHENTICATED;
    ZeroMemory(&who, sizeof(who));
    if (bAgain)
       dwFlags |= CREDUI_FLAGS_INCORRECT_PASSWORD | CREDUI_FLAGS_ALWAYS_SHOW_UI;

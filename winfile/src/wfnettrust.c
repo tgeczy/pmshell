@@ -77,7 +77,7 @@ Ask(HWND hwnd, LPCWSTR pszHost, LPCWSTR pszPrint, BOOL bChanged)
    LoadString(hAppInstance, bChanged ? IDS_NET_CERTCHANGED : IDS_NET_CERTUNKNOWN, szFormat, COUNTOF(szFormat));
    wnsprintfW(sz, COUNTOF(sz), szFormat, pszHost, pszPrint);
    LoadString(hAppInstance, IDS_NET_TITLE, szHead, COUNTOF(szHead));
-   return MessageBox(hwnd, sz, szHead, bChanged ? MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2 :
+   return NetWhoMayAsk(hwnd) && MessageBox(hwnd, sz, szHead, bChanged ? MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2 :
       MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
 

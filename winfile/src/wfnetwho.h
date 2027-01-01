@@ -46,8 +46,12 @@ VOID NetWhoWipe(NETWHO *pWho);
 /* Of all servers. What Windows keeps, if the user wanted that, stays. */
 VOID NetWhoForget(VOID);
 
+/* Whether somebody is there to be asked: never in front of a window that the user has closed. */
+BOOL NetWhoMayAsk(HWND hwnd);
+
 /* Asks, or takes what Windows has kept. After that they are known. bAgain: the last ones were wrong. bSecure: they
-   are sent encrypted; the question says so if not. Returns 0 or an error of Windows, mostly ERROR_CANCELLED. */
+   are sent encrypted; the question says so if not. Returns 0 or an error of Windows, mostly ERROR_CANCELLED,
+   or ERROR_NOT_AUTHENTICATED if nobody may be asked. */
 DWORD NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure);
 
 /* Whether the server took them. Only then does Windows keep them, if the user wanted that. */

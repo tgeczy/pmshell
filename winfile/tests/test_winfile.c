@@ -3707,6 +3707,7 @@ static STORED s_aStored[STORE_MAX];
 static char s_szStoreLog[2048];
 static SOCKET s_hStore = INVALID_SOCKET;
 static volatile LONG s_fStoreHolds;     /* a file that comes is left to wait */
+static volatile LONG s_nStoreSlow;      /* it is taken slowly; 2: the server has had enough, once */
 
 static STORED *StoreFind(const char *pszPath)
 {
@@ -3813,7 +3814,18 @@ static DWORD WINAPI StoreThread(void *pv)
             while (s_fStoreHolds && strcmp(szMethod, "PUT") == 0)
                 Sleep(20);
             while (cbCome < cbAll && (cbMore = recv(h, s_szBody, (int)min(sizeof(s_szBody), (size_t)(cbAll - cbCome)), 0)) > 0)
+            {
                 cbCome += cbMore;
+                if (s_nStoreSlow == 1)
+                    Sleep(10);
+                if (InterlockedCompareExchange(&s_nStoreSlow, 1, 2) == 2)
+                    break;
+            }
+            if (cbCome < cbAll)
+            {
+                closesocket(h);
+                continue;
+            }
             s_szBody[0] = '\0';
             if (strstr(s_szAsk, "Basic Zm9vOmJhcg==") != NULL)
                 pszHead = StoreDo(s_szAsk, szMethod, szPath, cbCome, s_szBody, sizeof(s_szBody));
@@ -4027,6 +4039,32 @@ static void an_upload_goes_on_when_the_window_is_closed(void)
     s_fStoreHolds = FALSE;
     CHECK(WaitForNetworkLine(L"late.bin"));
     CHECK(StoreFind("/store/late.bin") != NULL && StoreFind("/store/late.bin")->cb == 300000);
+
+    /* A server that does not wait as long as the user pauses: all of the file goes again, in place of the old one. */
+    s_nStoreSlow = 1;
+    s_szStoreLog[0] = '\0';
+    MakeSized(szFile, 6000000);
+    PasteUpload(szFile);
+    CHECK(AnswerBox(IDYES));
+    Sleep(700);
+    SendMessageW(s_hwndJobs, WM_COMMAND, IDC_JOB_PAUSE, 0);
+    Sleep(500);
+    s_nStoreSlow = 2;
+    for (dwStart = GetTickCount(); s_nStoreSlow == 2 && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(20);
+    Sleep(300);
+    CHECK(s_szStoreLog[0] == '\0');
+    SendMessageW(s_hwndJobs, WM_COMMAND, IDC_JOB_PAUSE, 0);
+    s_hwndFrame = s_hwndJobs;
+    CHECK(WaitForNetworkText(L"The server did not wait that long. This file begins again."));
+    s_hwndFrame = hwndNetwork;
+    s_nStoreSlow = 0;
+    for (dwStart = GetTickCount(); strstr(s_szStoreLog, "MOVE ") == NULL && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    Sleep(500);
+    CHECK(WaitForNetworkLine(L"late.bin"));
+    CHECK(StoreFind("/store/late.bin") != NULL && StoreFind("/store/late.bin")->cb == 6000000);
+    CHECK(SendMessageW(GetDlgItem(hwndNetwork, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) == 1);
     DeleteFileW(szFile);
 
     /* And one that ends while nobody is there. */
