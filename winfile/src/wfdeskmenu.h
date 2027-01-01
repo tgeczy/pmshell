@@ -18,4 +18,4 @@
 #include <windows.h>
 
 /* TRUE if that is what this run is for, and then it has been done. */
-BOOL DeskMenuRun(HINSTANCE hInst, LPCWSTR pszCmdLine);
+BOOL DeskMenuRun(HINSTANCE hInst);

@@ -43,7 +43,8 @@ static void a_group_can_be_sorted_in_four_ways(void)
     Fixture_Reset();
     CHECK_STR(Items(L"Main"), L"Calculator, Common Pad, Notepad, Paint");
 
-    Key(VK_DOWN, 0);
+    /* Not by an arrow key: how many stand side by side depends on the size that the tests before have left. */
+    GroupWnd_Select(Group(L"Main"), 1);
     Command(IDM_ITEMS_NAMEBACK);
     CHECK_STR(Items(L"Main"), L"Paint, Notepad, Common Pad, Calculator");
     CHECK_STR(SelectedItem(), L"Common Pad");

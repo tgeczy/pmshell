@@ -67,7 +67,7 @@ WinMain(
    HeapCheckInit();
 #endif
    pszCmdLine = GetCommandLine();
-   if (DeskMenuRun(hInst, pszNextComponent(pszCmdLine)))
+   if (DeskMenuRun(hInst))
       return FALSE;
    EditKeys_Start();
 

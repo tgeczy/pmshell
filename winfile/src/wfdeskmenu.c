@@ -80,14 +80,15 @@ StayForIt(VOID)
 }
 
 BOOL
-DeskMenuRun(HINSTANCE hInst, LPCWSTR pszCmdLine)
+DeskMenuRun(HINSTANCE hInst)
 {
    IShellFolder *pDesktop;
    IContextMenu *pMenu = NULL;
    BOOL fEmpty = TRUE;
    POINT pt;
 
-   if (!ReadPlace(pszCmdLine, &pt))
+   /* Not with pszNextComponent: that one cuts the line in two, and File Manager has to read it after this. */
+   if (!ReadPlace(PathGetArgsW(GetCommandLineW()), &pt))
       return FALSE;
 
    hAppInstance = hInst;
