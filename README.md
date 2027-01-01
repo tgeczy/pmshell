@@ -1,22 +1,62 @@
 # PMShell
 
 A Program Manager for today's Windows, inspired by Windows 3.11 and made for
-Windows 2000 to 11. It works with a screen reader.
+Windows 2000 to 11. It works with the keyboard alone, and with a screen reader.
 
-PMShell shows the Start Menu the way Program Manager showed program groups:
-every folder of the Start Menu is a group window, every shortcut in it is a
-program item. It is one small program file, written in plain C against the
-Windows API. Beside it go `winfile.exe`, the File Manager of old Windows,
-made to speak, and the help for each, `pmshell.chm` and `winfile.chm`. None of them needs
-anything installed.
+Every folder of your Start Menu is a group window, and every shortcut in it is a
+program item, the way Program Manager showed them. With it comes a File Manager:
+Microsoft's own from old Windows, made to speak and brought up to date.
 
-The [releases](https://github.com/tgeczy/pmshell/releases) have three zips: `64bit` is for
-most computers, `arm64` for Windows on ARM, as on computers with a Snapdragon
-processor, and `32bit` for old ones, back to Windows 2000 with Service Pack 4.
+PMShell runs beside Explorer as an ordinary program. If you choose so, it takes
+the place of Explorer: then there is no taskbar and no Start button, and PMShell
+opens your programs, folders and notifications itself.
 
-This is an early version. It runs beside Explorer as an ordinary program, or
-in place of Explorer if you choose that; read "In place of Explorer" below
-before you do.
+It is an early version, one small program written in plain C. Nothing has to be installed.
+
+**Contents:**
+[Getting started](#getting-started) ·
+[Accessibility first](#accessibility-first) ·
+[Words that are easy to mix up](#words-that-are-easy-to-mix-up) ·
+[Program Manager](#program-manager) ·
+[File Manager](#file-manager) ·
+[In place of Explorer](#in-place-of-explorer) ·
+[As administrator](#as-administrator) ·
+[New versions](#new-versions) ·
+[Settings](#settings) ·
+[Keys](#keys) ·
+[Building](#building) ·
+[The source](#the-source) ·
+[Not done yet](#not-done-yet) ·
+[Where it comes from](#where-it-comes-from)
+
+## Getting started
+
+1. Get a zip from the [releases](https://github.com/tgeczy/pmshell/releases):
+
+   | Zip | For |
+   |---|---|
+   | `64bit` | Most computers |
+   | `arm64` | Windows on ARM, as on computers with a Snapdragon processor |
+   | `32bit` | Old computers, back to Windows 2000 with Service Pack 4 |
+
+2. Unpack it into a folder of its own, and keep its files together: `pmshell.exe`, the
+   File Manager `winfile.exe`, and the help for each, `pmshell.chm` and `winfile.chm`.
+3. Start `pmshell.exe`.
+
+Then try these:
+
+- **F6** lists all your groups. Type the first letters of one and press Enter.
+- **The arrow keys** go through its programs, and **Enter** starts one.
+- **Ctrl+F** finds a program in any group as you type.
+- **Ctrl+E** opens File Manager.
+- **F3** has the settings.
+- **F1** opens the help, which begins with First steps. On a command of a menu, F1 is about that command.
+
+Nothing in Windows changes until you choose so on F3. When you know your way
+around, read [In place of Explorer](#in-place-of-explorer).
+
+If something does not work, the help has a topic for that, "If something is not as
+you expect". If that does not do it, [write to us](https://github.com/tgeczy/pmshell/issues).
 
 ## Accessibility first
 
@@ -36,100 +76,129 @@ shell that Microsoft ever shipped, the Start screen of Windows 8 aside: groups,
 and the programs in them. Every part of it had a name and a key. That is a
 legacy long forgotten, and it is still a good one to build on.
 
-## What it does
+## Words that are easy to mix up
 
-- Reads the user's Start Menu and the Start Menu shared by all users as one
-  set of groups. A group and its items are real folders and shortcut files,
+| This | is | and not |
+|---|---|---|
+| A group | A window in PMShell with programs in it, a folder of the Start Menu | |
+| A workspace | A choice of groups, such as those for work. It changes only what PMShell shows | A virtual desktop, which holds the windows of your programs |
+| A virtual desktop | A set of open windows, such as browser and mail. Windows+Ctrl with the arrows goes to the next | The Desktop |
+| The Desktop | The window with the files and shortcuts on your Windows desktop. There is one | |
+| Main | The group of the programs that are in no folder of the Start Menu | Home, the first workspace, which shows every group |
+| Split, in File Manager | How wide the folder tree is, beside the files of the one folder chosen in it | Two folders |
+| Two folders side by side, F4 in File Manager | Two windows, each with its own folder, its own tree and its own files. F8 copies from one to the other | Split |
+| A number key | Windows+1 to Windows+0: starts the program, or goes to its window | The shortcut key of a program item, such as Ctrl+Alt+N, which starts it |
+
+## Program Manager
+
+### Groups and items
+
+- PMShell reads your own Start Menu and the one shared by all users as one
+  set of groups. They are real folders and shortcut files,
   so what you change here changes the Start Menu, and the other way round.
-  A program with the same shortcut in both is shown once, and the user's own
+  A program with the same shortcut in both is shown once, and your own
   shortcut is the one that counts.
-- Each group is an MDI window that holds a standard list of its items. The
-  keyboard always rests on the list, each list has a name, and an item is
-  always selected, so a screen reader reads the group and the item when you
-  arrive.
-- A search bar under the menu finds a program in any group.
-- When PMShell is the shell in place of Explorer, Exit Windows on the File
-  menu shuts down, restarts, signs out, locks, sleeps or hibernates, after
-  asking which. Beside Explorer the menu has a plain Exit there.
-- File Manager shows folders and files, and connects network drives (Disk
-  menu). A screen reader gets the name of every folder, file and drive, and
-  whether a folder is open, and which one of how many it is. The drives have
-  their labels, on the screen and in what is read.
-- Ctrl+Shift+K in File Manager (Disk menu, Network) lists the computers on your own
-  network and their shared folders. Those without a password open at once. A computer
-  or folder that is not found by itself can be added by its name or address (F2 gives
-  it a name of your own), and a
-  shared folder can have a drive letter.
-- A web server that lists its files on an "Index of" page can be added there too. You go
-  through it like through a folder; songs play from the web in your own player, and
-  everything else opens in the browser. If it wants a password, Windows asks for it.
-- WebDAV works the same way: add the address that Nextcloud, for example, shows for it.
-  You can open and save files there, but not yet put any on the server.
-- FTP servers, which browsers and Explorer have given up, open there as well: add
-  ftp://ftp.gnu.org, for example. Enter saves a file, and Ctrl+S does so for web
-  folders too. Where the server allows it, Ctrl+U or the Upload button puts files of
-  yours there. Ctrl+C and Ctrl+V do the same between a server and File Manager. The
-  connection is encrypted (FTP over TLS) with every server that can do that; with one that
-  cannot, the question for your password says so, and an address with ftps:// never goes
-  there without. SFTP, which is FTP over SSH, is not there.
-- A folder or drive you open in File Manager has the keyboard in its list of files.
-  Enter in the tree goes there as well; the arrow keys open and close folders.
-- File Manager remembers for each folder how you sorted it (View menu); the
-  others are sorted by name, or as you say with Sort All Folders Like This. Ctrl+N, Ctrl+T, Ctrl+I and Ctrl+D
-  sort by name, type, size and date, the newest first; Ctrl+R has the oldest first. It keeps this in `winfile.ini` by a number that
-  Windows gives the folder, never by its name.
-- With its details shown, a file is read as a whole line. Right Arrow goes to its size alone, then its
+- **Ctrl+N** makes a program item, with its command line, working directory,
+  shortcut key and icon in one dialog. **Ctrl+Shift+N** makes a group.
+- **Ctrl+V** makes items of the files you have copied in File Manager or Explorer.
+- **F7** moves an item to another group and **F8** copies it. **F2** renames, and **Delete**
+  puts it in the Recycle Bin.
+- **Ctrl+Up and Ctrl+Down** put the items in an order of your own. Sort This Group on the
+  Window menu has other orders, such as those you open most often first.
+- **Every group has a picture**, and Change Group Icon on the File menu has more of them.
+- Each group is a window of its own, and Ctrl+Tab goes between those that are open.
+  F3 can have one group take the place of the other instead. At the next start the groups
+  are open again that you had open.
+
+### Workspaces
+
+If you have many groups, you can make sets of them with names, such as Work and
+Music, and see only one set at a time. Turn this on with Use workspaces, on the tab Groups of F3;
+it is off at first. Ctrl+1 is Home, with every group, and Ctrl+2 to Ctrl+9 are yours. A workspace only
+chooses what is shown: a group you take out of one is still there.
+
+### The Desktop
+
+It is a window beside the groups, with everything that is on your Windows desktop:
+shortcuts, documents, downloads and folders. Your own folder, with your documents, pictures,
+music and downloads, and the Recycle Bin are there too. They can be opened, but not moved, renamed
+or deleted. This PC, Network and Control Panel come as well if you have them
+shown in the desktop icon settings of Windows; what you hide there is left out.
+
+### Apps of the Microsoft Store
+
+They have no shortcut in the Start Menu. F3 can add a Windows Apps group for them. In place of
+Explorer that takes Windows 11, or an up-to-date Windows 10; [see below](#settings-and-the-apps-of-the-microsoft-store).
+
+## File Manager
+
+Ctrl+E opens it in the folder you were in last. Its window has the folder tree on one
+side and the files of the chosen folder on the other; Tab goes between them and the drives.
+It has a help of its own on F1, and Shift+F1 lists its keys. [The most useful ones](#in-file-manager) are below.
+
+### Get to a folder
+
+- **Alt+D** or **Ctrl+L** goes to the address bar, with the path of the folder to be read, copied
+  or typed. It lists what begins like that as you type, and before that the last ten folders you typed
+  and the drives. Show Address Bar on the View menu keeps it there. The Disk menu opens with Alt+K.
+- **Ctrl+G** goes to a folder by a part of its name, and says the best match as you type. It reads the
+  names of the folders when you first need them; F3 says on which drives.
+- **Drives** are read with their labels.
+
+### Select files
+
+- **Shift with the arrows** selects files that follow each other, and **Ctrl+A** all.
+- **Shift+F8** selects one by one: the arrows only go through the files, Space selects one or takes it
+  out, and a screen reader says first whether a file is selected. Escape ends it, and the files stay selected.
+- **Ctrl+Space** does so without Shift+F8, if you mark Open several files at once on F3. Ctrl with Up and Down
+  goes on without changing what is selected, and Enter opens all that are.
+
+### Copy, move and delete
+
+- **F8** copies and **F7** moves: type where to. Ctrl+C, Ctrl+X and Ctrl+V work as well, also with other programs.
+- **F4** puts two folders side by side and goes from one to the other. F8 and F7 then have the other folder
+  filled in, so Enter is enough.
+- **Delete** puts files in the Recycle Bin; **Shift+Delete** deletes them for good, and the title of its dialog
+  says so. It asks once, with the name of the file, and the keyboard is on OK.
+
+**Split or two folders?** Split, on the View menu, is a slider for the width of the folder tree in one window. Both sides of
+that window belong to the same folder. For the files of two folders at a time, press F4: that is two windows, each with its own tree and files.
+
+### Open files
+
+Enter opens a file with its program. The Applications key has Open With, with the programs for that kind of file, and all that
+Windows and other programs have for it: with 7-Zip installed, 7 opens its menu.
+
+### Details and order
+
+- With its details shown, a file is read as a whole line. **Right Arrow** goes to its size alone, then its
   date, time and attributes; Up and Down stay in that column, and a thin frame shows where you are.
   Left Arrow back past the name reads whole lines again.
-- The details have headings, and a click on one sorts by it. Tab never stops on them, and their
-  order cannot change by accident: only while Arrange Columns on the View menu is on, by dragging a heading or
-  with Shift+Left and Shift+Right. The name stays first. Usual Column Order puts them back.
-- Alt+D or Ctrl+L in File Manager goes to an address bar with the path of the folder, to be read, copied or typed. It lists what begins
-  like that as you type, and before that the last ten folders you typed and the drives. Show Address Bar on the View menu keeps
-  it there. The Disk menu opens with Alt+K.
-- Ctrl+G in File Manager goes to a folder by a part of its name and says the best match
-  as you type. It reads the names of the folders when you first need them;
-  Additional Preferences on the Options menu says on which drives.
-- Split on File Manager's View menu is a slider for the width of the folder tree.
-  F1 opens File Manager's own help, and Shift+F1 lists its keys.
-- F3 in File Manager opens its Additional Preferences. If your screen reader counts the files by itself and you
-  hear "3 of 20" twice, take the mark off Number the items for screen readers there.
-- PMShell can open by itself after you sign in: F3 puts it in your Startup
-  group, and takes it out again.
-- Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
-  good, and the title of its dialog says so. It asks once, with the name of the file, and the keyboard is on OK.
-- Shift+F8 in File Manager selects files one by one: the arrows only go through them, Space selects one or takes it
-  out, and a screen reader says first whether a file is selected.
-- F4 in File Manager puts two folders side by side and goes from one to the other. F8 then has the other folder
-  filled in already, so that Enter copies the file there.
-- Several files at once, if you turn it on with F3 in File Manager: Ctrl with Up and Down goes on without changing what
-  is selected, Ctrl+Space selects one more or takes it out, and Enter opens them all. Shift with the arrows always selects.
-- The Applications key on a file in File Manager has Open With, with the programs for that kind of file, and all that
-  Windows and other programs have for the file: with 7-Zip installed, 7 opens its menu.
-- Your own folder, with your documents, pictures, music and downloads, and the
-  Recycle Bin are on the Desktop too. They can be opened, but not moved, renamed
-  or deleted. This PC, Network and Control Panel come as well if you have them
-  shown in the desktop icon settings of Windows; what you hide there is left out.
-- The Desktop is a window beside the groups, with everything that is on it:
-  shortcuts, documents, downloads and folders. It has a button on the toolbar,
-  and in place of Explorer it is on Windows+D as well.
-- Every group you open is a window of its own, and Ctrl+Tab goes between them.
-  F3 can have one group take the place of the other instead.
-- F3 can add a Windows Apps group, for the apps of the Microsoft Store, which have
-  no shortcut in the Start Menu. In place of Explorer that takes Windows 11,
-  or an up-to-date Windows 10; see below.
-- PMShell looks for a new version once a day, tells you in a balloon, and installs
-  it when you say yes: Check for a New Version on the Help menu. F3 says how
-  often it looks; 0 never does. See below.
-- PMShell can always run as administrator, and be the shell of everybody who uses
-  the computer: two boxes on F3. See below for what that opens up.
-- Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
-  registry is written to only for what Windows itself has to know, and only for
-  your account unless you choose PMShell for all users: that PMShell is the shell, that folders open in File Manager
-  and archives such as .zip in a window of Explorer while it is, what the name `pmshell` stands for in the Run dialog, and PMShell's folder in your PATH, so that `pmshell` can be typed in a command prompt too. All of
-  it goes when you choose Explorer again. In place of Explorer it also leaves
-  the mark that Explorer leaves when the startup programs have been started, so
-  that nothing starts them twice; Windows forgets it when you sign out.
+- **Ctrl+N, Ctrl+T, Ctrl+I and Ctrl+D** sort by name, type, size and date, the newest first; Ctrl+R has the oldest first.
+  File Manager remembers this for each folder; the others are sorted by name, or as you say with Sort All Folders Like This.
+  It keeps this in `winfile.ini` by a number that Windows gives the folder, never by its name.
+- The details have headings, and a click on one sorts by it. Their order changes only while
+  Arrange Columns on the View menu is on, by dragging a heading or with Shift+Left and Shift+Right.
+  The name stays first. Usual Column Order puts them back.
+- If your screen reader counts the files by itself and you hear "3 of 20" twice, press F3 and take the
+  mark off Number the items for screen readers.
+
+### Other computers, and servers
+
+Ctrl+Shift+K, or Network on the Disk menu, lists the computers on your own network and their shared folders.
+Those without a password open at once, and a shared folder can have a drive letter. What is not
+found by itself you can add by its name or address, and F2 gives it a name of your own. These can be added too:
+
+| Address | What you can do |
+|---|---|
+| A web server with an "Index of" page | Go through it like a folder. Songs play from the web in your own player; everything else opens in the browser; Ctrl+S saves a file |
+| WebDAV, as Nextcloud has it | Open and save files. Putting files there is not possible yet |
+| FTP, such as ftp://ftp.gnu.org | Save files, and put yours there with Ctrl+U or the Upload button, where the server allows it |
+
+Ctrl+C and Ctrl+V copy files between a server and File Manager. If a server wants a password, Windows asks for it.
+The connection to an FTP server is encrypted (FTP over TLS) if the server can do that. If it
+cannot, the question for your password says so, and an address with ftps:// never goes
+there without. SFTP, which is FTP over SSH, is not there.
 
 ## In place of Explorer
 
@@ -149,8 +218,20 @@ PMShell has to be in a folder that everybody can open. If it is in one of yours,
 it tells you so and offers to copy itself to `C:\PMShell`, or where you like.
 
 As the shell, PMShell starts the programs that start with Windows, has Exit
-Windows on the File menu and on Alt+F4, and does these things that Explorer
-did:
+Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
+
+| Explorer had | Here it is |
+|---|---|
+| The Start Menu | The groups, and Ctrl+F |
+| The taskbar | The list of open windows: Alt+Tab, or Windows+Tab for one that stays |
+| Programs on the taskbar | Windows+1 to Windows+0, for the programs you choose |
+| The icons beside the clock, and the clock | The list on Windows+B |
+| Notifications | Windows+N |
+| The desktop | The Desktop window, Windows+D |
+| Folder windows | File Manager, Windows+E |
+| Shut down, restart, sign out | Exit Windows: Alt+F4 in PMShell |
+
+### Windows and desktops
 
 - **Alt+Tab** opens a list of the open windows. The list has the keyboard while
   you hold Alt, and a window comes to the front only when you let go. So you can
@@ -174,6 +255,9 @@ did:
   name, as in Windows 3.1; a double click opens one again. They fill two rows at most:
   if there are more, the last icon says so, "12 more...", and opens the Task List. Its button on
   the toolbar has all open windows as well, for whoever would rather use the mouse.
+
+### Notifications and tray icons
+
 - **The notification area** is a list, on Windows+B: every program that has put
   its icon there, by name.
 - **Balloons** come up in the corner of the screen, and a screen reader reads
@@ -192,9 +276,13 @@ did:
 - **The pictures of a toast** are told in words, after its text, if its program has a description
   of them: "Picture: Two cats on a sofa". A mere file name or number is left out.
 
+### Keys that Windows keeps
+
 Windows itself goes on answering Windows+L, which locks the computer, and
 Ctrl+Shift+Esc for Task Manager. On our Windows 11, Windows+A still opens Quick
 Settings as well, with volume, network and battery.
+
+### Network and volume
 
 **Wireless networks** have a list of their own: press Enter on the network in the
 list on Windows+B. It says how strong each one is and whether it takes a password;
@@ -205,7 +293,9 @@ The network on Windows+X opens the same.
 **The volume** in that list opens the volume mixer, Sound in Control Panel, the mixer
 in Settings of Windows 11, or a menu with all of them: choose on the Shell tab of F3.
 
-**Settings and the apps of the Microsoft Store** cannot open their windows by
+### Settings and the apps of the Microsoft Store
+
+Settings and these apps cannot open their windows by
 themselves: Explorer does it for them. In its place PMShell uses a program of
 Microsoft's, `ShellAppRuntime.exe`. Every Windows 11 has it, and so do Windows
 10 1809 and 20H2 to 22H2 with the updates since the middle of 2022. We have run
@@ -230,7 +320,9 @@ have it: there these apps need Explorer. What you may notice:
 - `ShellHost.exe` goes on running, with some 20 to 30 MB. It does not come with
   the apps: Windows starts it when you sign in, and it shows Quick Settings.
 
-**The startup sound.** Turn it on and off where Windows has it: in Control
+### The startup sound
+
+Turn it on and off where Windows has it: in Control
 Panel, Sound, on the Sounds page, "Play Windows Startup sound". PMShell has no
 setting of its own. The sign-in screen plays it, before any shell has started.
 Only when Windows signs in by itself does it leave the sound to the shell, and
@@ -238,7 +330,9 @@ PMShell then asks Windows to play it, as Explorer would. It is heard once each
 time the computer starts, not at every sign-in. On Windows XP it is the "Start Windows" sound
 in the list of sounds, and Windows plays it whatever the shell is.
 
-**The way back.** Choose Explorer on F3 and sign out. If PMShell cannot start,
+### The way back
+
+Choose Explorer on F3 and sign out. If PMShell cannot start,
 Explorer is the shell again at the next sign-in, because PMShell gives the
 place back each time it starts and takes it again only once it is up. If you
 ever have no shell at all, for example because `pmshell.exe` was moved or
@@ -254,12 +348,16 @@ If PMShell itself was ended, type `pmshell` in the same place (Windows 7 and
 later): it comes back as the shell. Restart PMShell on the Help menu does the
 same while it runs.
 
-**With a screen reader**, put a shortcut to it in your Startup group first. In our
+### With a screen reader
+
+Put a shortcut to it in your Startup group first. In our
 test on Windows 7, NVDA did not start by itself without Explorer, although it
 was set to. To start it by hand, press Ctrl+Alt+N: PMShell takes care of the keys
 that shortcuts have of their own. Or press Windows+R and type `nvda`.
 
-**What has been tried.** PMShell has been the shell of a real Windows 11, and
+### What has been tried
+
+PMShell has been the shell of a real Windows 11, and
 of Windows 7 and Windows XP. On Windows 8 and 10 it uses the same setting, but
 nobody has signed in with it there yet. Get to know it beside Explorer first.
 
@@ -312,9 +410,26 @@ a power failure say, is undone at the next start.
 Windows 2000, XP and Vista cannot make the secure connection that GitHub asks for. There
 you get the zip with a web browser, as before.
 
+## Settings
+
+F3 has them all, on five tabs. They are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`.
+
+The registry is written to only for what Windows itself has to know, and only for your account unless you
+choose PMShell for all users:
+
+- that PMShell is the shell;
+- while it is, that folders open in File Manager, and archives such as .zip in a window of Explorer;
+- what the name `pmshell` stands for in the Run dialog, and PMShell's folder in your PATH, so that `pmshell` can be
+  typed in a command prompt too.
+
+All of it goes when you choose Explorer again. In place of Explorer PMShell also leaves the mark that Explorer leaves when the
+startup programs have been started, so that nothing starts them twice; Windows forgets it when you sign out.
+
 ## Keys
 
-In a group:
+The same list is in the program, on Shift+F1.
+
+### In a group
 
 | Key | What it does |
 |---|---|
@@ -339,14 +454,14 @@ open most often first, or in your own order. "Manage groups" (F6) has every
 one, and that is where you make an order of your own. A group
 that is not among the first is shown while it is open or you are on it.
 
-Groups:
+### Groups
 
 | Key | What it does |
 |---|---|
 | F6 | The list of all groups, each marked current, open or minimized; Enter opens the one you choose. The Move Up and Move Down buttons, or Ctrl+Up and Ctrl+Down, put the groups in an order of your own; the Sort button goes back to that by name, or to those you open most often first. OK or Apply keeps the new order, and Cancel leaves the groups as they were. F2 or the Rename button gives the chosen group another name; Delete or the Delete button deletes it, and Shift+Delete deletes it for good |
 | Ctrl+F2 | Give the group you are in another name |
 | Tab, Shift+Tab | From the group to the "Manage groups" button, to the actions, to the Find box, and back. On the actions the arrow keys go from button to button, and Enter or Space presses: the tray icons, the notifications, the Task List, Show Desktop, or the little house that goes back to the Main group. Beside Explorer there are only the Desktop and the house |
-| Ctrl+Tab, Ctrl+Shift+Tab | Between the windows that are open, first to the one you were in before. With no other open: to the names of the minimized groups. If F3 says that groups take each other\'s place, the same as Ctrl+F6 and Shift+F6 |
+| Ctrl+Tab, Ctrl+Shift+Tab | Between the windows that are open, first to the one you were in before. With no other open: to the names of the minimized groups. If F3 says that groups take each other's place, the same as Ctrl+F6 and Shift+F6 |
 | Ctrl+F6 | To the list of the next group, open or not, in the order of F6. A minimized group is open only while you are on it |
 | Shift+F6, Ctrl+Shift+F6 | To the list of the previous group |
 | Arrow keys, Home, End or a letter, on a minimized group | Go to another of the minimized groups shown. Groups that are open are passed over |
@@ -361,7 +476,7 @@ Groups:
 | Shift+F5 | Cascade |
 | Shift+F4 | Tile |
 
-Everywhere:
+### Everywhere in PMShell
 
 | Key | What it does |
 |---|---|
@@ -377,7 +492,7 @@ Everywhere:
 | Shift+F1 | The list of keys |
 | Alt+F4 | Exit; in place of Explorer, Exit Windows |
 
-In every program, when PMShell is in place of Explorer:
+### In every program, when PMShell is in place of Explorer
 
 | Key | What it does |
 |---|---|
@@ -408,6 +523,31 @@ In every program, when PMShell is in place of Explorer:
 | The key of a shortcut | The one its properties show, such as Ctrl+Alt+N for NVDA: for every shortcut in the Start Menu and on the Desktop |
 | The Windows key by itself | What you choose in the settings (F3): nothing, as it is at first; the programs of the group you opened last, also when the Desktop is open now; or the Find box. Pressed once more, it goes back to the program you were in; if you were in PMShell already, it goes from the Find box to the programs. The settings tell you if another program, such as Open-Shell, has the key |
 
+### In File Manager
+
+Shift+F1 in File Manager lists all of them.
+
+| Key | What it does |
+|---|---|
+| Tab, Shift+Tab | Between the tree, the files and the drives |
+| Enter, Backspace | Open; the folder above |
+| Alt+Left Arrow, Alt+Right Arrow | The folder before, the folder after |
+| Alt+D, Ctrl+L | The address bar |
+| Ctrl+G | Go to a folder by a part of its name |
+| Ctrl+F | Search for files |
+| F4 | Two folders side by side, and from one to the other |
+| F8, F7 | Copy, move; with two folders side by side, into the other one |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
+| Shift+F8 | Select one by one with Space; Shift+F8 or Escape ends it |
+| F2 | Rename |
+| Delete, Shift+Delete | To the Recycle Bin, for good |
+| Ctrl+Shift+N | New folder |
+| Right Arrow, Left Arrow, in the files | The next column of the details, the one before |
+| Ctrl+Shift+Enter | The folder in a new window |
+| Ctrl+Tab, Ctrl+W | The next window, close this one |
+| Ctrl+Shift+K | The Network window |
+| F3 | Settings of File Manager |
+
 ## Building
 
 PMShell needs no library beyond what Windows itself provides, and it is
@@ -436,7 +576,7 @@ both again with `chmcmd` of [Free Pascal](https://www.freepascal.org/).
     build.cmd test
     make test
 
-Either builds one plain C program and runs it: 460 tests of PMShell's logic
+Either builds one plain C program and runs it: more than 480 tests of PMShell's logic
 and of the program itself, which is started on a desktop nobody sees and
 driven by its keys. No test library, no screen reader and no window on
 your screen. The tests write only inside a folder of their own, in a place
@@ -636,20 +776,54 @@ the system's Run dialog and the starting point of the frame and its menus are
 from there; the rest was written anew for this fork.
 
 File Manager, in `winfile`, is Microsoft's own, released under the MIT License, in the version [kept up
-by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfaddress.c`, the address bar, `wfa11y.c`, which gives a screen
-reader its names, `wfapps.c`, which hands PMShell the files that a Store app opens, `wfbook.c`, which
-shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
-`wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wfinks.c`, the colours of the names, `wflabels.c`,
-which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Shift+F8, Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
-`wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
-reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add,
-`wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfnetdav.c`, which does so for WebDAV, `wfnetftp.c`, FTP
-servers, `wfnetftplist.c`, which reads their lists, `wfnetline.c`, the connection to them, encrypted if they can, `wfnettrust.c`, which looks at their certificates, `wfnetsave.c`, which saves files from both, `wfnetsend.c`, which uploads them, `wfnetclip.c`, copy and paste between servers and File Manager, `wfnetprogress.c`, which shows how far that is, `wfnetfile.c`, which asks for the files, `wfnetwho.c`, which asks for name and password, `wfnetvault.c`, which does so on Windows 2000, `wfonce.c`, one window for one place,
-`wfopenwith.c`, the programs in Open With, `wfpair.c`, two folders side by side,
-`wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
-folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the
-tree, `wfxp.c`, which lets it start on Windows XP, the few lines that call them, three small corrections
-for GCC, a `Makefile` and the tests.
+by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the few lines that call these files of ours, three small corrections for GCC, a `Makefile` and the tests:
+
+| File | What it does |
+|---|---|
+| `wfa11y.c` | The names a screen reader gets |
+| `wfaddress.c` | The address bar |
+| `wfapps.c` | Hands PMShell the files that a Store app opens |
+| `wfbook.c` | Shows the help and the keys |
+| `wfcolumns.c` | The columns of the details and their order |
+| `wfgotoset.c` | The drives for Go To |
+| `wfheads.c` | The headings above the files |
+| `wfinks.c` | The colours of the names |
+| `wflabels.c` | Reads the labels of the drives |
+| `wflink.c` | Shortcuts to folders |
+| `wfmark.c` | Shift+F8, Ctrl+Space, and opening several files |
+| `wfmenu.c` | The Windows menu of a file |
+| `wfonce.c` | One window for one place |
+| `wfopenwith.c` | The programs in Open With |
+| `wfpair.c` | Two folders side by side |
+| `wfrecycle.c` | Has Delete use the Recycle Bin |
+| `wfshow.c` | "Show in folder" of other programs |
+| `wfsort.c` | Remembers the order of each folder |
+| `wfsplit.c` | The slider for the width of the tree |
+| `wfxp.c` | Lets it start on Windows XP |
+
+The Network window, and servers:
+
+| File | What it does |
+|---|---|
+| `wfnetwork.c` | The Network window |
+| `wfnetfind.c` | Finds the computers for it |
+| `wfnetshare.c` | Reads their shared folders |
+| `wfnetdrive.c` | The drives you have mapped |
+| `wfnetplace.c` | The places you add |
+| `wfnetweb.c` | Folders on web servers |
+| `wfnetindex.c` | Reads their "Index of" pages |
+| `wfnetdav.c` | Reads folders by WebDAV |
+| `wfnetftp.c` | FTP servers |
+| `wfnetftplist.c` | Reads their lists |
+| `wfnetline.c` | The connection to them, encrypted if they can |
+| `wfnettrust.c` | Looks at their certificates |
+| `wfnetsave.c` | Saves files from both |
+| `wfnetsend.c` | Uploads them |
+| `wfnetclip.c` | Copy and paste between servers and File Manager |
+| `wfnetprogress.c` | Shows how far that is |
+| `wfnetfile.c` | Asks for the files |
+| `wfnetwho.c` | Asks for name and password |
+| `wfnetvault.c` | Does so on Windows 2000 |
 
 The keys and the behaviour follow the Program Manager of Windows NT. No code
 was taken from it.

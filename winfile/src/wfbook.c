@@ -38,6 +38,30 @@ PageOfCommand(UINT idm)
    case IDM_NETWORK:
       return L"network.htm";
 
+   case IDM_OPEN:
+   case IDM_EDIT:
+   case IDM_RUN:
+      return L"open.htm";
+
+   case IDM_MOVE:
+   case IDM_COPY:
+   case IDM_COPYTOCLIPBOARD:
+   case IDM_CUTTOCLIPBOARD:
+   case IDM_PASTE:
+      return L"copy.htm";
+
+   case IDM_SYMLINK:
+   case IDM_HARDLINK:
+      return L"links.htm";
+
+   case IDM_SELECT:
+   case IDM_MARKMODE:
+      return L"select.htm";
+
+   case IDM_PAIR:
+   case IDM_OTHERFOLDER:
+      return L"panes.htm";
+
    case IDM_SEARCH:
       return L"search.htm";
 
@@ -48,6 +72,10 @@ PageOfCommand(UINT idm)
    case IDM_BYFDATE:
    case IDM_SORTALL:
       return L"sort.htm";
+
+   case IDM_COLUMNSARRANGE:
+   case IDM_COLUMNSUSUAL:
+      return L"columns.htm";
 
    case IDM_HELPKEYS:
       return L"keys.htm";

@@ -1622,11 +1622,11 @@ static void one_by_one_it_is_said_first_what_is_chosen(void)
 {
     HWND hwndFiles;
 
-    CreateDirectoryW(InRoot(L"marks"), NULL);
-    CreateDirectoryW(InRoot(L"marks\\a"), NULL);
-    CreateDirectoryW(InRoot(L"marks\\b"), NULL);
-    CreateDirectoryW(InRoot(L"marks\\c"), NULL);
-    TypeAddress(InRoot(L"marks"));
+    CreateDirectoryW(InRoot(L"ones"), NULL);
+    CreateDirectoryW(InRoot(L"ones\\a"), NULL);
+    CreateDirectoryW(InRoot(L"ones\\b"), NULL);
+    CreateDirectoryW(InRoot(L"ones\\c"), NULL);
+    TypeAddress(InRoot(L"ones"));
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndFiles = FindList(IDC_FILELIST);
     GoTo(hwndFiles);
@@ -1657,11 +1657,13 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     HWND hwndLeft, hwndRight, hwndDialog;
     WCHAR szTo[MAX_PATH];
     RECT rcLeft, rcRight;
+    DWORD dwStart;
+    BOOL fBeside;
 
-    CreateDirectoryW(InRoot(L"marks"), NULL);
-    CreateDirectoryW(InRoot(L"marks\\a"), NULL);
-    CreateDirectoryW(InRoot(L"marks\\b"), NULL);
-    TypeAddress(InRoot(L"marks"));
+    CreateDirectoryW(InRoot(L"pair"), NULL);
+    CreateDirectoryW(InRoot(L"pair\\a"), NULL);
+    CreateDirectoryW(InRoot(L"pair\\b"), NULL);
+    TypeAddress(InRoot(L"pair"));
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
 
@@ -1669,9 +1671,19 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     Key(VK_F4);
     hwndRight = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
     CHECK(hwndRight != hwndLeft);
-    GetWindowRect(hwndLeft, &rcLeft);
-    GetWindowRect(hwndRight, &rcRight);
-    CHECK(rcLeft.right == rcRight.left && rcLeft.top == rcRight.top && rcLeft.bottom == rcRight.bottom);
+    /* On a busy computer the window is still being laid out for a moment. */
+    dwStart = GetTickCount();
+    do
+    {
+        Settle();
+        GetWindowRect(hwndLeft, &rcLeft);
+        GetWindowRect(hwndRight, &rcRight);
+        fBeside = rcLeft.right == rcRight.left && rcLeft.top == rcRight.top && rcLeft.bottom == rcRight.bottom;
+    } while (!fBeside && GetTickCount() - dwStart < WAIT_MS);
+    if (s_fShow || !fBeside)
+        printf("    %ld,%ld to %ld,%ld and %ld,%ld to %ld,%ld\n", rcLeft.left, rcLeft.top, rcLeft.right, rcLeft.bottom,
+            rcRight.left, rcRight.top, rcRight.right, rcRight.bottom);
+    CHECK(fBeside);
     Key(VK_F4);
     CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
 
@@ -1681,11 +1693,18 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     SendDlgItemMessageW(hwndDialog, IDD_TO, WM_GETTEXT, MAX_PATH, (LPARAM)szTo);
     if (s_fShow)
         printf("    to \"%ls\"\n", szTo);
-    CHECK(StrStrIW(szTo, L"\\marks\\a") != NULL);
+    CHECK(StrStrIW(szTo, L"\\pair\\a") != NULL);
     CloseDialog(hwndDialog, IDCANCEL);
 
-    CHECK(WaitForFolderWindows(hwndMDI, hwndRight, 1));
-
+    SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndRight, 0);
+    /* A window that still reads its folders does not go yet. */
+    dwStart = GetTickCount();
+    while (IsWindow(hwndRight) && GetTickCount() - dwStart < WAIT_MS)
+    {
+        PostMessageW(hwndRight, WM_SYSCOMMAND, SC_CLOSE, 0);
+        Settle();
+    }
+    CHECK(!IsWindow(hwndRight));
 }
 
 /* A file that was last written on the first of January of that year. */

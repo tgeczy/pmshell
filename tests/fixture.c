@@ -1546,8 +1546,19 @@ void Fixture_End(BOOL fKeepFolder)
         RemoveTree(s_szRoot);
 }
 
+/* Each write goes to the disk, and there are hundreds of tests: only what is there is taken out. */
+static void ForgetSection(const WCHAR *pszSection)
+{
+    WCHAR szAny[8];
+
+    if (GetPrivateProfileSectionW(pszSection, szAny, ARRAYSIZE(szAny), Fixture_Path(L"pmshell.ini")) > 0)
+        WritePrivateProfileStringW(pszSection, NULL, NULL, Fixture_Path(L"pmshell.ini"));
+}
+
 void Fixture_Reset(void)
 {
+    static const WCHAR *const c_apszSections[] = { L"Workspaces", L"GroupIcons", L"ItemOrder", L"Opened", L"Visits" };
+    WCHAR szName[WORKSPACE_CCH];
     PMGROUP *pgMain;
     UINT i;
 
@@ -1578,12 +1589,13 @@ void Fixture_Reset(void)
     g_settings.fWorkspaces = FALSE;
     Workspaces_OnSetting();
     for (i = WORKSPACE_DEFAULT + 1; i <= WORKSPACES_MAX; i++)
-        Settings_SetWorkspaceName(i, NULL);
-    WritePrivateProfileStringW(L"Workspaces", NULL, NULL, Fixture_Path(L"pmshell.ini"));
-    WritePrivateProfileStringW(L"GroupIcons", NULL, NULL, Fixture_Path(L"pmshell.ini"));
-    WritePrivateProfileStringW(L"ItemOrder", NULL, NULL, Fixture_Path(L"pmshell.ini"));
-    WritePrivateProfileStringW(L"Opened", NULL, NULL, Fixture_Path(L"pmshell.ini"));
-    WritePrivateProfileStringW(L"Visits", NULL, NULL, Fixture_Path(L"pmshell.ini"));
+    {
+        Settings_GetWorkspaceName(i, szName, ARRAYSIZE(szName));
+        if (szName[0] != L'\0')
+            Settings_SetWorkspaceName(i, NULL);
+    }
+    for (i = 0; i < ARRAYSIZE(c_apszSections); i++)
+        ForgetSection(c_apszSections[i]);
     for (i = 0; i < g_model.cGroups; i++)
         g_model.ppGroups[i]->cVisits = 0;
     Workspace_Reload(NULL, FALSE);

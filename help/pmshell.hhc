@@ -4,12 +4,16 @@
 <BODY>
 <UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Welcome to PMShell"><param name="Local" value="welcome.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="First steps"><param name="Local" value="first_steps.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Words that are easy to mix up"><param name="Local" value="which.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Differences from the original Program Manager"><param name="Local" value="differences.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Starting Programs"></OBJECT>
 <UL>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Start a program from a group"><param name="Local" value="start_group.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Start a program by using the Run command"><param name="Local" value="start_run.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Give a program a number key"><param name="Local" value="number_key.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Give a program a shortcut key"><param name="Local" value="shortcut_key.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Start programs when you sign in"><param name="Local" value="startup.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Start and quit the Command Prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Find a program in any group"><param name="Local" value="find.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="File Manager"><param name="Local" value="filemanager.htm"></OBJECT>
@@ -38,6 +42,9 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Switch between open windows"><param name="Local" value="switch.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Work with virtual desktops"><param name="Local" value="virtual_desktops.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The notification area"><param name="Local" value="notifications.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Wireless networks"><param name="Local" value="wifi.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Volume and sounds"><param name="Local" value="sound.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Emoji, clipboard and dictation"><param name="Local" value="typing.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Shut down, restart or sign out"><param name="Local" value="leave.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Go back to Explorer"><param name="Local" value="way_back.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell as administrator"><param name="Local" value="admin.htm"></OBJECT>
@@ -47,6 +54,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows Apps"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The Desktop"><param name="Local" value="desktop.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell with a screen reader"><param name="Local" value="screenreader.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="If something is not as you expect"><param name="Local" value="trouble.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Keyboard commands"><param name="Local" value="keys.htm"></OBJECT>
 </UL>
 </BODY>

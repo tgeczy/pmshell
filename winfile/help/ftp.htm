@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="windows-1252">
+<title>FTP servers</title>
+<link rel="stylesheet" href="help.css">
+</head>
+<body>
+<h1>FTP servers</h1>
+<p>Press Ctrl+Shift+K for <a href="network.htm">the Network window</a>, choose Add a Place, and type an address like ftp://ftp.gnu.org. You go in without a name if the server allows that; otherwise Windows asks for name and password. If you have a name on a server that lets everyone in, write it into the address: ftp://name@host.</p>
+<ul>
+<li>Enter or Ctrl+S on a file saves it on this PC. You choose where, and Cancel stops it.</li>
+<li>Ctrl+U or the Upload button puts files from this PC into the folder you are in. You can choose several at once. If the server has a file with that name already, you are asked before it is replaced. Many servers let you upload only with a name and a password, or not at all.</li>
+<li>Ctrl+C in File Manager and Ctrl+V in the folder on the server upload the files, too. They stay on this PC, even after Ctrl+X. Folders cannot be uploaded, only files.</li>
+<li>If you do not have permission to put files in a folder, a message says so.</li>
+<li>Some servers do not show which files they have. If you know the address of a file, add that as a place: then you can save it.</li>
+</ul>
+<h2>Is it encrypted?</h2>
+<ul>
+<li>If the server can encrypt (FTP over TLS, also called FTPS), the password and the files are encrypted, without your doing anything. If it cannot, the title of the question for your password says "not encrypted".</li>
+<li>With ftps:// in front of the address, PMShell never goes to that server without encryption.</li>
+<li>Many small servers and network drives have a certificate that they have made themselves. Before your password is sent, you are asked once whether you want to connect to such a server. If its certificate is another one later, you are asked again. If a server that was encrypted before suddenly is not, your password is not sent.</li>
+<li>SFTP is something else, FTP over SSH, and cannot be opened.</li>
+</ul>
+<h2>See also</h2>
+<ul>
+<li><a href="network.htm">The Network window</a></li>
+<li><a href="web.htm">Folders on the web and WebDAV</a></li>
+<li><a href="copy.htm">Copy and move files</a></li>
+</ul>
+</body>
+</html>
