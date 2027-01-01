@@ -354,7 +354,7 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "A new folder comes &into:", -1, 84, 24, 245, 8
     EDITTEXT        IDC_EXPORT_FOLDER, 84, 34, 187, 12, ES_AUTOHSCROLL
     PUSHBUTTON      "B&rowse...", IDC_EXPORT_BROWSE, 275, 33, 54, 14
-    GROUPBOX        "With .reg files", -1, 84, 62, 245, 48
+    GROUPBOX        "How many .reg files?", IDC_EXPORT_FILES, 84, 62, 245, 48
     AUTORADIOBUTTON "&One file for all groups", IDC_EXPORT_ONEFILE, 92, 75, 230, 12, WS_GROUP | WS_TABSTOP
     AUTORADIOBUTTON "A file for &each group", IDC_EXPORT_MANYFILES, 92, 91, 230, 12
 }
@@ -791,7 +791,7 @@ STRINGTABLE
     IDS_EXPORT_LONGNAMES + 1 "%u programs have long names: Windows 3.1 shows them, but cannot start them."
     IDS_EXPORT_HOW         "To bring them into PMShell on another computer, take the folder there and choose File, Import and Export, Import Program Groups, and there a folder of shortcuts."
     IDS_EXPORT_HOW + 1     "On Windows NT 4 or 2000, open the .reg file, and Program Manager has the groups when it is started again. On the Windows of today do not open it: PMShell reads it with Import Program Groups."
-    IDS_EXPORT_HOW + 2     "On Windows 3.1, copy the .GRP files into the Windows folder. Then, for each, choose New on the File menu of Program Manager, Program Group, and type its name under Group File. Do not copy PROGMAN.INI over the one that is there."
+    IDS_EXPORT_HOW + 2     "On Windows 3.1, copy the .GRP files into the Windows folder. Then, for each, choose New on the File menu of Program Manager, Program Group, type the name of the file under Group File, and leave Description empty. Do not copy PROGMAN.INI over the one that is there."
     IDS_EXPORT_INTO        "They go into a new folder in %s"
     IDS_EXPORT_PARTS       "%s is too large for one old group and becomes %u."
     IDS_EXPORT_CATALOG     "That is more than the 40 groups that Program Manager of Windows 3.1 can have at a time."
@@ -802,6 +802,11 @@ STRINGTABLE
     IDS_EXPORT_BROWSE      "Choose where the new folder with the groups is to be:"
     IDS_EXPORT_NOFOLDER    "There is no such folder. Type another one, or choose Browse."
     IDS_EXPORT_WIZARD      "Program Group Export Wizard"
+    IDS_EXPORT_PLAIN       "1 item goes without its picture: there is no room for it, or it has none."
+    IDS_EXPORT_PLAIN + 1   "%u items go without their pictures: there is no room for more in a group, or they have none."
+    IDS_EXPORT_LEFT        "These stay behind:"
+    IDS_EXPORT_MORELEFT    "and 1 more"
+    IDS_EXPORT_MORELEFT + 1 "and %u more"
     IDS_IMPORT_BROWSE      "Choose the folder that has the groups in it. Each folder below it with shortcuts is one:"
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"

@@ -16,6 +16,7 @@ typedef struct GROUPITEM {
     WCHAR *pszCommand;      /* the program with its path, if there was one, and what it is told */
     WCHAR *pszFolder;       /* where it starts, or "" */
     WCHAR *pszIconFile;     /* or "" */
+    BYTE  *pbPicture;       /* NULL, or OLDICON_CB bytes of oldicon.h; only for writing */
     WCHAR *pszCopy;         /* NULL, or a shortcut or web address that is copied as it is, with all that is not said here */
     int    iIcon;
     WORD   wKey;            /* as Shortcut_ReadKey has it, or 0 */

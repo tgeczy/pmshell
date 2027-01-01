@@ -34,6 +34,7 @@ static void FreeItem(GROUPITEM *pi)
     Mem_Free(pi->pszFolder);
     Mem_Free(pi->pszIconFile);
     Mem_Free(pi->pszCopy);
+    Mem_Free(pi->pbPicture);
 }
 
 void GroupRec_Free(GROUPREC *pg)

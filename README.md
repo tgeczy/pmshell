@@ -670,6 +670,7 @@ thing:
 | `regtext.c` | Takes them out of a .reg file |
 | `groupfolder.c` | Groups as folders of shortcuts, in and out |
 | `grpwrite.c` | Writes groups as the old Program Managers have them |
+| `oldicon.c` | Pictures of programs in 16 colors, for Windows NT |
 | `exportplan.c` | What an export will do, and does |
 | `exportwiz.c` | The pages of the Program Group Export Wizard |
 | `importplan.c` | What an import will do, and does |

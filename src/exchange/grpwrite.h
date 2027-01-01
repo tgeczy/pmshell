@@ -3,10 +3,12 @@
  *   Writes groups as the old Program Managers have them: a .GRP file of
  *   Windows 3.1, or what Windows NT keeps in the registry.
  *
- *   Of the pictures only one small one is stored, for all items the same,
- *   and the group says that it was made for a screen that does not exist.
- *   Then Program Manager fetches the real ones from the programs itself:
- *   measured with the one of Windows 3.11.
+ *   For Windows 3.1 one small picture is stored, for all items the same, and
+ *   the group says that it was made for a screen that does not exist. Then
+ *   Program Manager fetches the real ones from the programs itself. The one
+ *   of Windows 2000 never does that: there the items bring their pictures
+ *   along, as many as there is room for, and the others are shown with a
+ *   neutral one. Both were measured.
  *
  * Copyright (c) 2027 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -33,7 +35,9 @@ BOOL GrpWrite_HasLetters(const WCHAR *psz, const GRPFORMAT *pf);
 
 /*
  * A group with the items from iFirst on, as many as fit; pcTaken gets how
- * many. All of them must have passed the check. Free the bytes with
- * Mem_Free; NULL if there is no memory.
+ * many, and pcPlain, if it is not NULL, how many of them have no picture.
+ * All of them must have passed the check. Free the bytes with Mem_Free;
+ * NULL if there is no memory.
  */
-BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken);
+BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken,
+    UINT *pcPlain);

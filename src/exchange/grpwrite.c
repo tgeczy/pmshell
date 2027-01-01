@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "grpwrite.h"
+#include "oldicon.h"
 #include "util.h"
 
 #define TEXT_CCH        1024
@@ -122,44 +123,34 @@ int GrpWrite_CheckItem(const GROUPITEM *pi, const GRPFORMAT *pf)
 
 /* ---- The items ---- */
 
-/* The same for all: a white square in a frame, black and white. Returns where its bits are. */
-static UINT PutPicture(WRITER *pw)
+/* Windows 3.1, the same for all: a white square in a frame, black and white. Returns where it is. */
+static UINT PutSquare(WRITER *pw)
 {
-    UINT at, y;
+    UINT at, i;
+
+    /* Where the middle is, how large, and then what shows through before the picture. */
+    Align(pw);
+    at = Room(pw, 12 + 128 + 128);
+    PutWord(pw, at, 16);
+    PutWord(pw, at + 2, 16);
+    PutWord(pw, at + 4, 32);
+    PutWord(pw, at + 6, 32);
+    PutWord(pw, at + 8, 4);
+    PutWord(pw, at + 10, 0x0101);
+    for (i = 4 * 2; !pw->fFull && i < 4 * 30; i++)
+        pw->pb[at + 12 + 128 + i] = i % 4 == 0 ? 0x3F : i % 4 == 3 ? 0xFC : 0xFF;
+    return at;
+}
+
+/* Windows NT: as it lies in an icon file. */
+static UINT PutPicture(WRITER *pw, const BYTE *pbPicture)
+{
+    UINT at;
 
     Align(pw);
-    if (pw->pf->fWide)
-    {
-        /* A header, two colours, and then twice 32 lines from the bottom up: the picture, and what shows through. */
-        at = Room(pw, 40 + 8 + 128 + 128);
-        PutWide(pw, at, 40);
-        PutWide(pw, at + 4, 32);
-        PutWide(pw, at + 8, 64);
-        PutWord(pw, at + 12, 1);
-        PutWord(pw, at + 14, 1);
-        PutWide(pw, at + 20, 256);
-        PutWide(pw, at + 44, 0x00FFFFFF);
-        y = at + 48;
-    }
-    else
-    {
-        /* Where the middle is, how large, and then what shows through before the picture. */
-        at = Room(pw, 12 + 128 + 128);
-        PutWord(pw, at, 16);
-        PutWord(pw, at + 2, 16);
-        PutWord(pw, at + 4, 32);
-        PutWord(pw, at + 6, 32);
-        PutWord(pw, at + 8, 4);
-        PutWord(pw, at + 10, 0x0101);
-        y = at + 12 + 128;
-    }
+    at = Room(pw, OLDICON_CB);
     if (!pw->fFull)
-    {
-        UINT i;
-
-        for (i = 4 * 2; i < 4 * 30; i++)
-            pw->pb[y + i] = i % 4 == 0 ? 0x3F : i % 4 == 3 ? 0xFC : 0xFF;
-    }
+        CopyMemory(pw->pb + at, pbPicture, OLDICON_CB);
     return at;
 }
 
@@ -199,7 +190,8 @@ static BOOL JoinCommand(const GROUPITEM *pi, WCHAR *pszOut, WCHAR *pszProgramFol
     return fOther;
 }
 
-static void PutItem(WRITER *pw, const GROUPITEM *pi, UINT iSlot, UINT atSlots, WCHAR *pszCommand, WCHAR *pszFolder)
+static void PutItem(WRITER *pw, const GROUPITEM *pi, UINT iSlot, UINT atSlots, BOOL fPicture, WCHAR *pszCommand,
+    WCHAR *pszFolder)
 {
     BOOL fWide = pw->pf->fWide;
     UINT at, atPicture;
@@ -214,12 +206,17 @@ static void PutItem(WRITER *pw, const GROUPITEM *pi, UINT iSlot, UINT atSlots, W
     {
         PutWord(pw, at + 8, 1);
         PutWord(pw, at + 10, 3);
-        PutWord(pw, at + 12, 40 + 8 + 128 + 128);
         PutWord(pw, at + 14, (UINT)pi->iIcon);
         PutWide(pw, at + 20, PutText(pw, pi->pszLabel));
         PutWide(pw, at + 24, PutText(pw, pszCommand));
         PutWide(pw, at + 28, PutText(pw, pi->pszIconFile));
-        PutWide(pw, at + 16, PutPicture(pw));
+
+        /* Without one both stay 0, and Program Manager shows a neutral window. */
+        if (fPicture && pi->pbPicture != NULL)
+        {
+            PutWord(pw, at + 12, OLDICON_CB);
+            PutWide(pw, at + 16, PutPicture(pw, pi->pbPicture));
+        }
         return;
     }
     PutWord(pw, at + 4, (UINT)pi->iIcon);
@@ -229,7 +226,7 @@ static void PutItem(WRITER *pw, const GROUPITEM *pi, UINT iSlot, UINT atSlots, W
     PutWord(pw, at + 18, PutText(pw, pi->pszLabel));
     PutWord(pw, at + 20, PutText(pw, pszCommand));
     PutWord(pw, at + 22, PutText(pw, pi->pszIconFile));
-    atPicture = PutPicture(pw);
+    atPicture = PutSquare(pw);
     PutWord(pw, at + 12, atPicture);
     PutWord(pw, at + 14, atPicture + 12);
     PutWord(pw, at + 16, atPicture + 12 + 128);
@@ -278,9 +275,9 @@ static void PutTags(WRITER *pw, const GROUPREC *pg, UINT iFirst, UINT c, WCHAR *
 
 /* ---- All of it ---- */
 
-/* With c items, or with fewer bytes than it takes if that is too many. */
-static BOOL Write(WRITER *pw, const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, UINT c, WCHAR *pszCommand,
-    WCHAR *pszFolder)
+/* With c items, the first cPictures of them with a picture. FALSE if that is too much. */
+static BOOL Write(WRITER *pw, const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, UINT c, UINT cPictures,
+    WCHAR *pszCommand, WCHAR *pszFolder)
 {
     BOOL fWide = pw->pf->fWide;
     UINT cSlots = fWide ? (c + 15) / 16 * 16 : c;       /* Windows NT has them in sixteens */
@@ -314,7 +311,7 @@ static BOOL Write(WRITER *pw, const GROUPREC *pg, const WCHAR *pszTitle, UINT iF
         PutWord(pw, 32, cSlots);
     }
     for (i = 0; !pw->fFull && i < c; i++)
-        PutItem(pw, &pg->pItems[iFirst + i], i, atSlots, pszCommand, pszFolder);
+        PutItem(pw, &pg->pItems[iFirst + i], i, atSlots, i < cPictures, pszCommand, pszFolder);
     Align(pw);
     PutWide(pw, fWide ? 4 : 6, pw->cb);
     PutTags(pw, pg, iFirst, c, pszCommand, pszFolder);
@@ -329,10 +326,11 @@ static BOOL Write(WRITER *pw, const GROUPREC *pg, const WCHAR *pszTitle, UINT iF
     return TRUE;
 }
 
-BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken)
+BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken,
+    UINT *pcPlain)
 {
     WCHAR *pszTexts = Mem_Alloc(2 * TEXT_CCH * sizeof(WCHAR));
-    UINT c = pg->cItems - iFirst;
+    UINT c = pg->cItems - iFirst, cPictures, i;
     BOOL fDone = FALSE;
     WRITER w;
 
@@ -343,13 +341,26 @@ BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRP
     if (c > GRP_ITEMS_MOST)
         c = GRP_ITEMS_MOST;
 
-    /* One fewer, until it fits. */
+    /* One item fewer, until their texts fit. */
     while (w.pb != NULL && pszTexts != NULL)
     {
-        fDone = Write(&w, pg, pszTitle, iFirst, c, pszTexts, pszTexts + TEXT_CCH);
+        fDone = Write(&w, pg, pszTitle, iFirst, c, 0, pszTexts, pszTexts + TEXT_CCH);
         if (fDone || c == 0)
             break;
         c--;
+    }
+
+    /* Then with pictures, as many as there is room for. */
+    for (cPictures = pf->fWide && fDone ? c : 0; cPictures > 0; cPictures--)
+        if (Write(&w, pg, pszTitle, iFirst, c, cPictures, pszTexts, pszTexts + TEXT_CCH))
+            break;
+    if (fDone && pf->fWide && cPictures == 0)
+        fDone = Write(&w, pg, pszTitle, iFirst, c, 0, pszTexts, pszTexts + TEXT_CCH);
+    if (pcPlain != NULL)
+    {
+        *pcPlain = 0;
+        for (i = 0; pf->fWide && i < c; i++)
+            *pcPlain += i >= cPictures || pg->pItems[iFirst + i].pbPicture == NULL;
     }
     Mem_Free(pszTexts);
     if (!fDone)

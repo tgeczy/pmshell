@@ -865,7 +865,7 @@ static void a_group_is_written_as_windows_31_has_it(void)
     pi->wKey = 0x064B;
     pi->fMinimized = TRUE;
     pi->iIcon = 3;
-    pb = GrpWrite(pg, L"T\x00F6ne", 0, &c_format, &cb, &cTaken);
+    pb = GrpWrite(pg, L"T\x00F6ne", 0, &c_format, &cb, &cTaken, NULL);
     CHECK(pb != NULL && cb > 100);
     if (pb == NULL || cb <= 100)
         return;

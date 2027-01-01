@@ -288,6 +288,7 @@
 #define IDC_EXPORT_ONEFILE      1146
 #define IDC_EXPORT_MANYFILES    1147
 #define IDC_EXPORT_OPEN         1148
+#define IDC_EXPORT_FILES        1149
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -692,3 +693,6 @@
 #define IDS_EXPORT_NOFOLDER     585
 #define IDS_EXPORT_WIZARD       586
 #define IDS_IMPORT_BROWSE       587
+#define IDS_EXPORT_LEFT         588
+#define IDS_EXPORT_MORELEFT     589     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_PLAIN        591     /* and the one after it: for one, and for many */

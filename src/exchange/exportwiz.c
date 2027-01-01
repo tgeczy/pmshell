@@ -22,6 +22,9 @@ static EXPORTPLAN s_plan;
 static EXPORTDONE s_done;
 static BOOL s_fFilling;
 
+/* Only .reg files have a choice. */
+static const int c_aidFiles[] = { IDC_EXPORT_FILES, IDC_EXPORT_ONEFILE, IDC_EXPORT_MANYFILES };
+
 static const UINT c_aidPages[] = { DLG_EXPORT_WHAT, DLG_EXPORT_GROUPS, DLG_EXPORT_WHERE, DLG_EXPORT_READY, DLG_EXPORT_DONE };
 
 static void InitGroups(HWND hwndPage)
@@ -119,6 +122,7 @@ static void OnShown(HWND hwndPage)
     WCHAR *pszText = Mem_Alloc(TEXT_CCH * sizeof(WCHAR));
     DWORD fButtons = PSWIZB_BACK | PSWIZB_NEXT;
     BOOL fFiles;
+    UINT i;
 
     switch (Wizard_IdOf(hwndPage))
     {
@@ -127,8 +131,8 @@ static void OnShown(HWND hwndPage)
         break;
     case DLG_EXPORT_WHERE:
         fFiles = s_plan.nFormat == EXPORT_REG;
-        EnableWindow(GetDlgItem(hwndPage, IDC_EXPORT_ONEFILE), fFiles);
-        EnableWindow(GetDlgItem(hwndPage, IDC_EXPORT_MANYFILES), fFiles);
+        for (i = 0; i < ARRAYSIZE(c_aidFiles); i++)
+            ShowWindow(GetDlgItem(hwndPage, c_aidFiles[i]), fFiles ? SW_SHOWNA : SW_HIDE);
         break;
     case DLG_EXPORT_READY:
         if (pszText != NULL)

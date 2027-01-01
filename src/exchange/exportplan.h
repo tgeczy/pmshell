@@ -37,6 +37,9 @@ typedef struct EXPORTPLAN {
     UINT         cItems;
     UINT         cNoProgram, cLetters, cLong;   /* these stay behind */
     UINT         cLongNames;                    /* these go, but Windows 3.1 cannot start them */
+    UINT         cPlain;                        /* these go without their picture */
+    WCHAR       *pszLeft;               /* the names of those that stay behind, a line for each; those too many are not in it */
+    UINT         cNamed;
 } EXPORTPLAN;
 
 typedef struct EXPORTDONE {
