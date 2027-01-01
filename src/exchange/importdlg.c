@@ -56,7 +56,7 @@ static void FreeWanted(void)
 /* Those that would start are wanted, unless the user says otherwise. */
 static void LookAt(WANTED *pw)
 {
-    BOOL fAny = pw->pg->cItems == 0;
+    BOOL fAny = FALSE;
     UINT i;
 
     for (i = 0; i < pw->pg->cItems; i++)
@@ -250,6 +250,24 @@ static void FillGroups(HWND hwndDlg, int iSelect)
 
 /* ---- What the user does ---- */
 
+/*
+ * Who checks a group wants something in it: if nothing is, that is all of
+ * it, and what is on another computer only if there is nothing else.
+ */
+static void TakeSomething(WANTED *pw)
+{
+    BOOL fAny = FALSE;
+    UINT i;
+
+    for (i = 0; i < pw->pg->cItems; i++)
+        if (pw->pfItems[i])
+            return;
+    for (i = 0; i < pw->pg->cItems; i++)
+        fAny |= pw->pfItems[i] = pw->pnStates[i] != ITEM_REMOTE;
+    for (i = 0; !fAny && i < pw->pg->cItems; i++)
+        pw->pfItems[i] = TRUE;
+}
+
 static void SayStatus(HWND hwndDlg, const WCHAR *psz)
 {
     SetDlgItemTextW(hwndDlg, IDC_IMPORT_STATUS, psz);
@@ -264,8 +282,13 @@ static void OnCheck(HWND hwndDlg, const NMLISTVIEW *pnm)
 
     if (pnm->hdr.idFrom == IDC_IMPORT_GROUPS)
     {
-        if ((UINT)pnm->iItem < s_cWanted)
-            s_pWanted[pnm->iItem].fTake = fCheck;
+        if ((UINT)pnm->iItem >= s_cWanted)
+            return;
+        s_pWanted[pnm->iItem].fTake = fCheck;
+        if (fCheck)
+            TakeSomething(&s_pWanted[pnm->iItem]);
+        if (pnm->iItem == ChosenIn(hwndGroups))
+            FillItems(hwndDlg, 0);
         return;
     }
 
@@ -366,7 +389,7 @@ static void OnInit(HWND hwndDlg)
     BOOL fLetters = GroupSource_HasCodePage(&s_source);
     UINT i;
 
-    InitList(GetDlgItem(hwndDlg, IDC_IMPORT_GROUPS), 40, 30);
+    InitList(GetDlgItem(hwndDlg, IDC_IMPORT_GROUPS), 32, 26);
     InitList(GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS), 32, 24);
     for (i = 0; i < ARRAYSIZE(c_auCodePages); i++)
     {

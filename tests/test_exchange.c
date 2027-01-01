@@ -344,6 +344,10 @@ static void ReplaceAndImport(HWND hwndDlg)
     CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_IMPORT_ITEMS, 0), L"Say; program not found; C:\\VOICE\\SAY.EXE hello");
     CHECK(!IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 0));
 
+    /* A group that is checked all the same does not come empty. */
+    ListView_SetCheckState(hwndGroups, 0, TRUE);
+    CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
+
     Dialog_SetText(hwndDlg, IDC_IMPORT_FROM, L"C:\\VOICE");
     Dialog_SetText(hwndDlg, IDC_IMPORT_TO, Fixture_Path(L"now"));
     SendMessageW(hwndDlg, WM_COMMAND, IDC_IMPORT_REPLACE, 0);

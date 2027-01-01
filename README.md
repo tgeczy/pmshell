@@ -106,6 +106,7 @@ legacy long forgotten, and it is still a good one to build on.
 - **Ctrl+Up and Ctrl+Down** put the items in an order of your own. Sort This Group on the
   Window menu has other orders, such as those you open most often first.
 - **Every group has a picture**, and Change Group Icon on the File menu has more of them.
+- **Old groups come along**: Import Program Groups reads the .GRP files of Windows 3.1, and a whole PROGMAN.INI.
 - Each group is a window of its own, and Ctrl+Tab goes between those that are open.
   F3 can have one group take the place of the other instead. At the next start the groups
   are open again that you had open.
