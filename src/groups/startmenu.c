@@ -9,6 +9,7 @@
 #include "pmshell.h"
 #include "shortcut.h"
 #include "startmenu.h"
+#include "itemorder.h"
 #include "util.h"
 
 /* The two Programs folders that are read as one. */
@@ -223,7 +224,7 @@ void StartMenu_Scan(PMMODEL *pm)
     }
 
     for (i = 0; i < pm->cGroups; i++)
-        Model_SortItems(pm->ppGroups[i], 0);
+        ItemOrder_Sort(pm->ppGroups[i]);
 
     Model_SortGroups(pm);
 }
@@ -273,7 +274,7 @@ void StartMenu_RescanGroup(PMGROUP *pg)
             StartMenu_ReadFolder(pg, szDir, FALSE);
     }
 
-    Model_SortItems(pg, 0);
+    ItemOrder_Sort(pg);
 }
 
 /* ---- Writing ---- */

@@ -54,5 +54,8 @@ int    Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR 
 int    Msg_ShowThree(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *pszArg2, const WCHAR *pszArg3,
     UINT uFlags);
 
+/* "&3 Games" for a menu: nDigit is what to press for it, or 0. An & in the name is not a letter to press. */
+void Menu_FormatEntry(UINT nDigit, const WCHAR *pszName, WCHAR *pszOut, UINT cchOut);
+
 /* As Windows tells it to a program without a manifest for it: never more than 6.2. */
 BOOL Windows_IsAtLeast(DWORD dwMajor, DWORD dwMinor);

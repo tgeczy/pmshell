@@ -26,6 +26,7 @@
 #define IDM_GROUPMENU           102
 #define IDA_ACCELS              102
 #define IDM_SORTMENU            103
+#define IDM_TASKMENU            104
 
 /* File menu */
 #define IDM_FILE_NEW_GROUP      111
@@ -50,6 +51,8 @@
 
 /* Options menu */
 #define IDM_FILE_NUMBER         130
+#define IDM_FILE_OPENMIN        136
+#define IDM_FILE_PASTE          137
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
@@ -59,6 +62,28 @@
 #define IDM_SORT_NAME           161
 #define IDM_SORT_VISITS         162
 #define IDM_SORT_OWN            163
+
+/* The order of the items in a group; the first four follow each other, as ITEMS_* in itemorder.h */
+#define IDM_ITEMS_NAME          141
+#define IDM_ITEMS_NAMEBACK      142
+#define IDM_ITEMS_OPENED        143
+#define IDM_ITEMS_OWN           144
+#define IDM_ITEMS_UP            145
+#define IDM_ITEMS_DOWN          146
+
+/* Workspace menu; the workspaces come at its end, one number for each, see workspaces.h */
+#define IDM_WORKSPACE_NEW       191
+#define IDM_WORKSPACE_GROUPS    192
+#define IDM_WORKSPACE_RENAME    193
+#define IDM_WORKSPACE_DELETE    194
+#define IDM_WORKSPACE_FIRST     201     /* to 209 */
+
+/* The menu of the Task List */
+#define IDM_TASK_SWITCH         211
+#define IDM_TASK_CLOSE          212
+#define IDM_TASK_CASCADE        213
+#define IDM_TASK_TILE           214
+#define IDM_TASK_BESIDE         215
 
 /* Window menu; the groups come at its end, from CHILDSTART on, see grouporder.h */
 #define IDM_WINDOW_CASCADE      151
@@ -104,6 +129,7 @@
 #define DLG_NEWS                211
 #define DLG_KEYS                212
 #define DLG_NUMBERS             213
+#define DLG_WSGROUPS            214
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -180,10 +206,20 @@
 #define IDC_NUMBERFREE          1082    /* no button: the Delete key */
 #define IDC_ALTTAB              1083
 #define IDC_VOLUME              1085
+#define IDC_STARTGROUPS         1086
+#define IDC_WORKFOLDER          1087
+#define IDC_ITEMKEY             1088
+#define IDC_RUNMINIMIZED        1089
+#define IDC_ITEMICON            1090
+#define IDC_CHANGEICON          1091
+#define IDC_WSGROUPS            1092
+#define IDC_WSALL               1093
+#define IDC_WSNONE              1094
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
 #define IDT_APPWATCH            2
+#define IDT_FINDLATER           3
 
 /* Strings */
 #define IDS_APPTITLE            1
@@ -448,3 +484,30 @@
 #define IDS_VOLMENU_MIXER       278     /* and the two after it, in the same order */
 #define IDS_VOLMENU_SOUND       279
 #define IDS_VOLMENU_SETTINGS    280
+#define IDS_WS_DEFAULT          281
+#define IDS_WS_NOW              282
+#define IDS_WS_NONE             283
+#define IDS_WS_NEWTITLE         284
+#define IDS_WS_RENAMETITLE      285
+#define IDS_WS_NAMELABEL        286
+#define IDS_WS_EXISTS           287
+#define IDS_WS_FULL             288
+#define IDS_WS_ALLHERE          289
+#define IDS_WS_DELETE           290
+#define IDS_WS_INALL            291
+#define IDS_WS_GROUPSTITLE      292
+#define IDS_WS_VIEW             293
+#define IDS_WS_ONLYVIEW         294
+#define IDS_TWIN                295
+#define IDS_TWINS               296
+#define IDS_KEYOFITEM           297
+#define IDS_KEYTAKEN            298
+#define IDS_PASTED              299
+#define IDS_PASTEFAIL           300
+#define IDS_NOTHINGCOPIED       301
+#define IDS_RESULTSORDER        302
+#define IDS_NOTHINGTOARRANGE    303
+#define IDS_START_LAST          304     /* these follow each other, as STARTGROUPS_* in settings.h */
+#define IDS_START_SAVED         305
+#define IDS_START_MAIN          306
+#define IDS_TAKEOUT             307

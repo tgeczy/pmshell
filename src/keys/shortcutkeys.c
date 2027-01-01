@@ -72,8 +72,8 @@ static UINT CountFiles(void)
     UINT cFiles = 0;
     UINT i;
 
-    for (i = 0; i < g_model.cGroups; i++)
-        cFiles += g_model.ppGroups[i]->cItems;
+    for (i = 0; i < Model_CountAll(); i++)
+        cFiles += Model_GetAny(i)->cItems;
     return cFiles;
 }
 
@@ -88,9 +88,9 @@ static KEYLIST *MakeList(void)
     pkl->dwTurn = ++s_dwTurn;
     pkl->hDesk = GetThreadDesktop(GetCurrentThreadId());
 
-    for (i = 0; i < g_model.cGroups; i++)
+    for (i = 0; i < Model_CountAll(); i++)
     {
-        const PMGROUP *pg = g_model.ppGroups[i];
+        const PMGROUP *pg = Model_GetAny(i);
 
         for (j = 0; !pg->fApps && j < pg->cItems; j++)
         {

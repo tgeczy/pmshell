@@ -23,6 +23,8 @@
 #include "icons.h"
 #include "util.h"
 #include "workspace.h"
+#include "workspaces.h"
+#include "pasteitems.h"
 
 #define WAKE_MS     10      /* for a screen reader to wake up in; see GroupWnd_TakeFocus */
 #define EMPTY_TOP   16      /* pixels above the text of an empty group */
@@ -197,6 +199,10 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
     if (hMenu == NULL)
         return;
 
+    /* In a workspace with a name the group is not deleted, it only goes out of there. */
+    if (fIcon && Workspaces_Current() != WORKSPACE_DEFAULT)
+        ModifyMenuW(hMenu, IDM_FILE_DELETE, MF_BYCOMMAND | MF_STRING, IDM_FILE_DELETE, Str_Load(IDS_TAKEOUT));
+
     /* The frame owns the menu, so its commands arrive where all commands do. */
     TrackPopupMenu(GetSubMenu(hMenu, 0), TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_hwndFrame, NULL);
     DestroyMenu(hMenu);
@@ -233,7 +239,7 @@ static LRESULT OnNotify(const NMHDR *pnmh)
     {
     case LVN_ITEMACTIVATE:
         /* A double click. The Enter key is an accelerator and never gets here. */
-        PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_OPEN, 0);
+        PostMessageW(g_hwndFrame, WM_COMMAND, GetKeyState(VK_SHIFT) < 0 ? IDM_FILE_OPENMIN : IDM_FILE_OPEN, 0);
         break;
 
     case LVN_BEGINDRAG:
@@ -305,6 +311,11 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (Drag_OnMessage(hwnd, uMsg, lParam))
             return 0;
         break;
+
+    case WM_DROPFILES:
+        if (pg != NULL)
+            PasteItems_Drop(g_hwndFrame, pg, (HDROP)wParam);
+        return 0;
 
     case WM_CONTEXTMENU:
         if (pg != NULL)
@@ -378,6 +389,10 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
 
     hwnd = (HWND)SendMessageW(g_hwndMDI, WM_MDICREATE, 0, (LPARAM)&mcs);
 
+    /* Files of other programs, see pasteitems.h. */
+    if (hwnd != NULL && !pg->fApps && !pg->fResults)
+        DragAcceptFiles(hwnd, TRUE);
+
     /* The same picture as on its button. */
     if (hwnd != NULL && pg->fDesktop)
         SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_DESKTOP),
@@ -443,12 +458,56 @@ void GroupWnd_Select(PMGROUP *pg, int iItem)
         A11y_SelectListItem(pg->hwndList, iItem);
 }
 
-void GroupWnd_Refresh(PMGROUP *pg)
+static void SetItem(HWND hwndList, int iItem, WCHAR *pszName, int iImage)
 {
-    if (pg->hwnd == NULL)
+    LVITEMW lvi;
+
+    lvi.mask = LVIF_TEXT | LVIF_IMAGE;
+    lvi.iItem = iItem;
+    lvi.iSubItem = 0;
+    lvi.pszText = pszName;
+    lvi.iImage = iImage;
+    SendMessageW(hwndList, LVM_SETITEMW, 0, (LPARAM)&lvi);
+}
+
+static int GetImage(HWND hwndList, int iItem)
+{
+    LVITEMW lvi;
+
+    lvi.mask = LVIF_IMAGE;
+    lvi.iItem = iItem;
+    lvi.iSubItem = 0;
+    lvi.iImage = 0;
+    SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi);
+    return lvi.iImage;
+}
+
+void GroupWnd_SwapItems(PMGROUP *pg, int iFrom, int iTo)
+{
+    int iImageFrom, iImageTo;
+
+    if (pg->hwndList == NULL || !pg->fPopulated)
         return;
 
-    pg->iChosen = GroupWnd_GetChosen(pg);
+    iImageFrom = GetImage(pg->hwndList, iFrom);
+    iImageTo = GetImage(pg->hwndList, iTo);
+
+    /* On to the new place first: of a new name under the keyboard a screen reader would read the wrong one. */
+    A11y_SelectListItem(pg->hwndList, iTo);
+    SetItem(pg->hwndList, iTo, pg->pItems[iTo].pszName, iImageFrom);
+    SetItem(pg->hwndList, iFrom, pg->pItems[iFrom].pszName, iImageTo);
+}
+
+void GroupWnd_Refresh(PMGROUP *pg)
+{
+    GroupWnd_RefreshOn(pg, GroupWnd_GetChosen(pg));
+}
+
+void GroupWnd_RefreshOn(PMGROUP *pg, int iItem)
+{
+    pg->iChosen = iItem;
+    if (pg->hwnd == NULL)
+        return;
 
     if (pg->hwndList != NULL)
         ListView_DeleteAllItems(pg->hwndList);

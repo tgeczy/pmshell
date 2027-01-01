@@ -22,6 +22,7 @@ typedef struct PMITEM {
     WCHAR  *pszPath;        /* full path of the shortcut file */
     BOOL    fPlace;         /* no file, or not one of the desktop: only to be opened; see places.h */
     struct PMGROUP *pgHome; /* in a list of search results: the group the item lives in */
+    UINT    nSort;          /* while they are put in order, see itemorder.c */
 } PMITEM;
 
 /* One program group: a folder of the Start Menu. */
@@ -54,8 +55,17 @@ typedef struct PMMODEL {
     UINT      cGroupsAlloc;
 } PMMODEL;
 
-/* The groups the program shows. */
+/* The groups the program shows, and those the workspace leaves out, see workspaces.h. */
 extern PMMODEL g_model;
+extern PMMODEL g_away;
+
+/* Both together, those that are shown first. */
+UINT     Model_CountAll(void);
+PMGROUP *Model_GetAny(UINT i);
+PMGROUP *Model_FindAny(const WCHAR *pszRel);
+
+/* The groups of g_model that do not pass go to g_away, which is empty before. */
+void     Model_PutAway(BOOL (*pfnStays)(const PMGROUP *pg));
 
 PMGROUP *Model_AddGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName);
 PMGROUP *Model_FindGroup(const PMMODEL *pm, const WCHAR *pszRel);

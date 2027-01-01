@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "apps.h"
+#include "itemorder.h"
 #include "appwatch.h"
 #include "settings.h"
 #include "sysint.h"
@@ -34,7 +35,6 @@ void Apps_AddGroup(PMMODEL *pm)
 
     ZeroMemory(&apps, sizeof(apps));
     g_sysint.ListApps(&apps);
-    Model_SortItems(&apps, 0);
 
     pg = apps.cItems > 0 ? Model_AddGroup(pm, APPS_REL, Str_Load(IDS_APPSGROUP)) : NULL;
     if (pg == NULL)
@@ -48,6 +48,7 @@ void Apps_AddGroup(PMMODEL *pm)
     pg->pItems = apps.pItems;
     pg->cItems = apps.cItems;
     pg->cItemsAlloc = apps.cItemsAlloc;
+    ItemOrder_Sort(pg);
     Model_SortGroups(pm);
 }
 

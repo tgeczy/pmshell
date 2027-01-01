@@ -53,6 +53,9 @@
 #include "wayback.h"
 #include "winkey.h"
 #include "workspace.h"
+#include "workspaces.h"
+#include "itemorder.h"
+#include "pasteitems.h"
 
 #define STUCK_MS            5000    /* after which another PMShell takes over */
 #define FRAME_CX_DEFAULT    800
@@ -103,13 +106,41 @@ static void UpdateExitItem(HWND hwnd)
             Str_Load(fShell ? IDS_EXITWINDOWS : IDS_EXITITEM));
 }
 
-/* Remembers where the frame is and how each group window stands. */
+/* Remembers where the frame is, where the group windows are and which of them are open. */
 static BOOL SaveWindows(HWND hwnd)
 {
     BOOL fSaved = Settings_SaveFramePlacement(hwnd);
 
     Workspace_SaveStates();
+    Workspace_SaveWindows();
     return fSaved;
+}
+
+/* The same when PMShell ends, as far as the settings say so. */
+static void SaveAtEnd(HWND hwnd)
+{
+    if (g_settings.fSaveOnExit)
+    {
+        Settings_SaveFramePlacement(hwnd);
+        Workspace_SaveWindows();
+    }
+    if (g_settings.nStartGroups == STARTGROUPS_LAST)
+        Workspace_SaveStates();
+}
+
+/* The order of the current group is marked on the menu; results of a search have none to choose. */
+static void MarkItemOrder(HMENU hMenu)
+{
+    const PMGROUP *pg = Workspace_GetActive();
+    BOOL fHas = pg != NULL && !pg->fResults;
+    int nOrder = fHas ? ItemOrder_Get(pg) : -1;
+    int i;
+
+    for (i = 0; i < ITEMS_ORDERS; i++)
+    {
+        CheckMenuItem(hMenu, IDM_ITEMS_NAME + (UINT)i, MF_BYCOMMAND | (i == nOrder ? MF_CHECKED : MF_UNCHECKED));
+        EnableMenuItem(hMenu, IDM_ITEMS_NAME + (UINT)i, MF_BYCOMMAND | (fHas ? MF_ENABLED : MF_GRAYED));
+    }
 }
 
 /* ---- Commands ---- */
@@ -191,16 +222,18 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     {
     case IDM_FILE_NEW_GROUP:    Groups_New(hwnd);                   break;
     case IDM_FILE_NEW_ITEM:     Items_New(hwnd);                    break;
-    case IDM_FILE_OPEN:         Items_Open(hwnd, FALSE);            break;
-    case IDM_FILE_OPENADMIN:    Items_Open(hwnd, TRUE);             break;
+    case IDM_FILE_PASTE:        PasteItems_Paste(hwnd);             break;
+    case IDM_FILE_OPEN:         Items_Open(hwnd, LAUNCH_NORMAL);    break;
+    case IDM_FILE_OPENADMIN:    Items_Open(hwnd, LAUNCH_ADMIN);     break;
+    case IDM_FILE_OPENMIN:      Items_Open(hwnd, LAUNCH_MINIMIZED); break;
     case IDM_FILE_MOVE:         Items_MoveOrCopy(hwnd, TRUE);       break;
     case IDM_FILE_COPY:         Items_MoveOrCopy(hwnd, FALSE);      break;
     case IDM_FILE_DELETE:
     case IDM_FILE_DESTROY:
-        if (Groups_IsMeant())
-            Groups_Delete(hwnd, Workspace_GetActive(), id == IDM_FILE_DESTROY);
-        else
+        if (!Groups_IsMeant())
             Items_Delete(hwnd, id == IDM_FILE_DESTROY);
+        else if (id == IDM_FILE_DESTROY || !Workspaces_TakeOutGroup(hwnd, Workspace_GetActive()))
+            Groups_Delete(hwnd, Workspace_GetActive(), id == IDM_FILE_DESTROY);
         break;
 
     case IDM_FILE_RENAME:
@@ -241,6 +274,16 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_WINDOW_GROUPS:       ShowGroupList(hwnd);                                         break;
     case IDM_WINDOW_NEXT:         Workspace_Step(FALSE);                                       break;
     case IDM_WINDOW_PREVIOUS:     Workspace_Step(TRUE);                                        break;
+    case IDM_ITEMS_NAME:
+    case IDM_ITEMS_NAMEBACK:
+    case IDM_ITEMS_OPENED:
+    case IDM_ITEMS_OWN:           Items_SortBy(hwnd, (int)(id - IDM_ITEMS_NAME));              break;
+    case IDM_ITEMS_UP:            Items_MoveInGroup(hwnd, TRUE);                               break;
+    case IDM_ITEMS_DOWN:          Items_MoveInGroup(hwnd, FALSE);                              break;
+    case IDM_WORKSPACE_NEW:       Workspaces_New(hwnd);                                        break;
+    case IDM_WORKSPACE_GROUPS:    Workspaces_ChooseGroups(hwnd);                               break;
+    case IDM_WORKSPACE_RENAME:    Workspaces_Rename(hwnd);                                     break;
+    case IDM_WORKSPACE_DELETE:    Workspaces_Delete(hwnd);                                     break;
     case IDM_ACTION_TRAYICONS:    TrayDlg_ShowIcons(hwnd);                                     break;
     case IDM_ACTION_NOTES:        TrayDlg_ShowNotes(hwnd);                                     break;
     case IDM_ACTION_HOME:         GoHome();                                                    break;
@@ -274,7 +317,10 @@ static BOOL DoCommand(HWND hwnd, UINT id)
         break;
 
     default:
-        return FALSE;
+        if (id < IDM_WORKSPACE_FIRST || id >= IDM_WORKSPACE_FIRST + WORKSPACES_MAX)
+            return FALSE;
+        Workspaces_Go(id - IDM_WORKSPACE_FIRST + 1);
+        break;
     }
 
     return TRUE;
@@ -400,6 +446,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (!wParam)
         {
             Follow_OnLeave();
+            if (s_cCommands == 0)
+                Items_SortOpened();
             WayBack_Forget();
         }
         break;
@@ -457,6 +505,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         /* By a command it has: a maximized group puts a menu of its own before the others. */
         if (GetMenuState((HMENU)wParam, IDM_WINDOW_CASCADE, MF_BYCOMMAND) != (UINT)-1)
             GroupOrder_FillMenu((HMENU)wParam, Workspace_GetActive());
+        if (GetMenuState((HMENU)wParam, IDM_WORKSPACE_NEW, MF_BYCOMMAND) != (UINT)-1)
+            Workspaces_FillMenu((HMENU)wParam);
+        if (GetMenuState((HMENU)wParam, IDM_ITEMS_NAME, MF_BYCOMMAND) != (UINT)-1)
+            MarkItemOrder((HMENU)wParam);
         break;
 
     case WM_INITMENU:
@@ -466,6 +518,16 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         /* Beside Explorer these keys are its own. */
         EnableMenuItem((HMENU)wParam, IDM_FILE_NUMBER, MF_BYCOMMAND |
             (g_sysint.IsShell() && !Groups_IsMeant() ? MF_ENABLED : MF_GRAYED));
+        break;
+
+    case WM_HELP:
+        /* F1 while a menu is open. */
+        if (((const HELPINFO *)lParam)->iContextType == HELPINFO_MENUITEM)
+        {
+            EndMenu();
+            Help_ShowCommand(hwnd, (UINT)((const HELPINFO *)lParam)->iCtrlId);
+            return TRUE;
+        }
         break;
 
     case WM_TIMER:
@@ -507,8 +569,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_ENDSESSION:
-        if (wParam && g_settings.fSaveOnExit)
-            SaveWindows(hwnd);
+        if (wParam)
+            SaveAtEnd(hwnd);
         return 0;
 
     case WM_WINKEY:
@@ -578,8 +640,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return 0;
         }
 
-        if (g_settings.fSaveOnExit)
-            SaveWindows(hwnd);
+        SaveAtEnd(hwnd);
         DestroyWindow(hwnd);
         return 0;
 
@@ -595,8 +656,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
 void Frame_Restart(void)
 {
-    if (g_settings.fSaveOnExit)
-        SaveWindows(g_hwndFrame);
+    SaveAtEnd(g_hwndFrame);
     Shell_WantRestart();
     DestroyWindow(g_hwndFrame);
 }

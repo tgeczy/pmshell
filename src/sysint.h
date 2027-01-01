@@ -55,12 +55,17 @@ typedef struct WIFICALLS {
 struct TOAST;
 struct TOASTACTION;
 
+/* How a program is started; these go together. */
+#define LAUNCH_NORMAL       0
+#define LAUNCH_ADMIN        1
+#define LAUNCH_MINIMIZED    2
+
 typedef struct SYSINT {
     /* A message box; returns the button, IDOK and so on. */
     int  (*ShowMessage)(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags);
 
     /* Starts a shortcut or program. On failure the shell has told the user why. */
-    BOOL (*Launch)(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
+    BOOL (*Launch)(HWND hwndOwner, const WCHAR *pszPath, UINT fHow);
 
     /* The same, but on failure it says nothing. The user saying no to Windows is not a failure. */
     BOOL (*TryLaunch)(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
@@ -274,6 +279,15 @@ typedef struct SYSINT {
 
     /* This PMShell ends and another takes its place. */
     void (*Restart)(void);
+
+    /* The window in which Windows lets the user pick an icon out of a file; pszFile has MAX_PATH characters. */
+    BOOL (*PickIcon)(HWND hwndOwner, WCHAR *pszFile, int *piIcon);
+
+    /* The files that have been copied; see pasteitems.h. */
+    WCHAR *(*GetCopiedFiles)(HWND hwnd);
+
+    /* Cascades or tiles the windows of programs; see arrange.h. */
+    UINT (*ArrangeWindows)(const HWND *ahwnd, UINT cWindows, int nHow);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

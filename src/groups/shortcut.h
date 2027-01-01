@@ -15,6 +15,26 @@
  */
 BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand);
 
+/* The same with all that a shortcut can say. What is NULL, "" or 0 is as above. */
+typedef struct NEWSHORTCUT {
+    const WCHAR *pszCommand;
+    const WCHAR *pszFolder;     /* where the program starts */
+    WORD         wKey;          /* as Shortcut_ReadKey has it */
+    BOOL         fMinimized;
+    const WCHAR *pszIconFile;
+    int          iIcon;
+} NEWSHORTCUT;
+BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns);
+
+/* The program of a command line as a shortcut would have it, with its folder if Windows finds it. Returns the arguments. */
+const WCHAR *Shortcut_FindProgram(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram);
+
+/* What the shortcut starts, and with which arguments. FALSE if it is none, or starts no file. */
+BOOL Shortcut_GetProgram(const WCHAR *pszLinkFile, WCHAR *pszProgram, int cchProgram, WCHAR *pszArgs, int cchArgs);
+
+/* Its own key, and in the high byte what is held with it, HOTKEYF_*; 0 if it has none. */
+WORD Shortcut_ReadKey(const WCHAR *pszLinkFile);
+
 /* TRUE if both shortcuts start the same program, whatever they tell it. FALSE also if one of them cannot be read. */
 BOOL Shortcut_IsSameProgram(const WCHAR *pszLinkFile, const WCHAR *pszOther);
 

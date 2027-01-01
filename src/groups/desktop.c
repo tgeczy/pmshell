@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "desktop.h"
+#include "itemorder.h"
 #include "frame.h"
 #include "startmenu.h"
 #include "sysint.h"
@@ -98,7 +99,6 @@ void Desktop_Rescan(PMGROUP *pg)
 {
     WCHAR szName[MAX_PATH];
     WCHAR szPath[MAX_PATH];
-    UINT cPlaces;
     int i;
 
     /* The times first: what changes while we read is then read again. */
@@ -112,12 +112,11 @@ void Desktop_Rescan(PMGROUP *pg)
         if (Model_AddItem(pg, szName, szPath))
             pg->pItems[pg->cItems - 1].fPlace = TRUE;
     }
-    cPlaces = pg->cItems;
 
     for (i = 0; i < FOLDER_COUNT; i++)
         StartMenu_ReadFolder(pg, s_szFolders[i], TRUE);
 
-    Model_SortItems(pg, cPlaces);
+    ItemOrder_Sort(pg);
 }
 
 void Desktop_AddGroup(PMMODEL *pm)

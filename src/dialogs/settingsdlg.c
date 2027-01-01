@@ -25,6 +25,7 @@
 #include "update.h"
 #include "util.h"
 #include "workspace.h"
+#include "workspaces.h"
 
 /* The check boxes and what each one stands for. */
 static const struct {
@@ -60,6 +61,7 @@ static const struct {
     UINT cEntries;
 } c_aLists[] = {
     { IDC_GROUPORDER,    &g_settings.nGroupOrder,       IDS_ORDER_NAME,     GROUPS_BYHAND + 1 },
+    { IDC_STARTGROUPS,   &g_settings.nStartGroups,      IDS_START_LAST,     STARTGROUPS_COUNT },
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
     { IDC_NETWORK,       &g_settings.nNetworkOpens,     IDS_NETWORK_LIST,   NETWORKOPENS_MENU + 1 },
     { IDC_VOLUME,        &g_settings.nVolumeOpens,      IDS_VOLUME_MIXER,   VOLUMEOPENS_COUNT },
@@ -492,6 +494,8 @@ static BOOL Apply(HWND hwndDlg)
         *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
     Str_Copy(g_settings.szStartFolder, ARRAYSIZE(g_settings.szStartFolder), szStart);
 
+    if (g_settings.fApps && !fHadApps)
+        Workspaces_PutIn(APPS_REL);
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
     s_fNewApps = g_settings.fApps && !fHadApps;

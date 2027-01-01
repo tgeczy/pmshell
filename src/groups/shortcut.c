@@ -12,25 +12,34 @@
 
 #define PROGRAM_CCH     1024
 
-BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
+const WCHAR *Shortcut_FindProgram(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram)
+{
+    WCHAR szFull[MAX_PATH];
+    const WCHAR *pszArgs = Path_SplitCommand(pszCommand, pszProgram, cchProgram);
+
+    /* A bare name such as "notepad.exe" is looked up as the Run box would. */
+    if (PathIsFileSpecW(pszProgram) && SearchPathW(NULL, pszProgram, L".exe", ARRAYSIZE(szFull), szFull, NULL))
+        Str_Copy(pszProgram, cchProgram, szFull);
+    return pszArgs;
+}
+
+BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns)
 {
     static WCHAR s_szProgram[PROGRAM_CCH];
-    WCHAR szFull[MAX_PATH];
     WCHAR szFolder[MAX_PATH];
-    const WCHAR *pszArgs = Path_SplitCommand(pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
+    const WCHAR *pszArgs = Shortcut_FindProgram(pns->pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
     IShellLinkW *pLink = NULL;
     IPersistFile *pFile = NULL;
     BOOL fDone = FALSE;
 
-    /* A bare name such as "notepad.exe" is looked up as the Run box would. */
-    if (PathIsFileSpecW(s_szProgram) &&
-        SearchPathW(NULL, s_szProgram, L".exe", ARRAYSIZE(szFull), szFull, NULL))
-        Str_Copy(s_szProgram, ARRAYSIZE(s_szProgram), szFull);
-
-    /* The program starts in its own folder. */
-    Str_Copy(szFolder, ARRAYSIZE(szFolder), s_szProgram);
-    if (!PathRemoveFileSpecW(szFolder))
-        szFolder[0] = L'\0';
+    /* The program starts in its own folder, unless the user has said where. */
+    Str_Copy(szFolder, ARRAYSIZE(szFolder), pns->pszFolder != NULL ? pns->pszFolder : L"");
+    if (szFolder[0] == L'\0')
+    {
+        Str_Copy(szFolder, ARRAYSIZE(szFolder), s_szProgram);
+        if (!PathRemoveFileSpecW(szFolder))
+            szFolder[0] = L'\0';
+    }
 
     if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
         &IID_IShellLinkW, (void **)&pLink)))
@@ -40,6 +49,12 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
     IShellLinkW_SetArguments(pLink, pszArgs);
     if (szFolder[0] != L'\0')
         IShellLinkW_SetWorkingDirectory(pLink, szFolder);
+    if (pns->wKey != 0)
+        IShellLinkW_SetHotkey(pLink, pns->wKey);
+    if (pns->fMinimized)
+        IShellLinkW_SetShowCmd(pLink, SW_SHOWMINNOACTIVE);
+    if (pns->pszIconFile != NULL && pns->pszIconFile[0] != L'\0')
+        IShellLinkW_SetIconLocation(pLink, pns->pszIconFile, pns->iIcon);
 
     if (SUCCEEDED(IShellLinkW_QueryInterface(pLink, &IID_IPersistFile, (void **)&pFile)))
     {
@@ -51,15 +66,27 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
     return fDone;
 }
 
+BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand)
+{
+    NEWSHORTCUT ns;
+
+    ZeroMemory(&ns, sizeof(ns));
+    ns.pszCommand = pszCommand;
+    return Shortcut_CreateFrom(pszLinkFile, &ns);
+}
+
 /* ---- What it starts ---- */
 
-/* FALSE too for what is no program or file, such as an app of the Store. */
-static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN32_FIND_DATAW *pfd)
+/* FALSE too for what is no program or file, such as an app of the Store. pszArgs may be NULL. */
+static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN32_FIND_DATAW *pfd,
+    WCHAR *pszArgs, int cchArgs)
 {
     IShellLinkW *pLink;
     IPersistFile *pFile;
 
     pszOut[0] = L'\0';
+    if (pszArgs != NULL)
+        pszArgs[0] = L'\0';
     ZeroMemory(pfd, sizeof(*pfd));
     if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&pLink)))
         return FALSE;
@@ -68,7 +95,11 @@ static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN
     {
         /* Not Resolve: that looks for a program that is gone, and may ask. */
         if (SUCCEEDED(IPersistFile_Load(pFile, pszLinkFile, STGM_READ)))
+        {
             IShellLinkW_GetPath(pLink, pszOut, cchOut, pfd, 0);
+            if (pszArgs != NULL)
+                IShellLinkW_GetArguments(pLink, pszArgs, cchArgs);
+        }
         IPersistFile_Release(pFile);
     }
 
@@ -76,20 +107,28 @@ static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN
     return pszOut[0] != L'\0';
 }
 
+BOOL Shortcut_GetProgram(const WCHAR *pszLinkFile, WCHAR *pszProgram, int cchProgram, WCHAR *pszArgs, int cchArgs)
+{
+    WIN32_FIND_DATAW fd;
+
+    return lstrcmpiW(PathFindExtensionW(pszLinkFile), L".lnk") == 0 &&
+        ReadProgram(pszLinkFile, pszProgram, cchProgram, &fd, pszArgs, cchArgs);
+}
+
 BOOL Shortcut_IsSameProgram(const WCHAR *pszLinkFile, const WCHAR *pszOther)
 {
     WCHAR szFirst[MAX_PATH], szSecond[MAX_PATH];
     WIN32_FIND_DATAW fd;
 
-    return ReadProgram(pszLinkFile, szFirst, ARRAYSIZE(szFirst), &fd) &&
-        ReadProgram(pszOther, szSecond, ARRAYSIZE(szSecond), &fd) && lstrcmpiW(szFirst, szSecond) == 0;
+    return ReadProgram(pszLinkFile, szFirst, ARRAYSIZE(szFirst), &fd, NULL, 0) &&
+        ReadProgram(pszOther, szSecond, ARRAYSIZE(szSecond), &fd, NULL, 0) && lstrcmpiW(szFirst, szSecond) == 0;
 }
 
 BOOL Shortcut_GetFolder(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut)
 {
     WIN32_FIND_DATAW fd;
 
-    if (lstrcmpiW(PathFindExtensionW(pszLinkFile), L".lnk") != 0 || !ReadProgram(pszLinkFile, pszOut, cchOut, &fd))
+    if (lstrcmpiW(PathFindExtensionW(pszLinkFile), L".lnk") != 0 || !ReadProgram(pszLinkFile, pszOut, cchOut, &fd, NULL, 0))
         return FALSE;
 
     /* The shortcut knows what it was made for: no disk is asked about a program. */
@@ -128,8 +167,7 @@ BOOL Shortcut_IsForAdmin(const WCHAR *pszLinkFile)
     return ReadHeader(pszLinkFile, ab) && (ab[AT_FLAGS + 1] & FLAG2_ADMIN) != 0;
 }
 
-/* The key, and in the high byte what is held with it, HOTKEYF_*. */
-static WORD ReadKey(const WCHAR *pszLinkFile)
+WORD Shortcut_ReadKey(const WCHAR *pszLinkFile)
 {
     const WCHAR *pszExtension = PathFindExtensionW(pszLinkFile);
     BYTE ab[HEADER_CB];
@@ -145,7 +183,7 @@ static WORD ReadKey(const WCHAR *pszLinkFile)
 
 BOOL Shortcut_GetKey(const WCHAR *pszLinkFile, UINT *pfModifiers, UINT *pvkKey)
 {
-    WORD wKey = ReadKey(pszLinkFile);
+    WORD wKey = Shortcut_ReadKey(pszLinkFile);
     BYTE fHeld = HIBYTE(wKey);
 
     *pvkKey = LOBYTE(wKey);

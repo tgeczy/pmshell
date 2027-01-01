@@ -42,11 +42,13 @@
 static HWND    s_hwndLabel;
 static HWND    s_hwndBox;
 static HWND    s_hwndStatus;
+static HWND    s_hwndPicture;    /* left of it, see Search_TellLater */
 static PMGROUP s_results;       /* the group of the results; fResults is set */
 static HWND    s_hwndBefore;    /* the group that was current before them */
 static BOOL    s_fBusy;         /* our own change of the box: do not react */
 static BOOL    s_fMatch;        /* the status is a match, not "No match" */
 static BOOL    s_fTellAgain;    /* the keyboard has come to the box: tell the match even if it is no news */
+static WCHAR   s_szLater[TEXT_CCH]; /* what is to be read out, as long as it is the status */
 static RECT    s_rcStatus;      /* the room for the status; it takes what its text needs */
 
 /* ---- The results ---- */
@@ -63,9 +65,10 @@ static void AddMatches(const WCHAR *pszText, BOOL fAtStart)
     int cchText = lstrlenW(pszText);
     UINT iGroup, iItem;
 
-    for (iGroup = 0; iGroup < g_model.cGroups; iGroup++)
+    /* Also those the workspace does not show. */
+    for (iGroup = 0; iGroup < Model_CountAll(); iGroup++)
     {
-        PMGROUP *pg = g_model.ppGroups[iGroup];
+        PMGROUP *pg = Model_GetAny(iGroup);
 
         for (iItem = 0; iItem < pg->cItems; iItem++)
         {
@@ -105,12 +108,19 @@ static void BuildResults(const WCHAR *pszText)
     Model_SortItems(&s_results, cAtStart);
 }
 
+/* The frame may be hidden: its children are asked what they would show. */
+static BOOL IsPictureShown(void)
+{
+    return (GetWindowLongW(s_hwndPicture, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
 /* As wide as its text, so that the highlight is on the words and not on the rest of the bar. */
 static void PlaceStatus(void)
 {
     WCHAR szText[STATUS_CCH];
     int cch = GetWindowTextW(s_hwndStatus, szText, ARRAYSIZE(szText));
-    int cxRoom = max(0, s_rcStatus.right - s_rcStatus.left);
+    int cxPicture = IsPictureShown() ? GetSystemMetrics(SM_CXSMICON) + GAP : 0;
+    int cxRoom = max(0, s_rcStatus.right - s_rcStatus.left - cxPicture);
     SIZE size = { 0, 0 };
     HDC hdc = GetDC(s_hwndStatus);
 
@@ -123,7 +133,7 @@ static void PlaceStatus(void)
         ReleaseDC(s_hwndStatus, hdc);
     }
 
-    MoveWindow(s_hwndStatus, s_rcStatus.left, s_rcStatus.top, min(size.cx, cxRoom),
+    MoveWindow(s_hwndStatus, s_rcStatus.left + cxPicture, s_rcStatus.top, min(size.cx, cxRoom),
         s_rcStatus.bottom - s_rcStatus.top, TRUE);
 }
 
@@ -139,9 +149,39 @@ static void SetStatus(const WCHAR *pszStatus, BOOL fMatch)
         return;
 
     s_fMatch = fMatch;
+    ShowWindow(s_hwndPicture, SW_HIDE);
     SetWindowTextW(s_hwndStatus, pszStatus);
     PlaceStatus();
     if (pszStatus[0] != L'\0')
+        A11y_AnnounceStatus(s_hwndStatus);
+}
+
+void Search_Tell(const WCHAR *pszText)
+{
+    SetStatus(L"", FALSE);
+    SetStatus(pszText, FALSE);
+}
+
+void Search_TellLater(const WCHAR *pszText, UINT msLater)
+{
+    int cySmall = GetSystemMetrics(SM_CYSMICON);
+
+    s_fMatch = FALSE;
+    Str_Copy(s_szLater, ARRAYSIZE(s_szLater), pszText);
+    SetWindowTextW(s_hwndStatus, s_szLater);
+    MoveWindow(s_hwndPicture, s_rcStatus.left, (s_rcStatus.top + s_rcStatus.bottom - cySmall) / 2,
+        GetSystemMetrics(SM_CXSMICON), cySmall, TRUE);
+    ShowWindow(s_hwndPicture, SW_SHOWNA);
+    PlaceStatus();
+    SetTimer(g_hwndFrame, IDT_FINDLATER, msLater, NULL);
+}
+
+static void TellNow(void)
+{
+    WCHAR szText[STATUS_CCH];
+
+    GetWindowTextW(s_hwndStatus, szText, ARRAYSIZE(szText));
+    if (lstrcmpW(szText, s_szLater) == 0 && IsPictureShown())
         A11y_AnnounceStatus(s_hwndStatus);
 }
 
@@ -213,7 +253,7 @@ static BOOL FindNow(void)
 }
 
 /* Enter in the box: start the best match. The keyboard stays where it is. */
-static void StartBest(BOOL fAsAdministrator)
+static void StartBest(UINT fHow)
 {
     WCHAR szPath[MAX_PATH];
 
@@ -222,7 +262,7 @@ static void StartBest(BOOL fAsAdministrator)
 
     /* A copy: while the program starts, the results may be collected afresh. */
     Str_Copy(szPath, ARRAYSIZE(szPath), s_results.pItems[0].pszPath);
-    Items_Launch(g_hwndFrame, szPath, fAsAdministrator);
+    Items_Launch(g_hwndFrame, szPath, fHow);
 }
 
 /* Tab or the down arrow in the box: show the results and go there. */
@@ -260,9 +300,14 @@ BOOL Search_Create(HWND hwndFrame, HFONT hFont)
         WS_CHILD | WS_VISIBLE | SS_LEFT | SS_CENTERIMAGE | SS_NOPREFIX | SS_ENDELLIPSIS,
         0, 0, 0, 0, hwndFrame, NULL, g_hInst, NULL);
 
-    if (s_hwndLabel == NULL || s_hwndBox == NULL || s_hwndStatus == NULL)
+    s_hwndPicture = CreateWindowExW(0, L"STATIC", NULL, WS_CHILD | SS_ICON | SS_REALSIZECONTROL,
+        0, 0, 0, 0, hwndFrame, NULL, g_hInst, NULL);
+
+    if (s_hwndLabel == NULL || s_hwndBox == NULL || s_hwndStatus == NULL || s_hwndPicture == NULL)
         return FALSE;
 
+    SendMessageW(s_hwndPicture, STM_SETICON, (WPARAM)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_GROUP), IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED), 0);
     SendMessageW(s_hwndLabel, WM_SETFONT, (WPARAM)hFont, FALSE);
     SendMessageW(s_hwndBox, WM_SETFONT, (WPARAM)hFont, FALSE);
     SendMessageW(s_hwndStatus, WM_SETFONT, (WPARAM)hFont, FALSE);
@@ -424,6 +469,12 @@ BOOL Search_OnCommand(UINT id, UINT uCode)
 
 BOOL Search_OnTimer(UINT_PTR idTimer)
 {
+    if (idTimer == IDT_FINDLATER)
+    {
+        KillTimer(g_hwndFrame, IDT_FINDLATER);
+        TellNow();
+        return TRUE;
+    }
     if (idTimer != IDT_FINDSTATUS)
         return FALSE;
 
@@ -450,7 +501,7 @@ int Search_PreTranslate(const MSG *pmsg)
         switch (pmsg->wParam)
         {
         case VK_RETURN:
-            StartBest(fCtrl && GetKeyState(VK_SHIFT) < 0);
+            StartBest(GetKeyState(VK_SHIFT) >= 0 ? LAUNCH_NORMAL : fCtrl ? LAUNCH_ADMIN : LAUNCH_MINIMIZED);
             return KEY_CONSUMED;
 
         case VK_DOWN:
@@ -477,6 +528,10 @@ int Search_PreTranslate(const MSG *pmsg)
                 break;      /* Ctrl+F2 is for the group, wherever the keyboard is */
             return KEY_NOACCEL;
 
+        case 'V':
+        case VK_LEFT:
+        case VK_RIGHT:
+        case VK_UP:
         case VK_DELETE:
         case VK_F7:
         case VK_F8:

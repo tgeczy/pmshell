@@ -17,6 +17,7 @@
 #include "settings.h"
 #include "util.h"
 #include "workspace.h"
+#include "workspaces.h"
 
 /* ---- The name of a group or an item ---- */
 
@@ -85,123 +86,6 @@ BOOL Dlg_AskName(HWND hwndOwner, UINT idsTitle, UINT idsLabel, WCHAR *pszName, U
 
     return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_ASKNAME), hwndOwner,
         AskNameDlgProc, (LPARAM)&data) == TRUE;
-}
-
-/* ---- New item ---- */
-
-typedef struct NEWITEMDATA {
-    WCHAR *pszName;
-    UINT   cchName;
-    WCHAR *pszCommand;
-    UINT   cchCommand;
-} NEWITEMDATA;
-
-/* The file filter comes from the resources with '|' where it needs a zero. */
-static void LoadFilter(WCHAR *pszFilter, UINT cchFilter)
-{
-    WCHAR *pch;
-
-    Str_Copy(pszFilter, cchFilter - 1, Str_Load(IDS_BROWSEFILTER));
-    pszFilter[lstrlenW(pszFilter) + 1] = L'\0';
-
-    for (pch = pszFilter; *pch != L'\0'; pch++)
-    {
-        if (*pch == L'|')
-            *pch = L'\0';
-    }
-}
-
-/* Lets the user pick a program; an empty name box takes the file's name. */
-static void BrowseForProgram(HWND hwndDlg)
-{
-    static WCHAR s_szFile[MAX_PATH];
-    WCHAR szFilter[128];
-    WCHAR szName[MAX_PATH];
-    OPENFILENAMEW ofn;
-
-    LoadFilter(szFilter, ARRAYSIZE(szFilter));
-    s_szFile[0] = L'\0';
-
-    ZeroMemory(&ofn, sizeof(ofn));
-    ofn.lStructSize = sizeof(ofn);
-    ofn.hwndOwner = hwndDlg;
-    ofn.lpstrFilter = szFilter;
-    ofn.lpstrFile = s_szFile;
-    ofn.nMaxFile = ARRAYSIZE(s_szFile);
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NODEREFERENCELINKS;
-
-    if (!GetOpenFileNameW(&ofn))
-        return;
-
-    Str_Copy(szName, ARRAYSIZE(szName), s_szFile);
-    PathQuoteSpacesW(s_szFile);
-    SetDlgItemTextW(hwndDlg, IDC_COMMAND, s_szFile);
-
-    if (GetWindowTextLengthW(GetDlgItem(hwndDlg, IDC_NAME)) == 0)
-    {
-        PathStripPathW(szName);
-        PathRemoveExtensionW(szName);
-        SetDlgItemTextW(hwndDlg, IDC_NAME, szName);
-    }
-}
-
-static INT_PTR CALLBACK NewItemDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
-{
-    NEWITEMDATA *pData = (NEWITEMDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
-
-    switch (uMsg)
-    {
-    case WM_INITDIALOG:
-        SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
-        pData = (NEWITEMDATA *)lParam;
-        SendDlgItemMessageW(hwndDlg, IDC_NAME, EM_LIMITTEXT, pData->cchName - 1, 0);
-        SendDlgItemMessageW(hwndDlg, IDC_COMMAND, EM_LIMITTEXT, pData->cchCommand - 1, 0);
-        return TRUE;
-
-    case WM_COMMAND:
-        switch (LOWORD(wParam))
-        {
-        case IDC_BROWSE:
-            BrowseForProgram(hwndDlg);
-            return TRUE;
-
-        case IDOK:
-            if (!ReadName(hwndDlg, pData->pszName, pData->cchName))
-                return TRUE;
-
-            GetDlgItemTextW(hwndDlg, IDC_COMMAND, pData->pszCommand, (int)pData->cchCommand);
-            StrTrimW(pData->pszCommand, L" \t");
-            if (pData->pszCommand[0] == L'\0')
-            {
-                Msg_Show(hwndDlg, IDS_NOCOMMAND, NULL, NULL, MB_OK | MB_ICONWARNING);
-                SetFocus(GetDlgItem(hwndDlg, IDC_COMMAND));
-                return TRUE;
-            }
-
-            EndDialog(hwndDlg, TRUE);
-            return TRUE;
-
-        case IDCANCEL:
-            EndDialog(hwndDlg, FALSE);
-            return TRUE;
-        }
-        break;
-    }
-
-    return FALSE;
-}
-
-BOOL Dlg_NewItem(HWND hwndOwner, WCHAR *pszName, UINT cchName, WCHAR *pszCommand, UINT cchCommand)
-{
-    NEWITEMDATA data;
-
-    data.pszName = pszName;
-    data.cchName = cchName;
-    data.pszCommand = pszCommand;
-    data.cchCommand = cchCommand;
-
-    return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_NEWITEM), hwndOwner,
-        NewItemDlgProc, (LPARAM)&data) == TRUE;
 }
 
 /* ---- Pick a group ---- */
@@ -408,7 +292,9 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
     }
     else
     {
-        Groups_Delete(hwndDlg, pg, idCommand == IDM_FILE_DESTROY);
+        /* Out of a workspace with a name it only goes; Shift+Delete is for the group itself. */
+        if (idCommand == IDM_FILE_DESTROY || !Workspaces_TakeOutGroup(hwndDlg, pg))
+            Groups_Delete(hwndDlg, pg, idCommand == IDM_FILE_DESTROY);
         pg = NULL;
     }
 

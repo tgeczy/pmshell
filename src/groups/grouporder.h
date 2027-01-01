@@ -43,6 +43,9 @@ KEPTORDER *GroupOrder_Keep(void);
  */
 void GroupOrder_PutBack(const KEPTORDER *pko, const WCHAR *pszOld, const WCHAR *pszNew);
 
+/* The folder of the group after this one, or before it if it is the last. Main is always there and always first. */
+void GroupOrder_GetNeighbour(const PMGROUP *pg, WCHAR *pszRel, UINT cchRel);
+
 /* The user has opened this group. */
 void GroupOrder_CountVisit(PMGROUP *pg);
 

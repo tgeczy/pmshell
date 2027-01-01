@@ -15,6 +15,7 @@
 #include "sysint.h"
 #include "util.h"
 #include "workspace.h"
+#include "workspaces.h"
 
 /* Leaves room in a path for the folder it is in. */
 #define NAME_CCH    (MAX_PATH / 2)
@@ -67,6 +68,14 @@ void Groups_New(HWND hwndOwner)
     if (!Dlg_AskName(hwndOwner, IDS_NEWGROUPTITLE, 0, szName, NAME_CCH))
         return;
 
+    /* It is there, and the workspace does not show it: it comes in. */
+    if (Model_FindGroup(&g_away, szName) != NULL)
+    {
+        Workspaces_PutIn(szName);
+        Workspace_Reload(szName, TRUE);
+        return;
+    }
+
     /* The folder may be there and be no group, because it only holds others. */
     if (Model_FindGroup(&g_model, szName) != NULL || IsTaken(L"", szName))
     {
@@ -81,6 +90,7 @@ void Groups_New(HWND hwndOwner)
     }
 
     /* The Start Menu is read again, and the new group comes up open. */
+    Workspaces_PutIn(szName);
     Workspace_Reload(szName, TRUE);
 }
 
@@ -119,9 +129,9 @@ static void MoveGroups(const WCHAR *pszRel, const WCHAR *pszNewRel)
     int cch = lstrlenW(pszRel);
     UINT i;
 
-    for (i = 0; i < g_model.cGroups; i++)
+    for (i = 0; i < Model_CountAll(); i++)
     {
-        PMGROUP *pg = g_model.ppGroups[i];
+        PMGROUP *pg = Model_GetAny(i);
         const WCHAR *pszOld = pg->pszRel;
 
         if (StrCmpNIW(pszOld, pszRel, cch) != 0 || (pszOld[cch] != L'\0' && pszOld[cch] != L'\\'))
@@ -187,23 +197,6 @@ PMGROUP *Groups_Rename(HWND hwndOwner, PMGROUP *pg)
 
 /* ---- Deleting ---- */
 
-/* The group after this one, or before it if it is the last. Main is always there and always first. */
-static void GetNeighbour(const PMGROUP *pg, WCHAR *pszRel, UINT cchRel)
-{
-    PMGROUP **ppGroups = GroupOrder_Make();
-    UINT i;
-
-    pszRel[0] = L'\0';
-
-    for (i = 1; ppGroups != NULL && i < g_model.cGroups; i++)
-    {
-        if (ppGroups[i] == pg)
-            Str_Copy(pszRel, cchRel, ppGroups[i + 1 < g_model.cGroups ? i + 1 : i - 1]->pszRel);
-    }
-
-    Mem_Free(ppGroups);
-}
-
 /* A group is deleted with its folder, and so with all that is in there. Says why if it cannot be. */
 static BOOL HoldsNoGroup(HWND hwndOwner, const PMGROUP *pg)
 {
@@ -263,7 +256,7 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
         return;
 
     /* If they were on it, the user goes on from the group beside it. */
-    GetNeighbour(pg, szNextRel, ARRAYSIZE(szNextRel));
+    GroupOrder_GetNeighbour(pg, szNextRel, ARRAYSIZE(szNextRel));
 
     /* The shared one first here too. */
     for (fCommon = 1; fDone && fCommon >= 0; fCommon--)

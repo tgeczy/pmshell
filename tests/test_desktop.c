@@ -508,7 +508,7 @@ static void ctrl_f4_goes_back_to_the_window_used_before(void)
     CHECK(IsIconic(Group(L"Games")->hwnd));
     CHECK(GetFocus() == g_hwndMDI);
     CHECK_STR(AccessibleName(g_hwndMDI), L"Games, minimized group");
-    CHECK_STR(AccessibleDescription(g_hwndMDI), L"Workspace");
+    CHECK_STR(AccessibleDescription(g_hwndMDI), L"Workspace, visible groups");
     Key(VK_RETURN, 0);
     CHECK_STR(AccessibleName(g_hwndMDI), L"Workspace");
     CHECK_STR(AccessibleDescription(g_hwndMDI), L"");

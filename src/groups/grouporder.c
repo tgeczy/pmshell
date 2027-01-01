@@ -164,6 +164,22 @@ void GroupOrder_PutBack(const KEPTORDER *pko, const WCHAR *pszOld, const WCHAR *
     }
 }
 
+void GroupOrder_GetNeighbour(const PMGROUP *pg, WCHAR *pszRel, UINT cchRel)
+{
+    PMGROUP **ppGroups = GroupOrder_Make();
+    UINT i;
+
+    pszRel[0] = L'\0';
+
+    for (i = 1; ppGroups != NULL && i < g_model.cGroups; i++)
+    {
+        if (ppGroups[i] == pg)
+            Str_Copy(pszRel, cchRel, ppGroups[i + 1 < g_model.cGroups ? i + 1 : i - 1]->pszRel);
+    }
+
+    Mem_Free(ppGroups);
+}
+
 void GroupOrder_CountVisit(PMGROUP *pg)
 {
     if (pg->fResults)
@@ -172,24 +188,6 @@ void GroupOrder_CountVisit(PMGROUP *pg)
     /* Not worth a word if it cannot be written. */
     pg->cVisits++;
     Settings_SetVisits(pg->pszRel, pg->cVisits);
-}
-
-/* "&1 Main": the first nine have a digit to press. An & in a name is not a letter to press. */
-static void FormatEntry(UINT iEntry, const WCHAR *pszName, WCHAR *pszOut, UINT cchOut)
-{
-    UINT cch;
-
-    pszOut[0] = L'\0';
-    if (iEntry < 9)
-        wnsprintfW(pszOut, (int)cchOut, L"&%u ", iEntry + 1);
-
-    for (cch = (UINT)lstrlenW(pszOut); *pszName != L'\0' && cch + 2 < cchOut; pszName++)
-    {
-        if (*pszName == L'&')
-            pszOut[cch++] = L'&';
-        pszOut[cch++] = *pszName;
-    }
-    pszOut[cch] = L'\0';
 }
 
 void GroupOrder_FillMenu(HMENU hMenu, const PMGROUP *pgCurrent)
@@ -213,7 +211,8 @@ void GroupOrder_FillMenu(HMENU hMenu, const PMGROUP *pgCurrent)
 
     for (i = 0; i < cShown; i++)
     {
-        FormatEntry(i, ppGroups[i]->pszName, szEntry, ARRAYSIZE(szEntry));
+        /* The first nine have a digit to press. */
+        Menu_FormatEntry(i < 9 ? i + 1 : 0, ppGroups[i]->pszName, szEntry, ARRAYSIZE(szEntry));
         AppendMenuW(hMenu, MF_STRING | (ppGroups[i] == pgCurrent ? MF_CHECKED : MF_UNCHECKED),
             IDM_WINDOW_CHILDSTART + (UINT)Model_IndexOfGroup(&g_model, ppGroups[i]), szEntry);
     }

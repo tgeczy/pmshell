@@ -560,7 +560,7 @@ static void a_group_window_stays_where_the_user_put_it(void)
     ShowWindow(Group(L"Accessories")->hwnd, SW_SHOWMINNOACTIVE);
     Key(VK_F5, 0);
     CHECK(IsAt(L"Accessories", 37, 41, 300, 190));
-    Workspace_SaveStates();
+    Workspace_SaveWindows();
     CHECK(Settings_GetWindow(L"Accessories", &rc));
     CHECK(rc.left == 37 && rc.top == 41 && rc.right == 337 && rc.bottom == 231);
 

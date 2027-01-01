@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "switcher.h"
+#include "arrange.h"
 #include "a11y.h"
 #include "attention.h"
 #include "desks.h"
@@ -151,6 +152,16 @@ static void AskToClose(void)
         g_sysint.CloseWindow(s_ahwnd[iTask]);
 }
 
+/* The windows in the list are cascaded or tiled, and the user is back where they were. */
+static void Arrange(int nHow)
+{
+    /* Those of another desktop are hidden. */
+    if (s_nDesk == Desks_Current() && g_sysint.ArrangeWindows(s_ahwnd, s_cTasks, nHow) > 0)
+        Switcher_Cancel();
+    else
+        Msg_Show(s_hwnd, IDS_NOTHINGTOARRANGE, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+}
+
 /* What stands in the lines of the desktops: the number of windows changes. */
 static void NameDesks(void)
 {
@@ -243,9 +254,56 @@ static BOOL OnKey(UINT vkKey)
     case VK_DELETE:
         AskToClose();
         return TRUE;
+
+    case VK_F4:
+    case VK_F5:
+        /* As for the groups of PMShell. With Alt held F4 is not ours. */
+        if (GetKeyState(VK_SHIFT) >= 0 || GetKeyState(VK_MENU) < 0)
+            break;
+        Arrange(vkKey == VK_F5 ? ARRANGE_CASCADE : ARRANGE_TILE);
+        return TRUE;
     }
 
     return FALSE;
+}
+
+/* The menu of the list that stays. While Alt is held there is no time for one. */
+static void ShowMenu(LPARAM lParam)
+{
+    POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+    HMENU hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(IDM_TASKMENU));
+    HWND hwnd = s_hwnd;
+    RECT rc;
+    UINT id;
+
+    if (hMenu == NULL)
+        return;
+
+    if (lParam == -1)
+    {
+        SetRectEmpty(&rc);
+        if (Chosen() >= 0)
+            ListView_GetItemRect(s_hwndList, Chosen(), &rc, LVIR_LABEL);
+        pt.x = rc.left;
+        pt.y = rc.bottom;
+        ClientToScreen(s_hwndList, &pt);
+    }
+
+    id = (UINT)TrackPopupMenu(GetSubMenu(hMenu, 0), TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, NULL);
+    DestroyMenu(hMenu);
+
+    /* Something else may have come to the front, and the list is gone. */
+    if (s_hwnd != hwnd)
+        return;
+
+    switch (id)
+    {
+    case IDM_TASK_SWITCH:   Choose();                       break;
+    case IDM_TASK_CLOSE:    AskToClose();                   break;
+    case IDM_TASK_CASCADE:  Arrange(ARRANGE_CASCADE);       break;
+    case IDM_TASK_TILE:     Arrange(ARRANGE_TILE);          break;
+    case IDM_TASK_BESIDE:   Arrange(ARRANGE_SIDEBYSIDE);    break;
+    }
 }
 
 /* ---- The window ---- */
@@ -273,6 +331,11 @@ static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
             return 0;
         }
         break;
+
+    case WM_CONTEXTMENU:
+        if (s_fStays)
+            ShowMenu(lParam);
+        return 0;
 
     case WM_SYSCHAR:
         /* The default answers a letter with Alt with a beep. */

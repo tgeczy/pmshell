@@ -20,6 +20,7 @@
 #include "shortcutkeys.h"
 #include "startmenu.h"
 #include "util.h"
+#include "workspaces.h"
 
 /* The folder of the group of programs that was current last; a group itself does not outlive a reload. */
 static WCHAR s_szPrograms[MAX_PATH];
@@ -77,13 +78,18 @@ static void CreateWindows(const WCHAR *pszActiveRel, BOOL fOpenActive)
 
 static void ReadGroups(void)
 {
+    Model_Free(&g_away);
     StartMenu_Scan(&g_model);
     Desktop_AddGroup(&g_model);
     Apps_AddGroup(&g_model);
+    Model_PutAway(Workspaces_Shows);
 }
 
-void Workspace_Load(void)
+/* The groups as the settings have them. With fOnlyMain all but Main are icons, and Main is current. */
+static void Load(BOOL fOnlyMain)
 {
+    WCHAR szActive[MAX_PATH] = L"";
+    BOOL fActive = fOnlyMain || Settings_GetActiveGroup(szActive, ARRAYSIZE(szActive));
     UINT i;
 
     ReadGroups();
@@ -92,14 +98,60 @@ void Workspace_Load(void)
     {
         PMGROUP *pg = g_model.ppGroups[i];
 
-        pg->nState = Settings_GetGroupState(pg->pszRel);
+        pg->nState = !fOnlyMain ? Settings_GetGroupState(pg->pszRel) :
+            pg->pszRel[0] == L'\0' ? GS_NORMAL : GS_MINIMIZED;
         pg->cVisits = Settings_GetVisits(pg->pszRel);
         pg->nPlace = Settings_GetPlace(pg->pszRel);
         pg->fHasPlace = Settings_GetWindow(pg->pszRel, &pg->rcPlace);
     }
 
-    CreateWindows(NULL, FALSE);
+    CreateWindows(fActive ? szActive : NULL, FALSE);
     s_szPrograms[0] = L'\0';
+}
+
+void Workspace_Load(void)
+{
+    Workspaces_Load();
+    Load(g_settings.nStartGroups == STARTGROUPS_MAIN);
+}
+
+static BOOL s_fHadFocus;        /* the keyboard was here when the workspace was left */
+
+void Workspace_Leave(void)
+{
+    UINT i;
+
+    /* Search results point into the groups that go. */
+    Search_Cancel();
+    Workspace_SaveStates();
+    Workspace_SaveWindows();
+
+    /* Keep the keyboard out of the windows that are about to go. */
+    s_fHadFocus = GetFocus() != NULL;
+    if (s_fHadFocus)
+        SetFocus(g_hwndFrame);
+
+    SendMessageW(g_hwndMDI, WM_SETREDRAW, FALSE, 0);
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        PMGROUP *pg = g_model.ppGroups[i];
+
+        pg->nState = pg->fPassing ? GS_MINIMIZED : GroupWnd_GetState(pg);
+        if (pg->hwnd != NULL)
+            SendMessageW(g_hwndMDI, WM_MDIDESTROY, (WPARAM)pg->hwnd, 0);
+    }
+
+    /* No group is current now; nothing of the old ones may be remembered. */
+    Workspace_DescribeActive();
+}
+
+void Workspace_Enter(void)
+{
+    Model_Free(&g_model);
+    Load(FALSE);
+    if (s_fHadFocus)
+        Workspace_FocusActive();
+    ShortcutKeys_Update();
 }
 
 void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
@@ -211,6 +263,7 @@ void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen)
 
 void Workspace_SaveStates(void)
 {
+    const PMGROUP *pgActive = Workspace_GetActive();
     UINT i;
 
     Settings_ClearGroupStates();
@@ -220,9 +273,19 @@ void Workspace_SaveStates(void)
         PMGROUP *pg = g_model.ppGroups[i];
 
         Settings_SetGroupState(pg->pszRel, pg->fPassing ? GS_MINIMIZED : GroupWnd_GetState(pg));
-        GroupWnd_NotePlace(pg);
     }
 
+    /* From the results of a search it is the one the user came from, which is not known here: the one before stays. */
+    if (pgActive != NULL && !pgActive->fResults)
+        Settings_SetActiveGroup(pgActive->pszRel);
+}
+
+void Workspace_SaveWindows(void)
+{
+    UINT i;
+
+    for (i = 0; i < g_model.cGroups; i++)
+        GroupWnd_NotePlace(g_model.ppGroups[i]);
     Settings_SaveWindows(g_model.ppGroups, g_model.cGroups);
 }
 
@@ -486,6 +549,7 @@ void Workspace_DescribeActive(void)
 
     wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_ICONNAME), pg->pszName);
     A11y_SetName(g_hwndMDI, szName);
-    A11y_SetDescription(g_hwndMDI, Str_Load(IDS_WORKSPACE));
+    Workspaces_GetViewName(szName, ARRAYSIZE(szName));
+    A11y_SetDescription(g_hwndMDI, szName);
     A11y_NameChanged(g_hwndMDI);
 }

@@ -8,6 +8,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "help.h"
 #include "textdlg.h"
 #include "util.h"
 
@@ -27,6 +28,44 @@ static void f1_opens_the_help_file(void)
     CHECK(StrStrIW(g_outside.szStarted, L"\\hh.exe\" \"") != NULL);
     CHECK(StrStrIW(g_outside.szStarted, L"\\pmshell.chm\"") != NULL);
     CHECK_INT(g_outside.cMessages, 0);
+}
+
+/* Every command under this menu that can be chosen has a page. */
+static void CheckPages(HMENU hMenu)
+{
+    char szWhat[64];
+    int i;
+
+    for (i = 0; i < GetMenuItemCount(hMenu); i++)
+    {
+        UINT id = GetMenuItemID(hMenu, i);
+
+        if (id == (UINT)-1)
+            CheckPages(GetSubMenu(hMenu, i));
+        else if (id != 0)
+        {
+            wsprintfA(szWhat, "command %u has a page", id);
+            Test_Check(Help_GetPage(id) != NULL, szWhat, __FILE__, __LINE__);
+        }
+    }
+}
+
+static void f1_in_a_menu_opens_the_page_about_the_command(void)
+{
+    HELPINFO hi;
+
+    Fixture_Reset();
+    CHECK(Fixture_MakeFile(L"pmshell.chm"));
+    CheckPages(GetMenu(g_hwndFrame));
+
+    ZeroMemory(&hi, sizeof(hi));
+    hi.cbSize = sizeof(hi);
+    hi.iContextType = HELPINFO_MENUITEM;
+    hi.iCtrlId = IDM_FILE_PASTE;
+    SendMessageW(g_hwndFrame, WM_HELP, 0, (LPARAM)&hi);
+
+    CHECK_INT(g_outside.cStarted, 1);
+    CHECK(StrStrIW(g_outside.szStarted, L"paste_items.htm") != NULL);
 }
 
 static WCHAR s_szKeys[16384];
@@ -159,6 +198,7 @@ void Tests_Help(void)
 {
     RUN(no_text_is_cut_off);
     RUN(f1_opens_the_help_file);
+    RUN(f1_in_a_menu_opens_the_page_about_the_command);
     RUN(shift_f1_shows_the_list_of_keys);
     RUN(f1_without_a_help_file_shows_the_list_of_keys);
     RUN(f1_without_a_help_viewer_shows_the_list_of_keys);

@@ -11,6 +11,7 @@
 #pragma once
 
 #include "model.h"
+#include "workspaces.h"
 
 /* Groups in the workspace and on the Window menu: as many as Windows itself would show there, and the most there may be. */
 #define MENUGROUPS_DEFAULT  9
@@ -46,9 +47,13 @@ enum { NETWORKOPENS_LIST, NETWORKOPENS_CONNECTIONS, NETWORKOPENS_MENU };
 
 enum { VOLUMEOPENS_MIXER, VOLUMEOPENS_SOUND, VOLUMEOPENS_SETTINGS, VOLUMEOPENS_MENU, VOLUMEOPENS_COUNT };
 
+/* Which groups are open at the start, in the order of the list on F3. */
+enum { STARTGROUPS_LAST, STARTGROUPS_SAVED, STARTGROUPS_MAIN, STARTGROUPS_COUNT };
+
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
+    int  nStartGroups;      /* STARTGROUPS_* */
     int  nWinKey;           /* the Windows key by itself: WINKEY_* */
     int  nNetworkOpens;     /* the network on Windows+B and Windows+X: NETWORKOPENS_* */
     int  nVolumeOpens;      /* the volume on Windows+B: VOLUMEOPENS_* */
@@ -133,7 +138,39 @@ void Settings_SetVisits(const WCHAR *pszRel, UINT cVisits);
 UINT Settings_GetPlace(const WCHAR *pszRel);
 void Settings_SavePlaces(PMGROUP *const *ppGroups, UINT cGroups);
 
-/* The visits and the place go with the group; or with the group they go. */
+/* The order of the items in a group, ITEMS_* of itemorder.h. */
+int  Settings_GetItemOrder(const WCHAR *pszRel);
+void Settings_SetItemOrder(const WCHAR *pszRel, int nOrder);
+
+/* The user's own order: "1=Calculator.lnk" and so on, each ending in a zero. Free it with Mem_Free; NULL if there is no memory. */
+WCHAR *Settings_ReadItemPlaces(const WCHAR *pszRel);
+void Settings_SaveItemPlaces(const WCHAR *pszRel, const PMITEM *pItems, UINT cItems);
+
+/* How often the user has opened an item. It goes by the name of its file, in whatever group that is. */
+UINT Settings_GetOpened(const WCHAR *pszPath);
+void Settings_SetOpened(const WCHAR *pszPath, UINT c);
+
+/*
+ * The workspaces, see workspaces.h. What is asked about the state, the
+ * place and the window of a group is about the one that is used.
+ */
+UINT Settings_GetWorkspace(void);
+void Settings_SetWorkspace(UINT n);
+void Settings_UseWorkspace(UINT n);
+void Settings_GetWorkspaceName(UINT n, WCHAR *pszOut, UINT cchOut);
+
+/* NULL takes it away, with all it has. */
+void Settings_SetWorkspaceName(UINT n, const WCHAR *pszName);
+
+/* A group is in a workspace when its state is written down there. */
+BOOL Settings_IsInWorkspace(const WCHAR *pszRel);
+void Settings_LeaveWorkspace(const WCHAR *pszRel);
+
+/* The group the user was in last. FALSE if that is not known. */
+BOOL Settings_GetActiveGroup(WCHAR *pszRel, UINT cchRel);
+void Settings_SetActiveGroup(const WCHAR *pszRel);
+
+/* The visits, the places and the order go with the group; or with the group they go. */
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel);
 void Settings_ForgetGroup(const WCHAR *pszRel);
 

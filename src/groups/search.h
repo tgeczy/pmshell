@@ -22,6 +22,12 @@ void Search_Layout(int x, int y, int cx, int cy);
 /* Puts the keyboard in the search box. */
 void Search_Focus(void);
 
+/* Shows something beside the Find box that is no match, and has a screen reader read it out. */
+void Search_Tell(const WCHAR *pszText);
+
+/* The same with a picture of a group beside it; it is read out only after so many milliseconds, if it still stands there. */
+void Search_TellLater(const WCHAR *pszText, UINT msLater);
+
 /* The same from any program: PMShell comes to the front. */
 void Search_Show(void);
 

@@ -37,6 +37,12 @@ void GroupWnd_Select(PMGROUP *pg, int iItem);
 /* Fills the list again after the group's items changed. */
 void GroupWnd_Refresh(PMGROUP *pg);
 
+/* The same, and the user is on this item then. */
+void GroupWnd_RefreshOn(PMGROUP *pg, int iItem);
+
+/* Two items beside each other have changed places in the group; the one that was on iFrom is the one the user is on. */
+void GroupWnd_SwapItems(PMGROUP *pg, int iFrom, int iTo);
+
 /* Puts the keyboard on the list, or for a minimized group on the MDI client. */
 void GroupWnd_TakeFocus(PMGROUP *pg);
 

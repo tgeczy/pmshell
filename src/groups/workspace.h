@@ -21,8 +21,17 @@ void Workspace_Load(void);
  */
 void Workspace_Reload(const WCHAR *pszActiveRel, BOOL fOpen);
 
-/* Writes how each group window stands to the settings. */
+/* Writes to the settings which groups are open and which one is current; and where their windows are. */
 void Workspace_SaveStates(void);
+void Workspace_SaveWindows(void);
+
+/*
+ * From one workspace with a name to another, see workspaces.h: what there
+ * is is written down and its windows go, but the groups are still known;
+ * and then those of the one the settings use now come.
+ */
+void Workspace_Leave(void);
+void Workspace_Enter(void);
 
 /* The current group, or NULL if there is none. */
 PMGROUP *Workspace_GetActive(void);

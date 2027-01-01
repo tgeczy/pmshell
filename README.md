@@ -317,12 +317,14 @@ In a group:
 | Arrow keys, or a letter | Choose an item |
 | Enter | Start the item |
 | Ctrl+Shift+Enter | Start it as administrator |
+| Shift+Enter | Start it minimized |
 | Alt+Enter | Properties of the item |
 | F7 | Move the item to another group |
 | F8 | Copy the item to another group |
 | F2 | Give the item another name |
 | Delete | Delete the item, to the Recycle Bin, after asking |
 | Shift+Delete | Delete the item for good, after asking |
+| Ctrl+Up, Ctrl+Down, or Ctrl+Left, Ctrl+Right | Move the item a place forward or back, in an order of your own. "Sort This Group" on the Window menu goes back to the order by name, or has those you open most often first |
 | Applications key, Shift+F10 | Menu of the item |
 
 In a group with no items, F2, Alt+Enter, Delete and Shift+Delete are for the group itself.
@@ -347,6 +349,7 @@ Groups:
 | Enter on a minimized group | Open it |
 | F2 or Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
+| Ctrl+1 to Ctrl+9 | Go to another workspace; 1 is Default, with every group. The Workspace menu makes one, and says which groups it shows. In one with a name, Delete takes a group out of it and deletes nothing |
 | Shift+Delete on a minimized group | The same, but for good: it does not go to the Recycle Bin |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4, Ctrl+W | Put the group away as an icon, and go back to the window you were in before. With no other open, you are on the icon |
@@ -360,12 +363,13 @@ Everywhere:
 |---|---|
 | Ctrl+F | Go to the search box. The best match is shown and spoken as you type, and Enter starts it; Ctrl+Shift+Enter as administrator. Tab or Down Arrow goes to all the results, Escape leaves them |
 | Ctrl+N | New program item |
+| Ctrl+V | Paste as Program Items: the files copied in File Manager or Explorer become items of the group; the files stay as they are |
 | Ctrl+Shift+N | New program group |
 | Ctrl+R | Run a command |
 | Ctrl+E | File Manager, in the folder you were in last |
 | F3 | Settings, and what starts when you sign in. Ctrl+Tab goes to the next tab, Ctrl+Shift+Tab to the one before |
 | F5 | Read everything again. Changes in the Start Menu and on the Desktop come by themselves; this is for the rest, such as a new app of the Microsoft Store |
-| F1 | Help topics |
+| F1 | Help topics. On a command of a menu: the topic about it |
 | Shift+F1 | The list of keys |
 | Alt+F4 | Exit; in place of Explorer, Exit Windows |
 
@@ -471,11 +475,15 @@ thing:
 | File | What it does |
 |---|---|
 | `workspace.c` | All the group windows together |
+| `workspaces.c` | Workspaces with a name, each with some of the groups |
 | `group.c` | One group window and its list |
 | `groupops.c` | The commands that act on a group: new, another name, delete |
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
 | `itemops.c` | The commands that act on an item |
+| `itemorder.c` | Which item comes first in a group |
+| `pasteitems.c` | Files that were copied, or dragged onto a group, become items |
+| `twins.c` | Whether a group has an item for a program, or with a key, already |
 | `shortcut.c` | Reading and writing shortcut files |
 | `drag.c` | Drags an item from one group to another with the mouse |
 | `search.c` | The search box and its results |
@@ -490,6 +498,8 @@ thing:
 | File | What it does |
 |---|---|
 | `dialogs.c` | The small dialogs |
+| `newitemdlg.c` | New Program Item |
+| `workspacedlg.c` | Which groups a workspace shows |
 | `settingsdlg.c` | The Settings dialog |
 | `tabs.c` | A row of tabs in a dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
@@ -583,6 +593,7 @@ thing:
 | `crash.c` | A PMShell that crashes in place of Explorer starts the next one |
 | `switcher.c` | The list of open windows, Alt+Tab |
 | `tasks.c` | Which windows belong in that list |
+| `arrange.c` | Cascades and tiles them |
 | `desks.c` | More than one desktop |
 | `minimized.c` | The minimized windows along the bottom of the screen |
 | `attention.c` | Which of them want attention |

@@ -46,6 +46,7 @@ enum {
     HOTKEY_DESKLEFT,
     HOTKEY_DESKRIGHT,
     HOTKEY_DESKCLOSE,
+    HOTKEY_TRY,             /* only to see whether a key is free, and given back at once */
     HOTKEY_SWITCHCANCEL     /* taken by the switcher, only while its list is open */
 };
 

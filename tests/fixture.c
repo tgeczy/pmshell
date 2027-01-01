@@ -31,6 +31,7 @@
 #include "util.h"
 #include "winx.h"
 #include "workspace.h"
+#include "workspaces.h"
 #include "volume.h"
 
 #include <oleacc.h>
@@ -180,20 +181,61 @@ static int StandInShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR 
     return nAnswer;
 }
 
-static BOOL StandInLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+static BOOL StandInLaunch(HWND hwndOwner, const WCHAR *pszPath, UINT fHow)
 {
     (void)hwndOwner;
 
     g_outside.cLaunches++;
     Str_Copy(g_outside.szLaunched, ARRAYSIZE(g_outside.szLaunched), pszPath);
-    g_outside.fAsAdministrator = fAsAdministrator;
+    g_outside.fAsAdministrator = (fHow & LAUNCH_ADMIN) != 0;
+    g_outside.fMinimized = (fHow & LAUNCH_MINIMIZED) != 0;
     return TRUE;
+}
+
+static BOOL StandInPickIcon(HWND hwndOwner, WCHAR *pszFile, int *piIcon)
+{
+    (void)hwndOwner;
+
+    if (g_outside.pszIconPicked == NULL)
+        return FALSE;
+    Str_Copy(pszFile, MAX_PATH, g_outside.pszIconPicked);
+    *piIcon = g_outside.iIconPicked;
+    return TRUE;
+}
+
+/* Each ends in a zero, and the list in another one. */
+static WCHAR *StandInGetCopiedFiles(HWND hwnd)
+{
+    const WCHAR *psz = g_outside.pszCopied;
+    WCHAR *pszAll;
+    UINT cch = 1;
+
+    (void)hwnd;
+    if (psz == NULL)
+        return NULL;
+    while (*psz != L'\0')
+    {
+        cch += (UINT)lstrlenW(psz) + 1;
+        psz += lstrlenW(psz) + 1;
+    }
+    pszAll = Mem_Alloc(cch * sizeof(WCHAR));
+    if (pszAll != NULL)
+        CopyMemory(pszAll, g_outside.pszCopied, cch * sizeof(WCHAR));
+    return pszAll;
+}
+
+static UINT StandInArrangeWindows(const HWND *ahwnd, UINT cWindows, int nHow)
+{
+    g_outside.cArranged = (int)cWindows;
+    g_outside.hwndArranged = cWindows > 0 ? ahwnd[0] : NULL;
+    g_outside.nArranged = nHow;
+    return cWindows;
 }
 
 /* Does the operation plainly, with no Recycle Bin and no window. */
 static BOOL StandInTryLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
-    return !g_outside.fTryFails && StandInLaunch(hwndOwner, pszPath, fAsAdministrator);
+    return !g_outside.fTryFails && StandInLaunch(hwndOwner, pszPath, fAsAdministrator ? LAUNCH_ADMIN : LAUNCH_NORMAL);
 }
 
 static BOOL StandInFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFile, const WCHAR *pszToFolder)
@@ -1409,6 +1451,9 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInSetShellForAll,
         StandInUpdateAdminStart,
         StandInRestart,
+        StandInPickIcon,
+        StandInGetCopiedFiles,
+        StandInArrangeWindows,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1530,6 +1575,11 @@ void Fixture_Reset(void)
     g_settings.nNoteMinutes = 0;
     g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.nMenuGroups = MENUGROUPS_DEFAULT;
+    Workspaces_Go(WORKSPACE_DEFAULT);
+    for (i = WORKSPACE_DEFAULT + 1; i <= WORKSPACES_MAX; i++)
+        Settings_SetWorkspaceName(i, NULL);
+    WritePrivateProfileStringW(L"ItemOrder", NULL, NULL, Fixture_Path(L"pmshell.ini"));
+    WritePrivateProfileStringW(L"Opened", NULL, NULL, Fixture_Path(L"pmshell.ini"));
     WritePrivateProfileStringW(L"Visits", NULL, NULL, Fixture_Path(L"pmshell.ini"));
     for (i = 0; i < g_model.cGroups; i++)
         g_model.ppGroups[i]->cVisits = 0;

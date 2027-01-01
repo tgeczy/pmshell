@@ -14,24 +14,32 @@
 #define ITEMS_GROW      16
 
 PMMODEL g_model;
+PMMODEL g_away;
 
 /* ---- Groups ---- */
 
-PMGROUP *Model_AddGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName)
+static BOOL MakeRoom(PMMODEL *pm)
 {
-    PMGROUP *pg;
-
     if (pm->cGroups == pm->cGroupsAlloc)
     {
         UINT cNew = pm->cGroupsAlloc + GROUPS_GROW;
         PMGROUP **ppNew = Mem_Realloc(pm->ppGroups, cNew * sizeof(PMGROUP *));
 
         if (ppNew == NULL)
-            return NULL;
+            return FALSE;
 
         pm->ppGroups = ppNew;
         pm->cGroupsAlloc = cNew;
     }
+    return TRUE;
+}
+
+PMGROUP *Model_AddGroup(PMMODEL *pm, const WCHAR *pszRel, const WCHAR *pszName)
+{
+    PMGROUP *pg;
+
+    if (!MakeRoom(pm))
+        return NULL;
 
     pg = Mem_Alloc(sizeof(PMGROUP));
     if (pg == NULL)
@@ -64,6 +72,41 @@ PMGROUP *Model_FindGroup(const PMMODEL *pm, const WCHAR *pszRel)
     }
 
     return NULL;
+}
+
+UINT Model_CountAll(void)
+{
+    return g_model.cGroups + g_away.cGroups;
+}
+
+PMGROUP *Model_GetAny(UINT i)
+{
+    return i < g_model.cGroups ? g_model.ppGroups[i] : g_away.ppGroups[i - g_model.cGroups];
+}
+
+PMGROUP *Model_FindAny(const WCHAR *pszRel)
+{
+    PMGROUP *pg = Model_FindGroup(&g_model, pszRel);
+
+    return pg != NULL ? pg : Model_FindGroup(&g_away, pszRel);
+}
+
+void Model_PutAway(BOOL (*pfnStays)(const PMGROUP *pg))
+{
+    UINT cKept = 0;
+    UINT i;
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        PMGROUP *pg = g_model.ppGroups[i];
+
+        /* Without memory for that it stays. */
+        if (pfnStays(pg) || !MakeRoom(&g_away))
+            g_model.ppGroups[cKept++] = pg;
+        else
+            g_away.ppGroups[g_away.cGroups++] = pg;
+    }
+    g_model.cGroups = cKept;
 }
 
 /* The folder of the group has another name now. */

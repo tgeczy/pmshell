@@ -11,14 +11,27 @@
 
 #include "model.h"
 
-/* Starts the selected item; on a minimized group, opens the group. */
-void Items_Open(HWND hwndOwner, BOOL fAsAdministrator);
+/* Starts the selected item, fHow being LAUNCH_* of sysint.h; on a minimized group, opens the group. */
+void Items_Open(HWND hwndOwner, UINT fHow);
 
 /* Starts a shortcut, whichever group it is in; one of an app opens the app. */
-BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
+BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, UINT fHow);
 
 /* The same, and PMShell is minimized after it, if the user has chosen that. */
-void Items_Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator);
+void Items_Launch(HWND hwndOwner, const WCHAR *pszPath, UINT fHow);
+
+/* The items of the current group in another order, ITEMS_*; and the selected one a place up or down. */
+void Items_SortBy(HWND hwndOwner, int nOrder);
+void Items_MoveInGroup(HWND hwndOwner, BOOL fUp);
+
+/* Programs have been started: the groups that go by that are put in order, while nobody is in them. */
+void Items_SortOpened(void);
+
+/* The group has changed on the disk: it is read and shown again. The user stays on their item. */
+void Items_GroupChanged(PMGROUP *pg);
+
+/* Where something new in the group is put. */
+BOOL Items_GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut);
 
 /* Opens File Manager, the program file that lies beside PMShell's own. */
 void Items_OpenFileManager(HWND hwndOwner);

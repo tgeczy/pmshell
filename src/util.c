@@ -181,6 +181,23 @@ int Msg_Show(HWND hwndOwner, UINT idsText, const WCHAR *pszArg1, const WCHAR *ps
     return Msg_ShowThree(hwndOwner, idsText, pszArg1, pszArg2, NULL, uFlags);
 }
 
+void Menu_FormatEntry(UINT nDigit, const WCHAR *pszName, WCHAR *pszOut, UINT cchOut)
+{
+    UINT cch;
+
+    pszOut[0] = L'\0';
+    if (nDigit != 0)
+        wnsprintfW(pszOut, (int)cchOut, L"&%u ", nDigit);
+
+    for (cch = (UINT)lstrlenW(pszOut); *pszName != L'\0' && cch + 2 < cchOut; pszName++)
+    {
+        if (*pszName == L'&')
+            pszOut[cch++] = L'&';
+        pszOut[cch++] = *pszName;
+    }
+    pszOut[cch] = L'\0';
+}
+
 BOOL Windows_IsAtLeast(DWORD dwMajor, DWORD dwMinor)
 {
     DWORD dwVersion = GetVersion();

@@ -82,7 +82,7 @@ void NumberKeys_Retry(void)
 /* An app is no file; if the group of apps is not there, nobody can say. Nor is a place such as the Recycle Bin, "::...". */
 static BOOL IsThere(const WCHAR *pszPath)
 {
-    const PMGROUP *pgApps = Model_FindGroup(&g_model, APPS_REL);
+    const PMGROUP *pgApps = Model_FindAny(APPS_REL);
 
     if (Apps_IsApp(pszPath))
         return pgApps == NULL || Model_FindItemByPath(pgApps, pszPath) >= 0;
@@ -96,9 +96,9 @@ static const WCHAR *FindElsewhere(const WCHAR *pszPath)
     const WCHAR *pszFile = PathFindFileNameW(pszPath);
     UINT i, j;
 
-    for (i = 0; i < g_model.cGroups; i++)
+    for (i = 0; i < Model_CountAll(); i++)
     {
-        const PMGROUP *pg = g_model.ppGroups[i];
+        const PMGROUP *pg = Model_GetAny(i);
 
         for (j = 0; !pg->fApps && j < pg->cItems; j++)
         {
@@ -174,12 +174,12 @@ void NumberKeys_GetProgramName(const WCHAR *pszPath, WCHAR *pszOut, UINT cchOut)
     UINT i;
     int iItem;
 
-    for (i = 0; i < g_model.cGroups; i++)
+    for (i = 0; i < Model_CountAll(); i++)
     {
-        iItem = Model_FindItemByPath(g_model.ppGroups[i], pszPath);
+        iItem = Model_FindItemByPath(Model_GetAny(i), pszPath);
         if (iItem >= 0)
         {
-            Str_Copy(pszOut, cchOut, g_model.ppGroups[i]->pItems[iItem].pszName);
+            Str_Copy(pszOut, cchOut, Model_GetAny(i)->pItems[iItem].pszName);
             return;
         }
     }

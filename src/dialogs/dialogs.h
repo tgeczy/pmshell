@@ -19,9 +19,6 @@
  */
 BOOL Dlg_AskName(HWND hwndOwner, UINT idsTitle, UINT idsLabel, WCHAR *pszName, UINT cchName);
 
-/* Asks for the name and the command line of a new item. */
-BOOL Dlg_NewItem(HWND hwndOwner, WCHAR *pszName, UINT cchName, WCHAR *pszCommand, UINT cchCommand);
-
 /*
  * Asks which group an item goes to; idsTitle names the dialog. The group
  * the item is in is left out. NULL if the user gave up.

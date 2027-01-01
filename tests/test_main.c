@@ -257,6 +257,8 @@ static void (*const c_aSuites[])(void) = {
     Tests_Update,
     Tests_Wifi,
     Tests_Desks,
+    Tests_Items,
+    Tests_Workspaces,
 };
 
 /*

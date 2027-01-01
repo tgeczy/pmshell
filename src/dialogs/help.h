@@ -16,6 +16,12 @@
  */
 void Help_ShowTopics(HWND hwndOwner);
 
+/* F1 on a command of a menu: the page about it. */
+void Help_ShowCommand(HWND hwndOwner, UINT idCommand);
+
+/* The page about a command, or NULL if it has none of its own. */
+const WCHAR *Help_GetPage(UINT idCommand);
+
 /* The list of keys, in a message box. */
 void Help_ShowKeys(HWND hwndOwner);
 

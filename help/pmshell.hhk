@@ -11,6 +11,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="apps of the Microsoft Store"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="balloons"><param name="Local" value="notifications.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="cascade"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="cascading windows of programs"><param name="Local" value="switch.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="command line"><param name="Local" value="start_run.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Command Prompt"><param name="Local" value="start_cmd.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Desktop"><param name="Local" value="desktop.htm"></OBJECT>
@@ -40,10 +41,12 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="notification area"><param name="Local" value="notifications.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="number keys"><param name="Local" value="number_key.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="NVDA"><param name="Local" value="screenreader.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="pasting files as program items"><param name="Local" value="paste_items.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="PMShell"><param name="Local" value="welcome.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, copying"><param name="Local" value="copy_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, creating"><param name="Local" value="create_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, deleting"><param name="Local" value="delete_item.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="program items, in order"><param name="Local" value="arrange_items.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, moving"><param name="Local" value="move_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, properties"><param name="Local" value="change_properties.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="program items, renaming"><param name="Local" value="change_properties.htm"></OBJECT>
@@ -57,6 +60,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="settings"><param name="Local" value="settings.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="shell"><param name="Local" value="shell.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="shortcut keys"><param name="Local" value="keys.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="shortcut keys of program items"><param name="Local" value="create_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="shortcuts"><param name="Local" value="create_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="shutting down"><param name="Local" value="leave.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="signing in, what starts"><param name="Local" value="settings.htm"></OBJECT>
@@ -65,13 +69,16 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="system tray"><param name="Local" value="notifications.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Task Manager"><param name="Local" value="way_back.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="tile"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="tiling windows of programs"><param name="Local" value="switch.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="trouble"><param name="Local" value="way_back.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="updates"><param name="Local" value="update.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="User Account Control"><param name="Local" value="admin.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="virtual desktops"><param name="Local" value="virtual_desktops.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows 3.11"><param name="Local" value="differences.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows Apps"><param name="Local" value="windows_apps.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows+D"><param name="Local" value="desktop.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="windows, switching between"><param name="Local" value="switch.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="workspaces"><param name="Local" value="workspaces.htm"></OBJECT>
 </UL>
 </BODY>
 </HTML>

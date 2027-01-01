@@ -10,6 +10,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "arrange.h"
 #include "hotkeys.h"
 #include "settings.h"
 #include "logon.h"
@@ -201,6 +202,22 @@ static void with_ctrl_the_list_waits_for_enter(void)
     CHECK(List() == NULL);
     CHECK(g_outside.hwndSwitchedTo == s_hwndAlpha);
     CHECK_INT(g_outside.cLaunches, 0);
+    ClosePrograms();
+}
+
+static void the_list_cascades_and_tiles_the_windows(void)
+{
+    OpenPrograms();
+    Press(HOTKEY_TASKLIST);
+    CHECK(List() != NULL);
+    Key(VK_F5, WITH_SHIFT);
+    CHECK_INT(g_outside.nArranged, ARRANGE_CASCADE);
+    CHECK_INT(g_outside.cArranged, 3);
+    CHECK(List() == NULL);
+
+    Press(HOTKEY_TASKLIST);
+    Key(VK_F4, WITH_SHIFT);
+    CHECK_INT(g_outside.nArranged, ARRANGE_TILE);
     ClosePrograms();
 }
 
@@ -480,6 +497,7 @@ void Tests_Switcher(void)
     RUN(a_quick_tap_goes_to_the_window_before_without_a_list);
     RUN(escape_leaves_you_where_you_were);
     RUN(with_ctrl_the_list_waits_for_enter);
+    RUN(the_list_cascades_and_tiles_the_windows);
     RUN(what_is_no_program_is_not_listed);
     RUN(windows_e_opens_file_manager);
     RUN(windows_e_starts_where_it_was_chosen);

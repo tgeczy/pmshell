@@ -186,6 +186,13 @@ typedef struct OUTSIDE {
     int   cLaunches;                /* programs started */
     WCHAR szLaunched[MAX_PATH];     /* the last one */
     BOOL  fAsAdministrator;
+    BOOL  fMinimized;
+    const WCHAR *pszCopied;         /* the files that have been copied, each ending in a zero, or NULL */
+    const WCHAR *pszIconPicked;     /* the icon the user picks, or NULL if they give up */
+    int   iIconPicked;
+    int   cArranged;                /* windows cascaded or tiled, the first of them, and ARRANGE_* */
+    HWND  hwndArranged;
+    int   nArranged;
     BOOL  fTryFails;                /* one that is only tried does not start */
 
     int   cFileOperations;          /* moves, copies, deletes and new names */

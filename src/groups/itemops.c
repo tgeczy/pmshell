@@ -30,6 +30,9 @@
 #include "sysint.h"
 #include "util.h"
 #include "workspace.h"
+#include "a11y.h"
+#include "itemorder.h"
+#include "newitemdlg.h"
 
 /* The item a command acts on. */
 typedef struct SELECTION {
@@ -86,7 +89,7 @@ static BOOL GetFileSelection(HWND hwndOwner, SELECTION *psel)
 }
 
 /* Reads a changed group from disk again and shows it. */
-static void GroupChanged(PMGROUP *pg)
+void Items_GroupChanged(PMGROUP *pg)
 {
     WCHAR szChosen[MAX_PATH] = L"";
     int iItem = GroupWnd_GetSelection(pg);
@@ -115,17 +118,19 @@ void Items_UpdateDesktop(void)
     if (pg == NULL || !Desktop_HasChanged())
         return;
 
-    GroupChanged(pg);
+    Items_GroupChanged(pg);
     Search_Update();
 }
 
 /* Where something new in the group is put. */
-static BOOL GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
+BOOL Items_GetFolderFor(const PMGROUP *pg, WCHAR *pszOut, UINT cchOut)
 {
     return pg->fDesktop ? Desktop_GetUserFolder(pszOut, cchOut) : StartMenu_GetUserFolder(pg, pszOut, cchOut);
 }
 
 /* ---- Open ---- */
+
+static BOOL s_fOpened;      /* since Items_SortOpened */
 
 /*
  * As the shell: a folder, or a shortcut to one. Windows is not asked who opens
@@ -156,20 +161,23 @@ static BOOL OpenFolder(const WCHAR *pszPath)
     return g_sysint.StartCommand(szCommand);
 }
 
-BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, UINT fHow)
 {
+    ItemOrder_CountOpened(pszPath);
+    s_fOpened = TRUE;
+
     /* Apps do not run as administrator. */
-    return Apps_OpenIfApp(pszPath) || (!fAsAdministrator && OpenFolder(pszPath)) ||
-        g_sysint.Launch(hwndOwner, pszPath, fAsAdministrator);
+    return Apps_OpenIfApp(pszPath) || (fHow == LAUNCH_NORMAL && OpenFolder(pszPath)) ||
+        g_sysint.Launch(hwndOwner, pszPath, fHow);
 }
 
-void Items_Launch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
+void Items_Launch(HWND hwndOwner, const WCHAR *pszPath, UINT fHow)
 {
-    if (Items_Start(hwndOwner, pszPath, fAsAdministrator) && g_settings.fMinOnRun)
+    if (Items_Start(hwndOwner, pszPath, fHow) && g_settings.fMinOnRun && !(fHow & LAUNCH_MINIMIZED))
         ShowWindow(g_hwndFrame, SW_MINIMIZE);
 }
 
-void Items_Open(HWND hwndOwner, BOOL fAsAdministrator)
+void Items_Open(HWND hwndOwner, UINT fHow)
 {
     SELECTION sel;
     PMGROUP *pg = Workspace_GetActive();
@@ -182,7 +190,7 @@ void Items_Open(HWND hwndOwner, BOOL fAsAdministrator)
     }
 
     if (GetSelection(hwndOwner, &sel))
-        Items_Launch(hwndOwner, sel.pi->pszPath, fAsAdministrator);
+        Items_Launch(hwndOwner, sel.pi->pszPath, fHow);
 }
 
 BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut)
@@ -297,7 +305,7 @@ void Items_OpenFolders(HWND hwndOwner)
     }
     else if (g_settings.nExplorerStart == EXPLORER_USERFOLDER &&
         SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, SHGFP_TYPE_CURRENT, szPath)))
-        Items_Launch(hwndOwner, szPath, FALSE);
+        Items_Launch(hwndOwner, szPath, LAUNCH_NORMAL);
     /* It may be on a drive that is away for now. */
     else if (g_settings.nExplorerStart == EXPLORER_FOLDER && PathIsDirectoryW(g_settings.szStartFolder))
         Items_Launch(hwndOwner, g_settings.szStartFolder, FALSE);
@@ -313,7 +321,7 @@ static void Transfer(HWND hwndOwner, const SELECTION *psel, PMGROUP *pgTarget, B
     WCHAR szPath[MAX_PATH], szNewPath[MAX_PATH];
     BOOL fFolder;
 
-    if (!GetFolderFor(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
+    if (!Items_GetFolderFor(pgTarget, szToFolder, ARRAYSIZE(szToFolder)))
     {
         Msg_Show(hwndOwner, IDS_CREATEFAIL, pgTarget->pszName, NULL, MB_OK | MB_ICONERROR);
         return;
@@ -332,8 +340,8 @@ static void Transfer(HWND hwndOwner, const SELECTION *psel, PMGROUP *pgTarget, B
         return;
     }
 
-    GroupChanged(psel->pgHome);
-    GroupChanged(pgTarget);
+    Items_GroupChanged(psel->pgHome);
+    Items_GroupChanged(pgTarget);
     Search_Update();
 }
 
@@ -433,8 +441,10 @@ void Items_Rename(HWND hwndOwner)
 
     g_sysint.FileOperation(hwndOwner, FILEOP_RENAME, szPath, szNewPath);
     NumberKeys_OnMoved(szPath, szNewPath);
+    if (PathFileExistsW(szNewPath))
+        ItemOrder_OnRenamed(sel.pgHome, szPath, szNewPath);
 
-    GroupChanged(sel.pgHome);
+    Items_GroupChanged(sel.pgHome);
     Search_Update();
 
     /* The list is in order of name, so the item may have another place now. */
@@ -490,7 +500,7 @@ void Items_Delete(HWND hwndOwner, BOOL fForever)
 
     g_sysint.FileOperation(hwndOwner, fForever ? FILEOP_DESTROY : FILEOP_DELETE, sel.pi->pszPath, NULL);
 
-    GroupChanged(sel.pgHome);
+    Items_GroupChanged(sel.pgHome);
     Search_Update();
 }
 
@@ -506,12 +516,102 @@ void Items_Properties(HWND hwndOwner)
         g_sysint.ShowProperties(hwndOwner, sel.pi->pszPath);
 }
 
+/* ---- The order in a group ---- */
+
+/* The same items in the order the group has now; the user stays on theirs. */
+static void PutInOrder(PMGROUP *pg)
+{
+    WCHAR **ppszBefore = Mem_Alloc((pg->cItems + 1) * sizeof(*ppszBefore));
+    int iItem = GroupWnd_GetChosen(pg);
+    BOOL fMoved = ppszBefore == NULL;
+    WCHAR szChosen[MAX_PATH] = L"";
+    UINT i;
+
+    if (iItem >= 0 && (UINT)iItem < pg->cItems)
+        Str_Copy(szChosen, ARRAYSIZE(szChosen), pg->pItems[iItem].pszPath);
+
+    for (i = 0; ppszBefore != NULL && i < pg->cItems; i++)
+        ppszBefore[i] = pg->pItems[i].pszPath;
+    ItemOrder_Sort(pg);
+    for (i = 0; ppszBefore != NULL && i < pg->cItems; i++)
+        fMoved = fMoved || ppszBefore[i] != pg->pItems[i].pszPath;
+    Mem_Free(ppszBefore);
+
+    if (fMoved)
+        GroupWnd_RefreshOn(pg, max(0, Model_FindItemByPath(pg, szChosen)));
+}
+
+/* The group whose order is to change; if there is none, says so. */
+static PMGROUP *GetGroupToSort(HWND hwndOwner)
+{
+    PMGROUP *pg = Workspace_GetActive();
+
+    if (pg != NULL && !pg->fResults)
+        return pg;
+
+    Msg_Show(hwndOwner, pg == NULL ? IDS_NOGROUP : IDS_RESULTSORDER, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+    return NULL;
+}
+
+void Items_SortBy(HWND hwndOwner, int nOrder)
+{
+    PMGROUP *pg = GetGroupToSort(hwndOwner);
+
+    if (pg == NULL)
+        return;
+    ItemOrder_Set(pg, nOrder);
+    PutInOrder(pg);
+}
+
+void Items_MoveInGroup(HWND hwndOwner, BOOL fUp)
+{
+    PMGROUP *pg = GetGroupToSort(hwndOwner);
+    SELECTION sel;
+    int iItem, iTo;
+
+    if (pg == NULL)
+        return;
+
+    /* On an icon nobody sees which item it would be. */
+    if (pg->hwnd == NULL || IsIconic(pg->hwnd))
+    {
+        Msg_Show(hwndOwner, IDS_NOITEM, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if (!GetSelection(hwndOwner, &sel))
+        return;
+
+    iItem = GroupWnd_GetSelection(pg);
+    iTo = ItemOrder_Move(pg, iItem, fUp);
+
+    /* At the end already: the name once more, and no silence. */
+    if (iTo < 0)
+        A11y_TellListItem(pg->hwndList);
+    else
+        GroupWnd_SwapItems(pg, iItem, iTo);
+}
+
+void Items_SortOpened(void)
+{
+    UINT i;
+
+    if (!s_fOpened)
+        return;
+    s_fOpened = FALSE;
+
+    for (i = 0; i < g_model.cGroups; i++)
+    {
+        if (ItemOrder_Get(g_model.ppGroups[i]) == ITEMS_BYOPENED)
+            PutInOrder(g_model.ppGroups[i]);
+    }
+}
+
 /* ---- New item ---- */
 
 void Items_New(HWND hwndOwner)
 {
-    static WCHAR s_szCommand[COMMAND_CCH];
-    WCHAR szName[MAX_PATH];
+    static NEWITEM s_new;
+    NEWSHORTCUT ns;
     WCHAR szFolder[MAX_PATH];
     WCHAR szLinkFile[MAX_PATH];
     PMGROUP *pg = Workspace_GetActive();
@@ -529,34 +629,40 @@ void Items_New(HWND hwndOwner)
         return;
     }
 
-    if (!Dlg_NewItem(hwndOwner, szName, ARRAYSIZE(szName) - 8, s_szCommand, ARRAYSIZE(s_szCommand)))
+    if (!NewItemDlg_Show(hwndOwner, &s_new))
         return;
 
-    if (!GetFolderFor(pg, szFolder, ARRAYSIZE(szFolder)))
+    if (!Items_GetFolderFor(pg, szFolder, ARRAYSIZE(szFolder)))
     {
         Msg_Show(hwndOwner, IDS_CREATEFAIL, pg->pszName, NULL, MB_OK | MB_ICONERROR);
         return;
     }
 
-    if (!Path_Join(szLinkFile, ARRAYSIZE(szLinkFile) - 4, szFolder, szName))
+    if (!Path_Join(szLinkFile, ARRAYSIZE(szLinkFile) - 4, szFolder, s_new.szName))
     {
-        Msg_Show(hwndOwner, IDS_CREATEFAIL, szName, NULL, MB_OK | MB_ICONERROR);
+        Msg_Show(hwndOwner, IDS_CREATEFAIL, s_new.szName, NULL, MB_OK | MB_ICONERROR);
         return;
     }
     Str_Cat(szLinkFile, ARRAYSIZE(szLinkFile), L".lnk");
 
     if (PathFileExistsW(szLinkFile))
     {
-        Msg_Show(hwndOwner, IDS_ITEMEXISTS, szName, pg->pszName, MB_OK | MB_ICONWARNING);
+        Msg_Show(hwndOwner, IDS_ITEMEXISTS, s_new.szName, pg->pszName, MB_OK | MB_ICONWARNING);
         return;
     }
 
-    if (!Shortcut_Create(szLinkFile, s_szCommand))
+    ns.pszCommand = s_new.szCommand;
+    ns.pszFolder = s_new.szFolder;
+    ns.wKey = s_new.wKey;
+    ns.fMinimized = s_new.fMinimized;
+    ns.pszIconFile = s_new.szIconFile;
+    ns.iIcon = s_new.iIcon;
+    if (!Shortcut_CreateFrom(szLinkFile, &ns))
     {
-        Msg_Show(hwndOwner, IDS_CREATEFAIL, szName, NULL, MB_OK | MB_ICONERROR);
+        Msg_Show(hwndOwner, IDS_CREATEFAIL, s_new.szName, NULL, MB_OK | MB_ICONERROR);
         return;
     }
 
-    GroupChanged(pg);
+    Items_GroupChanged(pg);
     Workspace_OpenGroup(pg, Model_FindItemByPath(pg, szLinkFile));
 }

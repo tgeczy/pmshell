@@ -1,0 +1,171 @@
+/*
+ * TEST_WORKSPACES.C
+ *   Workspaces with a name, and which groups are open after a start.
+ *
+ * Copyright (c) 2026 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "group.h"
+#include "settings.h"
+#include "util.h"
+#include "workspace.h"
+#include "workspaces.h"
+
+static void Command(UINT id)
+{
+    SendMessageW(g_hwndFrame, WM_COMMAND, id, 0);
+    Pump();
+}
+
+static void NameWork(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"Work");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* All are checked at first; Games goes. */
+static void WithoutGames(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_WSGROUPS);
+    int i;
+
+    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_WSGROUPS), 5);
+    for (i = 0; i < Dialog_EntryCount(hwndDlg, IDC_WSGROUPS); i++)
+    {
+        CHECK(ListView_GetCheckState(hwndList, i));
+        if (lstrcmpW(Dialog_GetEntry(hwndDlg, IDC_WSGROUPS, i), L"Games") == 0)
+            ListView_SetCheckState(hwndList, i, FALSE);
+    }
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void NameThenChoose(HWND hwndDlg)
+{
+    NameWork(hwndDlg);
+    OnNextDialog(WithoutGames);
+}
+
+static void MakeWork(void)
+{
+    OnNextDialog(NameThenChoose);
+    Command(IDM_WORKSPACE_NEW);
+    CHECK(DialogCameUp());
+}
+
+static const WCHAR *Title(void)
+{
+    static WCHAR s_szTitle[128];
+
+    GetWindowTextW(g_hwndFrame, s_szTitle, ARRAYSIZE(s_szTitle));
+    return s_szTitle;
+}
+
+static void a_workspace_shows_only_its_own_groups(void)
+{
+    Fixture_Reset();
+    MakeWork();
+    CHECK_INT(Workspaces_Current(), 2);
+    CHECK_STR(Title(), L"PMShell - Work");
+    CHECK_STR(FindBoxStatus(), L"Now active: Work workspace");
+    CHECK(Group(L"Games") == NULL);
+    CHECK(Group(L"Tools, Deep") != NULL);
+
+    /* Delete on a minimized group takes it out, and asks nothing. */
+    Workspace_OpenGroup(Group(L"Empty"), 0);
+    StayOnIcon();
+    Key(VK_DELETE, 0);
+    CHECK(Group(L"Empty") == NULL);
+    CHECK_INT(g_outside.cMessages, 0);
+    CHECK_INT(g_outside.cFileOperations, 0);
+
+    /* Find knows the others too. */
+    Key('F', WITH_CTRL);
+    Type(L"solit");
+    Key(VK_RETURN, 0);
+    CHECK(StrStrW(g_outside.szLaunched, L"Solitaire") != NULL);
+    Key(VK_ESCAPE, 0);
+
+    Key('1', WITH_CTRL);
+    CHECK_STR(Title(), L"PMShell");
+    CHECK_STR(FindBoxStatus(), L"Now active: Default workspace");
+    CHECK(Group(L"Games") != NULL);
+    CHECK(Group(L"Empty") != NULL);
+
+    Key('2', WITH_CTRL);
+    CHECK(Group(L"Games") == NULL);
+    CHECK(Group(L"Empty") == NULL);
+    Key('3', WITH_CTRL);
+    CHECK_STR(FindBoxStatus(), L"There is no workspace 3.");
+
+    Command(IDM_WORKSPACE_DELETE);
+    CHECK_INT(Workspaces_Current(), WORKSPACE_DEFAULT);
+    CHECK(Group(L"Games") != NULL);
+}
+
+static void each_workspace_has_its_own_open_groups(void)
+{
+    Fixture_Reset();
+    MakeWork();
+    Workspace_OpenGroup(Group(L"Accessories"), 1);
+    CHECK_STR(ActiveGroup(), L"Accessories");
+
+    Key('1', WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK_STR(Focus(), L"list of Main");
+    CHECK(IsIconic(Group(L"Accessories")->hwnd));
+
+    Key('2', WITH_CTRL);
+    CHECK_STR(ActiveGroup(), L"Accessories");
+    CHECK_STR(Focus(), L"list of Accessories");
+}
+
+static void the_place_of_the_icons_has_the_name_of_the_workspace(void)
+{
+    Fixture_Reset();
+    MakeWork();
+    StayOnIcon();
+    CHECK_STR(Focus(), L"workspace");
+    CHECK_STR(AccessibleDescription(g_hwndMDI), L"Work workspace, visible groups");
+}
+
+/* What the next PMShell would do. */
+static void StartAgain(void)
+{
+    Workspace_Leave();
+    Model_Free(&g_model);
+    Workspace_Load();
+    Pump();
+}
+
+static void the_groups_of_last_time_are_open_again(void)
+{
+    int nBefore = g_settings.nStartGroups;
+
+    Fixture_Reset();
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    g_settings.nStartGroups = STARTGROUPS_LAST;
+    StartAgain();
+    CHECK_STR(ActiveGroup(), L"Games");
+    CHECK(!IsIconic(Group(L"Games")->hwnd));
+    CHECK(!IsIconic(Group(L"Main")->hwnd));
+    CHECK(IsIconic(Group(L"Shared")->hwnd));
+
+    g_settings.nStartGroups = STARTGROUPS_MAIN;
+    StartAgain();
+    CHECK_STR(ActiveGroup(), L"Main");
+    CHECK(IsIconic(Group(L"Games")->hwnd));
+    g_settings.nStartGroups = nBefore;
+}
+
+void Tests_Workspaces(void)
+{
+    Test_Suite("Workspaces");
+
+    RUN(a_workspace_shows_only_its_own_groups);
+    RUN(each_workspace_has_its_own_open_groups);
+    RUN(the_place_of_the_icons_has_the_name_of_the_workspace);
+    RUN(the_groups_of_last_time_are_open_again);
+}

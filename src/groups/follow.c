@@ -52,16 +52,17 @@ static BOOL HasSameGroups(const PMMODEL *pmNow)
     UINT cOurs = 0;
     UINT i;
 
-    for (i = 0; i < g_model.cGroups; i++)
+    for (i = 0; i < Model_CountAll(); i++)
     {
+        const PMGROUP *pg = Model_GetAny(i);
         const PMGROUP *pgNow;
 
-        if (!IsFromDisk(g_model.ppGroups[i]))
+        if (!IsFromDisk(pg))
             continue;
 
         cOurs++;
-        pgNow = Model_FindGroup(pmNow, g_model.ppGroups[i]->pszRel);
-        if (pgNow == NULL || lstrcmpW(pgNow->pszName, g_model.ppGroups[i]->pszName) != 0)
+        pgNow = Model_FindGroup(pmNow, pg->pszRel);
+        if (pgNow == NULL || lstrcmpW(pgNow->pszName, pg->pszName) != 0)
             return FALSE;
     }
 
@@ -113,7 +114,7 @@ static void Update(void)
 
     for (i = 0; i < now.cGroups; i++)
     {
-        PMGROUP *pg = Model_FindGroup(&g_model, now.ppGroups[i]->pszRel);
+        PMGROUP *pg = Model_FindAny(now.ppGroups[i]->pszRel);
 
         if (pg == NULL || Model_HasSameItems(pg, now.ppGroups[i]))
             continue;
