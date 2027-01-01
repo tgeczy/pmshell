@@ -45,10 +45,20 @@ NetWebIs(LPCWSTR pszPath)
 
 /* ---- Getting a page or a file ---- */
 
+/* Sent on to another address. Never from a secure one to one that is not, and a question that changes something goes only
+   where it was meant to go. */
+static BOOL
+MayGoOn(const HTTPGET *pGet, LPCWSTR pszFrom, LPCWSTR pszTo)
+{
+   return NetWebIs(pszTo) && !NetFtpIs(pszTo) &&
+      (!pGet->pszMethod || lstrcmpW(pGet->pszMethod, L"PROPFIND") == 0) &&
+      (StrCmpNIW(pszFrom, L"https://", 8) != 0 || StrCmpNIW(pszTo, L"https://", 8) == 0);
+}
+
 DWORD
 NetWebAsk(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
 {
-   WCHAR szEnd[NETPATH_CCH], szOrigin[NETORIGIN_CCH], szFirst[NETORIGIN_CCH], szConfirm[NETORIGIN_CCH] = L"";
+   WCHAR szEnd[NETPATH_CCH], szAsked[NETPATH_CCH], szOrigin[NETORIGIN_CCH], szFirst[NETORIGIN_CCH], szConfirm[NETORIGIN_CCH] = L"";
    NETWHO who;
    DWORD dwError = ERROR_CANCELLED;
    BOOL bKnown;
@@ -68,17 +78,18 @@ NetWebAsk(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
       pGet->pszUser = bKnown ? who.szUser : NULL;
       pGet->pszPassword = bKnown ? who.szPassword : NULL;
       szEnd[0] = CHAR_NULL;
+      lstrcpynW(szAsked, pszUrl, COUNTOF(szAsked));
       dwError = Http_Get(pGet);
 
       if (szEnd[0])
          lstrcpynW(pszUrl, szEnd, NETPATH_CCH);
-      if (dwError >= 300 && dwError < 400 && szEnd[0] && NetWebIs(szEnd) && !NetFtpIs(szEnd))
+      if (dwError >= 300 && dwError < 400 && MayGoOn(pGet, szAsked, szEnd))
          continue;
       if (szConfirm[0] && bKnown) {
          NetWhoConfirm(szConfirm, &who, dwError != 401);
          szConfirm[0] = CHAR_NULL;
       }
-      if (dwError != 401 || !NetWaits(pWaiter))
+      if (dwError != 401 || !pWaiter->hwnd || !NetWaits(pWaiter))
          break;
 
       /* Sent on to a server that already knows us. */

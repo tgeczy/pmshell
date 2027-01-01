@@ -130,6 +130,18 @@ NextTag(LPCSTR *ppsz, LPSTR pszName, INT cchName, LPCSTR *ppszText)
    return TRUE;
 }
 
+BOOL
+NetDavIsFolder(LPCSTR pszAnswer)
+{
+   CHAR szName[32];
+   LPCSTR pszText;
+
+   while (NextTag(&pszAnswer, szName, sizeof(szName), &pszText))
+      if (lstrcmpiA(szName, "collection") == 0)
+         return TRUE;
+   return FALSE;
+}
+
 NETENTRY *
 NetDavRead(LPCSTR pszAnswer, LPCWSTR pszUrl, INT *pc, BOOL *pbFolder)
 {

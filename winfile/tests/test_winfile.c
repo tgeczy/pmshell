@@ -3761,8 +3761,10 @@ static const char *StoreDo(const char *pszAsk, const char *pszMethod, char *pszP
         char szTo[200];
 
         lstrcpynA(szTo, psz, (int)min(sizeof(szTo), strcspn(psz, "\r") + 1));
-        if (StoreFind(szTo) != NULL)
-            StoreFind(szTo)->szPath[0] = '\0';
+        /* What was there goes first, with all that is in it. */
+        for (i = 0; i < STORE_MAX; i++)
+            if (strncmp(s_aStored[i].szPath, szTo, strlen(szTo)) == 0 && strchr("/", s_aStored[i].szPath[strlen(szTo)]))
+                s_aStored[i].szPath[0] = '\0';
         lstrcpynA(ps->szPath, szTo, sizeof(ps->szPath));
     }
     else if (strcmp(pszMethod, "MKCOL") == 0 && ps != NULL)
@@ -3834,6 +3836,7 @@ static void files_and_folders_go_to_a_webdav_server(void)
     WCHAR szPlace[128], szFile[MAX_PATH], szFolder[MAX_PATH];
     int nStore = Listen(&s_hStore, StoreThread), nPort = Listen(&s_hWeb, WebThread);
     const char *psz;
+    char szPath[64];
     DWORD dwStart;
 
     CHECK(nStore != 0 && nPort != 0);
@@ -3844,6 +3847,8 @@ static void files_and_folders_go_to_a_webdav_server(void)
     s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
     s_pi = pi;
     MakeSongs(szFolder);
+    PathCombineW(szFile, s_szRoot, L"clash");
+    DeleteFileW(szFile);
     PathCombineW(szFile, s_szRoot, L"a file.bin");
     MakeSized(szFile, 200000);
 
@@ -3877,6 +3882,26 @@ static void files_and_folders_go_to_a_webdav_server(void)
     CHECK(psz != NULL && strncmp(s_szStoreLog, "PUT /store/a%20file.bin.", 24) == 0);
     CHECK(StoreFind("/store/a%20file.bin") != NULL && StoreFind("/store/a%20file.bin")->cb == 70000);
     CHECK(SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) == 2);
+
+    DeleteFileW(szFile);
+
+    /* A file never takes the place of a folder: the server would drop the folder with all that is in it. */
+    PathRemoveFileSpecW(szFile);
+    PathAppendW(szFile, L"clash");
+    MakeSized(szFile, 5);
+    StoreDo("", "MKCOL", lstrcpyA(szPath, "/store/clash/"), 0, NULL, 0);
+    StoreDo("", "PUT", lstrcpyA(szPath, "/store/clash/dear.txt"), 1, NULL, 0);
+    Key(VK_F5);
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
+        SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) != 3; )
+        Sleep(50);
+    Key(VK_HOME);
+    CHECK_STR(NetworkLine(), L"clash");
+    PasteUpload(szFile);
+    CHECK(AnswerBox(IDYES));
+    CHECK(AnswerBox(IDCANCEL));
+    CHECK(StoreFind("/store/clash/dear.txt") != NULL);
+    CHECK(StoreFind("/store/clash") != NULL && StoreFind("/store/clash")->fFolder);
 
     /* A server that only gives files out says so, and nothing changes. */
     Key(VK_BACK);

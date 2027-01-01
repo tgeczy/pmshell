@@ -23,5 +23,8 @@
 /* Makes a question for WebDAV out of one for a page. */
 VOID NetDavAsk(HTTPGET *pGet);
 
+/* Whether the answer about one thing alone, with "Depth: 0", is about a folder. */
+BOOL NetDavIsFolder(LPCSTR pszAnswer);
+
 /* The entries of the folder pszUrl, which ends with a slash. As NetIndexRead; pbFolder says whether it is a folder. */
 NETENTRY *NetDavRead(LPCSTR pszAnswer, LPCWSTR pszUrl, INT *pc, BOOL *pbFolder);
