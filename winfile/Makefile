@@ -20,7 +20,7 @@ HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/te
           $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/parcel.h $(SHARED)/safename.h $(SHARED)/spin.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
+OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfenlarge wfgotoset wfheads wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfpictures wfrecycle wfshow wfsort wfsplit wftoolpics wfxp
 SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \
@@ -94,9 +94,9 @@ TEST_EXE  = $(OUT)/winfile_tests.exe
 test: $(TEST_EXE) $(EXE)
 	$(TEST_EXE) --exe $(EXE) --work $(TEST_WORK)
 
-$(TEST_EXE): tests/test_winfile.c $(HEADERS) | $(OBJ)
-	$(CC) -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -mconsole -o $@ $< \
-		-lshell32 -lshlwapi -lole32 -loleaut32 -loleacc -luuid -lws2_32
+$(TEST_EXE): tests/test_winfile.c $(SRC)/wfenlarge.c $(HEADERS) | $(OBJ)
+	$(CC) -Os -Wall -Wextra -Werror -DUNICODE -D_UNICODE -mconsole -o $@ $< $(SRC)/wfenlarge.c \
+		-lgdi32 -lshell32 -lshlwapi -lole32 -loleaut32 -loleacc -luuid -lws2_32
 
 clean:
 	rm -rf $(OBJ) $(EXE) $(TEST_EXE)

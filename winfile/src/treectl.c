@@ -14,6 +14,7 @@
 #include "wfa11y.h"
 #include "wfinks.h"
 #include "wfmenu.h"
+#include "wfpictures.h"
 #include "treectl.h"
 #include "lfn.h"
 #include "wfcopy.h"
@@ -1799,8 +1800,8 @@ TCWP_DrawItem(
                                 iBitmap = BM_IND_CLOSEPLUS;
                 }
             }
-            BitBlt(hdc, x + dxText + dyBorder, y-(dyFolder/2), dxFolder, dyFolder,
-                hdcMem, iBitmap * dxFolder, (bHasFocus && bDrawSelected) ? dyFolder : 0, SRCCOPY);
+            PictureDraw(hdc, x + dxText + dyBorder, y-(dyFolder/2), dxFolder, dyFolder,
+                iBitmap * dxFolder, (bHasFocus && bDrawSelected) ? dyFolder : 0, SRCCOPY);
       }
 
       // restore text stuff and draw rect as required

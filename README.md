@@ -183,6 +183,8 @@ Windows and other programs have for it: with 7-Zip installed, 7 opens its menu.
   The name stays first. Usual Column Order puts them back.
 - If your screen reader counts the files by itself and you hear "3 of 20" twice, press F3 and take the
   mark off Number the items for screen readers.
+- On a scaled screen the pictures of the toolbar, the drives, the folders and the files are as fine as the letters, and
+  keep their shape. In Windows Vista to 8.1, Windows enlarges the whole window from 150 per cent on, and it stays soft.
 
 ### Other computers, and servers
 
@@ -828,6 +830,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfback.c` | The folders each window was in before |
 | `wfbook.c` | Shows the help and the keys |
 | `wfcolumns.c` | The columns of the details and their order |
+| `wfenlarge.c` | Makes small pictures larger and keeps their shape |
 | `wfgotoset.c` | The drives for Go To |
 | `wfheads.c` | The headings above the files |
 | `wfinks.c` | The colours of the names |
@@ -838,10 +841,12 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfonce.c` | One window for one place |
 | `wfopenwith.c` | The programs in Open With |
 | `wfpair.c` | Two folders side by side |
+| `wfpictures.c` | The pictures of drives, folders and files on a scaled screen |
 | `wfrecycle.c` | Has Delete use the Recycle Bin |
 | `wfshow.c` | "Show in folder" of other programs |
 | `wfsort.c` | Remembers the order of each folder |
 | `wfsplit.c` | The slider for the width of the tree |
+| `wftoolpics.c` | The pictures of the toolbar on a scaled screen |
 | `wfup.c` | Alt+Up Arrow and Backspace |
 | `wfxp.c` | Lets it start on Windows XP |
 

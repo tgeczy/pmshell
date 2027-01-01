@@ -11,6 +11,7 @@
 
 #include "winfile.h"
 #include "wflabels.h"
+#include "wfpictures.h"
 #include "wnetcaps.h"
 #include <commctrl.h>
 
@@ -728,11 +729,32 @@ HICON DocGetIcon(PDOCBUCKET pDocBucket)
           HICON hIcon;
 
           *pchT = '\0';
-          if (ExtractIconEx(pDocBucket->lpszFI, index, NULL, &hIcon, 1) == 1)
+          hIcon = PictureOfFile(pDocBucket->lpszFI, index);
+          if (hIcon != NULL)
+          {
              pDocBucket->hIcon = hIcon;
+             *pchT = ',';       // for DocForgetIcons
+          }
       }
    }
    return pDocBucket->hIcon;
+}
+
+// The next DocGetIcon loads them again, in the size that is right by then.
+VOID DocForgetIcons(PPDOCBUCKET ppDocBucket)
+{
+   INT i;
+   PDOCBUCKET pDocBucket;
+
+   for (i = 0; ppDocBucket && i < DOCBUCKETMAX; i++)
+   {
+      for (pDocBucket = ppDocBucket[i]; pDocBucket; pDocBucket = pDocBucket->next)
+      {
+         if (pDocBucket->hIcon != NULL)
+            DestroyIcon(pDocBucket->hIcon);
+         pDocBucket->hIcon = NULL;
+      }
+   }
 }
 
 

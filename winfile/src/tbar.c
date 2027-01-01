@@ -10,9 +10,13 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wfpictures.h"
+#include "wftoolpics.h"
 
-#define DRIVELIST_BORDER        3
-#define MINIDRIVE_MARGIN        4
+#define DRIVELIST_BORDER        PictureSize(3)
+#define MINIDRIVE_MARGIN        PictureSize(4)
+#define dxMiniDrive             PictureSize(MINIDRIVE_WIDTH)
+#define dyMiniDrive             PictureSize(MINIDRIVE_HEIGHT)
 
 // The height of the drivelist combo box is defined
 // as the height of a character + DRIVELIST_BORDER
@@ -481,7 +485,7 @@ PaintDriveLine(DRAWITEMSTRUCT FAR *lpdis)
    TCHAR* pchTab;
    RECT rc = lpdis->rcItem;
    DRIVE drive;
-   INT dxTabstop=MINIDRIVE_WIDTH;
+   INT dxTabstop=dxMiniDrive;
    HBRUSH hbrFill;
    HFONT hfontOld;
    DWORD clrBackground;
@@ -550,7 +554,7 @@ PaintDriveLine(DRAWITEMSTRUCT FAR *lpdis)
          COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
 
 
-      rc2.left = rc.left + MINIDRIVE_WIDTH + 2*MINIDRIVE_MARGIN;
+      rc2.left = rc.left + dxMiniDrive + 2*MINIDRIVE_MARGIN;
       rc2.top = rc.top + DRIVELIST_BORDER / 2;
       rc2.right = rc.right;
       rc2.bottom = rc.bottom;
@@ -560,10 +564,10 @@ PaintDriveLine(DRAWITEMSTRUCT FAR *lpdis)
 
       SelectObject(hdc, hfontOld);
 
-      BitBlt(hdc, rc.left + MINIDRIVE_MARGIN,
-         rc.top + (dyDriveItem+DRIVELIST_BORDER - MINIDRIVE_HEIGHT) / 2,
-         MINIDRIVE_WIDTH, MINIDRIVE_HEIGHT,
-         hdcMem, aDriveInfo[drive].iOffset, 2 * dyFolder + dyDriveBitmap,
+      PictureDraw(hdc, rc.left + MINIDRIVE_MARGIN,
+         rc.top + (dyDriveItem+DRIVELIST_BORDER - dyMiniDrive) / 2,
+         dxMiniDrive, dyMiniDrive,
+         aDriveInfo[drive].iOffset, 2 * dyFolder + dyDriveBitmap,
          SRCCOPY);
    }
 
@@ -1042,6 +1046,10 @@ NormalHelp:
                     dwContext = dwSaveHelpContext;
                     break;
 
+                 case NM_CUSTOMDRAW:
+                    *puiRetVal = ToolPicsDraw((LPNMTBCUSTOMDRAW)lParam);
+                    return(0);
+
                  case TBN_ENDDRAG:
                  default:
                     break;
@@ -1184,7 +1192,6 @@ CreateFMToolbar(void)
    HDC hDC;
    HFONT hOldFont;
    TEXTMETRIC TextMetric;
-   TBADDBITMAP tbAddBitmap;
 
    hDC = GetDC(NULL);
 
@@ -1204,7 +1211,7 @@ CreateFMToolbar(void)
    GetTextMetrics(hDC, &TextMetric);
 
    cchDriveListMax =
-       (INT)( (dxDriveList - MINIDRIVE_WIDTH - 2 * MINIDRIVE_MARGIN) /
+       (INT)( (dxDriveList - dxMiniDrive - 2 * MINIDRIVE_MARGIN) /
               (TextMetric.tmAveCharWidth * 3 / 2) - 2 );
 
    dyDriveItem = TextMetric.tmHeight;
@@ -1222,11 +1229,10 @@ CreateFMToolbar(void)
    // We'll start out by adding no buttons; that will be done in
    // InitToolbarButtons
 
-   hwndToolbar = CreateToolbarEx(hwndFrame,
+   hwndToolbar = ToolPicsCreate(hwndFrame,
       WS_CHILD|WS_BORDER|CCS_ADJUSTABLE|WS_CLIPSIBLINGS|TBSTYLE_TOOLTIPS|
       (bToolbar ? WS_VISIBLE : 0),
-      IDC_TOOLBAR, TBAR_BITMAP_COUNT, hAppInstance, IDB_TOOLBAR,
-      tbButtons, 0, 0,0,0,0, sizeof(TBBUTTON));
+      IDC_TOOLBAR, TBAR_BITMAP_COUNT, IDB_TOOLBAR, tbButtons);
 
    if (!hwndToolbar)
       return;
@@ -1235,13 +1241,9 @@ CreateFMToolbar(void)
       SetWindowTheme(hwndToolbar, pwszInvalidTheme, pwszInvalidTheme);
    }
 
-   SendMessage (hwndToolbar, TB_SETINDENT, 8, 0);
+   SendMessage (hwndToolbar, TB_SETINDENT, PictureSize(8), 0);
 
-   tbAddBitmap.hInst = hAppInstance;
-   tbAddBitmap.nID   = IDB_EXTRATOOLS;
-
-   SendMessage(hwndToolbar, TB_ADDBITMAP, TBAR_EXTRA_BITMAPS,
-               (LPARAM) &tbAddBitmap);
+   ToolPicsAdd(hwndToolbar, hAppInstance, IDB_EXTRATOOLS, TBAR_EXTRA_BITMAPS);
 
    GetClientRect(hwndToolbar, &rc);
    dyToolbar = rc.bottom;
@@ -1359,7 +1361,6 @@ InitToolbarExtension(INT iExt)
    LPEXT_BUTTON lpButton;
    INT i, iStart, iBitmap;
    BOOL fSepLast;
-   TBADDBITMAP tbAddBitmap;
 
    tbl.dwSize = sizeof(tbl);
    tbl.lpButtons = NULL;
@@ -1415,15 +1416,9 @@ AddSep:
    // it is hwndToolbar that may actually paint the buttons.
 
    if (tbl.idBitmap) {
-      tbAddBitmap.hInst = extensions[iExt].hModule;
-      tbAddBitmap.nID   = (UINT_PTR)tbl.idBitmap;
-      iStart = (INT)SendMessage(hwndToolbar, TB_ADDBITMAP, tbl.cButtons,
-                               (LPARAM) &tbAddBitmap);
+      iStart = ToolPicsAdd(hwndToolbar, extensions[iExt].hModule, tbl.idBitmap, tbl.cButtons);
    } else {
-      tbAddBitmap.hInst = 0;
-      tbAddBitmap.nID   = (UINT_PTR)tbl.hBitmap;
-      iStart = (INT)SendMessage(hwndToolbar, TB_ADDBITMAP, tbl.cButtons,
-                               (LPARAM) &tbAddBitmap);
+      iStart = ToolPicsAdd(hwndToolbar, NULL, (UINT_PTR)tbl.hBitmap, tbl.cButtons);
    }
 
    // fill in toolbar image information
@@ -1517,6 +1512,7 @@ FreeToolbarExtensions(VOID)
    if (hwndExtensions)
       DestroyWindow(hwndExtensions);
    hwndExtensions = NULL;
+   ToolPicsForgetExtensions();
 }
 
 

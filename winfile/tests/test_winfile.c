@@ -31,6 +31,7 @@
 #include <stdio.h>
 
 #include "../src/res.h"
+#include "../src/wfenlarge.h"
 
 #define IDC_TREELIST    3           /* IDCW_TREELISTBOX in winfile.h */
 #define IDC_FILELIST    6           /* IDCW_LISTBOX in winfile.h */
@@ -4853,6 +4854,61 @@ static void nothing_is_asked_of_the_runtime_that_windows_xp_lacks(void)
     FreeLibrary((HMODULE)pb);
 }
 
+/* The pictures for scaled screens are made from the small ones that are in the program. */
+static void the_pictures_for_a_scaled_screen_keep_their_shape(void)
+{
+    enum { W = 1, B = 0 };
+    static const DWORD s_adwSlant[16]  = { B,W,W,W, W,B,W,W, W,W,B,W, W,W,W,B };
+    static const DWORD s_adwCorner[16] = { W,W,W,W, W,B,B,B, W,B,W,W, W,B,W,W };
+    static const UINT s_anStrips[] = { BITMAPS, BITMAPSOLD, IDB_TOOLBAR, IDB_EXTRATOOLS };
+    static const int s_acx[] = { 16, 20, 24, 32, 48, 64, 72 };
+    HMODULE hExe = LoadLibraryExW(s_szExe, NULL, LOAD_LIBRARY_AS_DATAFILE);
+    DWORD adwTo[72 * 72 + 1], adwMeaning[256];
+    UINT i, j, k;
+    STRIP strip = { 0 };
+
+    CHECK(hExe != NULL);
+    for (i = 0; i < ARRAYSIZE(s_anStrips); i++)
+    {
+        CHECK(StripRead(hExe, s_anStrips[i], &strip));
+        if (strip.pPixels == NULL)
+            break;
+        StripTones(&strip, 0, 0, 16, 15);
+        StripTones(&strip, strip.cx - 8, 0, 16, 15);        /* not all of it is there: nothing happens */
+        StripColours(strip.adwColours, adwMeaning);
+
+        /* In each size it has the same colour on the whole, and nothing is written behind it. */
+        for (j = 0; j < ARRAYSIZE(s_acx); j++)
+        {
+            DWORD cPixels = (DWORD)(s_acx[j] * s_acx[j]), dwSmall = 0, dwLarge = 0;
+
+            adwTo[cPixels] = 0x12345678;
+            CHECK(EnlargeCell(strip.pPixels, strip.cx, 16, 15, adwMeaning, adwTo, s_acx[j], s_acx[j], s_acx[j]));
+            CHECK(adwTo[cPixels] == 0x12345678);
+            for (k = 0; k < 16 * 15; k++)
+                dwSmall += adwMeaning[strip.pPixels[k / 16 * strip.cx + k % 16]] >> 8 & 255;
+            for (k = 0; k < cPixels; k++)
+                dwLarge += adwTo[k] >> 8 & 255;
+            CHECK(abs((int)(dwSmall / (16 * 15)) - (int)(dwLarge / cPixels)) < 12);
+        }
+        LocalFree(strip.pPixels);
+        strip.pPixels = NULL;
+    }
+    CHECK(!StripRead(hExe, 9999, &strip));
+    if (hExe != NULL)
+        FreeLibrary(hExe);
+
+    /* In its own size a picture is what it was. */
+    CHECK(EnlargeCell(s_adwSlant, 4, 4, 4, NULL, adwTo, 4, 4, 4) && memcmp(adwTo, s_adwSlant, sizeof(s_adwSlant)) == 0);
+
+    /* A slanting line is filled where its steps were, and a right angle stays one. */
+    CHECK(EnlargeCell(s_adwSlant, 4, 4, 4, NULL, adwTo, 8, 8, 8));
+    CHECK(adwTo[3 * 8 + 4] == B && adwTo[4 * 8 + 3] == B && adwTo[1 * 8 + 6] == W);
+    CHECK(EnlargeCell(s_adwCorner, 4, 4, 4, NULL, adwTo, 8, 8, 8));
+    CHECK(adwTo[2 * 8 + 2] == B && adwTo[1 * 8 + 1] == W && adwTo[4 * 8 + 4] == W);
+    CHECK(!EnlargeCell(s_adwSlant, 4, 4, 4, NULL, adwTo, 8, 0, 8));
+}
+
 /* Ends the one process this program started. */
 static void Stop(void)
 {
@@ -4951,6 +5007,7 @@ static void RunAll(void)
     RUN(one_by_one_it_is_said_first_what_is_chosen);
     RUN(back_is_where_one_was_and_up_is_above);
     RUN(two_folders_side_by_side_copy_into_each_other);
+    RUN(the_pictures_for_a_scaled_screen_keep_their_shape);
 }
 
 int main(void)

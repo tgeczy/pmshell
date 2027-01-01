@@ -14,6 +14,7 @@
 #include "wfsort.h"
 #include "wfcolumns.h"
 #include "wfmark.h"
+#include "wfpictures.h"
 #include "wfinks.h"
 #include "wfheads.h"
 #include "lfn.h"
@@ -200,12 +201,11 @@ DrawItem(
          {
              i = lpxdta->byBitmap;
 
-             BitBlt(hDC,
+             PictureDraw(hDC,
                     x + dyBorder,
                     y-(dyFolder/2),
                     dxFolder,
                     dyFolder,
-                    hdcMem,
                     i * dxFolder,
                     (bHasFocus && bDrawSelected) ? dyFolder : 0,
                     SRCCOPY);
