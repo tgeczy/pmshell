@@ -23,4 +23,7 @@
 /* The lines of pszText end with "\n" or "\r\n". The others are NULL for what the dialog has itself. Returns the button. */
 int TextDlg_Show(HINSTANCE hInst, HWND hwndOwner, int idDialog, const WCHAR *pszText,
     const WCHAR *pszTitle, const WCHAR *pszName, const WCHAR *pszAbove);
+
+/* For a dialog of another kind, as it opens: such a field in it, with its text, gets the keyboard. */
+void TextDlg_SetField(HWND hwndField, const WCHAR *pszText);
 #endif

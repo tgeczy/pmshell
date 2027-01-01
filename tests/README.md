@@ -139,7 +139,7 @@ every other group minimized.
 
 PMShell reaches outside itself in a few places: a message box, starting a
 program, a file operation done by the shell, a property sheet, the Run
-dialog, the About box, leaving Windows. All go through one table, `g_sysint` in
+dialog, leaving Windows. All go through one table, `g_sysint` in
 `src/sysint.c`. The tests put their own functions in that table. Those note
 what was asked, in `g_outside`, and do the harmless part: a delete really
 deletes the file, but in the test Start Menu and without the Recycle Bin;

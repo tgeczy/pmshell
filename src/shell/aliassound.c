@@ -26,14 +26,9 @@ void AliasSound_Play(const WCHAR *pszEvent)
 
     if (!s_fLooked)
     {
-        WCHAR szFolder[MAX_PATH];
-        WCHAR szPath[MAX_PATH];
-        HMODULE hWinmm = NULL;
+        HMODULE hWinmm = Library_LoadSystem(L"winmm.dll");
 
         s_fLooked = TRUE;
-        if (GetSystemDirectoryW(szFolder, ARRAYSIZE(szFolder)) != 0 &&
-            Path_Join(szPath, ARRAYSIZE(szPath), szFolder, L"winmm.dll"))
-            hWinmm = LoadLibraryW(szPath);
         if (hWinmm != NULL)
             s_pfn = (PLAYSOUNDPROC)(void *)GetProcAddress(hWinmm, "PlaySoundW");
     }

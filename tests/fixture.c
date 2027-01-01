@@ -296,12 +296,6 @@ static void StandInShowRunDialog(HWND hwndOwner)
     g_outside.cRunDialogs++;
 }
 
-static void StandInShowAbout(HWND hwndOwner)
-{
-    (void)hwndOwner;
-    g_outside.cAboutBoxes++;
-}
-
 static BOOL StandInIsShell(void)
 {
     return g_outside.fIsShell;
@@ -1440,7 +1434,6 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInFileOperation,
         StandInShowProperties,
         StandInShowRunDialog,
-        StandInShowAbout,
         StandInIsShell,
         StandInCanLeaveWindows,
         StandInLeaveWindows,

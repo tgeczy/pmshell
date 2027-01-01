@@ -52,6 +52,7 @@
 #include "volume.h"
 #include "waitingupdates.h"
 #include "web.h"
+#include "whichwindows.h"
 #include "winkey.h"
 
 static int RealShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR *pszTitle, UINT uFlags)
@@ -141,12 +142,6 @@ static BOOL RealFileOperation(HWND hwndOwner, int nOperation, const WCHAR *pszFi
 static void RealShowProperties(HWND hwndOwner, const WCHAR *pszPath)
 {
     SHObjectProperties(hwndOwner, SHOP_FILEPATH, pszPath, NULL);
-}
-
-static void RealShowAbout(HWND hwndOwner)
-{
-    ShellAboutW(hwndOwner, Str_Load(IDS_APPTITLE), Str_Load(IDS_ABOUT),
-        LoadIconW(g_hInst, MAKEINTRESOURCEW(IDI_APP)));
 }
 
 /* ---- Leaving Windows ---- */
@@ -362,12 +357,9 @@ static BOOL RealIsKeyDown(UINT vkKey)
 
 /*
  * Up to Windows 11 23H2 the list is there without Explorer; from 24H2
- * on, build 26100, nobody answers Alt+Tab unless the shell does. Windows
- * gives its true version only through a function that has to be looked for.
+ * on, build 26100, nobody answers Alt+Tab unless the shell does.
  */
 #define BUILD_NOSWITCHER    26100
-
-typedef LONG (WINAPI *RTLGETVERSIONPROC)(OSVERSIONINFOW *posvi);
 
 static UINT RealAskMenu(HMENU hMenu, HWND hwndOwner)
 {
@@ -389,13 +381,10 @@ static UINT RealAskMenu(HMENU hMenu, HWND hwndOwner)
 
 static BOOL RealHasSwitcher(void)
 {
-    RTLGETVERSIONPROC pfnGetVersion = (RTLGETVERSIONPROC)(void *)GetProcAddress(
-        GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion");
-    OSVERSIONINFOW osvi;
+    OSVERSIONINFOEXW osvi;
 
-    ZeroMemory(&osvi, sizeof(osvi));
-    osvi.dwOSVersionInfoSize = sizeof(osvi);
-    return pfnGetVersion == NULL || pfnGetVersion(&osvi) != 0 || osvi.dwBuildNumber < BUILD_NOSWITCHER;
+    WhichWindows_GetVersion(&osvi);
+    return osvi.dwBuildNumber < BUILD_NOSWITCHER;
 }
 
 /* A window with a dialog open is reached through the dialog. */
@@ -560,7 +549,6 @@ SYSINT g_sysint = {
     RealFileOperation,
     RealShowProperties,
     RunDlg_Show,
-    RealShowAbout,
     RealIsShell,
     RealCanLeaveWindows,
     RealLeaveWindows,

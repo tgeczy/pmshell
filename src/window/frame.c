@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "flatbutton.h"
 #include "frame.h"
+#include "aboutdlg.h"
 #include "actions.h"
 #include "apphost.h"
 #include "apps.h"
@@ -326,7 +327,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
         break;
 
     case IDM_HELP_ABOUT:
-        g_sysint.ShowAbout(hwnd);
+        AboutDlg_Show(hwnd);
         break;
 
     default:

@@ -49,17 +49,6 @@ static BOOL IsHalfBlind(void)
 #endif
 }
 
-static HMODULE LoadSystem(const WCHAR *pszName)
-{
-    WCHAR szFolder[MAX_PATH];
-    WCHAR szPath[MAX_PATH];
-
-    if (GetSystemDirectoryW(szFolder, ARRAYSIZE(szFolder)) == 0 ||
-        !Path_Join(szPath, ARRAYSIZE(szPath), szFolder, pszName))
-        return NULL;
-    return LoadLibraryW(szPath);
-}
-
 /* TRUE if Windows plays the sound now. */
 static BOOL AskWindows(void)
 {
@@ -76,7 +65,7 @@ static BOOL AskWindows(void)
         return FALSE;
 
     /* It plays on after the call has returned, so its code has to stay. */
-    LoadSystem(L"authui.dll");
+    Library_LoadSystem(L"authui.dll");
     hr = pSound->lpVtbl->PlayIfNecessary(pSound, ASKED_BY_SHELL);
     pSound->lpVtbl->Release(pSound);
     return hr == S_OK;

@@ -85,9 +85,6 @@ typedef struct SYSINT {
     /* The system's own Run dialog. */
     void (*ShowRunDialog)(HWND hwndOwner);
 
-    /* The system's About box, with PMShell's name on it. */
-    void (*ShowAbout)(HWND hwndOwner);
-
     /* TRUE if PMShell stands in for Explorer in this session, now. */
     BOOL (*IsShell)(void);
 

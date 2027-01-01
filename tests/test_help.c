@@ -1,6 +1,6 @@
 /*
  * TEST_HELP.C
- *   F1 and the help file, and the list of keys on Shift+F1.
+ *   F1 and the help file, the list of keys on Shift+F1, and About PMShell.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -11,6 +11,7 @@
 #include "help.h"
 #include "textdlg.h"
 #include "util.h"
+#include "version.h"
 
 #include <shlwapi.h>
 
@@ -194,6 +195,35 @@ static void no_text_is_cut_off(void)
     CHECK(cTexts > 100);
 }
 
+static WCHAR s_szAbout[2048];
+
+static void ReadAbout(HWND hwndDlg)
+{
+    HWND hwndField = GetDlgItem(hwndDlg, IDC_TEXTFIELD);
+
+    GetWindowTextW(hwndField, s_szAbout, ARRAYSIZE(s_szAbout));
+    CHECK(GetFocus() == hwndField);
+    CHECK_INT(SendMessageW(hwndField, EM_GETSEL, 0, 0), 0);
+    CHECK(GetWindowLongW(hwndField, GWL_STYLE) & ES_READONLY);
+    CHECK_STR(AccessibleName(hwndField), L"Version and license:");
+    CHECK(SendDlgItemMessageW(hwndDlg, IDC_ABOUTPICTURE, STM_GETICON, 0, 0) != 0);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* Windows' own box had no field to read or copy from, and its version was not that of PMShell. */
+static void about_pmshell_can_be_read_line_by_line(void)
+{
+    Fixture_Reset();
+    OnNextDialog(ReadAbout);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_HELP_ABOUT, 0);
+    CHECK(DialogCameUp());
+    CHECK(StrStrW(s_szAbout, L"PMShell " TEXT(VER_STRING) L", ") == s_szAbout);
+    CHECK(StrStrW(s_szAbout, L"\r\nWindows ") != NULL);
+    CHECK(StrStrW(s_szAbout, L"Memory PMShell uses now: 0 bytes") == NULL);
+    CHECK(StrStrW(s_szAbout, L"https://github.com/tgeczy/pmshell") != NULL);
+    CHECK(StrStrW(s_szAbout, L"MIT License.") != NULL);
+}
+
 void Tests_Help(void)
 {
     RUN(no_text_is_cut_off);
@@ -203,5 +233,6 @@ void Tests_Help(void)
     RUN(f1_without_a_help_file_shows_the_list_of_keys);
     RUN(f1_without_a_help_viewer_shows_the_list_of_keys);
     RUN(f1_with_the_help_open_goes_to_it);
+    RUN(about_pmshell_can_be_read_line_by_line);
     RUN(the_mark_of_a_download_is_taken_off_the_help_file);
 }

@@ -237,7 +237,6 @@ typedef struct OUTSIDE {
     WCHAR szProperties[MAX_PATH];
 
     int   cRunDialogs;
-    int   cAboutBoxes;
 
     BOOL  fIsShell;                 /* PMShell stands in for Explorer */
     int   cExits;                   /* times Windows would have been left */
