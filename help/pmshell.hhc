@@ -33,6 +33,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Change the picture of a group"><param name="Local" value="group_icon.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Give a group a background color"><param name="Local" value="group_color.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Importing your old groups into PMShell"><param name="Local" value="import_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Export your groups"><param name="Local" value="export_groups.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Arrange group windows"><param name="Local" value="arrange_groups.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Put the items of a group in order"><param name="Local" value="arrange_items.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Work with workspaces"><param name="Local" value="workspaces.htm"></OBJECT>

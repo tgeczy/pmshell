@@ -111,7 +111,11 @@ legacy long forgotten, and it is still a good one to build on.
 - **The icons have four sizes**, from small to extra large: choose one on the tab Groups of F3. What is behind the groups is
   chosen there too: a plain color, one of eight small patterns, or a picture of your own, BMP or JPEG.
   With high contrast, the colors of Windows hold everywhere.
-- **Old groups come along**: Import Program Groups reads the .GRP files of Windows 3.1, and a whole PROGMAN.INI.
+- **Old groups come along**: the Program Group Import Wizard reads the .GRP files of Windows 3.1, a whole
+  PROGMAN.INI, and the groups of Windows NT and 2000, out of a .reg file or the registry of this computer. What you
+  have already is not doubled, and nothing is written before you have read what will happen.
+- **And groups go out again**: the Program Group Export Wizard makes folders of shortcuts of them, for another PMShell,
+  or files for the real Program Manager: .GRP for Windows 3.1, .reg for Windows NT and 2000.
 - Each group is a window of its own, and Ctrl+Tab goes between those that are open.
   F3 can have one group take the place of the other instead. At the next start the groups
   are open again that you had open.
@@ -130,6 +134,9 @@ shortcuts, documents, downloads and folders. Your own folder, with your document
 music and downloads, and the Recycle Bin are there too. They can be opened, but not moved, renamed
 or deleted. This PC, Network and Control Panel come as well if you have them
 shown in the desktop icon settings of Windows; what you hide there is left out.
+
+The menu that Explorer has on an empty spot of the desktop, with New, Personalize and what programs have
+added, is at the end of the menu of each item there: Desktop Menu. A right click between the items opens it at once.
 
 ### Apps of the Microsoft Store
 

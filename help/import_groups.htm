@@ -7,28 +7,40 @@
 </head>
 <body>
 <h1>Importing your old groups into PMShell</h1>
-<p>PMShell reads the program groups of Windows 3.1 and makes groups of them here. Each old group becomes a new one; none of your groups is changed.</p>
+<p>The Program Group Import Wizard reads program groups of Windows 3.1, Windows NT and Windows 2000, and those that another PMShell has exported. It asks one thing on each page, and Back goes back to the page before. Nothing is written until the page Ready to import has told you what will happen.</p>
 <ol>
 <li>On the File menu, choose Import and Export, and then Import Program Groups.</li>
-<li>Choose the files: one or more that end in .GRP, or PROGMAN.INI from an old Windows folder. PROGMAN.INI brings all groups that lie in the same folder.</li>
-<li>In the first list, check the groups you want with Space. Beside each is how many of its items are ready, which means that the program is there.</li>
-<li>In the second list, check the items of the selected group. Those that are ready are checked already.</li>
-<li>Choose Import. Until then nothing is written.</li>
+<li>Choose where the old groups are, and then Next:
+<ul>
+<li><b>In files</b>: group files of Windows 3.1, which end in .GRP; PROGMAN.INI, which brings all groups that lie in the same folder; or .reg files that regedit or PMShell has written.</li>
+<li><b>In the registry of this computer</b>: this is for a computer on which Program Manager of Windows NT or 2000 has been used. On most there is nothing.</li>
+<li><b>In a folder of shortcuts</b>: what PMShell has <a href="export_groups.htm">exported</a>, or any other folder with shortcuts in it. Each folder below it becomes a group.</li>
+</ul></li>
+<li>Check the groups you want with Space. Beside each is how many of its items are ready, which means that the program is there.</li>
+<li>If a group of that name is here already, choose whether new groups are made or the items are added to the groups you have.</li>
+<li>Check the items of each group. Those that are ready are checked already.</li>
+<li>Read what will happen, and choose Next to import.</li>
 </ol>
+<p>The last page says what was imported.</p>
+<h2>What is here already</h2>
+<p>If the items are added to a group you have, one with the same name, the same program and the same words after it is left out. If only the name is the same, the new item gets a number behind its name, such as "Notes (2)". The wizard tells you about both.</p>
 <h2>If programs are not found</h2>
-<p>The old programs may be in another folder today. Type the old folder in Folder before, such as C:\VOICE, and the one of today in Folder now, and choose Replace. This is done for all groups and for the folders below as well.</p>
+<p>The old programs may be in another folder today. On the page with the items, type the old folder in Old folder, such as C:\VOICE, and the one of today in Folder now, and choose Replace. This is done for all groups and for the folders below as well.</p>
 <p>An item can be imported without its program. It starts as soon as the program is there.</p>
+<h2>After an import from the registry</h2>
+<p>PMShell asks if the original import data is to be deleted. No leaves everything as it was. Yes deletes those of your own old groups that were imported as a whole; then Program Manager of Windows does not have them any more. Groups of all users are never deleted.</p>
 <h2>Good to know</h2>
 <ul>
+<li>Do not open a .reg file with groups on the Windows of today: that only puts it into the registry, where nothing uses it. Choose it in the wizard.</li>
 <li>A group called StartUp becomes "StartUp (Imported)", so that its programs do not start when you sign in. Main gets another name as well.</li>
-<li>If a name is taken, the new group gets a number behind it.</li>
-<li>The order of the items, their shortcut keys, working folders and icons, and Run Minimized come along.</li>
+<li>The order of the items, their shortcut keys, working folders and icons, and Run Minimized come along. A shortcut key that is taken already stays with the item that has it.</li>
 <li>If letters with accents are wrong in the names, choose others under Letters in the names.</li>
 <li>Items that are on another computer are not checked by themselves, because Windows would look for that computer.</li>
 <li>64-bit Windows does not start programs made for Windows 3.1 and DOS. It takes another program for that, such as DOSBox.</li>
 </ul>
 <h2>See also</h2>
 <ul>
+<li><a href="export_groups.htm">Export your groups</a></li>
 <li><a href="create_group.htm">Create a program group</a></li>
 <li><a href="change_properties.htm">Change the properties of a program item</a></li>
 </ul>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="windows-1252">
+<title>Export your groups</title>
+<link rel="stylesheet" href="help.css">
+</head>
+<body>
+<h1>Export your groups</h1>
+<p>The Program Group Export Wizard writes groups into files: to keep them, to take them to another computer, or for the Program Manager of an old Windows. Your groups stay as they are.</p>
+<ol>
+<li>On the File menu, choose Import and Export, and then Export Program Groups.</li>
+<li>Choose what they are for, and then Next:
+<ul>
+<li><b>PMShell, or the Start Menu of today</b>: a folder for each group with its shortcuts in it, and a small file, groups.ini, with the names and the order. This brings everything along, web addresses too.</li>
+<li><b>Program Manager of Windows NT 4 and 2000</b>: a .reg file, one for all groups or one for each.</li>
+<li><b>Program Manager of Windows 3.1</b>: a .GRP file for each group.</li>
+</ul></li>
+<li>Check the groups with Space, or choose Check All. The group you were in is checked already.</li>
+<li>Type a folder, or choose Browse. A new folder called PMShell Groups is made in it, and nothing that is there is replaced.</li>
+<li>Read what will happen and what stays behind, and choose Next to export.</li>
+</ol>
+<p>PMShell reads everything again after writing it, and only then says that it is done. The last page can open the folder.</p>
+<h2>Bring them to the other computer</h2>
+<ul>
+<li><b>PMShell</b>: copy the folder there, and <a href="import_groups.htm">import it</a> as a folder of shortcuts.</li>
+<li><b>Windows NT 4 and 2000</b>: open the .reg file there, and start Program Manager again.</li>
+<li><b>Windows 3.1</b>: copy the .GRP files into the Windows folder. Then, for each one, choose New on the File menu of Program Manager, and Program Group; type the name of the file under Group File, and leave Description empty. The file PROGMAN.INI that lies with them is for importing them all at once; do not copy it over the one of Windows.</li>
+</ul>
+<h2>What an old Program Manager cannot take</h2>
+<ul>
+<li>Apps of the Microsoft Store, web addresses, folders, and places such as Control Panel. The wizard names each item that stays behind.</li>
+<li>For Windows 3.1, names with letters that it does not have, and names and paths that are too long for it. A program in a folder with a long name is shown there, but cannot be started.</li>
+<li>More than 50 items in a group. Such a group becomes two or more, such as "Games" and "Games (2)".</li>
+<li>In Windows NT and 2000, many pictures. About the first 16 items of a group have theirs, and the others have a plain one. Windows 3.1 takes the pictures from the programs.</li>
+</ul>
+<h2>See also</h2>
+<ul>
+<li><a href="import_groups.htm">Importing your old groups into PMShell</a></li>
+</ul>
+</body>
+</html>
