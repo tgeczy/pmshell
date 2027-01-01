@@ -171,6 +171,20 @@ static void the_place_of_the_icons_has_the_name_of_the_workspace(void)
 }
 
 /* What the next PMShell would do. */
+/* A path is longer than the numbers the other sections have; it was cut when the group got another name. */
+static void a_long_picture_path_stays_when_the_group_is_renamed(void)
+{
+    static const WCHAR c_szIcon[] = L"C:\\Program Files\\A program with a long name\\And a folder in it\\pictures.dll,-1234";
+    WCHAR szIcon[MAX_PATH + 16];
+
+    Settings_SetGroupIcon(L"Games", c_szIcon);
+    Settings_RenameGroup(L"Games", L"Play");
+    Settings_GetGroupIcon(L"Play", szIcon, ARRAYSIZE(szIcon));
+    CHECK_STR(szIcon, c_szIcon);
+    Settings_GetGroupIcon(L"Games", szIcon, ARRAYSIZE(szIcon));
+    CHECK_STR(szIcon, L"");
+}
+
 static void StartAgain(void)
 {
     Workspace_Leave();
@@ -192,6 +206,18 @@ static void the_groups_of_last_time_are_open_again(void)
     CHECK(!IsIconic(Group(L"Main")->hwnd));
     CHECK(IsIconic(Group(L"Shared")->hwnd));
 
+    /* Save Settings Now holds, whatever is opened later and wherever the user goes in between. */
+    g_settings.nStartGroups = STARTGROUPS_SAVED;
+    Command(IDM_OPTIONS_SAVENOW);
+    ShowWindow(Group(L"Games")->hwnd, SW_MINIMIZE);
+    Workspace_OpenGroup(Group(L"Shared"), 0);
+    Workspace_Leave();
+    Workspace_Enter();
+    StartAgain();
+    CHECK_STR(ActiveGroup(), L"Games");
+    CHECK(!IsIconic(Group(L"Games")->hwnd));
+    CHECK(IsIconic(Group(L"Shared")->hwnd));
+
     g_settings.nStartGroups = STARTGROUPS_MAIN;
     StartAgain();
     CHECK_STR(ActiveGroup(), L"Main");
@@ -208,4 +234,5 @@ void Tests_Workspaces(void)
     RUN(each_workspace_has_its_own_open_groups);
     RUN(the_place_of_the_icons_has_the_name_of_the_workspace);
     RUN(the_groups_of_last_time_are_open_again);
+    RUN(a_long_picture_path_stays_when_the_group_is_renamed);
 }

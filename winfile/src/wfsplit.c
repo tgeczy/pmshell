@@ -35,6 +35,21 @@ SetSplit(HWND hwnd, INT x)
       SendMessage(hwnd, WM_SIZE, SIZENOMDICRAP, MAKELONG(rc.right, rc.bottom));
 }
 
+static BOOL
+HasRoom(INT cx)
+{
+   return cx > 2 * (dxDriveBitmap * 2 + 1);
+}
+
+/* The nearest place for the line between the two at which neither side goes. */
+static INT
+KeepBoth(INT x, INT cx)
+{
+   INT cxLeast = dxDriveBitmap * 2 + 1;
+
+   return min(max(x, cxLeast), cx - cxLeast);
+}
+
 /*
  * As long as the slider moves both sides stay there: one that goes loses
  * what was open and chosen in it, and may take the keyboard with it.
@@ -43,10 +58,9 @@ static VOID
 ShowSplit(INT nPercent)
 {
    INT cx = WidthOf(s_hwndWindow);
-   INT cxLeast = dxDriveBitmap * 2 + 1;
 
-   if (cx > 2 * cxLeast)
-      SetSplit(s_hwndWindow, min(max(MulDiv(cx, nPercent, 100), cxLeast), cx - cxLeast));
+   if (HasRoom(cx))
+      SetSplit(s_hwndWindow, KeepBoth(MulDiv(cx, nPercent, 100), cx));
 }
 
 static INT_PTR CALLBACK
@@ -95,10 +109,19 @@ SplitResize(HWND hwnd, INT x, INT y, INT cx, INT cy)
    INT cxBefore = WidthOf(hwnd);
    INT xSplit = GetSplit(hwnd);
    BOOL bBoth = HasTreeWindow(hwnd) && HasDirWindow(hwnd) && cxBefore > 0;
+   INT cxAfter;
+   RECT rc;
+
+   /* A smaller window first moves the line: a side that no longer fits would go, with what is chosen in it. */
+   GetWindowRect(hwnd, &rc);
+   cxAfter = cxBefore + cx - (rc.right - rc.left);
+   bBoth = bBoth && cxAfter != cxBefore && HasRoom(cxAfter);
+   if (bBoth && cxAfter < cxBefore)
+      SetSplit(hwnd, KeepBoth(MulDiv(cxAfter, xSplit, cxBefore), cxAfter));
 
    MoveWindow(hwnd, x, y, cx, cy, TRUE);
-   if (bBoth && WidthOf(hwnd) != cxBefore)
-      SetSplit(hwnd, MulDiv(WidthOf(hwnd), xSplit, cxBefore));
+   if (bBoth)
+      SetSplit(hwnd, KeepBoth(MulDiv(cxAfter, xSplit, cxBefore), cxAfter));
 }
 
 VOID

@@ -24,6 +24,8 @@ static const WCHAR s_szSeveral[] = L"SeveralFiles";
 static BOOL s_bOn;
 static BOOL s_bMode;          /* Shift+F8 */
 static UINT s_idsTold;        /* that it has just begun or ended, until the next key */
+static HWND s_hwndChosen;     /* the list in which the mode has ended with several files chosen, and how many */
+static LRESULT s_cChosen;
 static INT s_iToggled = -1;   /* the line that Space was pressed on: its state changes, and that is told */
 
 VOID
@@ -154,6 +156,8 @@ MarkMode(HWND hwndActive)
       SetFocus(hwndLB);
 
    s_bMode = !s_bMode;
+   s_hwndChosen = s_bMode ? NULL : hwndLB;
+   s_cChosen = SendMessage(hwndLB, LB_GETSELCOUNT, 0, 0L);
    s_idsTold = s_bMode ? IDS_A11Y_MARKON : IDS_A11Y_MARKOFF;
    s_iToggled = -1;
    A11yLineChanged(hwndLB, (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L));
@@ -199,6 +203,15 @@ MarkTellsState(HWND hwndLB, INT iItem)
 }
 
 /* ---- Enter ---- */
+
+/* What was chosen one by one is opened as it was chosen. Any arrow key changes how many are chosen. */
+static BOOL
+IsChosenOneByOne(HWND hwndActive)
+{
+   HWND hwndLB = ListOf(hwndActive);
+
+   return s_bMode || (hwndLB && hwndLB == s_hwndChosen && SendMessage(hwndLB, LB_GETSELCOUNT, 0, 0L) == s_cChosen);
+}
 
 static INT
 CountFiles(LPWSTR pszFiles)
@@ -258,7 +271,7 @@ MarkOpen(HWND hwndActive)
    BOOL bStarted = FALSE;
    INT cFiles;
 
-   if (!(s_bOn || s_bMode) || IsIconic(hwndActive) ||
+   if (!(s_bOn || IsChosenOneByOne(hwndActive)) || IsIconic(hwndActive) ||
       (hwndActive != hwndSearch && (!hwndDir || GetTreeFocus(hwndActive) != hwndDir)))
       return FALSE;
 

@@ -1900,6 +1900,14 @@ static void the_columns_are_gone_through_and_arranged_only_on_purpose(void)
     CHECK_STR(LineName(hwndFiles), L"0 bytes, second.txt, 5 of 5");
     Key(VK_UP);
     CHECK_STR(LineName(hwndFiles), L"11 bytes, hello.txt, 4 of 5");
+
+    /* Selecting one by one, a column says whether its file is selected as well. */
+    Command(IDM_MARKMODE);
+    Key(VK_DOWN);
+    CHECK_STR(LineName(hwndFiles), L"not selected, 0 bytes, second.txt, 5 of 5");
+    Key(VK_ESCAPE);
+    Key(VK_UP);
+    CHECK_STR(LineName(hwndFiles), L"11 bytes, hello.txt, 4 of 5");
     WithShift(PressRight);
     CHECK_STR(ColumnOrder(), L"usual");
     CHECK(ChooseLine(hwndFiles, 3));

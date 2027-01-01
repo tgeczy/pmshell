@@ -175,6 +175,13 @@ void Settings_LeaveWorkspace(const WCHAR *pszRel);
 BOOL Settings_GetActiveGroup(WCHAR *pszRel, UINT cchRel);
 void Settings_SetActiveGroup(const WCHAR *pszRel);
 
+/*
+ * What Save Settings Now keeps of the workspace that is used: which groups are open, and the current one.
+ * It stands apart, because going to another workspace writes the states as well. Return is for the start.
+ */
+void Settings_KeepGroupStates(void);
+void Settings_ReturnGroupStates(void);
+
 /* The visits, the places and the order go with the group; or with the group they go. */
 void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel);
 void Settings_ForgetGroup(const WCHAR *pszRel);

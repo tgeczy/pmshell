@@ -111,6 +111,8 @@ static void Load(BOOL fOnlyMain)
 
 void Workspace_Load(void)
 {
+    if (g_settings.nStartGroups == STARTGROUPS_SAVED)
+        Settings_ReturnGroupStates();
     Workspaces_Load();
     Load(g_settings.nStartGroups == STARTGROUPS_MAIN);
 }

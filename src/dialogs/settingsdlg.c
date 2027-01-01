@@ -495,11 +495,12 @@ static BOOL Apply(HWND hwndDlg)
         *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
     Str_Copy(g_settings.szStartFolder, ARRAYSIZE(g_settings.szStartFolder), szStart);
 
+    /* First, so that the new group does not come into a workspace that is left here. */
+    Workspaces_OnSetting();
     if (g_settings.fApps && !fHadApps)
         Workspaces_PutIn(APPS_REL);
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
-    Workspaces_OnSetting();
     s_fNewApps = g_settings.fApps && !fHadApps;
 
     /* A new choice for the sign-in has given the folders back. */

@@ -154,7 +154,8 @@ static void AddLine(HWND hwndList, int iLine, const WCHAR *pszName, HICON hIcon)
     lvi.mask = LVIF_TEXT | LVIF_IMAGE;
     lvi.iItem = iLine;
     lvi.pszText = (WCHAR *)pszName;
-    lvi.iImage = ImageList_ReplaceIcon(himl, -1, hIcon);
+    /* The line of a file may come again, with another picture. */
+    lvi.iImage = ImageList_ReplaceIcon(himl, iLine < ImageList_GetImageCount(himl) ? iLine : -1, hIcon);
     if (hIcon != NULL)
         DestroyIcon(hIcon);
     SendMessageW(hwndList, LVM_INSERTITEMW, 0, (LPARAM)&lvi);

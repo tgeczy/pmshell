@@ -275,6 +275,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_OPTIONS_SAVENOW:
         if (!SaveWindows(hwnd))
             Settings_TellNotSaved(hwnd);
+        Settings_KeepGroupStates();
         break;
 
     case IDM_OPTIONS_SETTINGS:   ShowSettings(hwnd);                          break;

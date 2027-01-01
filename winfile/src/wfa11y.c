@@ -294,14 +294,14 @@ NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName, BOOL *pbPlace)
       return LoadString(hAppInstance, IDS_READING, pszName, NAME_CCH / 2) != 0;
 
    dwView = (DWORD)GetWindowLongPtr(hwndListParms, GWL_VIEW);
-   if (NameByColumn(hwndLB, iItem, lpxdta, dwView, pszName, pbPlace))
-      return TRUE;
-
    MarkWords(hwndLB, iItem, aids);
    for (i = 0; i < 2; i++) {
       if (aids[i])
          AppendWord(pszName, aids[i]);
    }
+
+   if (NameByColumn(hwndLB, iItem, lpxdta, dwView, pszName, pbPlace))
+      return TRUE;
 
    AppendFile(pszName, lpxdta);
    cColumns = ColumnsShown(dwView, adwColumns);

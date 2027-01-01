@@ -37,6 +37,7 @@ static const WCHAR c_szItemOrder[] = L"ItemOrder";
 static const WCHAR c_szItems[]    = L"Items in %s";
 static const WCHAR c_szOpened[]   = L"Opened";
 static const WCHAR c_szIcons[]    = L"GroupIcons";
+static const WCHAR c_szKept[]     = L"SavedGroups";
 static const WCHAR c_szWorkspaces[] = L"Workspaces";
 static const WCHAR c_szActive[]   = L"ActiveGroup";
 static const WCHAR c_szWindows[] = L"GroupWindows";
@@ -622,6 +623,12 @@ static void GetNumber(UINT n, WCHAR *pszOut)
     wnsprintfW(pszOut, 16, L"%u", n);
 }
 
+/* The group that was current when Save Settings Now was chosen. */
+static void GetKeptNumber(UINT n, WCHAR *pszOut)
+{
+    wnsprintfW(pszOut, 16, L"Saved%u", n);
+}
+
 void Settings_GetWorkspaceName(UINT n, WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szNumber[16];
@@ -632,7 +639,7 @@ void Settings_GetWorkspaceName(UINT n, WCHAR *pszOut, UINT cchOut)
 
 void Settings_SetWorkspaceName(UINT n, const WCHAR *pszName)
 {
-    const WCHAR *const c_apszSections[] = { c_szGroups, c_szPlaces, c_szWindows };
+    const WCHAR *const c_apszSections[] = { c_szGroups, c_szPlaces, c_szWindows, c_szKept };
     WCHAR szSection[SECTION_CCH];
     WCHAR szNumber[16];
     UINT i;
@@ -642,6 +649,8 @@ void Settings_SetWorkspaceName(UINT n, const WCHAR *pszName)
     if (pszName != NULL)
         return;
 
+    WritePrivateProfileStringW(c_szActive, szNumber, NULL, s_szIniFile);
+    GetKeptNumber(n, szNumber);
     WritePrivateProfileStringW(c_szActive, szNumber, NULL, s_szIniFile);
     for (i = 0; i < ARRAYSIZE(c_apszSections); i++)
     {
@@ -681,12 +690,84 @@ void Settings_SetActiveGroup(const WCHAR *pszRel)
     WritePrivateProfileStringW(c_szActive, szNumber, GroupKey(pszRel), s_szIniFile);
 }
 
+/* ---- What Save Settings Now keeps ---- */
+
+void Settings_KeepGroupStates(void)
+{
+    WCHAR szKept[SECTION_CCH];
+    WCHAR szNumber[16];
+    WCHAR szActive[MAX_PATH] = L"";
+    WCHAR *pszAll = ReadSection(s_szStates);
+
+    if (pszAll == NULL || pszAll[0] == L'\0')
+    {
+        Mem_Free(pszAll);
+        return;
+    }
+    GetWorkspaceSection(c_szKept, s_nWorkspace, szKept);
+    WritePrivateProfileSectionW(szKept, pszAll, s_szIniFile);
+    Mem_Free(pszAll);
+
+    Settings_GetActiveGroup(szActive, ARRAYSIZE(szActive));
+    GetKeptNumber(s_nWorkspace, szNumber);
+    WritePrivateProfileStringW(c_szActive, szNumber, GroupKey(szActive), s_szIniFile);
+}
+
+/* Which groups there are stays as it is: in a workspace with a name, that is the user's choice since then. */
+static void ReturnStates(UINT n)
+{
+    WCHAR szKept[SECTION_CCH], szStates[SECTION_CCH];
+    WCHAR szKeptNumber[16], szNumber[16];
+    WCHAR szActive[MAX_PATH];
+    WCHAR *pszNow, *pszNew, *psz, *pszValue;
+    UINT cch = 0;
+
+    GetWorkspaceSection(c_szKept, n, szKept);
+    GetWorkspaceSection(c_szGroups, n, szStates);
+    GetKeptNumber(n, szKeptNumber);
+    GetNumber(n, szNumber);
+
+    /* Written by the first Save Settings Now; until then the last states are all there is. */
+    if (GetPrivateProfileStringW(c_szActive, szKeptNumber, L"", szActive, ARRAYSIZE(szActive), s_szIniFile) == 0)
+        return;
+
+    pszNow = ReadSection(szStates);
+    pszNew = Mem_Alloc(2 * SECTION_MOST * sizeof(WCHAR));
+    for (psz = pszNow; pszNow != NULL && pszNew != NULL && *psz != L'\0'; psz = pszValue + lstrlenW(pszValue) + 1)
+    {
+        pszValue = StrChrW(psz, L'=');
+        if (pszValue == NULL)
+        {
+            pszValue = psz;
+            continue;
+        }
+        *pszValue++ = L'\0';
+        cch += (UINT)wnsprintfW(pszNew + cch, (int)(2 * SECTION_MOST - 1 - cch), L"%s=%d", psz,
+            ReadInt(szKept, psz, GS_MINIMIZED)) + 1;
+    }
+    if (cch > 0)
+    {
+        WritePrivateProfileSectionW(szStates, pszNew, s_szIniFile);
+        WritePrivateProfileStringW(c_szActive, szNumber, szActive, s_szIniFile);
+    }
+    Mem_Free(pszNew);
+    Mem_Free(pszNow);
+}
+
+void Settings_ReturnGroupStates(void)
+{
+    UINT n;
+
+    for (n = WORKSPACE_DEFAULT; n <= WORKSPACES_MAX; n++)
+        ReturnStates(n);
+}
+
 /* ---- A group has another name, or is gone ---- */
 
 /* With NULL for the new name it is only taken away. */
 static void MoveValue(const WCHAR *pszSection, const WCHAR *pszRel, const WCHAR *pszNewRel)
 {
-    WCHAR szValue[VALUE_CCH];
+    WCHAR szValue[MAX_PATH + 16];       /* the picture of a group may be the path of a file */
 
     if (GetPrivateProfileStringW(pszSection, GroupKey(pszRel), L"", szValue, ARRAYSIZE(szValue), s_szIniFile) == 0)
         return;
@@ -728,6 +809,7 @@ void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
     MoveValue(c_szVisits, pszRel, pszNewRel);
     MoveValue(c_szIcons, pszRel, pszNewRel);
     MoveValue(c_szPlaces, pszRel, pszNewRel);
+    MoveValue(c_szKept, pszRel, pszNewRel);
 
     for (n = WORKSPACE_DEFAULT + 1; n <= WORKSPACES_MAX; n++)
     {
@@ -739,6 +821,8 @@ void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
         GetWorkspaceSection(c_szPlaces, n, szSection);
         MoveValue(szSection, pszRel, pszNewRel);
         GetWorkspaceSection(c_szWindows, n, szSection);
+        MoveValue(szSection, pszRel, pszNewRel);
+        GetWorkspaceSection(c_szKept, n, szSection);
         MoveValue(szSection, pszRel, pszNewRel);
     }
 }

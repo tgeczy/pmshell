@@ -73,6 +73,8 @@ WCHAR *PathVar_Change(const WCHAR *pszPath, const WCHAR *pszOld, const WCHAR *ps
             cch += (UINT)(pszEnd - psz);
             fFirst = FALSE;
         }
+        else
+            pszOld = NULL;      /* PMShell put in one; a second is the user's */
         if (*pszEnd == L'\0')
             break;
         psz = pszEnd + 1;
