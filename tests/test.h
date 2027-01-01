@@ -49,6 +49,7 @@ void Tests_Groups(void);
 void Tests_GroupOrder(void);
 void Tests_Items(void);
 void Tests_Workspaces(void);
+void Tests_Exchange(void);
 void Tests_Search(void);
 void Tests_Apps(void);
 void Tests_Toolbar(void);

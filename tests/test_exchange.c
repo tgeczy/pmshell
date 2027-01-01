@@ -1,0 +1,245 @@
+/*
+ * TEST_EXCHANGE.C
+ *   Program groups of the old Program Managers. The files are put together
+ *   here byte by byte, after Microsoft's description of them and not with
+ *   what PMShell writes: a reader that only knows its own writer proves
+ *   nothing.
+ *
+ * Copyright (c) 2027 Tamas Geczy
+ * MIT License, see LICENSE.txt in the root folder
+ */
+
+#include "test.h"
+#include "fixture.h"
+#include "standin.h"
+#include "grpread.h"
+
+static BYTE s_ab[2048];
+static UINT s_cb;
+static BOOL s_fWide;            /* as Windows NT has it: numbers of 32 bits, and Unicode */
+
+static void PutWord(UINT at, UINT u)
+{
+    s_ab[at] = (BYTE)u;
+    s_ab[at + 1] = (BYTE)(u >> 8);
+}
+
+static void PutOffset(UINT at, UINT u)
+{
+    PutWord(at, u);
+    if (s_fWide)
+        PutWord(at + 2, u >> 16);
+}
+
+/* At the end, with its zero. Returns where it is. */
+static UINT AddText(const char *psz)
+{
+    UINT at = s_cb;
+
+    do
+    {
+        s_ab[s_cb++] = (BYTE)*psz;
+        if (s_fWide)
+            s_ab[s_cb++] = 0;
+    } while (*psz++ != '\0');
+    return at;
+}
+
+/* The words of a file of Windows 3.1 are 0 together; the one at 4 is there for that. */
+static void MakeSumRight(BYTE *pb, UINT cb)
+{
+    UINT u = 0, at;
+
+    pb[4] = pb[5] = 0;
+    for (at = 0; at + 2 <= cb; at += 2)
+        u += pb[at] | (UINT)pb[at + 1] << 8;
+    u = 0u - u;
+    pb[4] = (BYTE)u;
+    pb[5] = (BYTE)(u >> 8);
+}
+
+static void Finish(void)
+{
+    if (!s_fWide)
+        MakeSumRight(s_ab, s_cb);
+}
+
+static void BeginGroup(BOOL fWide, const char *pszTitle, UINT cSlots)
+{
+    ZeroMemory(s_ab, sizeof(s_ab));
+    s_fWide = fWide;
+    CopyMemory(s_ab, fWide ? "PMUC" : "PMCC", 4);
+    PutWord(fWide ? 48 : 32, cSlots);
+    s_cb = fWide ? 56 + 4 * cSlots : 34 + 2 * cSlots;
+    PutOffset(fWide ? 36 : 22, AddText(pszTitle));
+}
+
+static UINT AddItem(UINT iSlot, int x, int y, const char *pszLabel, const char *pszCommand, const char *pszIcon, UINT iIcon)
+{
+    UINT at = s_cb;
+
+    s_cb += s_fWide ? 32 : 24;
+    PutOffset(s_fWide ? 56 + 4 * iSlot : 34 + 2 * iSlot, at);
+    PutOffset(at, (UINT)x);
+    PutOffset(at + (s_fWide ? 4 : 2), (UINT)y);
+    PutWord(at + (s_fWide ? 14 : 4), iIcon);
+    PutOffset(at + (s_fWide ? 20 : 18), AddText(pszLabel));
+    PutOffset(at + (s_fWide ? 24 : 20), AddText(pszCommand));
+    PutOffset(at + (s_fWide ? 28 : 22), AddText(pszIcon));
+    return at;
+}
+
+/* A tag; pszText or a word, or nothing if u is 0. */
+static void AddTag(UINT uTag, UINT iSlot, const char *pszText, UINT u)
+{
+    UINT at = s_cb, cbHead = s_fWide ? 12 : 6;
+
+    s_cb += cbHead;
+    if (pszText != NULL)
+        AddText(pszText);
+    else if (u != 0)
+    {
+        PutWord(s_cb, u);
+        s_cb += 2;
+    }
+    PutWord(at, uTag);
+    PutWord(at + (s_fWide ? 4 : 2), iSlot);
+    PutWord(at + (s_fWide ? 8 : 4), uTag == 0xFFFF ? 0 : s_cb - at);
+}
+
+static void MakeGroup(BOOL fWide)
+{
+    BeginGroup(fWide, "Speech T\xF6\xF6ls", 3);
+    AddItem(0, 96, 2, "Second", "B.EXE /x", "C:\\B.ICO", 7);
+    /* The one between them was deleted. */
+    AddItem(2, 21, 0, "First", "D:\\WORK\\A.EXE in.txt", "", 0);
+    PutOffset(fWide ? 4 : 6, s_cb);
+    AddTag(0x8000, 0xFFFF, "PMCC", 0);
+    AddTag(0x8101, 2, "C:\\PROGS\\", 0);
+    AddTag(0x8102, 2, NULL, 0x0641);
+    AddTag(0x8103, 2, NULL, 0);
+    AddTag(0xFFFF, 0xFFFF, NULL, 0);
+    Finish();
+}
+
+static void CheckGroup(void)
+{
+    GROUPREC *pg;
+
+    CHECK_INT(GrpRead(s_ab, s_cb, 1252, &pg), GRP_READ);
+    if (pg == NULL)
+        return;
+    CHECK_STR(pg->pszTitle, L"Speech T\x00F6\x00F6ls");
+    CHECK_INT(pg->cItems, 2);
+    CHECK_INT(pg->cBad, 0);
+
+    GroupRec_SortByPlace(pg);
+    CHECK_STR(pg->pItems[0].pszLabel, L"First");
+    CHECK_STR(pg->pItems[0].pszCommand, L"C:\\PROGS\\A.EXE in.txt");
+    CHECK_STR(pg->pItems[0].pszFolder, L"D:\\WORK");
+    CHECK_INT(pg->pItems[0].wKey, 0x0641);
+    CHECK(pg->pItems[0].fMinimized);
+    CHECK_STR(pg->pItems[1].pszCommand, L"B.EXE /x");
+    CHECK_STR(pg->pItems[1].pszFolder, L"");
+    CHECK_STR(pg->pItems[1].pszIconFile, L"C:\\B.ICO");
+    CHECK_INT(pg->pItems[1].iIcon, 7);
+    CHECK_INT(pg->pItems[1].wKey, 0);
+    CHECK(!pg->pItems[1].fMinimized);
+    GroupRec_Free(pg);
+}
+
+/* What belongs to the third slot stays with it, although the second one is empty. */
+static void a_group_of_windows_31_is_read(void)
+{
+    MakeGroup(FALSE);
+    CheckGroup();
+}
+
+static void a_group_of_windows_nt_is_read(void)
+{
+    MakeGroup(TRUE);
+    CheckGroup();
+}
+
+/* The file does not say which letters it means. */
+static void the_code_page_decides_about_the_letters(void)
+{
+    GROUPREC *pg;
+
+    BeginGroup(FALSE, "T\xFBz", 0);
+    PutOffset(6, s_cb);
+    Finish();
+    CHECK_INT(GrpRead(s_ab, s_cb, 1250, &pg), GRP_READ);
+    CHECK_STR(pg->pszTitle, L"T\x0171z");
+    GroupRec_Free(pg);
+}
+
+/* Every byte of it in turn is another one, and the end comes too early at every place: nothing is read from outside, and
+   nothing hangs. The copy lies at the end of a page, so that one byte too far would be noticed. */
+static void a_damaged_group_harms_nobody(void)
+{
+    BYTE *pbPage = VirtualAlloc(NULL, 2 * 4096, MEM_RESERVE, PAGE_NOACCESS);
+    GROUPREC *pg;
+    BOOL fWide;
+    UINT cb, i;
+
+    CHECK(pbPage != NULL && VirtualAlloc(pbPage, 4096, MEM_COMMIT, PAGE_READWRITE) != NULL);
+    for (fWide = FALSE; fWide <= TRUE; fWide++)
+    {
+        MakeGroup(fWide);
+        for (cb = 0; cb <= s_cb; cb++)
+        {
+            CopyMemory(pbPage + 4096 - cb, s_ab, cb);
+            GrpRead(pbPage + 4096 - cb, cb, 1252, &pg);
+            GroupRec_Free(pg);
+        }
+        for (i = 4; i < s_cb; i++)
+        {
+            BYTE *pb = pbPage + 4096 - s_cb;
+
+            CopyMemory(pb, s_ab, s_cb);
+            pb[i] = 0xFF;
+            if (!fWide)
+                MakeSumRight(pb, s_cb);     /* or all of them would end there */
+            GrpRead(pb, s_cb, 1252, &pg);
+            GroupRec_Free(pg);
+        }
+    }
+    VirtualFree(pbPage, 0, MEM_RELEASE);
+
+    MakeGroup(FALSE);
+    s_ab[40]++;
+    CHECK_INT(GrpRead(s_ab, s_cb, 1252, &pg), GRP_DAMAGED);
+    CHECK(pg == NULL);
+    CHECK_INT(GrpRead((const BYTE *)"[Settings]", 10, 1252, &pg), GRP_NOTONE);
+}
+
+/* An item that leads nowhere is counted, and the others come all the same. */
+static void one_bad_item_does_not_spoil_the_group(void)
+{
+    GROUPREC *pg;
+    UINT at;
+
+    BeginGroup(FALSE, "Games", 2);
+    at = AddItem(0, 21, 0, "Gone", "GONE.EXE", "", 0);
+    AddItem(1, 96, 0, "Solitaire", "SOL.EXE", "", 0);
+    PutOffset(6, s_cb);
+    PutWord(at + 20, 0xFFF0);
+    Finish();
+    CHECK_INT(GrpRead(s_ab, s_cb, 1252, &pg), GRP_READ);
+    CHECK_INT(pg->cItems, 1);
+    CHECK_INT(pg->cBad, 1);
+    CHECK_STR(pg->pItems[0].pszLabel, L"Solitaire");
+    GroupRec_Free(pg);
+}
+
+void Tests_Exchange(void)
+{
+    Test_Suite("Groups of the old Program Managers");
+
+    RUN(a_group_of_windows_31_is_read);
+    RUN(a_group_of_windows_nt_is_read);
+    RUN(the_code_page_decides_about_the_letters);
+    RUN(a_damaged_group_harms_nobody);
+    RUN(one_bad_item_does_not_spoil_the_group);
+}

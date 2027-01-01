@@ -657,6 +657,13 @@ thing:
 | `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
 | `follow.c` | Shows it in the groups, without disturbing the user |
 
+`src\exchange`: program groups of the old Program Managers.
+
+| File | What it does |
+|---|---|
+| `grouprec.c` | A group in memory, in no particular format |
+| `grpread.c` | Reads the .GRP files of Windows 3.1, and the groups of Windows NT |
+
 `src\dialogs`: dialogs, and the help.
 
 | File | What it does |
