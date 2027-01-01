@@ -47,7 +47,7 @@ Then try these:
 
 - **F6** lists all your groups. Type the first letters of one and press Enter.
 - **The arrow keys** go through its programs, and **Enter** starts one.
-- **Ctrl+F** finds a program in any group as you type.
+- **Ctrl+F** finds a program in any group as you type, or a setting of Windows.
 - **Ctrl+E** opens File Manager.
 - **F3** has the settings.
 - **F1** opens the help, which begins with First steps. On a command of a menu, F1 is about that command.
@@ -238,7 +238,7 @@ Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
 
 | Explorer had | Here it is |
 |---|---|
-| The Start Menu | The groups, and Ctrl+F |
+| The Start Menu | The groups, and Ctrl+F, which finds the settings of Windows too |
 | The taskbar | The list of open windows: Alt+Tab, or Windows+Tab for one that stays |
 | Programs on the taskbar | Windows+1 to Windows+0, for the programs you choose |
 | The icons beside the clock, and the clock | The list on Windows+B |
@@ -505,7 +505,7 @@ that is not among the first is shown while it is open or you are on it.
 
 | Key | What it does |
 |---|---|
-| Ctrl+F | Go to the search box. The best match is shown and spoken as you type, and Enter starts it; Ctrl+Shift+Enter as administrator. Tab or Down Arrow goes to all the results, Escape leaves them |
+| Ctrl+F | Go to the search box. It finds programs in all groups, and the settings of Windows by their names and by other words for them; F3 can leave it at programs. The best match is shown and spoken as you type, and Enter starts it, a setting only if no program fits; Ctrl+Shift+Enter as administrator. Tab or Down Arrow goes to all the results: the programs, then a line such as "Settings (12)" and the best settings. Enter on that line lists all the settings that fit. Escape goes back from there, and then leaves the results |
 | Ctrl+N | New program item |
 | Ctrl+V | Paste as Program Items: the files copied in File Manager or Explorer become items of the group; the files stay as they are |
 | Ctrl+Shift+N | New program group |
@@ -674,12 +674,23 @@ thing:
 | `twins.c` | Whether a group has an item for a program, or with a key, already |
 | `shortcut.c` | Reading and writing shortcut files |
 | `drag.c` | Drags an item from one group to another with the mouse |
-| `search.c` | The search box and its results |
+| `search.c` | The search box, and going to its results |
 | `startmenu.c` | Reading and writing the Start Menu |
 | `desktop.c` | The Desktop as a window beside the groups, and Windows+D |
 | `places.c` | What is on the desktop without being a file there: your own folder, the Recycle Bin, This PC |
 | `diskwatch.c` | Waits for something in the Start Menu or on the Desktop to change |
 | `follow.c` | Shows it in the groups, without disturbing the user |
+
+`src\find`: what the search box finds.
+
+| File | What it does |
+|---|---|
+| `results.c` | What fits, in order: programs, settings, and the lines between them |
+| `resultlist.c` | The list in the window of the results |
+| `setfind.c` | Has the settings of Windows read when they are wanted, and opens one |
+| `setlist.c` | The settings as a list that can be searched |
+| `setclassic.c` | Reads those of the Control Panel |
+| `setmodern.c` | Reads those of Windows 10 and 11 |
 
 `src\exchange`: program groups of the old Program Managers.
 

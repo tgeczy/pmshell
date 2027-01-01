@@ -14,6 +14,11 @@
 #define GS_NORMAL       1
 #define GS_MAXIMIZED    2
 
+/* What an item is. All but the first stand only among the results of a search, see results.h. */
+#define ITEM_PROGRAM    0
+#define ITEM_SETTING    1   /* of Windows; only to be opened, see setfind.h */
+#define ITEM_LINE       2   /* says what kind comes below it */
+
 struct PMGROUP;
 
 /* One program item: a shortcut file. */
@@ -21,6 +26,7 @@ typedef struct PMITEM {
     WCHAR  *pszName;        /* the name the user reads */
     WCHAR  *pszPath;        /* full path of the shortcut file */
     BOOL    fPlace;         /* no file, or not one of the desktop: only to be opened; see places.h */
+    int     nKind;          /* ITEM_* */
     struct PMGROUP *pgHome; /* in a list of search results: the group the item lives in */
     UINT    nSort;          /* while they are put in order, see itemorder.c */
 } PMITEM;

@@ -235,6 +235,7 @@ static void (*const c_aSuites[])(void) = {
     Tests_GroupOrder,
     Tests_Looks,
     Tests_Search,
+    Tests_FindSettings,
     Tests_Apps,
     Tests_Toolbar,
     Tests_Help,

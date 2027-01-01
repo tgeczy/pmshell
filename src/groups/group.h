@@ -42,6 +42,8 @@ void GroupWnd_RefreshOn(PMGROUP *pg, int iItem);
 
 /* The settings, the colours of Windows or the scaling of the screen are others: all groups show it at once. */
 void GroupWnd_UpdateLooks(void);
+/* So many items from iFirst on are new in the group. The user stays on the same one, and a screen reader hears nothing. */
+void GroupWnd_InsertItems(PMGROUP *pg, UINT iFirst, UINT cItems);
 
 /* The user has chosen another picture. */
 void GroupWnd_UpdateIcon(PMGROUP *pg);

@@ -38,6 +38,7 @@
 #include "notify.h"
 #include "rundlg.h"
 #include "search.h"
+#include "setfind.h"
 #include "settings.h"
 #include "settingsdlg.h"
 #include "shell.h"
@@ -703,6 +704,10 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_SHORTCUTKEYS:
         ShortcutKeys_OnRead(Parcel_Take(hwnd, uMsg, lParam));
+        return 0;
+
+    case WM_SETTINGSREAD:
+        Search_OnSettingsRead(Parcel_Take(hwnd, uMsg, lParam));
         return 0;
 
     case WM_HOTKEY:

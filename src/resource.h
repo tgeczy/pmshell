@@ -305,10 +305,14 @@
 #define IDC_COLORLIST           1166
 #define IDC_OTHERCOLOR          1167
 
+/* Find, with the settings of Windows: IDC 1220 to 1249, IDS 520 to 559 */
+#define IDC_FINDIN              1220
+
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
 #define IDT_APPWATCH            2
 #define IDT_FINDLATER           3
+#define IDT_FINDFREE            24
 
 /* Strings */
 #define IDS_APPTITLE            1
@@ -752,3 +756,17 @@
 #define IDS_COLOR_BACKTITLE     475
 #define IDS_COLOR_BUTTON        476
 #define IDS_EMPTYHINT           477
+
+/* Find, with the settings of Windows: 520 to 559 */
+#define IDS_FIND_SETTING        520
+#define IDS_FIND_PROGRAMS       521
+#define IDS_FIND_SETTINGS       522
+#define IDS_FIND_SETTINGSBEST   523
+#define IDS_FIND_BACK           524
+#define IDS_FIND_ANDSETTINGS    525
+#define IDS_FIND_ANDSETTING     526
+#define IDS_FIND_NAMEBOTH       527
+#define IDS_FIND_NONEBOTH       528
+#define IDS_FIND_ONLYOPEN       529
+#define IDS_FINDIN_ALL          530     /* and the one after it, in the order of FINDIN_* */
+#define IDS_FINDIN_PROGRAMS     531

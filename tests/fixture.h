@@ -359,6 +359,9 @@ typedef struct OUTSIDE {
     WCHAR szBrowsedFrom[MAX_PATH];  /* where the dialog for a folder began */
     const WCHAR *pszBrowsedTo;      /* and what is chosen there; NULL for Cancel */
 
+    int   cSettings;                /* settings of Windows that Find gets, */
+    HANDLE hSettingsGate;           /* and they do not come before this is set */
+
     int   cStrayDialogs;            /* dialogs no test had announced; they were cancelled */
 } OUTSIDE;
 

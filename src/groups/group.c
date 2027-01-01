@@ -30,6 +30,7 @@
 #include "workspace.h"
 #include "workspaces.h"
 #include "pasteitems.h"
+#include "resultlist.h"
 
 #define WAKE_MS     10      /* for a screen reader to wake up in; see GroupWnd_TakeFocus */
 #define EMPTY_TOP   16      /* above the picture of an empty group, */
@@ -45,6 +46,9 @@ static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
     const WCHAR *pszName = Str_Load(pg->fResults ? IDS_LIST_RESULTS : pg->fDesktop ? IDS_LIST_FOLDER : IDS_LIST_GROUP);
     RECT rc;
     HWND hwndList;
+
+    if (pg->fResults)
+        return ResultList_Create(hwndGroup, pszName);
 
     GetClientRect(hwndGroup, &rc);
 
@@ -107,7 +111,22 @@ static void TakeIcons(PMGROUP *pg)
 
 static int GetIconIndex(const PMGROUP *pg, const PMITEM *pItem)
 {
-    return ItemIcons_GetIndex(pg->himlOwn, pItem->pszPath);
+    int iIcon = pg->fResults ? ResultList_GetIcon(pItem) : -1;
+
+    return iIcon >= 0 ? iIcon : ItemIcons_GetIndex(pg->himlOwn, pItem->pszPath);
+}
+
+/* FALSE if there is no memory for one more. */
+static BOOL InsertLine(const PMGROUP *pg, UINT i)
+{
+    LVITEMW lvi;
+
+    lvi.mask = LVIF_TEXT | LVIF_IMAGE;
+    lvi.iItem = (int)i;
+    lvi.iSubItem = 0;
+    lvi.pszText = pg->pItems[i].pszName;
+    lvi.iImage = GetIconIndex(pg, &pg->pItems[i]);
+    return ListView_InsertItem(pg->hwndList, &lvi) >= 0;
 }
 
 /*
@@ -134,26 +153,17 @@ static void Populate(PMGROUP *pg)
 
     pg->fPopulated = TRUE;
     SendMessageW(pg->hwndList, WM_SETREDRAW, FALSE, 0);
-    TakeIcons(pg);
+    if (!pg->fResults)
+        TakeIcons(pg);
 
-    for (i = 0; i < pg->cItems; i++)
-    {
-        LVITEMW lvi;
-
-        lvi.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
-        lvi.iItem = (int)i;
-        lvi.iSubItem = 0;
-        lvi.pszText = pg->pItems[i].pszName;
-        lvi.iImage = GetIconIndex(pg, &pg->pItems[i]);
-        lvi.lParam = (LPARAM)i;
-
-        /* The place in the list is the item's number: one left out would shift the rest. */
-        if (ListView_InsertItem(pg->hwndList, &lvi) < 0)
-            break;
-    }
+    /* The place in the list is the item's number: one left out would shift the rest. */
+    for (i = 0; i < pg->cItems && InsertLine(pg, i); i++)
+        ;
 
     SendMessageW(pg->hwndList, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(pg->hwndList, NULL, TRUE);
+    if (pg->fResults)
+        ResultList_Fit(pg->hwndList);
     A11y_SelectListItem(pg->hwndList, pg->iChosen);
 
     /* Else a screen reader says the name and falls silent. */
@@ -200,6 +210,8 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
         return;
 
     MoveWindow(pg->hwndList, 0, 0, cx, cy, TRUE);
+    if (pg->fResults)
+        ResultList_Fit(pg->hwndList);
 
     /* The hint is in the middle, and the list itself knows of nothing there to paint again. */
     if (pg->cItems == 0)
@@ -327,7 +339,7 @@ static LRESULT DrawEmpty(const PMGROUP *pg, const NMCUSTOMDRAW *pnmcd)
     RECT rc;
 
     if (ListView_GetItemCount(pnmcd->hdr.hwndFrom) > 0)
-        return DrawItem(pg, (const NMLVCUSTOMDRAW *)pnmcd);
+        return pg->fResults ? ResultList_Draw((NMLVCUSTOMDRAW *)pnmcd, pg) : DrawItem(pg, (const NMLVCUSTOMDRAW *)pnmcd);
     if (pnmcd->dwDrawStage == CDDS_PREPAINT)
         return CDRF_NOTIFYPOSTPAINT;
 
@@ -373,7 +385,10 @@ static LRESULT OnNotify(const PMGROUP *pg, const NMHDR *pnmh)
     case LVN_KEYDOWN:
         if (((const NMLVKEYDOWN *)pnmh)->wVKey == VK_ESCAPE)
             Drag_Cancel();
-        A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
+        if (pg->fResults)
+            ResultList_OnKey(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
+        else
+            A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
         break;
 
     case NM_CUSTOMDRAW:
@@ -713,7 +728,7 @@ void GroupWnd_UpdateLooks(void)
     {
         PMGROUP *pg = GroupWnd_FromWindow(hwnd);
 
-        if (pg == NULL || pg->hwndList == NULL)
+        if (pg == NULL || pg->hwndList == NULL || pg->fResults)
             continue;
 
         GroupColor_Apply(pg);
@@ -722,6 +737,22 @@ void GroupWnd_UpdateLooks(void)
         if (pg->cxIcons != ItemIcons_GetSize())
             GroupWnd_Refresh(pg);
     }
+}
+
+void GroupWnd_InsertItems(PMGROUP *pg, UINT iFirst, UINT cItems)
+{
+    UINT i;
+
+    /* Else they come with all the others, when the list is filled. */
+    if (pg->hwndList == NULL || !pg->fPopulated)
+        return;
+
+    for (i = iFirst; i < iFirst + cItems && InsertLine(pg, i); i++)
+        ;
+
+    if (pg->fResults)
+        ResultList_Fit(pg->hwndList);
+    ListView_EnsureVisible(pg->hwndList, GroupWnd_GetChosen(pg), FALSE);
 }
 
 /*
