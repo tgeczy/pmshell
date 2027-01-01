@@ -619,6 +619,55 @@ static void groups_can_take_each_others_place_instead(void)
     CHECK(!IsIconic(Group(L"Main")->hwnd));
 }
 
+static int s_cDeskMenus;
+
+/* A menu holds the program up until it is closed. */
+static void CALLBACK LookForDeskMenu(HWND hwnd, UINT uMsg, UINT_PTR idTimer, DWORD dwTime)
+{
+    HWND hwndMenu = FindWindowW(L"#32768", NULL);
+
+    (void)uMsg;
+    (void)dwTime;
+    KillTimer(hwnd, idTimer);
+    if (hwndMenu != NULL && GetMenuState((HMENU)SendMessageW(hwndMenu, 0x01E1 /* MN_GETHMENU */, 0, 0), IDM_FILE_DESKMENU,
+        MF_BYCOMMAND) != (UINT)-1)
+        s_cDeskMenus++;
+    EndMenu();
+}
+
+static void OpenMenuOf(const PMGROUP *pg, LPARAM lParam)
+{
+    SetTimer(NULL, 0, 200, LookForDeskMenu);
+    SendMessageW(pg->hwnd, WM_CONTEXTMENU, (WPARAM)pg->hwndList, lParam);
+}
+
+/* In the menu of its items, and at once where there is none; in no other group. File Manager shows it. */
+static void the_desktop_has_the_menu_of_its_empty_spot(void)
+{
+    const PMGROUP *pg;
+    RECT rc;
+
+    Begin();
+    s_cDeskMenus = 0;
+    OpenMenuOf(Group(L"Main"), -1);
+    CHECK_INT(s_cDeskMenus, 0);
+
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_ACTION_DESKTOP, 0);
+    pg = Group(L"Desktop");
+    OpenMenuOf(pg, -1);
+    CHECK_INT(s_cDeskMenus, 1);
+    g_outside.szStarted[0] = L'\0';
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_DESKMENU, 0);
+    CHECK(StrStrW(g_outside.szStarted, L"winfile.exe\" /desktopmenu ") != NULL);
+
+    g_outside.szStarted[0] = L'\0';
+    GetWindowRect(pg->hwndList, &rc);
+    OpenMenuOf(pg, MAKELPARAM(rc.right - 3, rc.bottom - 3));
+    CHECK(StrStrW(g_outside.szStarted, L"winfile.exe\" /desktopmenu ") != NULL);
+    CHECK_INT(s_cDeskMenus, 1);
+    End();
+}
+
 void Tests_Desktop(void)
 {
     Test_Suite("The Desktop, and open windows");
@@ -637,6 +686,7 @@ void Tests_Desktop(void)
     RUN(windows_d_takes_the_keyboard_only_in_front);
     RUN(windows_d_brings_a_minimized_pmshell_up);
     RUN(it_has_a_button_and_only_if_it_is_there);
+    RUN(the_desktop_has_the_menu_of_its_empty_spot);
     RUN(a_document_can_go_from_there_to_a_group);
     RUN(a_new_name_leaves_the_end_of_the_file_name_alone);
     RUN(ctrl_tab_goes_between_open_windows_only);

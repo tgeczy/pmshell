@@ -673,6 +673,7 @@ thing:
 | `pasteitems.c` | Files that were copied, or dragged onto a group, become items |
 | `twins.c` | Whether a group has an item for a program, or with a key, already |
 | `shortcut.c` | Reading and writing shortcut files |
+| `deskmenu.c` | Has File Manager show the menu of the empty spot of the desktop |
 | `drag.c` | Drags an item from one group to another with the mouse |
 | `search.c` | The search box, and going to its results |
 | `startmenu.c` | Reading and writing the Start Menu |
@@ -860,6 +861,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfa11y.c` | The names a screen reader gets |
 | `wfaddress.c` | The address bar |
 | `wfapps.c` | Hands PMShell the files that a Store app opens |
+| `wfdeskmenu.c` | The menu of the empty spot of the desktop, for PMShell |
 | `wfback.c` | The folders each window was in before |
 | `wfbook.c` | Shows the help and the keys |
 | `wfcolumns.c` | The columns of the details and their order |

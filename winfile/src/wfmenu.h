@@ -14,6 +14,7 @@
 #pragma once
 
 #include <windows.h>
+#include <shlobj.h>
 
 /*
  * "winfile.exe /folder PATH" is how Windows starts File Manager for a
@@ -30,6 +31,9 @@
  * the drives. Unlike with /folder, where it ends is remembered.
  */
 #define START_SWITCH    L"/start"
+
+/* The menu of the empty spot of the desktop, and nothing else: "/desktopmenu X Y"; see wfdeskmenu.h. */
+#define DESKMENU_SWITCH L"/desktopmenu"
 
 /* TRUE if the folder can be opened; if not, the user has been told why. */
 BOOL MenuCheckFolder(LPCWSTR pszFolder);
@@ -53,6 +57,13 @@ VOID MenuAddOpenWith(HMENU hmenu);
 
 /* The window of Windows that asks which program is to open the selected file. */
 VOID MenuOpenWith(HWND hwnd);
+
+/*
+ * Shows a menu of Windows that is not for files, and does what is chosen.
+ * FALSE if nothing was; *pfEmpty is TRUE if there was nothing in it. The
+ * menu is released.
+ */
+BOOL MenuTrackOther(IContextMenu *pMenu, LPCWSTR pszTitle, INT x, INT y, BOOL *pfEmpty);
 
 /*
  * Shows the menu with both additions, "Open With" and all that Windows

@@ -20,7 +20,7 @@ HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/te
           $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/parcel.h $(SHARED)/percentbar.h $(SHARED)/safename.h $(SHARED)/spin.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
-OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfenlarge wfgotoset wfheads wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfpictures wfrecycle wfshow wfsort wfsplit wftoolpics wfxp
+OUR_FILES = wfa11y wfaddress wfapps wfback wfbook wfcolumns wfdeskmenu wfenlarge wfgotoset wfheads wfinks wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfpair wfpictures wfrecycle wfshow wfsort wfsplit wftoolpics wfup wfxp
 SHARED    = ../src
 
 DEFINES = -DUNICODE -D_UNICODE -DLFN -DFASTMOVE -DUSELASTDOT -DMEMDOUBLE \

@@ -9,6 +9,7 @@
 
 #define _GLOBALS
 #include "winfile.h"
+#include "wfdeskmenu.h"
 #include "wfmark.h"
 #include "wfpair.h"
 #include "wfpictures.h"
@@ -66,6 +67,8 @@ WinMain(
    HeapCheckInit();
 #endif
    pszCmdLine = GetCommandLine();
+   if (DeskMenuRun(hInst, pszNextComponent(pszCmdLine)))
+      return FALSE;
    EditKeys_Start();
 
 #if defined(JAPAN) && defined(i386)

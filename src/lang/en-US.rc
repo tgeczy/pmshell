@@ -872,6 +872,8 @@ STRINGTABLE
     IDS_EXPORT_LEFT        "These stay behind:"
     IDS_EXPORT_MORELEFT    "and 1 more"
     IDS_EXPORT_MORELEFT + 1 "and %u more"
+    IDS_DESKMENU           "Des&ktop Menu..."
+    IDS_DESKMENU_FAILED    "The menu of the desktop is shown by File Manager, and winfile.exe did not start. It belongs into the folder of PMShell."
     IDS_IMPORT_BROWSE      "Choose the folder that has the groups in it. Each folder below it with shortcuts is one:"
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"

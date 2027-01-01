@@ -57,6 +57,7 @@
 #include "winkey.h"
 #include "workspace.h"
 #include "workspaces.h"
+#include "deskmenu.h"
 #include "dpi.h"
 #include "backdrop.h"
 #include "groupcolor.h"
@@ -227,6 +228,17 @@ static void ShowSettings(HWND hwnd)
 static int s_cCommands;     /* commands under way; they hold on to items, which must stay where they are */
 
 /* TRUE if the command was one of ours. */
+/* It comes up where the menu was that it was chosen in. */
+static void ShowDesktopMenu(HWND hwnd)
+{
+    const PMGROUP *pg = Workspace_GetActive();
+    POINT pt = { 0, 0 };
+
+    if (pg != NULL && pg->hwnd != NULL)
+        GroupWnd_GetMenuPoint(pg, &pt);
+    DeskMenu_Show(hwnd, pt);
+}
+
 static BOOL DoCommand(HWND hwnd, UINT id)
 {
     WCHAR szTold[MAX_PATH + 64];
@@ -261,6 +273,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_FILE_NUMBER:       Items_ChooseNumber(hwnd);           break;
     case IDM_FILE_GROUPICON:    GroupIcon_Choose(hwnd, Workspace_GetActive());     break;
     case IDM_FILE_IMPORT:       ImportWiz_Show(hwnd);               break;
+    case IDM_FILE_DESKMENU:     ShowDesktopMenu(hwnd);              break;
     case IDM_FILE_EXPORT:       ExportWiz_Show(hwnd);               break;
     case IDM_FILE_GROUPCOLOR:   GroupColor_Choose(hwnd, Workspace_GetActive());    break;
     case IDM_FILE_RENAMEGROUP:  Groups_Rename(hwnd, Workspace_GetActive());        break;

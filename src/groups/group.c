@@ -19,6 +19,7 @@
 #include "frame.h"
 #include "a11y.h"
 #include "colors.h"
+#include "deskmenu.h"
 #include "dpi.h"
 #include "drag.h"
 #include "grouporder.h"
@@ -224,6 +225,38 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
     Icons_UpdateSoon();
 }
 
+void GroupWnd_GetMenuPoint(const PMGROUP *pg, POINT *ppt)
+{
+    int iItem = GroupWnd_GetSelection(pg);
+    RECT rc;
+
+    ppt->x = ppt->y = 0;
+    if (IsIconic(pg->hwnd))
+    {
+        Icons_GetPoint(pg, ppt);
+        return;
+    }
+    if (iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
+    {
+        ppt->x = (rc.left + rc.right) / 2;
+        ppt->y = (rc.top + rc.bottom) / 2;
+    }
+    ClientToScreen(pg->hwndList, ppt);
+}
+
+/* TRUE if there is no item there: between them, or in a group without any. */
+static BOOL IsEmptySpot(const PMGROUP *pg, BOOL fKeyboard, POINT pt)
+{
+    LVHITTESTINFO ht;
+
+    if (fKeyboard)
+        return pg->cItems == 0;
+    ZeroMemory(&ht, sizeof(ht));
+    ht.pt = pt;
+    ScreenToClient(pg->hwndList, &ht.pt);
+    return ListView_HitTest(pg->hwndList, &ht) < 0;
+}
+
 void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
 {
     BOOL fIcon = IsIconic(pg->hwnd);
@@ -233,24 +266,15 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
     pt.x = GET_X_LPARAM(lParam);
     pt.y = GET_Y_LPARAM(lParam);
 
-    /* From the keyboard there is no mouse position: use the selected item. */
+    /* From the keyboard there is no mouse position. */
     if (lParam == -1)
-    {
-        RECT rc;
-        int iItem = GroupWnd_GetSelection(pg);
+        GroupWnd_GetMenuPoint(pg, &pt);
 
-        pt.x = pt.y = 0;
-        if (fIcon)
-            Icons_GetPoint(pg, &pt);
-        else
-        {
-            if (iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
-            {
-                pt.x = (rc.left + rc.right) / 2;
-                pt.y = (rc.top + rc.bottom) / 2;
-            }
-            ClientToScreen(pg->hwndList, &pt);
-        }
+    /* As on the desktop of Explorer. */
+    if (pg->fDesktop && !fIcon && IsEmptySpot(pg, lParam == -1, pt))
+    {
+        DeskMenu_Show(g_hwndFrame, pt);
+        return;
     }
 
     hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(fIcon ? IDM_GROUPMENU : IDM_ITEMMENU));
@@ -260,6 +284,12 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
     /* In a workspace with a name the group is not deleted, it only goes out of there. */
     if (fIcon && Workspaces_Current() != WORKSPACE_DEFAULT)
         ModifyMenuW(hMenu, IDM_FILE_DELETE, MF_BYCOMMAND | MF_STRING, IDM_FILE_DELETE, Str_Load(IDS_TAKEOUT));
+
+    if (pg->fDesktop)
+    {
+        AppendMenuW(GetSubMenu(hMenu, 0), MF_SEPARATOR, 0, NULL);
+        AppendMenuW(GetSubMenu(hMenu, 0), MF_STRING, IDM_FILE_DESKMENU, Str_Load(IDS_DESKMENU));
+    }
 
     /* The frame owns the menu, so its commands arrive where all commands do. */
     TrackPopupMenu(GetSubMenu(hMenu, 0), TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_hwndFrame, NULL);

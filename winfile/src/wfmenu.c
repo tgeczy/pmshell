@@ -163,6 +163,18 @@ static VOID MoveEntry(HMENU hmenuFrom, HMENU hmenuTo)
    InsertMenuItem(hmenuTo, (UINT)GetMenuItemCount(hmenuTo), TRUE, &mii);
 }
 
+static VOID TakeMenu(IContextMenu *pMenu)
+{
+   s_pMenu = pMenu;
+   if (pMenu == NULL)
+      return;
+
+   if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu3, (void **)&s_pMenu3)))
+      s_pMenu3 = NULL;
+   if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu2, (void **)&s_pMenu2)))
+      s_pMenu2 = NULL;
+}
+
 /*
  * All that Windows and other programs have for the files, below what File
  * Manager has: 7-Zip is one key away, as in Explorer. Programs write into
@@ -173,14 +185,9 @@ static VOID AddShellMenu(HWND hwnd, HMENU hmenu)
    UINT uFlags = CMF_NORMAL | (GetKeyState(VK_SHIFT) < 0 ? CMF_EXTENDEDVERBS : 0);
    HMENU hmenuShell;
 
-   s_pMenu = MenuGetShellObject(hwnd, &IID_IContextMenu);
+   TakeMenu(MenuGetShellObject(hwnd, &IID_IContextMenu));
    if (s_pMenu == NULL)
       return;
-
-   if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu3, (void **)&s_pMenu3)))
-      s_pMenu3 = NULL;
-   if (FAILED(IContextMenu_QueryInterface(s_pMenu, &IID_IContextMenu2, (void **)&s_pMenu2)))
-      s_pMenu2 = NULL;
 
    hmenuShell = CreatePopupMenu();
    if (SUCCEEDED(IContextMenu_QueryContextMenu(s_pMenu, hmenuShell, 0, SHELLCMD_FIRST, SHELLCMD_LAST, uFlags)))
@@ -207,13 +214,13 @@ static VOID ReleaseShellMenu(VOID)
    s_pMenu = NULL;
 }
 
-static VOID InvokeShellCommand(UINT id, INT x, INT y)
+static VOID InvokeShellCommand(HWND hwnd, UINT id, INT x, INT y)
 {
    CMINVOKECOMMANDINFOEX ici;
    WCHAR szVerb[64] = L"";
 
    /* A new name is typed in File Manager's own dialog; Windows would want a list of its own for it. */
-   if (SUCCEEDED(IContextMenu_GetCommandString(s_pMenu, id, GCS_VERBW, NULL, (LPSTR)szVerb, COUNTOF(szVerb))) &&
+   if (hwndFrame != NULL && SUCCEEDED(IContextMenu_GetCommandString(s_pMenu, id, GCS_VERBW, NULL, (LPSTR)szVerb, COUNTOF(szVerb))) &&
       lstrcmpi(szVerb, L"rename") == 0)
    {
       PostMessage(hwndFrame, WM_COMMAND, IDM_RENAME, 0);
@@ -223,7 +230,7 @@ static VOID InvokeShellCommand(UINT id, INT x, INT y)
    ZeroMemory(&ici, sizeof(ici));
    ici.cbSize = sizeof(ici);
    ici.fMask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
-   ici.hwnd = hwndFrame;
+   ici.hwnd = hwnd;
    ici.lpVerb = MAKEINTRESOURCEA(id);
    ici.lpVerbW = MAKEINTRESOURCEW(id);
    ici.nShow = SW_SHOWNORMAL;
@@ -259,7 +266,7 @@ static LRESULT CALLBACK OwnerWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
    return DefWindowProc(hwnd, uMsg, wParam, lParam);
 }
 
-static HWND CreateOwner(HWND hwnd)
+static HWND CreateOwner(HWND hwnd, LPCWSTR pszTitle)
 {
    WNDCLASS wc;
 
@@ -269,7 +276,7 @@ static HWND CreateOwner(HWND hwnd)
    wc.lpszClassName = c_szOwnerClass;
    RegisterClass(&wc);
 
-   return CreateWindow(c_szOwnerClass, NULL, WS_POPUP, 0, 0, 0, 0, hwnd, NULL, hAppInstance, NULL);
+   return CreateWindow(c_szOwnerClass, pszTitle, WS_POPUP, 0, 0, 0, 0, hwnd, NULL, hAppInstance, NULL);
 }
 
 /* ---- For the rest of File Manager ---- */
@@ -341,7 +348,7 @@ VOID MenuOpenWith(HWND hwnd)
 
 DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
 {
-   HWND hwndOwner = CreateOwner(hwnd);
+   HWND hwndOwner = CreateOwner(hwnd, NULL);
    HCURSOR hCursor;
    BOOL fFolder = FALSE;
    DWORD id;
@@ -361,7 +368,7 @@ DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
    if (id >= SHELLCMD_FIRST && id <= SHELLCMD_LAST)
    {
       if (s_pMenu != NULL)
-         InvokeShellCommand(id - SHELLCMD_FIRST, x, y);
+         InvokeShellCommand(hwndFrame, id - SHELLCMD_FIRST, x, y);
       id = 0;
    }
 
@@ -369,4 +376,35 @@ DWORD MenuTrack(HMENU hmenu, INT x, INT y, HWND hwnd)
    if (hwndOwner != NULL)
       DestroyWindow(hwndOwner);
    return id;
+}
+
+BOOL MenuTrackOther(IContextMenu *pMenu, LPCWSTR pszTitle, INT x, INT y, BOOL *pfEmpty)
+{
+   HWND hwndOwner = CreateOwner(NULL, pszTitle);
+   HMENU hmenu = CreatePopupMenu();
+   UINT uFlags = CMF_NORMAL | (GetKeyState(VK_SHIFT) < 0 ? CMF_EXTENDEDVERBS : 0);
+   UINT id = 0;
+
+   TakeMenu(pMenu);
+   *pfEmpty = TRUE;
+   if (hwndOwner != NULL && hmenu != NULL &&
+      SUCCEEDED(IContextMenu_QueryContextMenu(s_pMenu, hmenu, 0, SHELLCMD_FIRST, SHELLCMD_LAST, uFlags)))
+   {
+      TidyLines(hmenu);
+      *pfEmpty = GetMenuItemCount(hmenu) <= 0;
+   }
+
+   if (!*pfEmpty)
+   {
+      SetForegroundWindow(hwndOwner);
+      id = (UINT)TrackPopupMenu(hmenu, TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD, x, y, 0, hwndOwner, NULL);
+      if (id >= SHELLCMD_FIRST && id <= SHELLCMD_LAST)
+         InvokeShellCommand(hwndOwner, id - SHELLCMD_FIRST, x, y);
+   }
+
+   ReleaseShellMenu();
+   DestroyMenu(hmenu);
+   if (hwndOwner != NULL)
+      DestroyWindow(hwndOwner);
+   return id != 0;
 }

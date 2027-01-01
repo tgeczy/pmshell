@@ -59,3 +59,6 @@ void GroupWnd_TakeFocus(PMGROUP *pg);
 
 /* The menu of the selected item, or of the group while it is minimized; lParam is WM_CONTEXTMENU's. */
 void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam);
+
+/* Where a menu from the keyboard comes up: on the selected item, or the icon of a minimized group. */
+void GroupWnd_GetMenuPoint(const PMGROUP *pg, POINT *ppt);

@@ -4856,6 +4856,48 @@ static void nothing_is_asked_of_the_runtime_that_windows_xp_lacks(void)
 }
 
 /* The pictures for scaled screens are made from the small ones that are in the program. */
+/* "/desktopmenu": what Windows has for the empty spot of the desktop, and no window of File Manager. Nothing is chosen. */
+static void the_menu_of_the_desktop_comes_up_alone_and_goes(void)
+{
+    WCHAR szCommand[2 * MAX_PATH + 32], szDesktop[64];
+    PROCESS_INFORMATION pi;
+    STARTUPINFOW si;
+    HWND hwndMenu;
+    HMENU hMenu;
+    DWORD dwStart = GetTickCount();
+
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, szDesktop, sizeof(szDesktop), NULL);
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /desktopmenu 40 60", s_szExe);
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
+
+    /* Another menu may be on its way out. */
+    do
+    {
+        DWORD idProcess = 0;
+
+        Sleep(50);
+        hwndMenu = FindOpenMenu(NULL);
+        if (hwndMenu != NULL)
+            GetWindowThreadProcessId(hwndMenu, &idProcess);
+        if (idProcess != pi.dwProcessId)
+            hwndMenu = NULL;
+    } while (hwndMenu == NULL && GetTickCount() - dwStart < WAIT_MS);
+    CHECK(hwndMenu != NULL);
+
+    hMenu = MenuOf(hwndMenu);
+    CHECK(GetMenuItemCount(hMenu) > 0);
+    CHECK(!(GetMenuState(hMenu, 0, MF_BYPOSITION) & MF_SEPARATOR));
+    if (hwndMenu != NULL)
+        PostMessageW(hwndMenu, WM_KEYDOWN, VK_ESCAPE, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
 static void the_pictures_for_a_scaled_screen_keep_their_shape(void)
 {
     enum { W = 1, B = 0 };
@@ -5008,6 +5050,7 @@ static void RunAll(void)
     RUN(one_by_one_it_is_said_first_what_is_chosen);
     RUN(back_is_where_one_was_and_up_is_above);
     RUN(two_folders_side_by_side_copy_into_each_other);
+    RUN(the_menu_of_the_desktop_comes_up_alone_and_goes);
     RUN(the_pictures_for_a_scaled_screen_keep_their_shape);
 }
 

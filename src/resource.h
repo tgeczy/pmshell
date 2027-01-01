@@ -73,6 +73,7 @@
 #define IDM_FILE_GROUPICON      138
 #define IDM_FILE_IMPORT         139
 #define IDM_FILE_EXPORT         140
+#define IDM_FILE_DESKMENU       165
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
@@ -692,6 +693,8 @@
 #define IDS_IMPORT_DELETEOLD    408
 #define IDS_IMPORT_DELETEFAIL   409
 #define IDS_IMPORT_ISHERE       410
+#define IDS_DESKMENU            411
+#define IDS_DESKMENU_FAILED     412
 /* 440 to 559 belong to others. */
 #define IDS_EXPORT_GROUPS       560     /* and the one after it: for one, and for many */
 #define IDS_EXPORT_GROUPSDONE   562     /* and the one after it: for one, and for many */
