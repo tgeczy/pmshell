@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "Apenas &Directório",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "D&ividir",               IDM_SPLIT
+    MENUITEM    "D&uas Pastas Lado a Lado\tCtrl+2", IDM_PAIR
     MENUITEM    "Mostrar Barra de Endereço",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&Nome",                IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "Em &Cascata\tShift+F5",   IDM_CASCADE
     MENUITEM    "Em Mosaico na &Horizontal",   IDM_TILEHORIZONTALLY
     MENUITEM    "Em Mosaico na &Vertical\tShift+F4",      IDM_TILE
-    MENUITEM    "&Duas Pastas Lado a Lado", IDM_PAIR
-    MENUITEM    "Ir para a &Outra Pasta\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "D&ispor Ícones",       IDM_ARRANGE
     MENUITEM    "&Actualizar\tF5",         IDM_REFRESH
     END
@@ -619,7 +618,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,        "Dispõe as janelas verticalmente"
     MH_MYITEMS+IDM_ARRANGE,     "Dispõe os ícones"
     MH_MYITEMS+IDM_PAIR,        "Coloca duas pastas lado a lado, para copiar de uma para a outra"
-    MH_MYITEMS+IDM_OTHERFOLDER, "Vai para a outra das duas pastas lado a lado"
     MH_MYITEMS+IDM_REFRESH,     "Actualiza o conteúdo de uma janela"
 
     MH_MYITEMS+IDM_PERMISSIONS  "Mostra ou define informação de permissões no(s) item(s) seleccionados"

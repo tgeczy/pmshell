@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "Tylko k&atalog",                        IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "Po&dziel",                              IDM_SPLIT
+    MENUITEM    "Dwa &foldery obok siebie\tCtrl+2", IDM_PAIR
     MENUITEM    "Pokaż pasek adresu",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "Na&zwa",                                IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "&Kaskada\tShift+F5",               IDM_CASCADE
     MENUITEM    "&Sąsiadująco w poziomie",          IDM_TILEHORIZONTALLY
     MENUITEM    "Sąsia&dująco w pionie\tShift+F4",  IDM_TILE
-    MENUITEM    "Dwa &foldery obok siebie", IDM_PAIR
-    MENUITEM    "Przejdź do dru&giego folderu\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "&Rozmieść zminimalizowane",        IDM_ARRANGE
     MENUITEM    "&Odśwież\tF5",                     IDM_REFRESH
     END
@@ -619,7 +618,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,             "Rozmieszcza okna sąsiadująco poziomo"
     MH_MYITEMS+IDM_ARRANGE,          "Rozmieszcza zminimalizowane okna"
     MH_MYITEMS+IDM_PAIR,        "Ustawia dwa foldery obok siebie, aby kopiować między nimi"
-    MH_MYITEMS+IDM_OTHERFOLDER, "Przechodzi do drugiego z dwóch folderów obok siebie"
     MH_MYITEMS+IDM_REFRESH,          "Aktualizuje zawartość okna"
 
     MH_MYITEMS+IDM_PERMISSIONS,      "Wyświetla lub ustawia informacje o uprawnieniach wybranych elementów"

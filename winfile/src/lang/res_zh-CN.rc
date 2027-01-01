@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "目录(&O)",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "拆分(&L)",               IDM_SPLIT
+    MENUITEM    "两个文件夹并排(&W)\tCtrl+2", IDM_PAIR
     MENUITEM    "显示地址栏",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "名称(&N)",                IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "层叠(&C)\tShift+F5",   IDM_CASCADE
     MENUITEM    "水平平铺(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "垂直平铺(&T)\tShift+F4",      IDM_TILE
-    MENUITEM    "两个文件夹并排(&W)", IDM_PAIR
-    MENUITEM    "转到另一个文件夹(&G)\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "排列图标(&A)",       IDM_ARRANGE
     MENUITEM    "刷新(&R)\tF5",         IDM_REFRESH
     END
@@ -615,7 +614,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,        "垂直平铺窗口"
     MH_MYITEMS+IDM_ARRANGE,     "排列图标"
     MH_MYITEMS+IDM_PAIR,        "将两个文件夹并排放置，以便互相复制"
-    MH_MYITEMS+IDM_OTHERFOLDER, "转到并排的另一个文件夹"
     MH_MYITEMS+IDM_REFRESH,     "更新窗口的内容"
 
     MH_MYITEMS+IDM_PERMISSIONS  "查看或设置指定项目的授权信息"

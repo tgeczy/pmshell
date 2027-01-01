@@ -156,8 +156,8 @@ It has a help of its own on F1, and Shift+F1 lists its keys. [The most useful on
 ### Copy, move and delete
 
 - **F8** copies and **F7** moves: type where to. Ctrl+C, Ctrl+X and Ctrl+V work as well, also with other programs.
-- **Ctrl+2** puts two folders side by side and goes from one to the other. F8 and F7 then have the other folder
-  filled in, so Enter is enough.
+- **Ctrl+2** puts two folders side by side, and F6 goes from one to the other. F8 and F7 then have the other folder
+  filled in, so Enter is enough. Ctrl+2 a second time, or Ctrl+1, goes back to one folder.
 - **Delete** puts files in the Recycle Bin; **Shift+Delete** deletes them for good, and the title of its dialog
   says so. It asks once, with the name of the file, and the keyboard is on OK.
 
@@ -539,7 +539,8 @@ Shift+F1 in File Manager lists all of them.
 | F4, Alt+D, Ctrl+L | The address bar |
 | Ctrl+G | Go to a folder by a part of its name |
 | Ctrl+F | Search for files |
-| Ctrl+2 | Two folders side by side, and from one to the other |
+| Ctrl+2 | Two folders side by side; a second time, back to one |
+| Ctrl+1 | Back to one folder |
 | F6, Shift+F6 | From pane to pane, as with Tab; with two folders side by side, through the tree and the files of both |
 | F8, F7 | Copy, move; with two folders side by side, into the other one |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |

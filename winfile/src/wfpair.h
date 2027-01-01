@@ -15,11 +15,14 @@
 
 #include <windows.h>
 
-/* The command on the Window menu: puts this window and another one side by side, or lets them go again. */
+/* Ctrl+2, and the command on the View menu: puts this window and another one side by side, or ends that. */
 VOID PairToggle(HWND hwndActive);
 
-/* Ctrl+2: to the other one of the two. Without a pair it makes one. */
-VOID PairGo(HWND hwndActive);
+/*
+ * Ctrl+1: one folder again. The first window is as it was before, and is the one the user is in. The
+ * second goes if it was opened for this; if it was there already, it is where it was.
+ */
+VOID PairEnd(VOID);
 
 /* F6 and Shift+F6 go through the trees and the files of both. TRUE if the message was that, and has been dealt with. */
 BOOL PairOnMessage(PMSG pMsg);

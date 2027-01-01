@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "&ספריה בלבד",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "&פצל",               IDM_SPLIT
+    MENUITEM    "שתי &תיקיות זו לצד זו\tCtrl+2", IDM_PAIR
     MENUITEM    "הצג שורת כתובת",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&שם",                IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "&מדורג\tShift+F5",   IDM_CASCADE
     MENUITEM    "פרוש &אופקית",   IDM_TILEHORIZONTALLY
     MENUITEM    "&פרוש אנכית\tShift+F4",      IDM_TILE
-    MENUITEM    "שתי תיקיות זו לצד זו", IDM_PAIR
-    MENUITEM    "מעבר לתיקייה השנייה\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "&סדר סמלים",       IDM_ARRANGE
     MENUITEM    "&רענון\tF5",         IDM_REFRESH
     END
@@ -619,7 +618,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,        "פריסת חלונות באופן אנכי"
     MH_MYITEMS+IDM_ARRANGE,     "סידור סמלים"
     MH_MYITEMS+IDM_PAIR,        "הצבת שתי תיקיות זו לצד זו להעתקה ביניהן"
-    MH_MYITEMS+IDM_OTHERFOLDER, "מעבר לתיקייה השנייה מבין השתיים"
     MH_MYITEMS+IDM_REFRESH,     "עדכון תוכן של חלון"
 
     MH_MYITEMS+IDM_PERMISSIONS  "תצוגה וקביעת מידע הרשאות עבור הפריטים הנבחרים"

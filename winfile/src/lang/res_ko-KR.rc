@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "디렉터리만(&O)",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "나누기(&L)",               IDM_SPLIT
+    MENUITEM    "두 폴더를 나란히(&W)\tCtrl+2", IDM_PAIR
     MENUITEM    "주소 표시줄 표시",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "이름만(&N)",                IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "계단식 배열(&C)\tShift+F5",   IDM_CASCADE
     MENUITEM    "가로로 배열(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "세로로 배열(&T)\tShift+F4",      IDM_TILE
-    MENUITEM    "두 폴더를 나란히(&W)", IDM_PAIR
-    MENUITEM    "다른 폴더로 이동(&G)\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "아이콘 정렬(&A)",       IDM_ARRANGE
     MENUITEM    "새로고침(&R)\tF5",         IDM_REFRESH
     END
@@ -617,7 +616,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,        "바둑판식 창 세로로 배열"
     MH_MYITEMS+IDM_ARRANGE,     "아이콘을 정렬"
     MH_MYITEMS+IDM_PAIR,        "두 폴더를 나란히 놓고 서로 복사"
-    MH_MYITEMS+IDM_OTHERFOLDER, "나란히 놓인 다른 폴더로 이동"
     MH_MYITEMS+IDM_REFRESH,     "창 내용을 새로 고침"
 
     MH_MYITEMS+IDM_PERMISSIONS  "선택한 항목의 권한 정보를 보거나 설정"

@@ -2172,8 +2172,8 @@ CHECK_OPTION:
        PairToggle(hwndActive);
        break;
 
-    case IDM_OTHERFOLDER:
-       PairGo(hwndActive);
+    case IDM_ONEFOLDER:
+       PairEnd();
        break;
 
     case IDM_MARKMODE:

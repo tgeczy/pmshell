@@ -59,7 +59,7 @@ PageOfCommand(UINT idm)
       return L"select.htm";
 
    case IDM_PAIR:
-   case IDM_OTHERFOLDER:
+   case IDM_ONEFOLDER:
       return L"panes.htm";
 
    case IDM_SEARCH:

@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "Directory &Only",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "Sp&lit",               IDM_SPLIT
+    MENUITEM    "Two Folders Side b&y Side\tCtrl+2", IDM_PAIR
     MENUITEM    "Sho&w Address Bar",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&Name",                IDM_VNAME
@@ -121,8 +122,6 @@ BEGIN
     MENUITEM    "&Cascade\tShift+F5",   IDM_CASCADE
     MENUITEM    "Tile &Horizontally",   IDM_TILEHORIZONTALLY
     MENUITEM    "&Tile Vertically\tShift+F4",      IDM_TILE
-    MENUITEM    "T&wo Folders Side by Side", IDM_PAIR
-    MENUITEM    "&Go to the Other Folder\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "&Arrange Icons",       IDM_ARRANGE
     MENUITEM    "&Refresh\tF5",         IDM_REFRESH
     END
@@ -628,7 +627,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,        "Tiles windows vertically"
     MH_MYITEMS+IDM_ARRANGE,     "Arranges icons"
     MH_MYITEMS+IDM_PAIR,        "Puts two folders side by side, to copy from one to the other"
-    MH_MYITEMS+IDM_OTHERFOLDER, "Goes to the other one of two folders side by side"
     MH_MYITEMS+IDM_REFRESH,     "Updates the contents of a window"
 
     MH_MYITEMS+IDM_PERMISSIONS  "View or set permission information on the selected item(s)"
@@ -794,7 +792,7 @@ BEGIN
     IDS_ADDRESS,                  "Address:"
     IDS_CHOOSEAPP,                "&Choose an App..."
     IDS_OPENMANY,                 "Open all %d at once?"
-    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nAlt+Up Arrow: the folder above\nBackspace or Alt+Left Arrow, Alt+Right Arrow: back to the folder you were in before, and forward\nCtrl+A: select all\nShift+Up Arrow, Shift+Down Arrow: select files that follow each other\nShift+F8: select one by one; Space selects a file or takes it out, Shift+F8 or Escape ends it\nCtrl+Up Arrow, Ctrl+Down Arrow, then Ctrl+Space: select one more file, if that is on in F3; Enter opens them all\nF6, Shift+F6: the same, and with two folders side by side also from one to the other\nCtrl+2: two folders side by side, and from one to the other; F8 then copies into the other folder, F7 moves\nCtrl+Alt+a letter: the drive with that letter\nF4, Alt+D, Ctrl+L: the address bar, to type a path or read it\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
+    IDS_MOREKEYS,                 "Tab, Shift+Tab: between the folder tree, the files and the drives\nA letter: the next name that begins with it\nRight Arrow, Left Arrow: open and close a folder in the tree\nRight Arrow, Left Arrow with details shown: the size, date, time and attributes of a file, one by one\nAlt+Up Arrow: the folder above\nBackspace or Alt+Left Arrow, Alt+Right Arrow: back to the folder you were in before, and forward\nCtrl+A: select all\nShift+Up Arrow, Shift+Down Arrow: select files that follow each other\nShift+F8: select one by one; Space selects a file or takes it out, Shift+F8 or Escape ends it\nCtrl+Up Arrow, Ctrl+Down Arrow, then Ctrl+Space: select one more file, if that is on in F3; Enter opens them all\nF6, Shift+F6: the same, and with two folders side by side also from one to the other\nCtrl+2: two folders side by side, and again to go back to one; F6 goes from one to the other, F8 copies there, F7 moves\nCtrl+1: back to one folder\nCtrl+Alt+a letter: the drive with that letter\nF4, Alt+D, Ctrl+L: the address bar, to type a path or read it\nAlt+Left Arrow, Alt+Right Arrow: the folder before, the folder after\nApplications key: the menu of a file\nShift+Delete: delete for good"
 END
 
 #include "winfile_en-US.dlg"

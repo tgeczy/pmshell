@@ -197,7 +197,7 @@
 #define IDM_ARRANGE          1705
 #define IDM_NEWWINDOW        1706
 #define IDM_PAIR             1707   // ours, see wfpair.h
-#define IDM_OTHERFOLDER      1708
+#define IDM_ONEFOLDER        1708
 #define IDM_CHILDSTART       1710
 
 #define IDM_HELP            17

@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "ディレクトリのみ(&O)",      IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "分割(&L)",               IDM_SPLIT
+    MENUITEM    "2 つのフォルダーを左右に並べる(&W)\tCtrl+2", IDM_PAIR
     MENUITEM    "アドレス バーを表示",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "名称(&N)",                IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "重ねて表示(&C)\tShift+F5",   IDM_CASCADE
     MENUITEM    "上下に並べて表示(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "左右に並べて表示(&T)\tShift+F4",      IDM_TILE
-    MENUITEM    "2 つのフォルダーを左右に並べる(&W)", IDM_PAIR
-    MENUITEM    "もう一方のフォルダーへ(&G)\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "アイコンの整列(&A)",       IDM_ARRANGE
     MENUITEM    "更新(&R)\tF5",         IDM_REFRESH
     END
@@ -617,7 +616,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,        "ウィンドウを左右に並べて表示する"
     MH_MYITEMS+IDM_ARRANGE,     "アイコンを整列する"
     MH_MYITEMS+IDM_PAIR,        "2 つのフォルダーを左右に並べて、一方から他方へコピーする"
-    MH_MYITEMS+IDM_OTHERFOLDER, "左右に並べたもう一方のフォルダーに移動する"
     MH_MYITEMS+IDM_REFRESH,     "ウィンドウの内容を更新する"
 
     MH_MYITEMS+IDM_PERMISSIONS  "選択アイテムの権限情報を表示する"

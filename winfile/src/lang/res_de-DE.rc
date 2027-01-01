@@ -74,6 +74,7 @@ BEGIN
     MENUITEM    "Nur &Verzeichnis",                               IDM_DIRONLY
     MENUITEM    SEPARATOR
     MENUITEM    "Tei&len",                                        IDM_SPLIT
+    MENUITEM    "&Zwei Ordner nebeneinander\tStrg+2", IDM_PAIR
     MENUITEM    "Adressleiste anzeigen",    IDM_ADDRESSBAR
     MENUITEM    SEPARATOR
     MENUITEM    "&Name",                                          IDM_VNAME
@@ -117,8 +118,6 @@ BEGIN
     MENUITEM    "Über&lappend\tUmschalt+F5",                      IDM_CASCADE
     MENUITEM    "&Untereinander",                                 IDM_TILEHORIZONTALLY
     MENUITEM    "&Nebeneinander\tUmschalt+F4",                    IDM_TILE
-    MENUITEM    "&Zwei Ordner nebeneinander", IDM_PAIR
-    MENUITEM    "Zum &anderen Ordner\tStrg+2", IDM_OTHERFOLDER
     MENUITEM    "&Symbole anordnen",                              IDM_ARRANGE
     MENUITEM    "&Aktualisieren\tF5",                             IDM_REFRESH
     END
@@ -617,7 +616,6 @@ BEGIN
     MH_MYITEMS+IDM_TILE,              "Anordnen der Fenster vertikal"
     MH_MYITEMS+IDM_ARRANGE,           "Symbole anordnen"
     MH_MYITEMS+IDM_PAIR,        "Zwei Ordner nebeneinander, um vom einen in den anderen zu kopieren"
-    MH_MYITEMS+IDM_OTHERFOLDER, "Zum anderen von zwei Ordnern nebeneinander gehen"
     MH_MYITEMS+IDM_REFRESH,           "Aktualisieren des Fensterinhalts"
 
     MH_MYITEMS+IDM_PERMISSIONS        "Anzeigen und Ändern der Berechtigungen für ausgewählte Elemente"

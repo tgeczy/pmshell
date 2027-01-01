@@ -1704,7 +1704,7 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     HWND hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
     HWND hwndLeft, hwndRight, hwndDialog, hwndPane;
     WCHAR szTo[MAX_PATH];
-    RECT rcLeft, rcRight;
+    RECT rcBefore, rcLeft, rcRight;
     int i, cRight;
     DWORD dwStart;
     BOOL fBeside;
@@ -1716,7 +1716,22 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
 
-    /* Ctrl+2 opens the chosen folder beside this one, and then goes from one to the other. */
+    /* Ctrl+2 opens the chosen folder beside this one, and a second time leaves all as it was. So does Ctrl+1. */
+    GetWindowRect(hwndLeft, &rcBefore);
+    for (i = 0; i < 2; i++)
+    {
+        CtrlKey('2');
+        hwndRight = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+        CHECK(hwndRight != hwndLeft);
+        CtrlKey(i == 0 ? '2' : '1');
+        CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
+        CHECK(GetWindowRect(hwndLeft, &rcLeft) && EqualRect(&rcLeft, &rcBefore));
+        CHECK(WaitForFocusOn(L"a, folder"));
+        for (dwStart = GetTickCount(); IsWindow(hwndRight) && GetTickCount() - dwStart < WAIT_MS;)
+            Settle();
+        CHECK(!IsWindow(hwndRight));
+    }
+
     CtrlKey('2');
     hwndRight = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
     CHECK(hwndRight != hwndLeft);
@@ -1733,7 +1748,7 @@ static void two_folders_side_by_side_copy_into_each_other(void)
         printf("    %ld,%ld to %ld,%ld and %ld,%ld to %ld,%ld\n", rcLeft.left, rcLeft.top, rcLeft.right, rcLeft.bottom,
             rcRight.left, rcRight.top, rcRight.right, rcRight.bottom);
     CHECK(fBeside);
-    CtrlKey('2');
+    SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndLeft, 0);
     CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
 
     /* F6 goes round the panes of both and is caught in neither: the tree and the files of one, then of the other. */

@@ -15,7 +15,17 @@
 #include "wfpair.h"
 #include "wfsplit.h"
 
+#define CLOSE_MS        100
+#define CLOSE_TRIES     600
+
 static HWND s_ahwnd[2];       /* the one on the left, the one on the right */
+static RECT s_arc[2];         /* where each was before */
+static BOOL s_bWasZoomed;     /* the first one filled the whole window */
+static BOOL s_bOpened;        /* the second one was opened for this */
+
+static HWND s_hwndClosing;    /* that one, when it is to go */
+static UINT_PTR s_idClosing;
+static INT s_cTries;
 
 static BOOL
 IsFolderWindow(HWND hwnd)
@@ -72,6 +82,62 @@ PairPlace(VOID)
 }
 
 static VOID
+StopClosing(VOID)
+{
+   if (s_idClosing)
+      KillTimer(NULL, s_idClosing);
+   s_idClosing = 0;
+   s_hwndClosing = NULL;
+}
+
+/* A window that still reads its folders does not close, so it is asked until it does. */
+static VOID CALLBACK
+OnClosing(HWND hwnd, UINT uMsg, UINT_PTR id, DWORD dwTime)
+{
+   UNREFERENCED_PARAMETER(hwnd);
+   UNREFERENCED_PARAMETER(uMsg);
+   UNREFERENCED_PARAMETER(id);
+   UNREFERENCED_PARAMETER(dwTime);
+
+   if (IsFolderWindow(s_hwndClosing))
+      SendMessage(s_hwndClosing, WM_CLOSE, 0, 0L);
+   if (!IsFolderWindow(s_hwndClosing) || --s_cTries <= 0)
+      StopClosing();
+}
+
+static VOID
+CloseSecond(HWND hwnd)
+{
+   SendMessage(hwnd, WM_CLOSE, 0, 0L);
+   if (!IsFolderWindow(hwnd))
+      return;
+
+   StopClosing();
+   s_hwndClosing = hwnd;
+   s_cTries = CLOSE_TRIES;
+   s_idClosing = SetTimer(NULL, 0, CLOSE_MS, OnClosing);
+}
+
+/* Where a window is when it neither fills the main one nor is an icon. */
+static VOID
+GetPlace(HWND hwnd, RECT *prc)
+{
+   WINDOWPLACEMENT wp;
+
+   wp.length = sizeof(wp);
+   GetWindowPlacement(hwnd, &wp);
+   *prc = wp.rcNormalPosition;
+}
+
+static VOID
+PutBack(INT i)
+{
+   if (IsZoomed(s_ahwnd[i]) || IsIconic(s_ahwnd[i]))
+      SendMessage(hwndMDIClient, WM_MDIRESTORE, (WPARAM)s_ahwnd[i], 0L);
+   SplitResize(s_ahwnd[i], s_arc[i].left, s_arc[i].top, s_arc[i].right - s_arc[i].left, s_arc[i].bottom - s_arc[i].top);
+}
+
+static VOID
 Begin(HWND hwndActive)
 {
    HWND hwndFirst = NextFolderWindow(hwndActive);
@@ -82,7 +148,10 @@ Begin(HWND hwndActive)
    if (!hwndFirst)
       return;
 
+   s_bWasZoomed = IsZoomed(hwndFirst);
    hwndSecond = NextFolderWindow(GetWindow(hwndFirst, GW_HWNDNEXT));
+   s_bOpened = !hwndSecond || hwndSecond == s_hwndClosing;
+   StopClosing();
    if (!hwndSecond) {
       NewTree((INT)SendMessage(hwndFirst, FS_GETDRIVE, 0, 0L) - CHAR_A, hwndFirst);
       hwndSecond = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
@@ -92,6 +161,8 @@ Begin(HWND hwndActive)
 
    s_ahwnd[0] = hwndFirst;
    s_ahwnd[1] = hwndSecond;
+   GetPlace(hwndFirst, &s_arc[0]);
+   GetPlace(hwndSecond, &s_arc[1]);
    if (IsZoomed(hwndFirst))
       SendMessage(hwndMDIClient, WM_MDIRESTORE, (WPARAM)hwndFirst, 0L);
    if (IsZoomed(hwndSecond))
@@ -101,23 +172,34 @@ Begin(HWND hwndActive)
 }
 
 VOID
-PairToggle(HWND hwndActive)
+PairEnd(VOID)
 {
-   if (IsOn())
-      s_ahwnd[0] = s_ahwnd[1] = NULL;
-   else
-      Begin(hwndActive);
+   HWND hwndFirst = s_ahwnd[0];
+   HWND hwndSecond = s_ahwnd[1];
+
+   /* There is one already. */
+   if (!IsOn()) {
+      MessageBeep(0);
+      return;
+   }
+
+   if (!s_bOpened)
+      PutBack(1);
+   PutBack(0);
+   s_ahwnd[0] = s_ahwnd[1] = NULL;
+
+   GoTo(hwndFirst);
+   if (s_bWasZoomed)
+      SendMessage(hwndMDIClient, WM_MDIMAXIMIZE, (WPARAM)hwndFirst, 0L);
+   if (s_bOpened)
+      CloseSecond(hwndSecond);
 }
 
 VOID
-PairGo(HWND hwndActive)
+PairToggle(HWND hwndActive)
 {
-   HWND hwndOther = OtherOf(hwndActive);
-
-   if (hwndOther)
-      GoTo(hwndOther);
-   else if (IsOn())
-      GoTo(s_ahwnd[0]);
+   if (IsOn())
+      PairEnd();
    else
       Begin(hwndActive);
 }
