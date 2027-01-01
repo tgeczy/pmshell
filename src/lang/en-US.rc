@@ -541,7 +541,9 @@ STRINGTABLE
     IDS_EXIT_LOCK       "Lock"
     IDS_EXIT_SLEEP      "Sleep"
     IDS_EXIT_HIBERNATE  "Hibernate"
-    IDS_EXITFAIL        "Windows would not do that. Your account may not have the right to, or a program may have stopped it."
+    IDS_EXIT_UPDATEOFF  "Update and shut down"
+    IDS_EXIT_UPDATERESTART "Update and restart"
+    IDS_EXITFAIL        "Windows would not do that. Your account may not have the right to, a program may have stopped it, or somebody else may still be signed in."
 
     IDS_SWITCHERNAME    "Open windows"
     IDS_NOTESTITLE      "Notifications"

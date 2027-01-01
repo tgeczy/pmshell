@@ -30,7 +30,9 @@ enum {
     EXITWIN_SIGNOUT,
     EXITWIN_LOCK,
     EXITWIN_SLEEP,
-    EXITWIN_HIBERNATE
+    EXITWIN_HIBERNATE,
+    EXITWIN_UPDATEOFF,      /* installs the updates that wait, and shuts down */
+    EXITWIN_UPDATERESTART
 };
 
 struct APPID;

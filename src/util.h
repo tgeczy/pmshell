@@ -26,6 +26,9 @@ WCHAR *Str_Dup(const WCHAR *psz);
 /* A string resource. The text stays valid for the next few calls. */
 const WCHAR *Str_Load(UINT ids);
 
+/* The name for a menu or a button, with & before the first chKey in it; in another language it may not be there. */
+void Str_Underline(WCHAR *pszOut, UINT cchOut, const WCHAR *pszName, WCHAR chKey);
+
 /* pszDir + '\' + pszName. Either part may be empty. FALSE if it did not fit and is cut short. */
 BOOL   Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName);
 

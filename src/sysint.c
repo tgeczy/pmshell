@@ -50,6 +50,7 @@
 #include "wifi.h"
 #include "util.h"
 #include "volume.h"
+#include "waitingupdates.h"
 #include "web.h"
 #include "winkey.h"
 
@@ -184,6 +185,9 @@ static BOOL RealCanLeaveWindows(int nHow)
 {
     ISPWRALLOWEDPROC pfnAllowed;
 
+    if (nHow == EXITWIN_UPDATEOFF || nHow == EXITWIN_UPDATERESTART)
+        return WaitingUpdates_Are();
+
     if (nHow != EXITWIN_SLEEP && nHow != EXITWIN_HIBERNATE)
         return TRUE;
 
@@ -226,6 +230,10 @@ static BOOL RealLeaveWindows(int nHow)
 
     case EXITWIN_HIBERNATE:
         return RealSuspend(TRUE);
+
+    case EXITWIN_UPDATEOFF:
+    case EXITWIN_UPDATERESTART:
+        return WaitingUpdates_Leave(nHow == EXITWIN_UPDATERESTART);
     }
 
     return FALSE;

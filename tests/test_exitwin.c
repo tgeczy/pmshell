@@ -110,6 +110,29 @@ static void what_the_computer_cannot_do_is_not_offered(void)
     CHECK_INT(s_cChoices, 4);
 }
 
+static void ChooseUpdate(HWND hwndDlg)
+{
+    lstrcpynW(s_szFirst, Dialog_SelectedEntry(hwndDlg, IDC_EXITCHOICES), ARRAYSIZE(s_szFirst));
+    s_cChoices = Dialog_EntryCount(hwndDlg, IDC_EXITCHOICES);
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_EXITCHOICES, L"Update and shut down"));
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* Two more choices, but not the first one: Alt+F4 and Enter is a shut down as it always was. */
+static void updates_that_wait_can_be_installed_on_the_way_out(void)
+{
+    Fixture_Reset();
+    g_outside.fUpdatesWait = TRUE;
+    OnNextDialog(ChooseUpdate);
+    AskToExitWindows();
+
+    CHECK(DialogCameUp());
+    CHECK_STR(s_szFirst, L"Shut down");
+    CHECK_INT(s_cChoices, 8);
+    CHECK_INT(g_outside.cExits, 1);
+    CHECK_INT(g_outside.nExit, EXITWIN_UPDATEOFF);
+}
+
 static void a_refusal_is_told(void)
 {
     Fixture_Reset();
@@ -146,6 +169,7 @@ void Tests_ExitWin(void)
     RUN(exit_windows_starts_on_a_choice_and_cancel_does_nothing);
     RUN(exit_windows_does_what_was_chosen_once);
     RUN(what_the_computer_cannot_do_is_not_offered);
+    RUN(updates_that_wait_can_be_installed_on_the_way_out);
     RUN(a_refusal_is_told);
     RUN(ctrl_e_opens_file_manager_beside_pmshell);
 }

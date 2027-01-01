@@ -570,3 +570,5 @@
 #define IDS_TURNNEXTMORE        338
 #define IDS_ICONLINE            339
 #define IDS_ICONSWORD           340
+#define IDS_EXIT_UPDATEOFF      341
+#define IDS_EXIT_UPDATERESTART  342

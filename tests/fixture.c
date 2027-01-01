@@ -298,6 +298,8 @@ static BOOL StandInIsShell(void)
 
 static BOOL StandInCanLeaveWindows(int nHow)
 {
+    if (nHow == EXITWIN_UPDATEOFF || nHow == EXITWIN_UPDATERESTART)
+        return g_outside.fUpdatesWait;
     return !(g_outside.fNoSleep && (nHow == EXITWIN_SLEEP || nHow == EXITWIN_HIBERNATE));
 }
 

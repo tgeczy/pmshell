@@ -242,6 +242,7 @@ typedef struct OUTSIDE {
     int   cExits;                   /* times Windows would have been left */
     int   nExit;                    /* the last way: EXITWIN_* */
     BOOL  fExitFails;               /* the next one is refused */
+    BOOL  fUpdatesWait;             /* Windows has updates that the next shut down installs */
     BOOL  fNoSleep;                 /* a computer that can neither sleep nor hibernate */
 
     WCHAR szShell[MAX_PATH + 16];   /* the user's own shell, "" for Explorer */

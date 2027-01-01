@@ -73,6 +73,27 @@ const WCHAR *Str_Load(UINT ids)
     return psz;
 }
 
+void Str_Underline(WCHAR *pszOut, UINT cchOut, const WCHAR *pszName, WCHAR chKey)
+{
+    WCHAR szKey[2];
+    const WCHAR *pszKey;
+    UINT cch = 0;
+
+    szKey[0] = chKey;
+    szKey[1] = L'\0';
+    pszKey = chKey != L'\0' ? StrStrIW(pszName, szKey) : NULL;
+
+    for (; *pszName != L'\0' && cch + 2 < cchOut; pszName++)
+    {
+        /* One that is part of the name is written twice. */
+        if (pszName == pszKey || *pszName == L'&')
+            pszOut[cch++] = L'&';
+        pszOut[cch++] = *pszName;
+    }
+
+    pszOut[cch] = L'\0';
+}
+
 BOOL Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName)
 {
     UINT cchDir = (UINT)lstrlenW(pszDir);

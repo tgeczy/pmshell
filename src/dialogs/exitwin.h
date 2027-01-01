@@ -13,6 +13,12 @@
 
 #pragma once
 
+/*
+ * What a way to leave Windows, one of EXITWIN_*, is called on a menu or a
+ * button, with & before its letter. FALSE if this computer cannot do it now.
+ */
+BOOL ExitWin_GetName(int nHow, WCHAR *pszOut, UINT cchOut);
+
 /* Shows the dialog and does what the user chose; Cancel does nothing. */
 void ExitWin_Ask(HWND hwndOwner);
 

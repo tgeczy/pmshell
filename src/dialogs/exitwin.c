@@ -12,18 +12,34 @@
 #include "sysint.h"
 #include "util.h"
 
-/* The choices in the order they are listed. */
+/* The choices in the order they are listed. The letters are those of Windows' own menus. */
 static const struct {
-    int  nHow;      /* EXITWIN_* */
-    UINT ids;
+    int   nHow;     /* EXITWIN_* */
+    UINT  ids;
+    WCHAR chKey;
 } c_aChoices[] = {
-    { EXITWIN_SHUTDOWN,  IDS_EXIT_SHUTDOWN },
-    { EXITWIN_RESTART,   IDS_EXIT_RESTART },
-    { EXITWIN_SIGNOUT,   IDS_EXIT_SIGNOUT },
-    { EXITWIN_LOCK,      IDS_EXIT_LOCK },
-    { EXITWIN_SLEEP,     IDS_EXIT_SLEEP },
-    { EXITWIN_HIBERNATE, IDS_EXIT_HIBERNATE },
+    { EXITWIN_SHUTDOWN,      IDS_EXIT_SHUTDOWN,      L'U' },
+    { EXITWIN_RESTART,       IDS_EXIT_RESTART,       L'R' },
+    { EXITWIN_UPDATEOFF,     IDS_EXIT_UPDATEOFF,     L'P' },
+    { EXITWIN_UPDATERESTART, IDS_EXIT_UPDATERESTART, L'D' },
+    { EXITWIN_SIGNOUT,       IDS_EXIT_SIGNOUT,       L'I' },
+    { EXITWIN_LOCK,          IDS_EXIT_LOCK,          L'L' },
+    { EXITWIN_SLEEP,         IDS_EXIT_SLEEP,         L'S' },
+    { EXITWIN_HIBERNATE,     IDS_EXIT_HIBERNATE,     L'H' },
 };
+
+BOOL ExitWin_GetName(int nHow, WCHAR *pszOut, UINT cchOut)
+{
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_aChoices) && c_aChoices[i].nHow != nHow; i++)
+        ;
+    if (i == ARRAYSIZE(c_aChoices) || !g_sysint.CanLeaveWindows(nHow))
+        return FALSE;
+
+    Str_Underline(pszOut, cchOut, Str_Load(c_aChoices[i].ids), c_aChoices[i].chKey);
+    return TRUE;
+}
 
 /* What this computer cannot do is not offered. */
 static void FillChoices(HWND hwndList)
@@ -87,7 +103,7 @@ static INT_PTR CALLBACK ExitWinDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, L
 void ExitWin_Leave(HWND hwndOwner, int nHow)
 {
     /* A program may ask whether to save, and has to be seen for that. */
-    if (nHow == EXITWIN_SHUTDOWN || nHow == EXITWIN_RESTART || nHow == EXITWIN_SIGNOUT)
+    if (nHow != EXITWIN_LOCK && nHow != EXITWIN_SLEEP && nHow != EXITWIN_HIBERNATE)
         Desks_ShowAll();
 
     if (!g_sysint.LeaveWindows(nHow))

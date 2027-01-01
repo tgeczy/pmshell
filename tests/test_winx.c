@@ -262,6 +262,16 @@ static void u_and_u_shut_down(void)
     Press("ui");
     CHECK_INT(g_outside.nExit, EXITWIN_SIGNOUT);
 
+    /* Windows has updates that wait: two more ways, with letters of their own. */
+    g_outside.fUpdatesWait = TRUE;
+    Press("up");
+    CHECK_INT(g_outside.nExit, EXITWIN_UPDATEOFF);
+    Press("ud");
+    CHECK_INT(g_outside.nExit, EXITWIN_UPDATERESTART);
+    Press("uu");
+    CHECK_INT(g_outside.nExit, EXITWIN_SHUTDOWN);
+    g_outside.fUpdatesWait = FALSE;
+
     g_outside.fExitFails = TRUE;
     Press("ur");
     CHECK_INT(g_outside.cMessages, 1);

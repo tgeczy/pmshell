@@ -94,17 +94,10 @@ static const struct {
     { L"Desktop.lnk",               L'D', DO_DESKTOP,     NULL, 0, L'D' },
 };
 
-/* The ways to leave Windows, in the order and with the letters of Windows' own menu. */
-static const struct {
-    int   nHow;
-    UINT  ids;
-    WCHAR chKey;
-} c_aLeave[] = {
-    { EXITWIN_SIGNOUT,   IDS_EXIT_SIGNOUT,   L'I' },
-    { EXITWIN_SLEEP,     IDS_EXIT_SLEEP,     L'S' },
-    { EXITWIN_HIBERNATE, IDS_EXIT_HIBERNATE, L'H' },
-    { EXITWIN_SHUTDOWN,  IDS_EXIT_SHUTDOWN,  L'U' },
-    { EXITWIN_RESTART,   IDS_EXIT_RESTART,   L'R' },
+/* The ways to leave Windows, in the order of Windows' own menu. */
+static const int c_anLeave[] = {
+    EXITWIN_SIGNOUT, EXITWIN_SLEEP, EXITWIN_HIBERNATE, EXITWIN_UPDATEOFF, EXITWIN_SHUTDOWN,
+    EXITWIN_UPDATERESTART, EXITWIN_RESTART
 };
 
 static WCHAR s_szFolder[MAX_PATH];
@@ -219,28 +212,6 @@ static const WCHAR *WithoutNumber(const WCHAR *pszPath)
     return pszDash != NULL ? pszDash + 3 : pszFile;
 }
 
-/* The name with & before the first chKey in it; in another language it may not be there. */
-static void MakeName(WCHAR *pszOut, UINT cchOut, const WCHAR *pszName, WCHAR chKey)
-{
-    WCHAR szKey[2];
-    const WCHAR *pszKey;
-    UINT cch = 0;
-
-    szKey[0] = chKey;
-    szKey[1] = L'\0';
-    pszKey = chKey != L'\0' ? StrStrIW(pszName, szKey) : NULL;
-
-    for (; *pszName != L'\0' && cch + 2 < cchOut; pszName++)
-    {
-        /* One that is part of the name is written twice. */
-        if (pszName == pszKey || *pszName == L'&')
-            pszOut[cch++] = L'&';
-        pszOut[cch++] = *pszName;
-    }
-
-    pszOut[cch] = L'\0';
-}
-
 /* Windows has a name for each of its own. One it has none for is named by its file, without the number. */
 static void GetShownName(const WCHAR *pszPath, WCHAR *pszOut, UINT cchOut)
 {
@@ -302,7 +273,7 @@ static void Describe(const ENTRYLIST *pel, ENTRY *pe)
     {
         Str_Copy(szPlain, ARRAYSIZE(szPlain), szName);
         wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_WINX_ADMIN), szPlain);
-        MakeName(pe->szName, NAME_CCH, szName, L'\0');
+        Str_Underline(pe->szName, NAME_CCH, szName, L'\0');
         i = (UINT)lstrlenW(pe->szName);
 
         /* "(Admin)" is at the end, and has the letter. */
@@ -316,7 +287,7 @@ static void Describe(const ENTRYLIST *pel, ENTRY *pe)
         return;
     }
 
-    MakeName(pe->szName, NAME_CCH, szName, chKey);
+    Str_Underline(pe->szName, NAME_CCH, szName, chKey);
 }
 
 /* Windows shows one of the two prompts, and Mobility Center only where there is a battery. */
@@ -362,14 +333,9 @@ static void AddLeaving(HMENU hMenu)
     if (hSub == NULL)
         return;
 
-    for (i = 0; i < ARRAYSIZE(c_aLeave); i++)
-    {
-        if (!g_sysint.CanLeaveWindows(c_aLeave[i].nHow))
-            continue;
-
-        MakeName(szName, ARRAYSIZE(szName), Str_Load(c_aLeave[i].ids), c_aLeave[i].chKey);
-        AppendMenuW(hSub, MF_STRING, (UINT_PTR)(ID_LEAVE + c_aLeave[i].nHow), szName);
-    }
+    for (i = 0; i < ARRAYSIZE(c_anLeave); i++)
+        if (ExitWin_GetName(c_anLeave[i], szName, ARRAYSIZE(szName)))
+            AppendMenuW(hSub, MF_STRING, (UINT_PTR)(ID_LEAVE + c_anLeave[i]), szName);
 
     if (GetMenuItemCount(hSub) <= 0 ||
         !AppendMenuW(hMenu, MF_POPUP, (UINT_PTR)hSub, Str_Load(IDS_WINX_LEAVE)))

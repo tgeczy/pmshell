@@ -736,6 +736,7 @@ thing:
 | `logon.c` | What starts when the user signs in |
 | `logonreg.c` | What the registry holds about signing in |
 | `startup.c` | Starting the programs that start with Windows |
+| `waitingupdates.c` | Updates of Windows that wait for a shut down, and the shut down that installs them |
 | `aliassound.c` | Plays the sound Windows is set to for an event, such as a notification |
 | `startsound.c` | The sound of Windows starting, when it is left to the shell |
 | `folderlist.c` | Windows 7 and older: the list of folder windows, for "Show in folder" |
