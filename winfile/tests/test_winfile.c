@@ -3471,12 +3471,13 @@ static void ChooseUpload(const WCHAR *pszPath)
     WaitUntilGone(hwnd);
 }
 
-/* The tests of other builds may run beside these, and there is one clipboard for all. */
+/* The tests of other builds may run beside these, and there is one clipboard for all. It is for a moment only, from the
+   copying to the pasting: whoever waits too long goes on without it, and takes what is there from the others. */
 static HANDLE TakeClipboard(void)
 {
     HANDLE hMutex = CreateMutexW(NULL, FALSE, L"winfile-tests-clipboard");
 
-    WaitForSingleObject(hMutex, 60000);
+    CHECK(WaitForSingleObject(hMutex, 60000) != WAIT_TIMEOUT);
     return hMutex;
 }
 
@@ -3492,6 +3493,7 @@ static void PasteUpload(const WCHAR *pszPath)
     SIZE_T cb = sizeof(DROPFILES) + (lstrlenW(pszPath) + 2) * sizeof(WCHAR);
     HGLOBAL hMem = GlobalAlloc(GHND, cb);
     DROPFILES *pdf = GlobalLock(hMem);
+    HANDLE hMutex = TakeClipboard();
     BOOL fOpen;
     int i;
 
@@ -3510,7 +3512,8 @@ static void PasteUpload(const WCHAR *pszPath)
     EmptyClipboard();
     CHECK(SetClipboardData(CF_HDROP, hMem) != NULL);
     CloseClipboard();
-    CtrlKey('V');
+    CtrlKey('V');               /* which comes back when it has been pasted */
+    GiveClipboard(hMutex);
 }
 
 static BOOL HasServerFile(void)
@@ -3646,7 +3649,6 @@ static void CheckFtpFolderToFileManager(int nPort)
 /* In the folder of foo, who may. A refusal and a server that is full are told, and nothing half is left there. */
 static void CheckUploads(void)
 {
-    HANDLE hMutex = TakeClipboard();
     WCHAR szPath[MAX_PATH], szFolder[MAX_PATH];
     LONG cVisits;
     DWORD dwStart;
@@ -3668,7 +3670,6 @@ static void CheckUploads(void)
     CHECK(strcmp(s_szFtpLog, FOLDER_PARTS("MKD ", "STOR ")) == 0);
     CHECK(s_cFtpVisits - cVisits == 2);
     PasteUpload(szFolder);
-    GiveClipboard(hMutex);
     CHECK(AnswerBox(IDYES));
     for (dwStart = GetTickCount(); s_cFtpVisits - cVisits < 4 && GetTickCount() - dwStart < WAIT_MS; )
         Sleep(50);
@@ -4044,7 +4045,6 @@ static void files_and_folders_go_to_a_webdav_server(void)
 {
     PROCESS_INFORMATION pi, piFirst = s_pi;
     HWND hwndFocus, hwndFirst = s_hwndFrame;
-    HANDLE hMutex = TakeClipboard();
     WCHAR szPlace[128], szFile[MAX_PATH], szFolder[MAX_PATH];
     int nStore = Listen(&s_hStore, StoreThread), nPort = Listen(&s_hWeb, WebThread);
     const char *psz;
@@ -4130,7 +4130,6 @@ static void files_and_folders_go_to_a_webdav_server(void)
     CHECK(AnswerBox(IDCANCEL));
     CHECK_STR(NetworkLine(), L"other");
 
-    GiveClipboard(hMutex);
     DeleteFileW(szFile);
     DeleteSongs(szFolder);
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
@@ -4192,7 +4191,6 @@ static void an_upload_goes_on_when_the_window_is_closed(void)
 {
     PROCESS_INFORMATION pi, piFirst = s_pi;
     HWND hwndFocus, hwndNetwork, hwndFirst = s_hwndFrame;
-    HANDLE hMutex = TakeClipboard();
     WCHAR szPlace[128], szFile[MAX_PATH];
     int nStore = Listen(&s_hStore, StoreThread);
     DWORD dwStart;
@@ -4273,7 +4271,6 @@ static void an_upload_goes_on_when_the_window_is_closed(void)
     PathCombineW(szFile, s_szRoot, L"last.bin");
     MakeSized(szFile, 1000);
     PasteUpload(szFile);
-    GiveClipboard(hMutex);
     CHECK(WaitForNetworkText(L"Uploading last.bin"));
     PostMessageW(hwndNetwork, WM_COMMAND, IDCANCEL, 0);
     CHECK(WaitForShown(hwndNetwork, FALSE));
