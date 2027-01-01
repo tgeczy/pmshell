@@ -78,6 +78,7 @@ static WCHAR s_szRoot[NETPATH_CCH];                /* on the web: where the plac
 static WCHAR s_szBefore[NETPATH_CCH];              /* the folder that is shown until the next one has come, */
 static WCHAR s_szCameFrom[NETPATH_CCH];            /* and the line for the keyboard, if it is on the way back */
 static BOOL s_bLocal;                              /* the keyboard was last in the folder of this PC */
+static BOOL s_bTellDone;                           /* an upload is over, and the list is read again for it */
 static BOOL s_bCleared;                            /* the list has given way to "Looking at..." */
 static ITEM s_entering;                            /* what is being opened; the line may be on another one by then */
 
@@ -168,6 +169,24 @@ static VOID
 ShowError(HWND hwnd, DWORD dwError, LPCWSTR pszPath)
 {
    NetworkShowError(hwnd, IDS_NET_CANNOTOPEN, dwError, pszPath);
+}
+
+static BOOL
+IsHere(VOID)
+{
+   return GetActiveWindow() == s_hwndNetwork;
+}
+
+static VOID
+SayAloud(UINT ids, LPCWSTR pszName)
+{
+   HWND hwndWords = GetDlgItem(s_hwndNetwork, IDC_NET_STATUS);
+   WCHAR sz[TEXT_CCH];
+
+   Say(sz, COUNTOF(sz), ids, pszName);
+   SetWindowText(hwndWords, sz);
+   if (IsHere())
+      A11yTell(hwndWords);
 }
 
 /* ---- The list ---- */
@@ -498,6 +517,10 @@ OnPaged(HWND hwnd, const NETPAGE *pPage)
    SendMessage(s_hwndList, WM_SETREDRAW, TRUE, 0);
    Select(iSelect);
    SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
+   /* The line that has come is read by itself if the keyboard is there. */
+   if (s_bTellDone && NetLocalHasKeyboard())
+      SayAloud(IDS_JOB_HASCOMPLETED, NULL);
+   s_bTellDone = FALSE;
 }
 
 static BOOL
@@ -668,24 +691,6 @@ IsOnServer(const ITEM *pItem)
    return pItem && (pItem->nKind == KIND_WEBFILE || pItem->nKind == KIND_WEBFOLDER);
 }
 
-static BOOL
-IsHere(VOID)
-{
-   return GetActiveWindow() == s_hwndNetwork;
-}
-
-static VOID
-SayAloud(UINT ids, LPCWSTR pszName)
-{
-   HWND hwndWords = GetDlgItem(s_hwndNetwork, IDC_NET_STATUS);
-   WCHAR sz[TEXT_CCH];
-
-   Say(sz, COUNTOF(sz), ids, pszName);
-   SetWindowText(hwndWords, sz);
-   if (IsHere())
-      A11yTell(hwndWords);
-}
-
 /* The keyboard goes to what has come, unless the user has gone on meanwhile. */
 static BOOL
 OnJobOver(const NETJOB *pJob)
@@ -694,7 +699,7 @@ OnJobOver(const NETJOB *pJob)
    const ITEM *pItem = ItemAt(Selected());
    WCHAR szFolder[NETPATH_CCH], szLine[NETPATH_CCH];
    BOOL bFolder = IsWindowVisible(hwnd) && !s_bAsking && lstrcmp(s_szServer, pJob->szFolder) == 0;
-   BOOL bHere = IsHere(), bStill;
+   BOOL bHere = IsHere(), bStill, bDone = pJob->nState == JOB_DONE;
 
    if (!pJob->bUpload) {
       NetLocalCame(pJob->szFolder);
@@ -717,8 +722,10 @@ OnJobOver(const NETJOB *pJob)
       bStill = TRUE;
       NetworkShowError(hwnd, IDS_NET_CANNOTSEND, pJob->dwError, pJob->szEnd);
    }
-   if (szLine[0] && lstrcmp(s_szServer, szFolder) == 0)
+   if (szLine[0] && lstrcmp(s_szServer, szFolder) == 0) {
+      s_bTellDone = bDone;
       OpenWebFolder(hwnd, szFolder, szLine);
+   }
    return bHere && bStill;
 }
 

@@ -1194,6 +1194,8 @@ JAPANEND
    if (OleInitialize(0) != NOERROR)
       return FALSE;
 
+   /* PowerShell puts a space behind it. */
+   StrTrim(lpCmdLine, L" ");
    if (lstrcmpi(lpCmdLine, NETWORK_SWITCH) == 0)
    {
       NetworkRun();

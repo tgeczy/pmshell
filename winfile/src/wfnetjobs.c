@@ -99,9 +99,10 @@ SayMore(const NETJOB *pJob, LPWSTR psz, INT cch)
    else if (pJob->nState != JOB_RUNNING)
       SayEnd(pJob, psz, cch);
    else {
-      pJob->pWork->pfnTitle(pJob->pWork, psz, cch);
+      /* The numbers first: a screen reader reads one line of it. */
+      NetSpeedWords(pJob->pWork->cbDone, pJob->pWork->cbAll, psz, cch);
       StrCatBuffW(psz, L"\r\n", cch);
-      NetSpeedWords(pJob->pWork->cbDone, pJob->pWork->cbAll, sz, COUNTOF(sz));
+      pJob->pWork->pfnTitle(pJob->pWork, sz, COUNTOF(sz));
       StrCatBuffW(psz, sz, cch);
    }
 }

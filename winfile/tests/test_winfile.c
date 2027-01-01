@@ -4140,7 +4140,7 @@ static void OpenNetworkAgain(void)
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     si.lpDesktop = szDesktop;
-    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /network", s_szExe);
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /network ", s_szExe);
     CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
     CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
     CloseHandle(pi.hThread);
@@ -4310,7 +4310,8 @@ static void two_folders_of_a_server_and_this_pc(void)
         Sleep(50);
     CHECK(StoreFind("/store/here.txt") != NULL && StoreFind("/store/here.txt")->cb == 40);
 
-    /* The server has it in its list, and the keyboard is where it was. */
+    /* The server has it in its list, and the keyboard is where it was: so it is said. */
+    CHECK(WaitForNetworkText(L"This transfer has completed."));
     for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
         SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) != 2; )
         Sleep(50);
