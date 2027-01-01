@@ -27,6 +27,7 @@
 #include "wfnetsend.h"
 #include "wfnetprogress.h"
 #include "wfnetjobs.h"
+#include "wfnetlocal.h"
 #include "wfnetmenu.h"
 #include "wfnetview.h"
 #include "wfnetwho.h"
@@ -76,6 +77,7 @@ static WCHAR s_szPlaceName[NETTITLE_CCH];
 static WCHAR s_szRoot[NETPATH_CCH];                /* on the web: where the place begins, */
 static WCHAR s_szBefore[NETPATH_CCH];              /* the folder that is shown until the next one has come, */
 static WCHAR s_szCameFrom[NETPATH_CCH];            /* and the line for the keyboard, if it is on the way back */
+static BOOL s_bLocal;                              /* the keyboard was last in the folder of this PC */
 static BOOL s_bCleared;                            /* the list has given way to "Looking at..." */
 static ITEM s_entering;                            /* what is being opened; the line may be on another one by then */
 
@@ -695,6 +697,7 @@ OnJobOver(const NETJOB *pJob)
    BOOL bHere = IsHere(), bStill;
 
    if (!pJob->bUpload) {
+      NetLocalCame(pJob->szFolder);
       if (pJob->nState == JOB_DONE && pJob->nView && bHere)
          NetViewOpen(hwnd, pJob->szFolder, (NETVIEW)pJob->nView);
       else if (pJob->nState == JOB_DONE && IsWindowVisible(hwnd))
@@ -784,26 +787,20 @@ QueueIt(NETJOB *pJob, UINT ids)
       NetworkShowError(s_hwndNetwork, pJob->bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, ERROR_BUSY, szName);
 }
 
-/* A file or a folder of a web or FTP server, to this PC. nView: a copy of a file, to be looked at. */
+/* A file or a folder of a web or FTP server, into the folder of this PC that is shown, or where the user says. nView: a
+   copy of a file, to be looked at. */
 static VOID
-SaveFile(HWND hwnd, NETVIEW nView)
+SaveIt(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, NETVIEW nView)
 {
-   const ITEM *pItem = ItemAt(Selected());
    NETJOB *pJob;
    WCHAR szName[NETTITLE_CCH], szFolder[MAX_PATH];
-   DWORD dwError = NO_ERROR;
+   LPCWSTR pszFolder = nView ? szFolder : NetLocalIsOn() && NetLocalFolder()[0] ? NetLocalFolder() : NULL;
+   DWORD dwError = nView ? NetViewFolder(szFolder) : NO_ERROR;
 
-   if (!IsOnServer(pItem)) {
-      MessageBeep(MB_OK);
-      return;
-   }
-   lstrcpyn(szName, pItem->szName, COUNTOF(szName));
-   if (nView)
-      dwError = NetViewFolder(szFolder);
+   lstrcpyn(szName, pszName, COUNTOF(szName));
    pJob = dwError ? NULL : NetQueueNew();
    if (!dwError)
-      dwError = pJob ? NetSaveNew(hwnd, pItem->szPath, szName, nView ? szFolder : NULL, &pJob->pWork) :
-         ERROR_NOT_ENOUGH_MEMORY;
+      dwError = pJob ? NetSaveNew(hwnd, pszUrl, szName, pszFolder, &pJob->pWork) : ERROR_NOT_ENOUGH_MEMORY;
    if (dwError) {
       LocalFree(pJob);
       NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
@@ -816,6 +813,21 @@ SaveFile(HWND hwnd, NETVIEW nView)
    PathRemoveFileSpec(pJob->szWhere);
    PathStripPath(pJob->szWhere);
    QueueIt(pJob, IDS_NET_SAVING);
+}
+
+static VOID
+SaveFile(HWND hwnd, NETVIEW nView)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   ITEM item;
+
+   if (!IsOnServer(pItem)) {
+      MessageBeep(MB_OK);
+      return;
+   }
+   /* The list may change while the user is asked. */
+   item = *pItem;
+   SaveIt(hwnd, item.szPath, item.szName, nView);
 }
 
 /* The folder of a server is shown, and not only one file of it. Whether it takes files is seen when one is sent. */
@@ -866,6 +878,19 @@ Upload(HWND hwnd, LPCWSTR pszPaths)
    QueueIt(pJob, IDS_NET_SENDING);
 }
 
+/* What is selected in the folder of this PC, or what the user says. */
+static VOID
+UploadChosen(HWND hwnd)
+{
+   LPWSTR pszPaths = NetLocalChosen();
+
+   if (pszPaths || !NetLocalIsOn())
+      Upload(hwnd, pszPaths);
+   else
+      MessageBeep(MB_OK);
+   LocalFree(pszPaths);
+}
+
 /* ---- Copy and paste ---- */
 
 static VOID
@@ -873,6 +898,14 @@ Copy(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
 
+   if (NetLocalHasKeyboard()) {
+      LPWSTR pszPaths = NetLocalChosen();
+
+      if (!pszPaths || !NetClipCopyFiles(hwnd, pszPaths))
+         MessageBeep(MB_OK);
+      LocalFree(pszPaths);
+      return;
+   }
    if (!pItem || !pItem->szPath[0] ||
       !NetClipCopy(hwnd, pItem->szPath, IsOnServer(pItem) ? pItem->szName : NULL))
       MessageBeep(MB_OK);
@@ -881,9 +914,18 @@ Copy(HWND hwnd)
 static VOID
 Paste(HWND hwnd)
 {
-   LPWSTR pszPaths = NetClipFiles(hwnd);
+   LPWSTR pszPaths;
    BOOL bServer = NetClipIs();
-   WCHAR sz[256], szCaption[64];
+   WCHAR sz[256], szCaption[64], szUrl[NETPATH_CCH], szName[NETTITLE_CCH];
+
+   if (NetLocalHasKeyboard()) {
+      if (bServer && NetLocalFolder()[0] && NetClipGet(hwnd, szUrl, szName))
+         SaveIt(hwnd, szUrl, szName, VIEW_NOT);
+      else
+         MessageBeep(MB_OK);
+      return;
+   }
+   pszPaths = NetClipFiles(hwnd);
 
    if (bServer && CanUpload()) {
       Say(sz, COUNTOF(sz), IDS_NET_ONLYTOPC, NULL);
@@ -1033,6 +1075,13 @@ GiveDrive(HWND hwnd)
       ShowError(hwnd, dwError, szName);
 }
 
+/* Of the two folders, the one where the keyboard was last. */
+static BOOL
+IsLocal(VOID)
+{
+   return s_bLocal && NetLocalIsOn();
+}
+
 static VOID
 Refresh(HWND hwnd)
 {
@@ -1054,12 +1103,39 @@ ShowButtons(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
 
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), s_szServer[0] != CHAR_NULL);
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), IsLocal() ? NetLocalFolder()[0] != CHAR_NULL : s_szServer[0] != CHAR_NULL);
    EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), IsOnServer(pItem));
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_UPLOAD), CanUpload());
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_UPLOAD), CanUpload() && (!NetLocalIsOn() || NetLocalIsChosen()));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_RENAME), pItem && pItem->nKind == KIND_PLACE);
    EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
+}
+
+/* With the other folder there, nothing is asked any more: the points at the end go. */
+static VOID
+ShowTransferWords(HWND hwnd)
+{
+   WCHAR sz[64];
+
+   Say(sz, COUNTOF(sz), NetLocalIsOn() ? IDS_LOCAL_SAVE : IDS_LOCAL_SAVEAS, NULL);
+   SetDlgItemText(hwnd, IDC_NET_SAVE, sz);
+   Say(sz, COUNTOF(sz), NetLocalIsOn() ? IDS_LOCAL_UPLOAD : IDS_LOCAL_UPLOADFILES, NULL);
+   SetDlgItemText(hwnd, IDC_NET_UPLOAD, sz);
+}
+
+/* bKey: by Ctrl+2 and Ctrl+1, which say what they have done. */
+static VOID
+TurnLocal(HWND hwnd, BOOL bOn, BOOL bKey)
+{
+   BOOL bWas = NetLocalIsOn();
+
+   NetLocalTurn(bOn);
+   ShowTransferWords(hwnd);
+   ShowButtons(hwnd);
+   if (bKey && bOn)
+      SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwnd, IDC_LOCAL_LIST), TRUE);
+   else if (bKey && bWas)
+      SayAloud(IDS_PAIR_ONE, NULL);
 }
 
 static VOID
@@ -1083,8 +1159,30 @@ OnInit(HWND hwnd)
       lvc.cx = (rc.right - GetSystemMetrics(SM_CXVSCROLL)) / 2;
       ListView_InsertColumn(s_hwndList, i, &lvc);
    }
+   NetLocalInit(hwnd);
+   ShowTransferWords(hwnd);
    Search(hwnd);
    ShowButtons(hwnd);
+}
+
+static VOID
+ShowLocalMenu(HWND hwnd, LPARAM lPoint)
+{
+   UINT auFits[8], uId;
+   INT c = 0;
+
+   auFits[c++] = IDOK;
+   if (NetLocalIsChosen()) {
+      auFits[c++] = IDC_NET_COPY;
+      if (CanUpload())
+         auFits[c++] = IDC_NET_UPLOAD;
+   }
+   if (NetClipIs() && NetLocalFolder()[0])
+      auFits[c++] = IDC_NET_PASTE;
+   auFits[c++] = IDC_NET_REFRESH;
+   uId = NetMenuAsk(hwnd, GetDlgItem(hwnd, IDC_LOCAL_LIST), lPoint, auFits, c);
+   if (uId)
+      PostMessage(hwnd, WM_COMMAND, uId, 0);
 }
 
 static VOID
@@ -1124,11 +1222,64 @@ ShowMenu(HWND hwnd, LPARAM lPoint)
       PostMessage(hwnd, WM_COMMAND, uId, 0);
 }
 
+/* The keys that both lists have. */
+static VOID
+OnCtrlKey(HWND hwnd, WORD vkKey)
+{
+   if (GetKeyState(VK_CONTROL) >= 0)
+      return;
+   if (vkKey == 'C')
+      Copy(hwnd);
+   else if (vkKey == 'V')
+      PostMessage(hwnd, UM_PASTE, 0, 0);
+   else if (vkKey == 'S')
+      PostMessage(hwnd, WM_COMMAND, IDC_NET_SAVE, 0);
+   else if (vkKey == 'U')
+      PostMessage(hwnd, WM_COMMAND, IDC_NET_UPLOAD, 0);
+}
+
+static VOID
+OnLocalNotify(HWND hwnd, const NMHDR *pnm)
+{
+   WORD vkKey;
+
+   switch (pnm->code) {
+   case NM_SETFOCUS:
+      s_bLocal = TRUE;
+      /* fall through */
+   case LVN_ITEMCHANGED:
+      ShowButtons(hwnd);
+      break;
+
+   case NM_DBLCLK:
+      NetLocalEnter();
+      break;
+
+   case LVN_KEYDOWN:
+      vkKey = ((const NMLVKEYDOWN *)pnm)->wVKey;
+      if (vkKey == VK_BACK)
+         NetLocalUp();
+      else if (vkKey == VK_F5)
+         NetLocalRefresh();
+      else if (vkKey == 'A' && GetKeyState(VK_CONTROL) < 0)
+         NetLocalSelectAll();
+      else
+         OnCtrlKey(hwnd, vkKey);
+      break;
+   }
+}
+
 static INT_PTR
 OnNotify(HWND hwnd, const NMHDR *pnm)
 {
+   if (pnm->idFrom == IDC_LOCAL_LIST)
+      OnLocalNotify(hwnd, pnm);
    if (pnm->idFrom != IDC_NET_LIST)
       return FALSE;
+   if (pnm->code == NM_SETFOCUS) {
+      s_bLocal = FALSE;
+      ShowButtons(hwnd);
+   }
 
    switch (pnm->code) {
    case LVN_DELETEITEM:
@@ -1164,21 +1315,8 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
       case VK_F5:
          Refresh(hwnd);
          break;
-      case 'C':
-         if (GetKeyState(VK_CONTROL) < 0)
-            Copy(hwnd);
-         break;
-      case 'V':
-         if (GetKeyState(VK_CONTROL) < 0)
-            PostMessage(hwnd, UM_PASTE, 0, 0);
-         break;
-      case 'S':
-         if (GetKeyState(VK_CONTROL) < 0)
-            PostMessage(hwnd, WM_COMMAND, IDC_NET_SAVE, 0);
-         break;
-      case 'U':
-         if (GetKeyState(VK_CONTROL) < 0)
-            PostMessage(hwnd, WM_COMMAND, IDC_NET_UPLOAD, 0);
+      default:
+         OnCtrlKey(hwnd, ((const NMLVKEYDOWN *)pnm)->wVKey);
          break;
       }
       break;
@@ -1235,9 +1373,12 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       return TRUE;
 
    case WM_CONTEXTMENU:
-      if ((HWND)wParam != s_hwndList)
+      if ((HWND)wParam == s_hwndList)
+         ShowMenu(hwnd, lParam);
+      else if ((HWND)wParam == GetDlgItem(hwnd, IDC_LOCAL_LIST))
+         ShowLocalMenu(hwnd, lParam);
+      else
          return FALSE;
-      ShowMenu(hwnd, lParam);
       return TRUE;
 
    case UM_PASTE:
@@ -1281,8 +1422,14 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          NetJobsShow(&c_owner);
          return TRUE;
       case IDOK:
-         Choose(hwnd);
+         if (IsLocal())
+            NetLocalEnter();
+         else
+            Choose(hwnd);
          break;
+      case IDC_NET_LOCAL:
+         TurnLocal(hwnd, !NetLocalIsOn(), FALSE);
+         return TRUE;
       case IDC_NET_VIEW:
          SaveFile(hwnd, VIEW_OPEN);
          break;
@@ -1296,13 +1443,16 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          Paste(hwnd);
          break;
       case IDC_NET_UP:
-         GoUp(hwnd);
+         if (IsLocal())
+            NetLocalUp();
+         else
+            GoUp(hwnd);
          break;
       case IDC_NET_SAVE:
          SaveFile(hwnd, VIEW_NOT);
          break;
       case IDC_NET_UPLOAD:
-         Upload(hwnd, NULL);
+         UploadChosen(hwnd);
          break;
       case IDC_NET_DRIVE:
          GiveDrive(hwnd);
@@ -1314,13 +1464,16 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          Remove();
          break;
       case IDC_NET_REFRESH:
-         Refresh(hwnd);
+         if (IsLocal())
+            NetLocalRefresh();
+         else
+            Refresh(hwnd);
          break;
       default:
          return FALSE;
       }
       /* The button may be off now, and what was chosen is in the list. */
-      SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)s_hwndList, TRUE);
+      SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)(IsLocal() ? GetDlgItem(hwnd, IDC_LOCAL_LIST) : s_hwndList), TRUE);
       return TRUE;
    }
    return FALSE;
@@ -1365,6 +1518,26 @@ IsKeyForJobs(const MSG *pMsg)
       GetKeyState(VK_MENU) >= 0 && IsHere();
 }
 
+/* Ctrl+2, Ctrl+1 and F6, as in File Manager: two folders, one, and from one to the other. */
+static BOOL
+IsKeyForTwo(const MSG *pMsg)
+{
+   HWND hwndLocal = GetDlgItem(s_hwndNetwork, IDC_LOCAL_LIST);
+   BOOL bCtrl = GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0;
+
+   if (pMsg->message != WM_KEYDOWN || !IsHere())
+      return FALSE;
+   if (pMsg->wParam == VK_F6 && NetLocalIsOn())
+      SendMessage(s_hwndNetwork, WM_NEXTDLGCTL, (WPARAM)(GetFocus() == hwndLocal ? s_hwndList : hwndLocal), TRUE);
+   else if (bCtrl && pMsg->wParam == '2')
+      TurnLocal(s_hwndNetwork, !NetLocalIsOn(), TRUE);
+   else if (bCtrl && pMsg->wParam == '1')
+      TurnLocal(s_hwndNetwork, FALSE, TRUE);
+   else
+      return FALSE;
+   return TRUE;
+}
+
 VOID
 NetworkRun(VOID)
 {
@@ -1389,15 +1562,16 @@ NetworkRun(VOID)
       return;
    while (GetMessage(&msg, NULL, 0, 0) > 0) {
       /* Not every keyboard and every Windows makes a WM_CONTEXTMENU of the Applications key. */
-      if (msg.message == WM_KEYUP && msg.wParam == VK_APPS && msg.hwnd == s_hwndList) {
-         ShowMenu(s_hwndNetwork, -1);
+      if (msg.message == WM_KEYUP && msg.wParam == VK_APPS &&
+         (msg.hwnd == s_hwndList || msg.hwnd == GetDlgItem(s_hwndNetwork, IDC_LOCAL_LIST))) {
+         SendMessage(s_hwndNetwork, WM_CONTEXTMENU, (WPARAM)msg.hwnd, -1);
          continue;
       }
       if (IsKeyForJobs(&msg)) {
          NetJobsShow(&c_owner);
          continue;
       }
-      if (IsDialogMessage(s_hwndNetwork, &msg) || NetJobsKey(&msg))
+      if (IsKeyForTwo(&msg) || IsDialogMessage(s_hwndNetwork, &msg) || NetJobsKey(&msg))
          continue;
       TranslateMessage(&msg);
       DispatchMessage(&msg);

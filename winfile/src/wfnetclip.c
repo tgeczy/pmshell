@@ -17,6 +17,7 @@
 #include "wfnetwork.h"
 
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shlwapi.h>
 
 /* The address and the name, each with a zero at its end. */
@@ -97,25 +98,32 @@ Read(LPCWSTR psz, SIZE_T cch, LPWSTR pszAddress, LPWSTR pszName)
    return pszName[0] && NetWebIs(pszAddress);
 }
 
+BOOL
+NetClipGet(HWND hwnd, LPWSTR pszAddress, LPWSTR pszName)
+{
+   HGLOBAL hMem;
+   LPCWSTR psz;
+   BOOL bRead = FALSE;
+
+   if (!Open(hwnd))
+      return FALSE;
+   hMem = GetClipboardData(ServerFormat());
+   psz = hMem ? GlobalLock(hMem) : NULL;
+   if (psz) {
+      bRead = Read(psz, GlobalSize(hMem) / sizeof(WCHAR), pszAddress, pszName);
+      GlobalUnlock(hMem);
+   }
+   CloseClipboard();
+   return bRead;
+}
+
 VOID
 NetClipPaste(HWND hwnd, LPCWSTR pszFolder)
 {
    WCHAR szAddress[NETPATH_CCH], szName[NETTITLE_CCH];
-   HGLOBAL hMem;
-   LPCWSTR psz;
-   BOOL bRead = FALSE;
    DWORD dwError;
 
-   if (!Open(hwnd))
-      return;
-   hMem = GetClipboardData(ServerFormat());
-   psz = hMem ? GlobalLock(hMem) : NULL;
-   if (psz) {
-      bRead = Read(psz, GlobalSize(hMem) / sizeof(WCHAR), szAddress, szName);
-      GlobalUnlock(hMem);
-   }
-   CloseClipboard();
-   if (!bRead)
+   if (!NetClipGet(hwnd, szAddress, szName))
       return;
    dwError = NetSave(hwnd, szAddress, szName, pszFolder);
    if (dwError)
@@ -141,4 +149,34 @@ NetClipFiles(HWND hwnd)
       psz += DragQueryFileW(hDrop, i, psz, (UINT)(cch - (psz - pszPaths))) + 1;
    CloseClipboard();
    return pszPaths;
+}
+
+BOOL
+NetClipCopyFiles(HWND hwnd, LPCWSTR pszPaths)
+{
+   LPCWSTR psz;
+   HGLOBAL hMem;
+   DROPFILES *pDrop;
+   BOOL bDone = FALSE;
+   SIZE_T cb;
+
+   for (psz = pszPaths; *psz; psz += lstrlenW(psz) + 1)
+      ;
+   cb = (psz + 1 - pszPaths) * sizeof(WCHAR);
+   hMem = GlobalAlloc(GHND, sizeof(DROPFILES) + cb);
+   pDrop = hMem ? GlobalLock(hMem) : NULL;
+   if (pDrop) {
+      pDrop->pFiles = sizeof(DROPFILES);
+      pDrop->fWide = TRUE;
+      CopyMemory(pDrop + 1, pszPaths, cb);
+      GlobalUnlock(hMem);
+      if (Open(hwnd)) {
+         EmptyClipboard();
+         bDone = SetClipboardData(CF_HDROP, hMem) != NULL;
+         CloseClipboard();
+      }
+   }
+   if (hMem && !bDone)
+      GlobalFree(hMem);
+   return bDone;
 }

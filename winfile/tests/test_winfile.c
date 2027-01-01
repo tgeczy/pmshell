@@ -4184,6 +4184,96 @@ static void an_upload_goes_on_when_the_window_is_closed(void)
     closesocket(s_hStore);
 }
 
+/* The line in the folder of this PC, and the keyboard is there. */
+static const WCHAR *LocalLine(void)
+{
+    HWND hwndList = GetDlgItem(s_hwndFrame, IDC_LOCAL_LIST);
+    DWORD dwStart = GetTickCount();
+
+    while (FocusWindow() != hwndList && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(10);
+    CHECK(FocusWindow() == hwndList);
+    return NameOf(hwndList, 1 + (int)SendMessageW(hwndList, LVM_GETNEXTITEM, (WPARAM)-1, LVNI_FOCUSED));
+}
+
+/* Ctrl+2: a folder of this PC beside that of the server, and what goes from one to the other asks for no folder. */
+static void two_folders_of_a_server_and_this_pc(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFirst = s_hwndFrame;
+    WCHAR szPlace[128], szFolder[MAX_PATH], szFile[MAX_PATH];
+    int nStore = Listen(&s_hStore, StoreThread);
+    DWORD dwStart;
+
+    CHECK(nStore != 0);
+    ZeroMemory(s_aStored, sizeof(s_aStored));
+    lstrcpyA(s_aStored[0].szPath, "/store/there.txt");
+    s_aStored[0].cb = 30;
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/store/|Store", nStore);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    PathCombineW(szFolder, s_szRoot, L"pair & co");
+    CreateDirectoryW(szFolder, NULL);
+    PathCombineW(szFile, szFolder, L"here.txt");
+    MakeSized(szFile, 40);
+    WritePrivateProfileStringW(L"Settings", L"NetworkLocalFolder", szFolder, IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+    CHECK(!IsWindowVisible(GetDlgItem(s_hwndFrame, IDC_LOCAL_LIST)));
+    Key(VK_END);
+    Key(VK_UP);
+    Key(VK_RETURN);
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"there.txt"));
+
+    CtrlKey('2');
+    CHECK_STR(LocalLine(), L"here.txt");
+    CHECK_STR(TextOf(GetDlgItem(s_hwndFrame, IDC_LOCAL_LABEL)), L"T&his PC, pair && co:");
+    CtrlKey('U');
+    for (dwStart = GetTickCount(); StoreFind("/store/here.txt") == NULL && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    CHECK(StoreFind("/store/here.txt") != NULL && StoreFind("/store/here.txt")->cb == 40);
+
+    /* The server has it in its list, and the keyboard is where it was. */
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
+        SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) != 2; )
+        Sleep(50);
+    CHECK_STR(LocalLine(), L"here.txt");
+    Key(VK_F6);
+    Key(VK_END);
+    CHECK_STR(NetworkLine(), L"there.txt");
+    CtrlKey('S');
+    CHECK(WaitForNetworkText(L"there.txt is saved."));
+    PathCombineW(szFile, szFolder, L"there.txt");
+    CHECK(SizeOfFile(szFile) == 30);
+    CHECK_STR(NetworkLine(), L"there.txt");
+    Key(VK_F6);
+    Key(VK_END);
+    CHECK_STR(LocalLine(), L"there.txt");
+
+    /* Up, where it was; and in again. */
+    Key(VK_BACK);
+    CHECK_STR(LocalLine(), L"pair & co");
+    Key(VK_RETURN);
+    CHECK_STR(LocalLine(), L"here.txt");
+    CtrlKey('1');
+    CHECK_STR(NetworkLine(), L"there.txt");
+    CHECK(!IsWindowVisible(GetDlgItem(s_hwndFrame, IDC_LOCAL_LIST)));
+
+    DeleteFileW(szFile);
+    PathCombineW(szFile, szFolder, L"here.txt");
+    DeleteFileW(szFile);
+    CHECK(RemoveDirectoryW(szFolder));
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
+    closesocket(s_hStore);
+}
+
 /* The name comes from the address by itself, and one that the user has written stays. */
 static void CheckNames(HWND hwndDialog)
 {
@@ -4722,6 +4812,7 @@ static void RunAll(void)
     RUN(a_webdav_folder_opens_in_the_network_window);
     RUN(files_and_folders_go_to_a_webdav_server);
     RUN(an_upload_goes_on_when_the_window_is_closed);
+    RUN(two_folders_of_a_server_and_this_pc);
     RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);

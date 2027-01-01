@@ -234,6 +234,9 @@
 #define IDC_NET_VIEWWITH    2124
 #define IDC_NET_COPY        2125
 #define IDC_NET_PASTE       2126
+#define IDC_NET_LOCAL       2127
+#define IDC_LOCAL_LABEL     2128
+#define IDC_LOCAL_LIST      2129
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 
@@ -684,6 +687,12 @@
 #define IDS_NET_READING       3333
 #define IDS_NET_WHERETO       3334
 #define IDS_NET_LEFT          3335
+#define IDS_LOCAL_FOLDER      3370
+#define IDS_LOCAL_DRIVES      3371
+#define IDS_LOCAL_SAVE        3372
+#define IDS_LOCAL_SAVEAS      3373
+#define IDS_LOCAL_UPLOAD      3374
+#define IDS_LOCAL_UPLOADFILES 3375
 #define IDS_JOB_WAITING       3340
 #define IDS_JOB_UPLOADING     3341
 #define IDS_JOB_SAVING        3342
