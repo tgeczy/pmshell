@@ -17,47 +17,28 @@
 #include "pmshell.h"
 #include "group.h"
 #include "frame.h"
-#include "apps.h"
 #include "a11y.h"
+#include "colors.h"
 #include "dpi.h"
 #include "drag.h"
 #include "grouporder.h"
+#include "groupcolor.h"
 #include "groupicon.h"
 #include "icons.h"
+#include "itemicons.h"
 #include "util.h"
 #include "workspace.h"
 #include "workspaces.h"
 #include "pasteitems.h"
 
 #define WAKE_MS     10      /* for a screen reader to wake up in; see GroupWnd_TakeFocus */
-#define EMPTY_TOP   16      /* pixels above the text of an empty group */
+#define EMPTY_TOP   16      /* above the picture of an empty group, */
+#define EMPTY_GAP   6       /* and between it and the lines of text */
+#define NAME_GAP    8       /* above and below the two lines of a name */
 
 static const WCHAR c_szGroupClass[] = L"PMShellGroup";
 
 /* ---- The list ---- */
-
-/* The system's own list of large icons; every group list shares it. */
-static HIMAGELIST GetSystemImageList(void)
-{
-    SHFILEINFOW sfi;
-
-    return (HIMAGELIST)SHGetFileInfoW(L".lnk", FILE_ATTRIBUTE_NORMAL, &sfi, sizeof(sfi),
-        SHGFI_SYSICONINDEX | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
-}
-
-static int GetIconIndex(const WCHAR *pszPath)
-{
-    SHFILEINFOW sfi;
-
-    /* What has a name of Windows' own in place of a path. */
-    if (Apps_IsApp(pszPath) || pszPath[0] == L':')
-        return Apps_GetIconIndex(pszPath);
-
-    if (!SHGetFileInfoW(pszPath, 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX | SHGFI_LARGEICON))
-        return 0;
-
-    return sfi.iIcon;
-}
 
 static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
 {
@@ -76,10 +57,57 @@ static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
         return NULL;
 
     ListView_SetExtendedListViewStyle(hwndList, LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
-    ListView_SetImageList(hwndList, GetSystemImageList(), LVSIL_NORMAL);
     A11y_SetName(hwndList, pszName);
 
     return hwndList;
+}
+
+static void DropIcons(PMGROUP *pg)
+{
+    if (pg->himlOwn != NULL)
+        ImageList_Destroy(pg->himlOwn);
+    pg->himlOwn = NULL;
+}
+
+/*
+ * The room for the names stays what it is with pictures of the usual size.
+ * They are in the font of the first screen, whichever screen this is, so
+ * the metrics are that one's as well.
+ */
+static void SetSpacing(const PMGROUP *pg)
+{
+    HDC hdc = GetDC(pg->hwndList);
+    HGDIOBJ hOld = SelectObject(hdc, (HFONT)SendMessageW(pg->hwndList, WM_GETFONT, 0, 0));
+    int cyNames = GetSystemMetrics(SM_CYICONSPACING) - GetSystemMetrics(SM_CYICON);
+    TEXTMETRICW tm;
+
+    if (GetTextMetricsW(hdc, &tm))
+        cyNames = max(cyNames, 2 * tm.tmHeight + NAME_GAP);
+    SelectObject(hdc, hOld);
+    ReleaseDC(pg->hwndList, hdc);
+
+    ListView_SetIconSpacing(pg->hwndList,
+        GetSystemMetrics(SM_CXICONSPACING) + max(0, pg->cxIcons - GetSystemMetrics(SM_CXICON)), pg->cxIcons + cyNames);
+}
+
+/* Gives the empty list its pictures. */
+static void TakeIcons(PMGROUP *pg)
+{
+    BOOL fOwn;
+    HIMAGELIST himl = ItemIcons_Open(pg->cItems, &fOwn);
+
+    pg->cxIcons = ItemIcons_GetSize();
+    ListView_SetImageList(pg->hwndList, himl, LVSIL_NORMAL);
+    SetSpacing(pg);
+
+    DropIcons(pg);
+    if (fOwn)
+        pg->himlOwn = himl;
+}
+
+static int GetIconIndex(const PMGROUP *pg, const PMITEM *pItem)
+{
+    return ItemIcons_GetIndex(pg->himlOwn, pItem->pszPath);
 }
 
 /*
@@ -90,18 +118,23 @@ static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
  */
 static void Populate(PMGROUP *pg)
 {
+    WCHAR szEmpty[256];
     UINT i;
 
     if (pg->fPopulated || pg->hwnd == NULL)
         return;
 
     if (pg->hwndList == NULL)
+    {
         pg->hwndList = CreateList(pg->hwnd, pg);
+        GroupColor_Apply(pg);
+    }
     if (pg->hwndList == NULL)
         return;
 
     pg->fPopulated = TRUE;
     SendMessageW(pg->hwndList, WM_SETREDRAW, FALSE, 0);
+    TakeIcons(pg);
 
     for (i = 0; i < pg->cItems; i++)
     {
@@ -111,7 +144,7 @@ static void Populate(PMGROUP *pg)
         lvi.iItem = (int)i;
         lvi.iSubItem = 0;
         lvi.pszText = pg->pItems[i].pszName;
-        lvi.iImage = GetIconIndex(pg->pItems[i].pszPath);
+        lvi.iImage = GetIconIndex(pg, &pg->pItems[i]);
         lvi.lParam = (LPARAM)i;
 
         /* The place in the list is the item's number: one left out would shift the rest. */
@@ -127,7 +160,8 @@ static void Populate(PMGROUP *pg)
     if (pg->fSaysEmpty != (pg->cItems == 0))
     {
         pg->fSaysEmpty = (pg->cItems == 0);
-        A11y_SetDescription(pg->hwndList, pg->fSaysEmpty ? Str_Load(IDS_EMPTYGROUP) : L"");
+        wnsprintfW(szEmpty, ARRAYSIZE(szEmpty), L"%s %s", Str_Load(IDS_EMPTYGROUP), Str_Load(IDS_EMPTYHINT));
+        A11y_SetDescription(pg->hwndList, pg->fSaysEmpty ? szEmpty : L"");
     }
 }
 
@@ -166,6 +200,10 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
         return;
 
     MoveWindow(pg->hwndList, 0, 0, cx, cy, TRUE);
+
+    /* The hint is in the middle, and the list itself knows of nothing there to paint again. */
+    if (pg->cItems == 0)
+        InvalidateRect(pg->hwndList, NULL, TRUE);
 
     /* Opened from its icon: the keyboard moves from the MDI client to the list. */
     if (GetFocus() == g_hwndMDI && Workspace_GetActive() == pg)
@@ -221,7 +259,7 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
  * selection, and its picture stays as it is. A list view lays the colour
  * over the picture as well, so that one is drawn here.
  */
-static LRESULT DrawItem(const NMLVCUSTOMDRAW *pcd)
+static LRESULT DrawItem(const PMGROUP *pg, const NMLVCUSTOMDRAW *pcd)
 {
     HWND hwndList = pcd->nmcd.hdr.hwndFrom;
     int iItem = (int)pcd->nmcd.dwItemSpec;
@@ -258,41 +296,67 @@ static LRESULT DrawItem(const NMLVCUSTOMDRAW *pcd)
     SetTextColor(hdc, GetSysColor(COLOR_HIGHLIGHTTEXT));
     SetBkMode(hdc, TRANSPARENT);
     DrawTextW(hdc, lvi.pszText, -1, &rcText, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
+
+    /* The user's own colour may be the one of a selection. */
+    if (GroupColor_IsOwn(pg))
+    {
+        GroupColor_Take(pg, hdc);
+        FrameRect(hdc, &rcText, Colors_TakeBrush(hdc, GetTextColor(hdc)));
+    }
     if (GetFocus() == hwndList && !(SendMessageW(hwndList, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
     {
-        SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
-        SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
+        GroupColor_Take(pg, hdc);
         DrawFocusRect(hdc, &rcText);
     }
     SelectObject(hdc, hFontOld);
     return CDRF_SKIPDEFAULT;
 }
 
-/* On the empty list; whoever cannot see it is told by its description. */
-static LRESULT DrawEmpty(const NMCUSTOMDRAW *pnmcd)
+/* One of the lines on an empty list; the next one comes below it. */
+static void DrawLine(HDC hdc, UINT ids, RECT *prc)
 {
+    prc->top += DrawTextW(hdc, Str_Load(ids), -1, prc, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK) + Dpi_Scale(EMPTY_GAP);
+}
+
+/* On the empty list; whoever cannot see it is told by its description. */
+static LRESULT DrawEmpty(const PMGROUP *pg, const NMCUSTOMDRAW *pnmcd)
+{
+    int cx = Dpi_Metric(SM_CXICON);
+    HGDIOBJ hFontOld;
+    HICON hIcon;
     RECT rc;
 
     if (ListView_GetItemCount(pnmcd->hdr.hwndFrom) > 0)
-        return DrawItem((const NMLVCUSTOMDRAW *)pnmcd);
+        return DrawItem(pg, (const NMLVCUSTOMDRAW *)pnmcd);
     if (pnmcd->dwDrawStage == CDDS_PREPAINT)
         return CDRF_NOTIFYPOSTPAINT;
 
     if (pnmcd->dwDrawStage == CDDS_POSTPAINT)
     {
         GetClientRect(pnmcd->hdr.hwndFrom, &rc);
-        rc.top += EMPTY_TOP;
-        SelectObject(pnmcd->hdc, (HFONT)SendMessageW(pnmcd->hdr.hwndFrom, WM_GETFONT, 0, 0));
-        SetTextColor(pnmcd->hdc, GetSysColor(COLOR_WINDOWTEXT));
+        rc.top += Dpi_Scale(EMPTY_TOP);
+        hIcon = LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_PLUS), IMAGE_ICON, cx, cx, 0);
+        if (hIcon != NULL)
+        {
+            DrawIconEx(pnmcd->hdc, (rc.left + rc.right - cx) / 2, rc.top, hIcon, cx, cx, 0, NULL, DI_NORMAL);
+            DestroyIcon(hIcon);
+            rc.top += cx + Dpi_Scale(EMPTY_GAP);
+        }
+
+        InflateRect(&rc, -Dpi_Scale(EMPTY_GAP), 0);
+        hFontOld = SelectObject(pnmcd->hdc, (HFONT)SendMessageW(pnmcd->hdr.hwndFrom, WM_GETFONT, 0, 0));
+        GroupColor_Take(pg, pnmcd->hdc);
         SetBkMode(pnmcd->hdc, TRANSPARENT);
-        DrawTextW(pnmcd->hdc, Str_Load(IDS_EMPTYGROUP), -1, &rc, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK);
+        DrawLine(pnmcd->hdc, IDS_EMPTYGROUP, &rc);
+        DrawLine(pnmcd->hdc, IDS_EMPTYHINT, &rc);
+        SelectObject(pnmcd->hdc, hFontOld);
     }
     return CDRF_DODEFAULT;
 }
 
-static LRESULT OnNotify(const NMHDR *pnmh)
+static LRESULT OnNotify(const PMGROUP *pg, const NMHDR *pnmh)
 {
-    if (pnmh->idFrom != IDC_GROUPLIST)
+    if (pg == NULL || pnmh->idFrom != IDC_GROUPLIST)
         return 0;
 
     switch (pnmh->code)
@@ -313,7 +377,7 @@ static LRESULT OnNotify(const NMHDR *pnmh)
         break;
 
     case NM_CUSTOMDRAW:
-        return DrawEmpty((const NMCUSTOMDRAW *)pnmh);
+        return DrawEmpty(pg, (const NMCUSTOMDRAW *)pnmh);
     }
     return 0;
 }
@@ -321,6 +385,7 @@ static LRESULT OnNotify(const NMHDR *pnmh)
 static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     PMGROUP *pg = (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+    RECT rc;
 
     switch (uMsg)
     {
@@ -333,6 +398,18 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (pg != NULL)
             OnSize(pg, (UINT)wParam, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         break;
+
+    case WM_ERASEBKGND:
+        if (pg == NULL)
+            break;
+
+        /* The list is over all of it, and a field of white under it would be seen on the way. */
+        if (pg->hwndList == NULL)
+        {
+            GetClientRect(hwnd, &rc);
+            FillRect((HDC)wParam, &rc, GroupColor_Take(pg, (HDC)wParam));
+        }
+        return TRUE;
 
     /* A minimized group is not seen itself: the row at the bottom has it, see icons.h. */
     case WM_WINDOWPOSCHANGING:
@@ -369,7 +446,7 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_NOTIFY:
-        return OnNotify((const NMHDR *)lParam);
+        return OnNotify(pg, (const NMHDR *)lParam);
 
     case WM_MOUSEMOVE:
     case WM_LBUTTONUP:
@@ -411,7 +488,11 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (pg != NULL)
         {
             if (pg->hwndList != NULL)
+            {
                 A11y_ClearName(pg->hwndList);
+                ListView_SetImageList(pg->hwndList, NULL, LVSIL_NORMAL);
+            }
+            DropIcons(pg);
             pg->hwnd = NULL;
             pg->hwndList = NULL;
             pg->fPopulated = FALSE;
@@ -490,6 +571,7 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
     }
     mcs.style = fMinimized ? WS_MINIMIZE : 0;
     mcs.lParam = (LPARAM)pg;
+    GroupColor_Read(pg);
 
     hwnd = (HWND)SendMessageW(g_hwndMDI, WM_MDICREATE, 0, (LPARAM)&mcs);
 
@@ -621,6 +703,25 @@ void GroupWnd_RefreshOn(PMGROUP *pg, int iItem)
 
     if (!IsIconic(pg->hwnd))
         Populate(pg);
+}
+
+void GroupWnd_UpdateLooks(void)
+{
+    HWND hwnd;
+
+    for (hwnd = GetWindow(g_hwndMDI, GW_CHILD); hwnd != NULL; hwnd = GetWindow(hwnd, GW_HWNDNEXT))
+    {
+        PMGROUP *pg = GroupWnd_FromWindow(hwnd);
+
+        if (pg == NULL || pg->hwndList == NULL)
+            continue;
+
+        GroupColor_Apply(pg);
+
+        /* Put in anew: with only other pictures the list would lay them out by where they were, not in their order. */
+        if (pg->cxIcons != ItemIcons_GetSize())
+            GroupWnd_Refresh(pg);
+    }
 }
 
 /*

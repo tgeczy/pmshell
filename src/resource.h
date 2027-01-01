@@ -83,6 +83,9 @@
 #define IDM_SORT_VISITS         162
 #define IDM_SORT_OWN            163
 
+/* How the groups look, see groupcolor.h */
+#define IDM_FILE_GROUPCOLOR     164
+
 /* The order of the items in a group; the first four follow each other, as ITEMS_* in itemorder.h */
 #define IDM_ITEMS_NAME          141
 #define IDM_ITEMS_NAMEBACK      142
@@ -164,6 +167,8 @@
 #define DLG_EXPORT_WHERE        239
 #define DLG_EXPORT_READY        240
 #define DLG_EXPORT_DONE         241
+#define DLG_IMPORT              217
+#define DLG_COLOR               222     /* see colordlg.h */
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -289,6 +294,16 @@
 #define IDC_EXPORT_MANYFILES    1147
 #define IDC_EXPORT_OPEN         1148
 #define IDC_EXPORT_FILES        1149
+
+/* How the groups look: on F3, and choosing a colour */
+#define IDC_ICONSIZE            1160
+#define IDC_BACKDROP            1161
+#define IDC_BACKCOLOR           1162
+#define IDC_BACKPICTURELABEL    1163    /* these three are there when a picture is chosen, in place of the colour */
+#define IDC_BACKPICTURE         1164
+#define IDC_BACKBROWSE          1165
+#define IDC_COLORLIST           1166
+#define IDC_OTHERCOLOR          1167
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -723,3 +738,17 @@
 #define IDS_WINDOWS_81          499
 #define IDS_WINDOWS_10          500
 #define IDS_WINDOWS_11          501
+
+/* How the groups look */
+#define IDS_ICONSIZE_SMALL      440     /* and the three after it, in the order of ICONSIZE_* in settings.h */
+#define IDS_BACKDROP_PLAIN      444     /* and the nine after it, in the order of BACKDROP_* in settings.h */
+#define IDS_BACK_NOPICTURE      454
+#define IDS_BACK_FILTER         455
+#define IDS_BACK_PICKTITLE      456
+#define IDS_COLOR_DEFAULT       457
+#define IDS_COLOR_FIRST         458     /* and the fourteen after it, in the order of colordlg.c */
+#define IDS_COLOR_MIXED         473
+#define IDS_COLOR_GROUPTITLE    474
+#define IDS_COLOR_BACKTITLE     475
+#define IDS_COLOR_BUTTON        476
+#define IDS_EMPTYHINT           477

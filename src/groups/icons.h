@@ -33,6 +33,9 @@ void Icons_Layout(const RECT *prc);
 /* The sizes of Windows are others now. */
 void Icons_OnNewSizes(void);
 
+/* The colour behind them is another now. */
+void Icons_Repaint(void);
+
 /* The group at this point of the screen, or NULL. */
 PMGROUP *Icons_FromPoint(POINT pt);
 

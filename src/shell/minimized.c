@@ -56,7 +56,7 @@ static BOOL  OnList(UINT uMsg, WPARAM wParam, LPARAM lParam);
 
 static const ICONROWOWNER c_owner = {
     IDC_MINIMIZED, IDC_MINIMIZEDPREVIOUS, IDC_MINIMIZEDNEXT, IDS_MINIMIZEDITEM, COLOR_BACKGROUND, TRUE, TRUE,
-    GetName, GetIcon, Open, NULL, OnTurned, OnList
+    GetName, GetIcon, Open, NULL, OnTurned, OnList, NULL
 };
 
 static ICONROW s_row;

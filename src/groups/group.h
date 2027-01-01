@@ -40,6 +40,9 @@ void GroupWnd_Refresh(PMGROUP *pg);
 /* The same, and the user is on this item then. */
 void GroupWnd_RefreshOn(PMGROUP *pg, int iItem);
 
+/* The settings, the colours of Windows or the scaling of the screen are others: all groups show it at once. */
+void GroupWnd_UpdateLooks(void);
+
 /* The user has chosen another picture. */
 void GroupWnd_UpdateIcon(PMGROUP *pg);
 

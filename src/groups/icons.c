@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "icons.h"
+#include "backdrop.h"
 #include "dpi.h"
 #include "group.h"
 #include "grouporder.h"
@@ -98,7 +99,7 @@ static BOOL OnList(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 static const ICONROWOWNER c_owner = {
     IDC_ICONS, IDC_ICONSPREVIOUS, IDC_ICONSNEXT, IDS_ICONLINE, COLOR_APPWORKSPACE, FALSE, FALSE,
-    GetName, GetIcon, Open, Choose, NULL, OnList
+    GetName, GetIcon, Open, Choose, NULL, OnList, Backdrop_TakePlain
 };
 
 PMGROUP *Icons_FromPoint(POINT pt)
@@ -126,9 +127,17 @@ void Icons_GetPoint(const PMGROUP *pg, POINT *ppt)
 static LRESULT CALLBACK RowWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT lResult;
+    RECT rc;
 
     if (IconRow_OnMessage(&s_row, uMsg, wParam, lParam, &lResult))
         return lResult;
+
+    if (uMsg == WM_ERASEBKGND)
+    {
+        GetClientRect(hwnd, &rc);
+        FillRect((HDC)wParam, &rc, Backdrop_TakePlain((HDC)wParam));
+        return TRUE;
+    }
 
     if (uMsg == WM_CONTEXTMENU)
     {
@@ -149,7 +158,6 @@ BOOL Icons_Create(HWND hwndFrame)
     wc.lpfnWndProc = RowWndProc;
     wc.hInstance = g_hInst;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
-    wc.hbrBackground = (HBRUSH)(COLOR_APPWORKSPACE + 1);
     wc.lpszClassName = c_szClass;
     RegisterClassW(&wc);
 
@@ -202,6 +210,12 @@ void Icons_OnNewSizes(void)
     IconRow_TakeMetrics(&s_row, Dpi_Get());
     Lay();
     InvalidateRect(s_hwnd, NULL, TRUE);
+}
+
+void Icons_Repaint(void)
+{
+    if (s_hwnd != NULL)
+        RedrawWindow(s_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
 static BOOL HasRoomFor(int cItems)

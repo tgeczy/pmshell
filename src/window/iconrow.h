@@ -22,7 +22,7 @@ typedef struct ICONROWOWNER {
     UINT idPrevious;
     UINT idNext;
     UINT idsLine;               /* a line as a screen reader has it: the name, its place, how many */
-    int  nBackColor;            /* COLOR_* behind it */
+    int  nBackColor;            /* COLOR_* behind it; not used with pfnGetBrush */
     BOOL fDesktop;              /* the picture of the desktop is behind it as well */
     BOOL fKeys;                 /* the keyboard goes into the list; without, the row never takes it */
 
@@ -32,6 +32,7 @@ typedef struct ICONROWOWNER {
     void  (*pfnChoose)(int i);      /* a click; only without fKeys. -1 if none is chosen */
     void  (*pfnTurned)(void);       /* a button has brought others, and the first of them is chosen; only with fKeys */
     BOOL  (*pfnOnList)(UINT uMsg, WPARAM wParam, LPARAM lParam);    /* of the list; TRUE: dealt with */
+    HBRUSH (*pfnGetBrush)(HDC hdc); /* for what is behind it, if that is no colour of Windows; it is not deleted */
 } ICONROWOWNER;
 
 typedef struct ICONROW {

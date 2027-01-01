@@ -50,6 +50,15 @@ enum { NETWORKOPENS_LIST, NETWORKOPENS_CONNECTIONS, NETWORKOPENS_MENU };
 
 enum { VOLUMEOPENS_MIXER, VOLUMEOPENS_SOUND, VOLUMEOPENS_SETTINGS, VOLUMEOPENS_MENU, VOLUMEOPENS_COUNT };
 
+/* How large the pictures of the items are, in the order of the list on F3. */
+enum { ICONSIZE_SMALL, ICONSIZE_NORMAL, ICONSIZE_LARGE, ICONSIZE_HUGE, ICONSIZE_COUNT };
+
+/* What is behind the groups, in the order of the list on F3; the patterns are in backdrop.c. */
+enum {
+    BACKDROP_PLAIN, BACKDROP_DOTS, BACKDROP_WEAVE, BACKDROP_DIAMONDS, BACKDROP_BRICKS, BACKDROP_SQUARES, BACKDROP_STRIPES,
+    BACKDROP_WAVES, BACKDROP_CHECKS, BACKDROP_PICTURE, BACKDROP_COUNT
+};
+
 /* Which groups are open at the start, in the order of the list on F3. */
 enum { STARTGROUPS_LAST, STARTGROUPS_SAVED, STARTGROUPS_MAIN, STARTGROUPS_COUNT };
 
@@ -77,6 +86,10 @@ typedef struct PMSETTINGS {
     int  nUpdateHours;      /* how often to look for a new version; 0 never does */
     int  nGroupOrder;       /* GROUPS_*, see grouporder.h */
     int  nMenuGroups;       /* how many the workspace and the Window menu show */
+    int  nIconSize;         /* ICONSIZE_* */
+    int  nBackdrop;         /* BACKDROP_* */
+    COLORREF crBackdrop;    /* its colour, CLR_DEFAULT for PMShell's own */
+    WCHAR szBackPicture[MAX_PATH]; /* for BACKDROP_PICTURE */
     BOOL fAdmin;            /* always run as administrator, see adminstart.h */
     BOOL fHavePlacement;    /* wpFrame holds a remembered place */
     WINDOWPLACEMENT wpFrame;
@@ -162,6 +175,10 @@ void Settings_SetOpened(const WCHAR *pszPath, UINT c);
 /* The picture the user has chosen for a group, as groupicon.c has it; "" or NULL is PMShell's own choice. */
 void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut);
 void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon);
+
+/* The colour the user has chosen for a group; CLR_DEFAULT for none. */
+COLORREF Settings_GetGroupColor(const WCHAR *pszRel);
+void Settings_SetGroupColor(const WCHAR *pszRel, COLORREF cr);
 
 UINT Settings_GetWorkspace(void);
 void Settings_SetWorkspace(UINT n);

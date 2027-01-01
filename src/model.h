@@ -41,6 +41,9 @@ typedef struct PMGROUP {
     HICON   hIconLarge;     /* the same in the size of a program, once it is shown so */
     BOOL    fPopulated;     /* the list holds the items */
     BOOL    fSaysEmpty;     /* the list is described as empty */
+    COLORREF crOwn;         /* the colour behind the items, CLR_DEFAULT for that of Windows; see groupcolor.h */
+    HIMAGELIST himlOwn;     /* the pictures of the items, if no list of Windows' own has them; see itemicons.h */
+    int     cxIcons;        /* and the size they have in the list now */
     BOOL    fHasPlace;      /* rcPlace holds where the window is when it is open */
     RECT    rcPlace;
     int     iChosen;        /* the item to be on when the list is filled */

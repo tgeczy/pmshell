@@ -204,6 +204,8 @@ typedef struct OUTSIDE {
     int     cOldGroupsDeleted;      /* groups that would be gone from the registry now */
     WCHAR   szOldGroup[MAX_PATH];   /* the last of them */
     int   iIconPicked;
+    COLORREF crPicked;              /* the colour the user picks in Windows' dialog, or CLR_DEFAULT if they give up */
+    const WCHAR *pszPicturePicked;  /* and the picture, or NULL */
     int   cArranged;                /* windows cascaded or tiled, the first of them, and ARRANGE_* */
     HWND  hwndArranged;
     int   nArranged;

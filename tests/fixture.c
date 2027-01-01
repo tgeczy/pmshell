@@ -18,6 +18,7 @@
 #include "app.h"
 #include "actions.h"
 #include "clock.h"
+#include "backdrop.h"
 #include "group.h"
 #include "grouporder.h"
 #include "search.h"
@@ -230,6 +231,26 @@ static BOOL StandInPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
         return FALSE;
     ZeroMemory(pszFiles, cch * sizeof(WCHAR));
     Str_Copy(pszFiles, cch, g_outside.pszGroupsPicked);
+    return TRUE;
+}
+
+static BOOL StandInPickColor(HWND hwndOwner, COLORREF *pcr)
+{
+    (void)hwndOwner;
+
+    if (g_outside.crPicked == CLR_DEFAULT)
+        return FALSE;
+    *pcr = g_outside.crPicked;
+    return TRUE;
+}
+
+static BOOL StandInPickPicture(HWND hwndOwner, WCHAR *pszFile)
+{
+    (void)hwndOwner;
+
+    if (g_outside.pszPicturePicked == NULL)
+        return FALSE;
+    Str_Copy(pszFile, MAX_PATH, g_outside.pszPicturePicked);
     return TRUE;
 }
 
@@ -1541,6 +1562,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInDeleteOldGroup,
         StandInGetCopiedFiles,
         StandInArrangeWindows,
+        StandInPickColor,
+        StandInPickPicture,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1644,7 +1667,9 @@ static void ForgetSection(const WCHAR *pszSection)
 
 void Fixture_Reset(void)
 {
-    static const WCHAR *const c_apszSections[] = { L"Workspaces", L"GroupIcons", L"ItemOrder", L"Opened", L"Visits" };
+    static const WCHAR *const c_apszSections[] = {
+        L"Workspaces", L"GroupIcons", L"GroupColors", L"ItemOrder", L"Opened", L"Visits"
+    };
     WCHAR szName[WORKSPACE_CCH];
     PMGROUP *pgMain;
     UINT i;
@@ -1657,6 +1682,10 @@ void Fixture_Reset(void)
 
     Clock_Show(FALSE);
     Actions_ShowTray(FALSE);
+    g_settings.nIconSize = ICONSIZE_NORMAL;
+    g_settings.nBackdrop = BACKDROP_PLAIN;
+    g_settings.crBackdrop = CLR_DEFAULT;
+    Backdrop_Update();
     g_settings.fMinOnRun = FALSE;
     g_settings.fAdmin = FALSE;
     Logon_MoveTo(NULL);
@@ -1705,6 +1734,7 @@ void Fixture_Reset(void)
     Pump();
 
     ZeroMemory(&g_outside, sizeof(g_outside));
+    g_outside.crPicked = CLR_DEFAULT;
     g_outside.power.BatteryFlag = 0x80;     /* a computer without one */
     g_outside.nAnswer = IDOK;
 }

@@ -298,6 +298,10 @@ typedef struct SYSINT {
 
     /* Cascades or tiles the windows of programs; see arrange.h. */
     UINT (*ArrangeWindows)(const HWND *ahwnd, UINT cWindows, int nHow);
+
+    /* Windows' own dialogs for a colour, which begins at *pcr, and for a picture; pszFile has MAX_PATH characters. */
+    BOOL (*PickColor)(HWND hwndOwner, COLORREF *pcr);
+    BOOL (*PickPicture)(HWND hwndOwner, WCHAR *pszFile);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

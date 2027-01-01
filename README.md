@@ -106,6 +106,11 @@ legacy long forgotten, and it is still a good one to build on.
 - **Ctrl+Up and Ctrl+Down** put the items in an order of your own. Sort This Group on the
   Window menu has other orders, such as those you open most often first.
 - **Every group has a picture**, and Change Group Icon on the File menu has more of them.
+- **Every group can have a color** behind its items: Group Background Color on the File menu has a list of colors with
+  names, and Other has all the rest. The names of the items are black or white, whichever reads better on it.
+- **The icons have four sizes**, from small to extra large: choose one on the tab Groups of F3. What is behind the groups is
+  chosen there too: a plain color, one of eight small patterns, or a picture of your own, BMP or JPEG.
+  With high contrast, the colors of Windows hold everywhere.
 - **Old groups come along**: Import Program Groups reads the .GRP files of Windows 3.1, and a whole PROGMAN.INI.
 - Each group is a window of its own, and Ctrl+Tab goes between those that are open.
   F3 can have one group take the place of the other instead. At the next start the groups
@@ -637,6 +642,9 @@ thing:
 |---|---|
 | `frame.c` | The main window and where every command arrives |
 | `wayback.c` | Back to the program in which Windows+D or the Windows key was pressed |
+| `backdrop.c` | What is behind the group windows: a plain colour, a pattern or a picture |
+| `picturefile.c` | Reads a picture of the user's own, BMP or JPEG |
+| `colors.c` | Text that can be read on any colour, and whether Windows is set to high contrast |
 | `gradient.c` | Fills a part of a window with a colour that turns into another |
 | `flatbutton.c` | A button that looks like one of a toolbar: Groups, beside the actions |
 | `buttonpic.c` | A small picture on a button |
@@ -658,6 +666,8 @@ thing:
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups: which are shown in the row at the bottom, and the keys that go through them |
 | `groupicon.c` | The picture of a group, and choosing another |
+| `groupcolor.c` | The colour behind the items of a group |
+| `itemicons.c` | The pictures of the items, in the size chosen on F3 |
 | `itemops.c` | The commands that act on an item |
 | `itemorder.c` | Which item comes first in a group |
 | `pasteitems.c` | Files that were copied, or dragged onto a group, become items |
@@ -697,6 +707,7 @@ thing:
 | `newitemdlg.c` | New Program Item |
 | `workspacedlg.c` | Which groups a workspace shows |
 | `settingsdlg.c` | The Settings dialog |
+| `colordlg.c` | Choosing a colour: a list of colours with names, and the dialog of Windows |
 | `tabs.c` | A row of tabs in a dialog |
 | `placedlg.c` | Asks for a folder that everybody can open |
 | `traydlg.c` | The lists on Windows+B and Windows+N |
