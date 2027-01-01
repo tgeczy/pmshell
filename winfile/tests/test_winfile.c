@@ -3690,6 +3690,12 @@ static void CheckUploads(void)
     DeleteFileW(szPath);
 }
 
+static void PressF10(void)
+{
+    PostMessageW(FocusWindow(), WM_SYSKEYDOWN, VK_F10, 0x00440001);
+    Sleep(300);         /* Shift is held down until the menu is there */
+}
+
 /* The Applications key, with what fits to a file that no other program can open by itself. */
 static void CheckMenuOfLine(void)
 {
@@ -3716,6 +3722,13 @@ static void CheckMenuOfLine(void)
         fLineBefore = fLine;
     }
     CHECK(!fLineBefore);
+    CloseMenus();
+    CHECK_STR(NetworkLine(), L"a b.bin");
+
+    /* And Shift+F10, which opened the menu of the window itself. */
+    WithShift(PressF10);
+    hMenu = MenuOf(FindMenu(NULL));
+    CHECK(hMenu != NULL && GetMenuState(hMenu, IDC_NET_VIEWWITH, MF_BYCOMMAND) == 0);
     CloseMenus();
     CHECK_STR(NetworkLine(), L"a b.bin");
 }
