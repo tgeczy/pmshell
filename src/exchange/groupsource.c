@@ -9,9 +9,10 @@
 #include "pmshell.h"
 #include "groupsource.h"
 #include "grpread.h"
+#include "regtext.h"
 #include "util.h"
 
-#define FILE_MOST       0x100000    /* a group of Windows 3.1 has 64 KB at most */
+#define FILE_MOST       0x2000000   /* a .reg file has six bytes for one */
 #define FOUND_MOST      200
 #define ORDER_MOST      100
 
@@ -39,10 +40,15 @@ static BYTE *ReadAll(const WCHAR *pszFile, UINT *pcb)
     return pb;
 }
 
-static BOOL AddOne(GROUPSOURCE *ps, const WCHAR *pszFile, BYTE *pb, UINT cb)
+BOOL GroupSource_AddBytes(GROUPSOURCE *ps, const WCHAR *pszName, BYTE *pb, UINT cb, BOOL fShared)
 {
     GROUPFOUND *pf;
 
+    if (ps->cFound >= FOUND_MOST)
+    {
+        Mem_Free(pb);
+        return TRUE;
+    }
     if (ps->cFound == ps->cRoom)
     {
         UINT cRoom = ps->cRoom != 0 ? 2 * ps->cRoom : 16;
@@ -59,7 +65,8 @@ static BOOL AddOne(GROUPSOURCE *ps, const WCHAR *pszFile, BYTE *pb, UINT cb)
 
     pf = &ps->pFound[ps->cFound++];
     ZeroMemory(pf, sizeof(*pf));
-    Str_Copy(pf->szFile, ARRAYSIZE(pf->szFile), pszFile);
+    Str_Copy(pf->szFile, ARRAYSIZE(pf->szFile), pszName);
+    pf->fShared = fShared;
     pf->pb = pb;
     pf->cb = cb;
     pf->nResult = GRP_NOTONE;
@@ -130,7 +137,7 @@ static BOOL AddListed(GROUPSOURCE *ps, const WCHAR *pszList, const char *pszText
     if (!Path_Join(szFile, ARRAYSIZE(szFile), szFile, PathFindFileNameW(szListed)))
         return TRUE;
     pb = ReadAll(szFile, &cb);
-    return AddOne(ps, szFile, pb, cb);      /* also if it is missing: that is told */
+    return GroupSource_AddBytes(ps, szFile, pb, cb, FALSE);     /* also if it is missing: that is told */
 }
 
 static BOOL AddList(GROUPSOURCE *ps, const WCHAR *pszFile, const char *pszText)
@@ -173,6 +180,13 @@ BOOL GroupSource_Add(GROUPSOURCE *ps, const WCHAR *pszFile)
         return TRUE;
     pb = ReadAll(pszFile, &cb);
 
+    if (pb != NULL && RegText_IsOne(pb, cb))
+    {
+        fDone = RegText_AddGroups(ps, pb, cb);
+        Mem_Free(pb);
+        return fDone;
+    }
+
     /* A list is known by what is in it, whatever its name is. */
     if (pb != NULL && pb[0] != 'P')
     {
@@ -186,7 +200,7 @@ BOOL GroupSource_Add(GROUPSOURCE *ps, const WCHAR *pszFile)
             return fDone;
         }
     }
-    return AddOne(ps, pszFile, pb, cb);
+    return GroupSource_AddBytes(ps, pszFile, pb, cb, FALSE);
 }
 
 UINT GroupSource_Read(GROUPSOURCE *ps, UINT uCodePage)

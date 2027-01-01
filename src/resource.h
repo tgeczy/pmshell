@@ -151,6 +151,7 @@
 #define DLG_GROUPICON           215
 #define DLG_EXITBUTTONS         216
 #define DLG_IMPORT              217
+#define DLG_IMPORTFROM          218
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -255,6 +256,8 @@
 #define IDC_IMPORT_TO           1126
 #define IDC_IMPORT_REPLACE      1127
 #define IDC_IMPORT_STATUS       1128
+#define IDC_IMPORT_FROMFILES    1129
+#define IDC_IMPORT_FROMREG      1130
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -614,3 +617,6 @@
 #define IDS_IMPORT_KEY          372
 #define IDS_IMPORT_KEYTAKEN     373
 #define IDS_IMPORT_FOUND        374
+#define IDS_IMPORT_SHARED       375
+#define IDS_IMPORT_UNREAD       376
+#define IDS_IMPORT_NOREG        377

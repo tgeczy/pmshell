@@ -11,6 +11,7 @@
 #include "a11y.h"
 #include "dialogs.h"
 #include "groupin.h"
+#include "groupreg.h"
 #include "groupsource.h"
 #include "sysint.h"
 #include "util.h"
@@ -23,6 +24,7 @@
 /* A group that can be imported, and what the user wants of it. */
 typedef struct WANTED {
     GROUPREC *pg;
+    BOOL      fShared;
     BOOL      fTake;
     BOOL     *pfItems;
     int      *pnStates;
@@ -109,6 +111,7 @@ static BOOL ReadSource(UINT uCodePage)
             continue;
         GroupIn_CheckKeys(pg);
         pw->pg = pg;
+        pw->fShared = s_source.pFound[i].fShared;
         pw->pfItems = Mem_Alloc((pg->cItems + 1) * sizeof(BOOL));
         pw->pnStates = Mem_Alloc((pg->cItems + 1) * sizeof(int));
         s_cWanted++;
@@ -168,7 +171,7 @@ static void AddLine(HWND hwndList, int iLine, const WCHAR *psz1, const WCHAR *ps
     ListView_SetCheckState(hwndList, iLine, fCheck);
 }
 
-/* "12 items, 10 of them ready", and what could not be read. */
+/* "12 items, 10 of them ready", what could not be read, and whose it was. */
 static void SayItems(const WANTED *pw, WCHAR *pszOut, UINT cch)
 {
     WCHAR sz[64];
@@ -187,6 +190,8 @@ static void SayItems(const WANTED *pw, WCHAR *pszOut, UINT cch)
         wnsprintfW(sz, ARRAYSIZE(sz), Str_Load(IDS_IMPORT_BAD), pw->pg->cBad);
         Str_Cat(pszOut, cch, sz);
     }
+    if (pw->fShared)
+        Str_Cat(pszOut, cch, Str_Load(IDS_IMPORT_SHARED));
 }
 
 static void SayName(const WANTED *pw, WCHAR *pszOut, UINT cch)
@@ -493,25 +498,83 @@ static BOOL AddChosen(const WCHAR *pszFiles)
     return fDone;
 }
 
-void ImportDlg_Show(HWND hwndOwner)
+/* The ones that were named but could not be read: they are told, and not left out in silence. */
+static void SayUnread(HWND hwndOwner)
+{
+    WCHAR szNames[512] = L"";
+    UINT i, c = 0;
+
+    for (i = 0; i < s_source.cFound; i++)
+    {
+        if (s_source.pFound[i].pg != NULL)
+            continue;
+        if (c++ > 0)
+            Str_Cat(szNames, ARRAYSIZE(szNames), L", ");
+        Str_Cat(szNames, ARRAYSIZE(szNames), PathFindFileNameW(s_source.pFound[i].szFile));
+    }
+    if (c > 0)
+        Msg_Show(hwndOwner, IDS_IMPORT_UNREAD, szNames, NULL, MB_OK | MB_ICONINFORMATION);
+}
+
+static INT_PTR CALLBACK FromDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    (void)lParam;
+    if (uMsg == WM_INITDIALOG)
+    {
+        CheckRadioButton(hwndDlg, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMREG, IDC_IMPORT_FROMFILES);
+        return TRUE;
+    }
+    if (uMsg != WM_COMMAND || (LOWORD(wParam) != IDOK && LOWORD(wParam) != IDCANCEL))
+        return FALSE;
+    EndDialog(hwndDlg, LOWORD(wParam) == IDCANCEL ? 0 :
+        IsDlgButtonChecked(hwndDlg, IDC_IMPORT_FROMREG) ? IDC_IMPORT_FROMREG : IDC_IMPORT_FROMFILES);
+    return TRUE;
+}
+
+/* Fills the source with what the user chooses. FALSE if they have given up, or there is nothing. */
+static BOOL AskFrom(HWND hwndOwner)
 {
     WCHAR *pszFiles;
+    BOOL fAny = FALSE;
+    INT_PTR nFrom = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_IMPORTFROM), hwndOwner, FromDlgProc, 0);
+
+    if (nFrom == IDC_IMPORT_FROMREG)
+    {
+        fAny = GroupReg_AddGroups(&s_source) && s_source.cFound > 0;
+        if (!fAny)
+            Msg_Show(hwndOwner, IDS_IMPORT_NOREG, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+    }
+    else if (nFrom == IDC_IMPORT_FROMFILES)
+    {
+        pszFiles = Mem_Alloc(FILES_CCH * sizeof(WCHAR));
+        fAny = pszFiles != NULL && g_sysint.PickGroupFiles(hwndOwner, pszFiles, FILES_CCH) && AddChosen(pszFiles);
+        Mem_Free(pszFiles);
+    }
+    return fAny;
+}
+
+void ImportDlg_Show(HWND hwndOwner)
+{
+    static BOOL s_fOpen;
     BOOL fMade = FALSE;
 
-    if (s_pWanted != NULL || s_source.pFound != NULL)
-        return;                 /* it is open already */
+    if (s_fOpen)
+        return;
+    s_fOpen = TRUE;
 
-    pszFiles = Mem_Alloc(FILES_CCH * sizeof(WCHAR));
-    if (pszFiles != NULL && g_sysint.PickGroupFiles(hwndOwner, pszFiles, FILES_CCH) && AddChosen(pszFiles))
+    if (AskFrom(hwndOwner))
     {
         if (!ReadSource(c_auCodePages[0]))
             Msg_Show(hwndOwner, IDS_IMPORT_NOGROUP, NULL, NULL, MB_OK | MB_ICONINFORMATION);
         else
+        {
+            SayUnread(hwndOwner);
             fMade = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_IMPORT), hwndOwner, ImportDlgProc, 0) == TRUE;
+        }
     }
-    Mem_Free(pszFiles);
     FreeWanted();
     GroupSource_Free(&s_source);
+    s_fOpen = FALSE;
 
     if (fMade)
         Workspace_Reload(s_szFirst, TRUE);

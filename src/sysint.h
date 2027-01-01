@@ -292,6 +292,9 @@ typedef struct SYSINT {
      */
     BOOL (*PickGroupFiles)(HWND hwndOwner, WCHAR *pszFiles, DWORD cch);
 
+    /* The groups of an old Program Manager in the registry; see groupreg.h. */
+    HKEY (*OpenOldGroups)(BOOL fShared);
+
     /* The files that have been copied; see pasteitems.h. */
     WCHAR *(*GetCopiedFiles)(HWND hwnd);
 

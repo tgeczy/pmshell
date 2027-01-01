@@ -203,6 +203,16 @@ static BOOL StandInPickIcon(HWND hwndOwner, WCHAR *pszFile, int *piIcon)
     return TRUE;
 }
 
+static HKEY StandInOpenOldGroups(BOOL fShared)
+{
+    HKEY hKey;
+
+    if (g_outside.pszOldGroups == NULL || fShared ||
+        RegOpenKeyExW(HKEY_CURRENT_USER, g_outside.pszOldGroups, 0, KEY_READ, &hKey) != ERROR_SUCCESS)
+        return NULL;
+    return hKey;
+}
+
 static BOOL StandInPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
 {
     (void)hwndOwner;
@@ -1523,6 +1533,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInRestart,
         StandInPickIcon,
         StandInPickGroupFiles,
+        StandInOpenOldGroups,
         StandInGetCopiedFiles,
         StandInArrangeWindows,
     };

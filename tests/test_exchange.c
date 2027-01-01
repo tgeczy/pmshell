@@ -14,6 +14,7 @@
 #include "standin.h"
 #include "grpread.h"
 #include "groupin.h"
+#include "groupreg.h"
 #include "itemorder.h"
 #include "shortcut.h"
 #include "startmenu.h"
@@ -338,7 +339,21 @@ static void an_old_group_becomes_a_new_one(void)
     Fixture_Reset();
 }
 
-/* ---- The dialog ---- */
+/* Program Manager of Windows 2000 puts the folder in front of the quote; measured there. */
+static void a_command_in_quotes_keeps_its_own_path(void)
+{
+    GROUPREC *pg;
+
+    BeginGroup(TRUE, "Mail", 1);
+    AddItem(0, 21, 0, "Mail", "C:\\WORK\\\"C:\\Program Files\\MAIL.EXE\" /x \"a b\"", "", 0);
+    PutOffset(4, s_cb);
+    CHECK_INT(GrpRead(s_ab, s_cb, 1252, &pg), GRP_READ);
+    CHECK_STR(pg->pItems[0].pszCommand, L"\"C:\\Program Files\\MAIL.EXE\" /x \"a b\"");
+    CHECK_STR(pg->pItems[0].pszFolder, L"C:\\WORK");
+    GroupRec_Free(pg);
+}
+
+/* ---- The registry, and .reg files ---- */
 
 static void WriteBytes(const WCHAR *pszRelative, const void *pv, UINT cb)
 {
@@ -348,6 +363,65 @@ static void WriteBytes(const WCHAR *pszRelative, const void *pv, UINT cb)
     CHECK(hFile != INVALID_HANDLE_VALUE && WriteFile(hFile, pv, cb, &cbWritten, NULL) && cbWritten == cb);
     CloseHandle(hFile);
 }
+
+static char s_szReg[16384];
+
+/* The group that has been made as regedit writes it, three spaces and a backslash included. */
+static void AddRegValue(void)
+{
+    char *psz = s_szReg + lstrlenA(s_szReg);
+    UINT i;
+
+    psz += wsprintfA(psz, "@=hex:");
+    for (i = 0; i < s_cb; i++)
+        psz += wsprintfA(psz, "%02x%s%s", s_ab[i], i + 1 < s_cb ? "," : "", i % 20 == 19 && i + 1 < s_cb ? "\\\r\n  " : "");
+    lstrcpyA(psz, "\r\n\r\n");
+}
+
+static void CheckRegText(const void *pv, UINT cb)
+{
+    GROUPSOURCE source;
+
+    ZeroMemory(&source, sizeof(source));
+    WriteBytes(L"groups.reg", pv, cb);
+    CHECK(GroupSource_Add(&source, Fixture_Path(L"groups.reg")));
+    CHECK_INT(GroupSource_Read(&source, 1252), 2);
+    CHECK_INT(source.cFound, 3);
+    if (source.cFound == 3 && source.pFound[0].pg != NULL && source.pFound[2].pg != NULL)
+    {
+        CHECK_STR(source.pFound[0].pg->pszTitle, L"Speech T\x00F6\x00F6ls");
+        CHECK_STR(source.pFound[0].pg->pItems[0].pszCommand, L"C:\\PROGS\\A.EXE in.txt");
+        CHECK(!source.pFound[0].fShared);
+        CHECK(source.pFound[2].fShared);
+    }
+    /* Regedit has left this one out: that it was there is known all the same. */
+    CHECK(source.cFound < 2 || (source.pFound[1].pg == NULL && lstrcmpW(source.pFound[1].szFile, L"Large") == 0));
+    GroupSource_Free(&source);
+    DeleteFileW(Fixture_Path(L"groups.reg"));
+}
+
+static void groups_come_out_of_a_reg_file(void)
+{
+    static WCHAR s_szWide[16384];
+    int cch;
+
+    MakeGroup(TRUE);
+    lstrcpyA(s_szReg, "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\Software\\Other]\r\n\"x\"=\"y\"\r\n@=hex:50,4d\r\n\r\n"
+        "[HKEY_CURRENT_USER\\UNICODE Program Groups]\r\n\r\n[HKEY_CURRENT_USER\\UNICODE Program Groups\\Speech]\r\n");
+    AddRegValue();
+    lstrcatA(s_szReg, "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Program Groups\\Large]\r\n\r\n"
+        "[HKEY_LOCAL_MACHINE\\SOFTWARE\\Program Groups\\Shared]\r\n");
+    AddRegValue();
+    CheckRegText(s_szReg, lstrlenA(s_szReg));
+
+    /* The same as Windows 2000 and all since write it. */
+    lstrcpyW(s_szWide, L"\xFEFFWindows Registry Editor Version 5.00\r\n");
+    cch = lstrlenW(s_szWide);
+    cch += MultiByteToWideChar(CP_ACP, 0, s_szReg + 8, -1, s_szWide + cch, ARRAYSIZE(s_szWide) - cch) - 1;
+    CheckRegText(s_szWide, cch * sizeof(WCHAR));
+}
+
+/* ---- The dialog ---- */
 
 static BOOL IsChecked(HWND hwndDlg, int idList, int i)
 {
@@ -396,6 +470,65 @@ static void GiveUp(HWND hwndDlg)
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 
+static void (*s_pfnPreview)(HWND hwndDlg);
+
+static void FromFiles(HWND hwndDlg)
+{
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_IMPORT_FROMFILES));
+    CHECK(IsDlgButtonChecked(hwndDlg, IDC_IMPORT_FROMFILES) == BST_CHECKED);
+    OnNextDialog(s_pfnPreview);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void FromRegistry(HWND hwndDlg)
+{
+    CheckRadioButton(hwndDlg, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMREG, IDC_IMPORT_FROMREG);
+    if (s_pfnPreview != NULL)
+        OnNextDialog(s_pfnPreview);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void SeeRegistry(HWND hwndDlg)
+{
+    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_IMPORT_GROUPS), 1);
+    CHECK(StrStrW(Dialog_GetEntry(hwndDlg, IDC_IMPORT_GROUPS, 0), L"Speech T\x00F6\x00F6ls; 2 items") != NULL);
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void groups_come_out_of_the_registry(void)
+{
+    WCHAR szKey[64], szGroup[96];
+    HKEY hKey = NULL;
+
+    Fixture_Reset();
+    Workspace_Reload(NULL, FALSE);
+    wsprintfW(szKey, L"Software\\PMShell-tests-%lu", GetCurrentProcessId());
+    wsprintfW(szGroup, L"%s\\Speech", szKey);
+
+    /* On most computers there are none. */
+    s_pfnPreview = NULL;
+    OnNextDialog(FromRegistry);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
+    CHECK_INT(g_outside.cMessages, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"no old program groups in the registry") != NULL);
+
+    MakeGroup(TRUE);
+    CHECK(RegCreateKeyExW(HKEY_CURRENT_USER, szGroup, 0, NULL, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, NULL, &hKey, NULL) ==
+        ERROR_SUCCESS);
+    CHECK(RegSetValueExW(hKey, NULL, 0, REG_BINARY, s_ab, s_cb) == ERROR_SUCCESS);
+    RegCloseKey(hKey);
+    g_outside.pszOldGroups = szKey;
+    s_pfnPreview = SeeRegistry;
+    OnNextDialog(FromRegistry);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
+    CHECK(DialogCameUp());
+
+    g_outside.pszOldGroups = NULL;
+    RegDeleteKeyW(HKEY_CURRENT_USER, szGroup);
+    RegDeleteKeyW(HKEY_CURRENT_USER, szKey);
+    Fixture_Reset();
+}
+
 static void an_old_program_manager_is_imported(void)
 {
     static const char c_szList[] = "[Settings]\r\nWindow=1 2 3 4 1\r\nOrder= 2 1 \r\n\r\n[Groups]\r\n"
@@ -419,12 +552,14 @@ static void an_old_program_manager_is_imported(void)
     g_outside.pszGroupsPicked = szFile;
 
     /* Who gives up has changed nothing. */
-    OnNextDialog(GiveUp);
+    s_pfnPreview = GiveUp;
+    OnNextDialog(FromFiles);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
     CHECK(DialogCameUp());
     CHECK(!Fixture_Exists(L"user\\Voices"));
 
-    OnNextDialog(ReplaceAndImport);
+    s_pfnPreview = ReplaceAndImport;
+    OnNextDialog(FromFiles);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
     CHECK(DialogCameUp());
     CHECK(Fixture_Exists(L"user\\Voices\\Say.lnk"));
@@ -497,4 +632,7 @@ void Tests_Exchange(void)
     RUN(an_old_group_becomes_a_new_one);
     RUN(an_old_program_manager_is_imported);
     RUN(odd_items_are_made_right_or_not_at_all);
+    RUN(a_command_in_quotes_keeps_its_own_path);
+    RUN(groups_come_out_of_a_reg_file);
+    RUN(groups_come_out_of_the_registry);
 }

@@ -229,6 +229,18 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 183, 181, 50, 14
 }
 
+DLG_IMPORTFROM DIALOGEX 0, 0, 250, 82
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Import Program Groups"
+FONT 8, "MS Shell Dlg"
+{
+    GROUPBOX        "Where are the old groups?", -1, 7, 4, 236, 48
+    AUTORADIOBUTTON "In &files: .GRP, PROGMAN.INI or .reg", IDC_IMPORT_FROMFILES, 14, 17, 222, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "In the &registry of this computer (Windows NT and 2000)", IDC_IMPORT_FROMREG, 14, 33, 222, 12
+    DEFPUSHBUTTON   "OK", IDOK, 137, 61, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 193, 61, 50, 14
+}
+
 DLG_IMPORT DIALOGEX 0, 0, 380, 268
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Import Program Groups"
@@ -600,8 +612,8 @@ STRINGTABLE
     IDS_IMPORT_CHANGEDONE  "1 item changed."
     IDS_IMPORT_FAILED      "Not all of %s could be imported. An item cannot become a shortcut if nothing says where its program is, or if a path has more than 259 characters."
     IDS_IMPORT_NONE        "No group is checked. Press Space on a group to check it."
-    IDS_IMPORT_NOGROUP     "There is no program group in these files that can be read. Choose files that end in .GRP, or PROGMAN.INI from an old Windows folder."
-    IDS_IMPORT_FILTER      "Program groups (*.grp, progman.ini)|*.grp;progman.ini|All files|*.*|"
+    IDS_IMPORT_NOGROUP     "There is no program group in there that can be read. Choose files that end in .GRP, PROGMAN.INI from an old Windows folder, or a .reg file with groups of Windows NT."
+    IDS_IMPORT_FILTER      "Program groups (*.grp, progman.ini, *.reg)|*.grp;progman.ini;*.reg|All files|*.*|"
     IDS_IMPORT_TITLE       "Import Program Groups"
     IDS_IMPORT_LETTERS "Western European"
     IDS_IMPORT_LETTERS + 1 "Central European"
@@ -611,6 +623,9 @@ STRINGTABLE
     IDS_IMPORT_LETTERS + 5 "Baltic"
     IDS_IMPORT_KEY      ", with a shortcut key"
     IDS_IMPORT_FOUND    "no folder given, Windows finds "
+    IDS_IMPORT_SHARED   ", for all users"
+    IDS_IMPORT_UNREAD   "These could not be read, or there is nothing in them: %s\n\nRegedit of older Windows leaves large groups out of a .reg file."
+    IDS_IMPORT_NOREG    "There are no old program groups in the registry of this computer. Only Program Manager of Windows NT and Windows 2000 keeps them there."
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"
     IDS_EXIT_UPDATERESTART "Update and restart"

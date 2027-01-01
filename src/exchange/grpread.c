@@ -133,6 +133,18 @@ static BOOL IsWhole(const READER *pr)
 static BOOL SetCommand(TEXTS *pt, GROUPITEM *pi)
 {
     const WCHAR *pszRest;
+    WCHAR *pszQuote = StrChrW(pt->szCommand, L'"');
+
+    /* C:\WORK\"C:\Program Files\EDIT.EXE" A.TXT: a program in quotes has its own path, and only the folder is before it. */
+    if (pszQuote != NULL && pszQuote > pt->szCommand && pszQuote[-1] == L'\\' &&
+        (pszQuote[1] == L'\\' || (pszQuote[1] != L'\0' && pszQuote[2] == L':')))
+    {
+        if (!GroupRec_Set(&pi->pszCommand, pszQuote))
+            return FALSE;
+        *pszQuote = L'\0';
+        PathRemoveBackslashW(pt->szCommand);
+        return GroupRec_Set(&pi->pszFolder, pt->szCommand);
+    }
 
     if (pt->szFolder[0] == L'\0')
         return GroupRec_Set(&pi->pszCommand, pt->szCommand);

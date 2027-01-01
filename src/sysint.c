@@ -10,6 +10,7 @@
 
 #include "pmshell.h"
 #include "sysint.h"
+#include "groupreg.h"
 #include "arrange.h"
 #include "pasteitems.h"
 #include "aliassound.h"
@@ -642,6 +643,7 @@ SYSINT g_sysint = {
     Frame_Restart,
     RealPickIcon,
     RealPickGroupFiles,
+    GroupReg_Open,
     PasteItems_ReadClipboard,
     Arrange_Windows,
 };
