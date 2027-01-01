@@ -18,6 +18,7 @@
 #include "hotkeys.h"
 #include "settings.h"
 #include "workspace.h"
+#include "util.h"
 
 static const WCHAR *const c_apszFiles[] = {
     L"desktop\\Browser.lnk", L"desktop\\Report.doc", L"desktop\\Report.pdf", L"desktop\\setup.exe",
@@ -404,7 +405,10 @@ static void windows_d_takes_the_keyboard_only_in_front(void)
     g_outside.fBehind = TRUE;
     PressD();
     CHECK_STR(ActiveGroup(), L"Desktop");
-    CHECK(GetActiveWindow() == NULL);
+
+    /* Windows XP itself activates a hidden window when a group in it is opened. */
+    if (Windows_IsAtLeast(6, 0))
+        CHECK(GetActiveWindow() == NULL);
     CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
 
     ShowWindow(g_hwndFrame, SW_SHOW);

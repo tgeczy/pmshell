@@ -65,15 +65,35 @@ static void AddPrograms(PMGROUP *pg, const WCHAR *pszText)
 
 /* ---- Settings ---- */
 
+/* Those of one rank, with names of this length, or of any if that is 0. At most cMost are added; returns how many there are. */
+static UINT AddRank(PMGROUP *pg, const SETLIST *psl, const WCHAR *pszTyped, int nRank, int cchName, UINT cMost)
+{
+    WCHAR szName[SETTING_NAME + 64];
+    UINT i, c = 0;
+
+    for (i = 0; i < psl->c; i++)
+    {
+        const SETTING *ps = psl->pps[i];
+
+        if ((cchName != 0 && lstrlenW(ps->pszName) != cchName) || SetList_Rank(ps, pszTyped) != nRank)
+            continue;
+        if (c++ >= cMost)
+            continue;
+
+        wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_FIND_SETTING), ps->pszName);
+        if (Model_AddItem(pg, szName, ps->pszPath))
+            pg->pItems[pg->cItems - 1].nKind = ITEM_SETTING;
+    }
+    return c;
+}
+
 /* No more than cMost are added; returns how many there are. */
 static UINT AddSettings(PMGROUP *pg, const WCHAR *pszText, UINT cMost)
 {
     const SETLIST *psl = SetFind_Get();
     WCHAR szTyped[MAX_PATH];
-    WCHAR szName[SETTING_NAME + 64];
-    UINT cFound = 0, cAdded = 0;
-    UINT i;
-    int nRank;
+    UINT c = 0;
+    int nRank, cch;
 
     if (psl == NULL)
         return 0;
@@ -81,26 +101,14 @@ static UINT AddSettings(PMGROUP *pg, const WCHAR *pszText, UINT cMost)
     Str_Copy(szTyped, ARRAYSIZE(szTyped), pszText);
     CharLowerBuffW(szTyped, (DWORD)lstrlenW(szTyped));
 
-    /* The list is in order of name, and so is each rank by that. */
-    for (nRank = 0; nRank < SETRANKS; nRank++)
-    {
-        for (i = 0; i < psl->c; i++)
-        {
-            if (SetList_Rank(psl->pps[i], szTyped) != nRank)
-                continue;
-            cFound++;
-            if (cAdded >= cMost)
-                continue;
+    /* Of those that begin with it the shortest first: "Display settings" before "Display additional keys when ...". */
+    for (cch = 1; cch <= SETTING_NAME; cch++)
+        c += AddRank(pg, psl, szTyped, 0, cch, cMost - min(c, cMost));
 
-            wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_FIND_SETTING), psl->pps[i]->pszName);
-            if (Model_AddItem(pg, szName, psl->pps[i]->pszPath))
-            {
-                pg->pItems[pg->cItems - 1].nKind = ITEM_SETTING;
-                cAdded++;
-            }
-        }
-    }
-    return cFound;
+    /* The list is in order of name, and so is each of the other ranks by that. */
+    for (nRank = 1; nRank < SETRANKS; nRank++)
+        c += AddRank(pg, psl, szTyped, nRank, 0, cMost - min(c, cMost));
+    return c;
 }
 
 /* ---- The lines between ---- */
