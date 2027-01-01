@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "디렉터리 만들기(&E)...\tCtrl+Shift+N", IDM_MAKEDIR
     MENUITEM    "찾기(&H)...\tCtrl+F",       IDM_SEARCH
     MENUITEM    "파일 선택(&F)...", IDM_SELECT
+    MENUITEM    "하나씩 선택\tShift+F8", IDM_MARKMODE
     POPUP       "시작 (&.)"
     BEGIN
     MENUITEM    "Bash 셸(&B)...\tCtrl+B", IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "계단식 배열(&C)\tShift+F5",   IDM_CASCADE
     MENUITEM    "가로로 배열(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "세로로 배열(&T)\tShift+F4",      IDM_TILE
+    MENUITEM    "두 폴더를 나란히(&W)", IDM_PAIR
+    MENUITEM    "다른 폴더로 이동(&G)\tF4", IDM_OTHERFOLDER
     MENUITEM    "아이콘 정렬(&A)",       IDM_ARRANGE
     MENUITEM    "새로고침(&R)\tF5",         IDM_REFRESH
     END
@@ -559,6 +562,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,     "디렉터리 생성"
     MH_MYITEMS+IDM_SEARCH,      "파일 및 디렉터리 찾기"
     MH_MYITEMS+IDM_SELECT,      "파일 및 디렉터리 선택"
+    MH_MYITEMS+IDM_MARKMODE,    "화살표 키로 파일을 이동하고 Space로 선택"
     MH_MYITEMS+IDM_EXIT,        "파일 관리자 닫기"
 
     MH_MYITEMS+IDM_DISKCOPY,    "플로피 디스크의 내용을 복사"
@@ -612,6 +616,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY,    "바둑판식 창 가로로 배열"
     MH_MYITEMS+IDM_TILE,        "바둑판식 창 세로로 배열"
     MH_MYITEMS+IDM_ARRANGE,     "아이콘을 정렬"
+    MH_MYITEMS+IDM_PAIR,        "두 폴더를 나란히 놓고 서로 복사"
+    MH_MYITEMS+IDM_OTHERFOLDER, "나란히 놓인 다른 폴더로 이동"
     MH_MYITEMS+IDM_REFRESH,     "창 내용을 새로 고침"
 
     MH_MYITEMS+IDM_PERMISSIONS  "선택한 항목의 권한 정보를 보거나 설정"

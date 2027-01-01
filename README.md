@@ -98,6 +98,10 @@ legacy long forgotten, and it is still a good one to build on.
   group, and takes it out again.
 - Delete in File Manager puts files in the Recycle Bin; Shift+Delete deletes them for
   good, and the title of its dialog says so. It asks once, with the name of the file, and the keyboard is on OK.
+- Shift+F8 in File Manager selects files one by one: the arrows only go through them, Space selects one or takes it
+  out, and a screen reader says first whether a file is selected.
+- F4 in File Manager puts two folders side by side and goes from one to the other. F8 then has the other folder
+  filled in already, so that Enter copies the file there.
 - Several files at once, if you turn it on with F3 in File Manager: Ctrl with Up and Down goes on without changing what
   is selected, Ctrl+Space selects one more or takes it out, and Enter opens them all. Shift with the arrows always selects.
 - The Applications key on a file in File Manager has Open With, with the programs for that kind of file, and all that
@@ -635,13 +639,13 @@ File Manager, in `winfile`, is Microsoft's own, released under the MIT License, 
 by Hermann Schinagl](https://github.com/schinagl/winfile). Added here: `wfaddress.c`, the address bar, `wfa11y.c`, which gives a screen
 reader its names, `wfapps.c`, which hands PMShell the files that a Store app opens, `wfbook.c`, which
 shows the help and the keys, `wfcolumns.c`, which has the columns of the details and their order,
-`wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wflabels.c`,
-which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
+`wfgotoset.c`, which has the drives for Go To, `wfheads.c`, the headings above the files, `wfinks.c`, the colours of the names, `wflabels.c`,
+which reads the labels of the drives, `wflink.c`, shortcuts to folders, `wfmark.c`, which has Shift+F8, Ctrl+Space and opens several files, `wfmenu.c`, which has the Windows menu of a file,
 `wfnetwork.c`, the Network window, `wfnetfind.c`, which finds the computers for it, `wfnetshare.c`, which
 reads their shared folders, `wfnetdrive.c`, the drives you have mapped, `wfnetplace.c`, the places you add,
 `wfnetweb.c`, folders on web servers, `wfnetindex.c`, which reads their "Index of" pages, `wfnetdav.c`, which does so for WebDAV, `wfnetftp.c`, FTP
 servers, `wfnetftplist.c`, which reads their lists, `wfnetline.c`, the connection to them, encrypted if they can, `wfnettrust.c`, which looks at their certificates, `wfnetsave.c`, which saves files from both, `wfnetsend.c`, which uploads them, `wfnetclip.c`, copy and paste between servers and File Manager, `wfnetprogress.c`, which shows how far that is, `wfnetfile.c`, which asks for the files, `wfnetwho.c`, which asks for name and password, `wfnetvault.c`, which does so on Windows 2000, `wfonce.c`, one window for one place,
-`wfopenwith.c`, the programs in Open With,
+`wfopenwith.c`, the programs in Open With, `wfpair.c`, two folders side by side,
 `wfrecycle.c`, which has Delete use the Recycle Bin, `wfsort.c`, which remembers the order of each
 folder, `wfshow.c`, "Show in folder" of other programs, `wfsplit.c`, the slider for the width of the
 tree, `wfxp.c`, which lets it start on Windows XP, the few lines that call them, three small corrections

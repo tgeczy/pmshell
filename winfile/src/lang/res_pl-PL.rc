@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "U&twórz katalog...\tCtrl+Shift+N", IDM_MAKEDIR
     MENUITEM    "Szuk&aj...\tCtrl+F",             IDM_SEARCH
     MENUITEM    "&Zaznacz pliki...",              IDM_SELECT
+    MENUITEM    "Zaznaczaj po jednym\tShift+F8", IDM_MARKMODE
     POPUP       "Uruchom (&.)"
     BEGIN
     MENUITEM    "Uruchom powłokę &Bash...\tCtrl+B", IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "&Kaskada\tShift+F5",               IDM_CASCADE
     MENUITEM    "&Sąsiadująco w poziomie",          IDM_TILEHORIZONTALLY
     MENUITEM    "Sąsia&dująco w pionie\tShift+F4",  IDM_TILE
+    MENUITEM    "Dwa &foldery obok siebie", IDM_PAIR
+    MENUITEM    "Przejdź do dru&giego folderu\tF4", IDM_OTHERFOLDER
     MENUITEM    "&Rozmieść zminimalizowane",        IDM_ARRANGE
     MENUITEM    "&Odśwież\tF5",                     IDM_REFRESH
     END
@@ -561,6 +564,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,          "Tworzy katalog"
     MH_MYITEMS+IDM_SEARCH,           "Szuka plików i katalogów"
     MH_MYITEMS+IDM_SELECT,           "Zaznacza pliki i katalogi"
+    MH_MYITEMS+IDM_MARKMODE,    "Strzałki przechodzą po plikach, Spacja zaznacza"
     MH_MYITEMS+IDM_EXIT,             "Kończy pracę Menedżera plików"
 
     MH_MYITEMS+IDM_DISKCOPY,         "Kopiuje zawartość dyskietki"
@@ -614,6 +618,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY, "Rozmieszcza okna sąsiadująco pionowo"
     MH_MYITEMS+IDM_TILE,             "Rozmieszcza okna sąsiadująco poziomo"
     MH_MYITEMS+IDM_ARRANGE,          "Rozmieszcza zminimalizowane okna"
+    MH_MYITEMS+IDM_PAIR,        "Ustawia dwa foldery obok siebie, aby kopiować między nimi"
+    MH_MYITEMS+IDM_OTHERFOLDER, "Przechodzi do drugiego z dwóch folderów obok siebie"
     MH_MYITEMS+IDM_REFRESH,          "Aktualizuje zawartość okna"
 
     MH_MYITEMS+IDM_PERMISSIONS,      "Wyświetla lub ustawia informacje o uprawnieniach wybranych elementów"

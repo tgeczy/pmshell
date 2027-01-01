@@ -23,6 +23,24 @@ VOID MarkReadSettings(VOID);
 BOOL MarkIsOn(VOID);
 VOID MarkTurnOn(BOOL bOn);
 
+/*
+ * Shift+F8 in a list of files, and Shift+F8 or Escape again: the arrow keys
+ * only go through the files, and Space chooses one or takes it out. While that
+ * is on, a screen reader is told of each file first whether it is chosen.
+ */
+VOID MarkMode(HWND hwndActive);
+VOID MarkEnd(HWND hwndActive);
+VOID MarkMenu(HMENU hmenu, HWND hwndActive);
+
+/* Typing a name goes to a file. TRUE if that is all, and the file is not to be chosen. */
+BOOL MarkGoTo(HWND hwndLB, INT iItem);
+
+/* What is told before the name of a line: up to two words, 0 for none. */
+VOID MarkWords(HWND hwndLB, INT iItem, UINT aids[2]);
+
+/* TRUE if that says already that the line is not chosen, and its state need not say it as well. */
+BOOL MarkTellsState(HWND hwndLB, INT iItem);
+
 /* A key in a list of files. TRUE if it was one of these, and has done its work. */
 BOOL MarkKey(HWND hwndLB, UINT vkKey);
 

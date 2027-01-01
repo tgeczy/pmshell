@@ -24,6 +24,7 @@
 #include "wfa11y.h"
 #include "wflabels.h"
 #include "wfcolumns.h"
+#include "wfmark.h"
 
 #include <initguid.h>
 #include <oleacc.h>
@@ -113,6 +114,7 @@ AppendColumn(LPWSTR pszName, LPXDTA lpxdta, DWORD dwColumn)
       { ATTR_ARCHIVE,    IDS_A11Y_ARCHIVE },
       { ATTR_COMPRESSED, IDS_A11Y_COMPRESSED },
       { ATTR_ENCRYPTED,  IDS_A11Y_ENCRYPTED },
+      { ATTR_HARDLINK,   IDS_A11Y_HARDLINK },
    };
    WCHAR szPart[MAXFILENAMELEN];
    WCHAR szFormat[PART_CCH];
@@ -268,6 +270,7 @@ NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName, BOOL *pbPlace)
    LPXDTA lpxdta = NULL;
    DWORD adwColumns[COLUMNS_MAX];
    DWORD dwView;
+   UINT aids[2];
    INT cColumns, i;
 
    *pbPlace = TRUE;
@@ -293,6 +296,12 @@ NameOfFileLine(HWND hwndLB, INT iItem, LPWSTR pszName, BOOL *pbPlace)
    dwView = (DWORD)GetWindowLongPtr(hwndListParms, GWL_VIEW);
    if (NameByColumn(hwndLB, iItem, lpxdta, dwView, pszName, pbPlace))
       return TRUE;
+
+   MarkWords(hwndLB, iItem, aids);
+   for (i = 0; i < 2; i++) {
+      if (aids[i])
+         AppendWord(pszName, aids[i]);
+   }
 
    AppendFile(pszName, lpxdta);
    cColumns = ColumnsShown(dwView, adwColumns);
@@ -445,6 +454,23 @@ StateOfTreeLine(HWND hwndLB, INT iItem)
          dwState |= STATE_SYSTEM_COLLAPSED;
    }
 
+   return dwState;
+}
+
+/* A file that is not chosen, when its name says so already: as if it could not be, or it would be read twice. */
+static DWORD
+StateOfFileLine(HWND hwndLB, INT iItem)
+{
+   DWORD dwState = STATE_SYSTEM_FOCUSABLE;
+   RECT rcItem, rcList, rcShown;
+
+   if (SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L) == iItem && GetFocus() == hwndLB)
+      dwState |= STATE_SYSTEM_FOCUSED;
+
+   GetClientRect(hwndLB, &rcList);
+   if (SendMessage(hwndLB, LB_GETITEMRECT, iItem, (LPARAM)&rcItem) == LB_ERR ||
+      !IntersectRect(&rcShown, &rcItem, &rcList))
+      dwState |= STATE_SYSTEM_OFFSCREEN | STATE_SYSTEM_INVISIBLE;
    return dwState;
 }
 
@@ -640,6 +666,10 @@ Server_GetPropValue(IAccPropServer *pThis, const BYTE *pIDString, DWORD dwIDStri
          pvarValue->vt = VT_I4;
          pvarValue->lVal = (LONG)StateOfTreeLine(hwnd, (INT)idChild - 1);
          *pfHasProp = TRUE;
+      } else if (idChild != CHILDID_SELF && WhatIs(hwnd) == DESCRIBED_FILES && MarkTellsState(hwnd, (INT)idChild - 1)) {
+         pvarValue->vt = VT_I4;
+         pvarValue->lVal = (LONG)StateOfFileLine(hwnd, (INT)idChild - 1);
+         *pfHasProp = TRUE;
       }
    }
 
@@ -713,7 +743,7 @@ PropertiesOf(DESCRIBED what, INT *pcProps)
    s_aidProps[2] = PROPID_ACC_STATE;
    s_aidProps[3] = PROPID_ACC_VALUE;
 
-   *pcProps = (what == DESCRIBED_TREE) ? 4 : (what == DESCRIBED_DRIVES) ? 2 : 1;
+   *pcProps = (what == DESCRIBED_TREE) ? 4 : (what == DESCRIBED_DRIVES) ? 2 : 3;
    return s_aidProps;
 }
 

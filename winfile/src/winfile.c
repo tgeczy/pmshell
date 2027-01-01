@@ -9,6 +9,8 @@
 
 #define _GLOBALS
 #include "winfile.h"
+#include "wfmark.h"
+#include "wfpair.h"
 #include "lfn.h"
 #include "wfa11y.h"
 #include "wfaddress.h"
@@ -172,6 +174,7 @@ ResizeControls(VOID)
 
    MoveWindow(hwndMDIClient, rc.left-dyBorder, rc.top-dyBorder,
       rc.right, rc.bottom-rc.top+2*dyBorder-1, TRUE);
+   PairPlace();
 }
 
 
@@ -196,6 +199,9 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
    uMenuFlags = MF_BYCOMMAND | MF_ENABLED;
 
    bLFN = FALSE;       // For now, ignore the case.
+
+   PairMenu(hMenu);
+   MarkMenu(hMenu, hwndActive);
 
    if (uMenus & (1 << IDM_FILE)) {
 

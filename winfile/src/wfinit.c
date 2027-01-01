@@ -234,6 +234,7 @@ GetSettings()
    bIndexOnLaunch       = GetPrivateProfileInt(szSettings, szIndexOnLaunch,       bIndexOnLaunch,       szTheINIFile);
    GotoReadSettings();
    A11yReadSettings();
+   bOldPictures = GetPrivateProfileInt(szSettings, szOldPictures, FALSE, szTheINIFile);
    MarkReadSettings();
    bIndexHiddenSystem   = GetPrivateProfileInt(szSettings, szIndexHiddenSystem,   bIndexHiddenSystem,   szTheINIFile);
    wTextAttribs         = (WORD)GetPrivateProfileInt(szSettings, szLowerCase,     wTextAttribs,         szTheINIFile);
@@ -570,7 +571,7 @@ LoadBitmaps(VOID)
    rgbSelected = FlipColor(GetSysColor(COLOR_HIGHLIGHT));
    rgbUnselected = FlipColor(GetSysColor(COLOR_WINDOW));
 
-   h = FindResource(hAppInstance, (LPTSTR) MAKEINTRESOURCE(BITMAPS), RT_BITMAP);
+   h = FindResource(hAppInstance, (LPTSTR) MAKEINTRESOURCE(bOldPictures ? BITMAPSOLD : BITMAPS), RT_BITMAP);
    hRes = LoadResource(hAppInstance, h);
 
    // Lock the bitmap data and make a copy of it for the mask and the bitmap.

@@ -10,6 +10,7 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wfpair.h"
 #include "lfn.h"
 #include "wfcopy.h"
 #include "wnetcaps.h"         // WNetGetCaps()
@@ -553,6 +554,8 @@ JAPANEND
             iCtrl = IDD_TO;
             if (dwSuperDlgMode == IDM_RENAME)
                 SetDlgItemText(hDlg, IDD_TO, p);
+            else if (dwSuperDlgMode == IDM_COPY || dwSuperDlgMode == IDM_MOVE)
+                PairFillTo(GetDlgItem(hDlg, IDD_TO), hwndActive);
 
             driveCur = (int)GetWindowLongPtr(hwndActive, GWL_TYPE);
 

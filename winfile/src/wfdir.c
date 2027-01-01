@@ -14,6 +14,7 @@
 #include "wfsort.h"
 #include "wfcolumns.h"
 #include "wfmark.h"
+#include "wfinks.h"
 #include "wfheads.h"
 #include "lfn.h"
 #include "wfcopy.h"
@@ -124,33 +125,7 @@ DrawItem(
       //
       if (lpxdta && lpLBItem->itemID != (UINT)-1)
       {
-         if (lpxdta->dwAttrs & ATTR_COMPRESSED)
-         {
-            if (lpxdta->dwAttrs & ATTR_HARDLINK)
-            {
-               // Dark Cyan
-               rgbText = SetTextColor(hDC, RGB(25,160,255));
-            }
-            else
-            {
-               // Blue
-               rgbText = SetTextColor(hDC, RGB(0, 0, 255));
-            }
-         }
-         else if (lpxdta->dwAttrs & ATTR_ENCRYPTED)
-         {
-            // Green
-            rgbText = SetTextColor(hDC, RGB(0, 192, 0));
-         }
-         else if (lpxdta->dwAttrs & ATTR_HARDLINK)
-         {
-            // Orange
-            rgbText = SetTextColor(hDC, RGB(255, 165, 0));
-         }
-         else
-         {
-            rgbText = SetTextColor(hDC, GetSysColor(COLOR_WINDOWTEXT));
-         }
+         rgbText = SetTextColor(hDC, InkOf(lpxdta->dwAttrs));
       }
       else
       {
@@ -207,7 +182,7 @@ DrawItem(
 
    if (iShowSourceBitmaps || (hwndDragging != hwndLB) || !bDrawSelected) {
 
-         HICON hIcon = DocGetIcon(lpxdta->pDocB);
+         HICON hIcon = bOldPictures ? NULL : DocGetIcon(lpxdta->pDocB);
 
          if (hIcon != NULL)
          {
@@ -704,6 +679,8 @@ DirWndProc(
       // if SHIFT is pressed. Since we return the position here and thus caret will be 
       // updated, anchor is behind, and pressing shift selects all between anchor and caret
       // To overcome this we select the current position, and bring anchor and cart in sync.
+      if (MarkGoTo(hwndLB, pos))
+         return -2L;
       A11ySelectQuietly(hwndLB, pos);
       SendMessage(hwndLB, LB_SETANCHORINDEX, pos, 0L);
 

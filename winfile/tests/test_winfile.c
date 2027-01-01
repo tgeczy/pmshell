@@ -1617,6 +1617,77 @@ static void ctrl_space_marks_and_enter_opens_all(void)
     SwitchSeveralFiles(FALSE);
 }
 
+/* Shift+F8 is such a command; the test presses no Shift. */
+static void one_by_one_it_is_said_first_what_is_chosen(void)
+{
+    HWND hwndFiles;
+
+    CreateDirectoryW(InRoot(L"marks"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\a"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\b"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\c"), NULL);
+    TypeAddress(InRoot(L"marks"));
+    CHECK(WaitForFocusOn(L"a, folder"));
+    hwndFiles = FindList(IDC_FILELIST);
+    GoTo(hwndFiles);
+
+    Key(VK_HOME);
+    Key(VK_DOWN);
+    Command(IDM_MARKMODE);
+    CHECK(StrCmpNW(NameOf(hwndFiles, 2), L"Selecting one by one with Space, selected, a, folder", 52) == 0);
+
+    Key(VK_DOWN);
+    Key(VK_DOWN);
+    CHECK(StrCmpNW(NameOf(hwndFiles, 3), L"not selected, b, folder", 23) == 0);
+    Key(VK_SPACE);
+    CHECK(StrCmpNW(NameOf(hwndFiles, 4), L"selected, c, folder", 19) == 0);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 2);
+
+    /* With Escape the files stay chosen, and the arrows choose again. */
+    Key(VK_ESCAPE);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 2);
+    Key(VK_UP);
+    CHECK(SendMessageW(hwndFiles, LB_GETSELCOUNT, 0, 0) == 1);
+    CHECK(StrCmpNW(NameOf(hwndFiles, 3), L"b, folder", 9) == 0);
+}
+
+static void two_folders_side_by_side_copy_into_each_other(void)
+{
+    HWND hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
+    HWND hwndLeft, hwndRight, hwndDialog;
+    WCHAR szTo[MAX_PATH];
+    RECT rcLeft, rcRight;
+
+    CreateDirectoryW(InRoot(L"marks"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\a"), NULL);
+    CreateDirectoryW(InRoot(L"marks\\b"), NULL);
+    TypeAddress(InRoot(L"marks"));
+    CHECK(WaitForFocusOn(L"a, folder"));
+    hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+
+    /* F4 opens the chosen folder beside this one, and then goes from one to the other. */
+    Key(VK_F4);
+    hwndRight = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+    CHECK(hwndRight != hwndLeft);
+    GetWindowRect(hwndLeft, &rcLeft);
+    GetWindowRect(hwndRight, &rcRight);
+    CHECK(rcLeft.right == rcRight.left && rcLeft.top == rcRight.top && rcLeft.bottom == rcRight.bottom);
+    Key(VK_F4);
+    CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
+
+    Key(VK_F8);
+    hwndDialog = GetLastActivePopup(s_hwndFrame);
+    CHECK(hwndDialog != s_hwndFrame);
+    SendDlgItemMessageW(hwndDialog, IDD_TO, WM_GETTEXT, MAX_PATH, (LPARAM)szTo);
+    if (s_fShow)
+        printf("    to \"%ls\"\n", szTo);
+    CHECK(StrStrIW(szTo, L"\\marks\\a") != NULL);
+    CloseDialog(hwndDialog, IDCANCEL);
+
+    CHECK(WaitForFolderWindows(hwndMDI, hwndRight, 1));
+
+}
+
 /* A file that was last written on the first of January of that year. */
 static void MakeOldFile(const WCHAR *pszRelative, WORD wYear)
 {
@@ -3796,6 +3867,8 @@ static void RunAll(void)
     RUN(all_folders_can_be_sorted_like_this_one);
     RUN(deleting_for_good_says_so);
     RUN(ctrl_space_marks_and_enter_opens_all);
+    RUN(one_by_one_it_is_said_first_what_is_chosen);
+    RUN(two_folders_side_by_side_copy_into_each_other);
 }
 
 int main(void)

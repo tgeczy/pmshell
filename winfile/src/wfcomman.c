@@ -19,6 +19,7 @@
 #include "wfmenu.h"
 #include "wfopenwith.h"
 #include "wfmark.h"
+#include "wfpair.h"
 #include "wfrecycle.h"
 #include "wfsort.h"
 #include "wfcolumns.h"
@@ -1028,6 +1029,7 @@ AppCommandProc(DWORD id)
 
    case IDM_ESCAPE:
       ColumnsEnd();
+      MarkEnd(hwndActive);
       bCancelTree = TRUE;
       break;
 
@@ -2171,6 +2173,18 @@ CHECK_OPTION:
 
     case IDM_NEWWINDOW:
        NewTree((INT)SendMessage(hwndActive, FS_GETDRIVE, 0, 0L) - CHAR_A, hwndActive);
+       break;
+
+    case IDM_PAIR:
+       PairToggle(hwndActive);
+       break;
+
+    case IDM_OTHERFOLDER:
+       PairGo(hwndActive);
+       break;
+
+    case IDM_MARKMODE:
+       MarkMode(hwndActive);
        break;
 
     case IDM_CASCADE:

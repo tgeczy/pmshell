@@ -916,7 +916,7 @@ BEGIN
     PUSHBUTTON      "Cancelar", IDCANCEL, 418, 30, 40, 14, WS_GROUP
 END
 
-PREFDLG DIALOG 20, 20, 229, 230
+PREFDLG DIALOG 20, 20, 229, 242
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Preferências"
 FONT 8, "MS Shell Dlg"
@@ -929,15 +929,16 @@ BEGIN
    CONTROL "Mirror application content", IDC_MIRROR, "button", BS_AUTOCHECKBOX | WS_CHILD /* | WS_VISIBLE | WS_TABSTOP */, 0, 0, 0, 0    // invisible, not a tabsop; here to satisfy VerifyResources tool.
    CONTROL "&Numerar os itens para leitores de ecrã, como 3 de 20", IDC_PLACES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 62, 208, 14
    CONTROL "A&brir vários ficheiros de uma vez: Ctrl+Espaço seleciona", IDC_SEVERAL, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
-   CONTROL "&Unidades onde 'Ir para Directório' procura:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 92, 200, 10
-   CONTROL "", IDC_GOTODRIVES, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP, 15, 103, 200, 48
-   CONTROL "Linguagem:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 160, 37, 14
-   CONTROL "", IDC_LANGCB, "combobox", CBS_DROPDOWNLIST | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WS_CHILD, 52, 158, 150, 14
+   CONTROL "Imagens de ficheiros e pastas do &Windows NT", IDC_OLDPICTURES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 86, 208, 14
+   CONTROL "&Unidades onde 'Ir para Directório' procura:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 104, 200, 10
+   CONTROL "", IDC_GOTODRIVES, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP, 15, 115, 200, 48
+   CONTROL "Linguagem:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 172, 37, 14
+   CONTROL "", IDC_LANGCB, "combobox", CBS_DROPDOWNLIST | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WS_CHILD, 52, 170, 150, 14
    CONTROL "Por favor entenda que algumas definições requerem\no reinício da aplicação em ordem para tomar efeito.",
-            IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 180, 180, 20
-   CONTROL "OK", IDOK, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 55, 210, 40, 14
-   CONTROL "Cancelar", IDCANCEL, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 103, 210, 40, 14
-   CONTROL "&Ajuda", IDD_HELP, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 149, 210, 40, 14
+            IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 192, 180, 20
+   CONTROL "OK", IDOK, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 55, 222, 40, 14
+   CONTROL "Cancelar", IDCANCEL, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 103, 222, 40, 14
+   CONTROL "&Ajuda", IDD_HELP, "button", BS_PUSHBUTTON | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 149, 222, 40, 14
 END
 
 SPLITDLG DIALOG 20, 20, 220, 68

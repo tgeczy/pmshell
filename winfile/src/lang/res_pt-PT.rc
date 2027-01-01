@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "Criar &Directório...\tCtrl+Shift+N", IDM_MAKEDIR
     MENUITEM    "&Procurar...\tCtrl+F",       IDM_SEARCH
     MENUITEM    "Seleccionar &Ficheiros...", IDM_SELECT
+    MENUITEM    "Seleccionar Um a Um\tShift+F8", IDM_MARKMODE
     POPUP       "Iniciar (&.)"
     BEGIN
     MENUITEM    "&Bash Shell...\tCtrl+B", IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "Em &Cascata\tShift+F5",   IDM_CASCADE
     MENUITEM    "Em Mosaico na &Horizontal",   IDM_TILEHORIZONTALLY
     MENUITEM    "Em Mosaico na &Vertical\tShift+F4",      IDM_TILE
+    MENUITEM    "&Duas Pastas Lado a Lado", IDM_PAIR
+    MENUITEM    "Ir para a &Outra Pasta\tF4", IDM_OTHERFOLDER
     MENUITEM    "D&ispor Ícones",       IDM_ARRANGE
     MENUITEM    "&Actualizar\tF5",         IDM_REFRESH
     END
@@ -561,6 +564,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,     "Cria um directório"
     MH_MYITEMS+IDM_SEARCH,      "Procura ficheiros e directórios"
     MH_MYITEMS+IDM_SELECT,      "Selecciona ficheiros e directórios"
+    MH_MYITEMS+IDM_MARKMODE,    "Percorre os ficheiros com as setas e selecciona com Espaço"
     MH_MYITEMS+IDM_EXIT,        "Sai do 'Gestor de Ficheiros'"
 
     MH_MYITEMS+IDM_DISKCOPY,    "Copia o conteúdo de uma disquete"
@@ -614,6 +618,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY,    "Dispõe as janelas horizontalmente"
     MH_MYITEMS+IDM_TILE,        "Dispõe as janelas verticalmente"
     MH_MYITEMS+IDM_ARRANGE,     "Dispõe os ícones"
+    MH_MYITEMS+IDM_PAIR,        "Coloca duas pastas lado a lado, para copiar de uma para a outra"
+    MH_MYITEMS+IDM_OTHERFOLDER, "Vai para a outra das duas pastas lado a lado"
     MH_MYITEMS+IDM_REFRESH,     "Actualiza o conteúdo de uma janela"
 
     MH_MYITEMS+IDM_PERMISSIONS  "Mostra ou define informação de permissões no(s) item(s) seleccionados"

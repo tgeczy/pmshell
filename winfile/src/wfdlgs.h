@@ -219,6 +219,7 @@
 #define IDC_GOTODRIVES     397
 #define IDC_PLACES         398
 #define IDC_SEVERAL   399
+#define IDC_OLDPICTURES 396
 
 #define IDD_ASSOCFIRST     100
 #define IDD_ASSOCLAST      109

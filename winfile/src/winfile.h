@@ -945,6 +945,8 @@ BOOL  RectTreeItem(HWND hwndLB, INT iItem, BOOL bFocusOn);
 #define HasTreeWindow(hwnd)     GetDlgItem(hwnd, IDCW_TREECONTROL)
 #define GetSplit(hwnd)          ((int)GetWindowLongPtr(hwnd, GWL_SPLIT))
 
+#define szOldPictures L"OldPictures"
+
 /* Indexes into the mondo bitmap */
 #define BM_IND_APP          0
 #define BM_IND_DOC          1
@@ -1369,6 +1371,7 @@ Extern TCHAR szSBytes[10];
 Extern INT  cDrives;
 Extern INT  dxDrive;
 Extern INT  dyDrive;
+Extern BOOL bOldPictures;     // ours: as in Windows NT, for programs and documents too
 Extern INT  dxDriveBitmap;
 Extern INT  dyDriveBitmap;
 Extern INT  dxEllipses;

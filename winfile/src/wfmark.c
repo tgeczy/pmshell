@@ -4,8 +4,8 @@
 
    Selecting and opening several files: see wfmark.h.
 
-   The list box of Windows has a way of its own for the keyboard, Shift+F8
-   and then Space, that hardly anybody knows. It works as before.
+   The list box of Windows has Shift+F8 and then Space of its own, but it
+   says nothing of it: here that is a mode with words to it.
 
    Copyright (c) 2026 Tamas Geczy
    Licensed under the MIT License.
@@ -14,6 +14,7 @@
 
 #include "winfile.h"
 #include "wfmark.h"
+#include "wfa11y.h"
 #include "wflink.h"
 #include "../../src/apps/frontpass.h"
 
@@ -21,6 +22,9 @@
 
 static const WCHAR s_szSeveral[] = L"SeveralFiles";
 static BOOL s_bOn;
+static BOOL s_bMode;          /* Shift+F8 */
+static UINT s_idsTold;        /* that it has just begun or ended, until the next key */
+static INT s_iToggled = -1;   /* the line that Space was pressed on: its state changes, and that is told */
 
 VOID
 MarkReadSettings(VOID)
@@ -59,19 +63,48 @@ Toggle(HWND hwndLB, INT iItem)
    NotifyWinEvent(bSelect ? EVENT_OBJECT_SELECTIONADD : EVENT_OBJECT_SELECTIONREMOVE, hwndLB, OBJID_CLIENT, iItem + 1);
 }
 
+static VOID
+GoThrough(HWND hwndLB, INT iItem, INT iNew, BOOL bSelect)
+{
+   INT i;
+
+   if (bSelect) {
+      for (i = min(iItem, iNew); i <= max(iItem, iNew); i++)
+         A11ySelectQuietly(hwndLB, i);
+   }
+   if (iNew != iItem)
+      SendMessage(hwndLB, LB_SETCARETINDEX, iNew, FALSE);
+   if (bSelect)
+      SendMessage(GetParent(hwndLB), WM_COMMAND,
+         GET_WM_COMMAND_MPS(GetDlgCtrlID(hwndLB), hwndLB, LBN_SELCHANGE));
+}
+
+static INT
+LinesShown(HWND hwndLB)
+{
+   RECT rc;
+
+   GetClientRect(hwndLB, &rc);
+   return max(1, rc.bottom / max(1, (INT)SendMessage(hwndLB, LB_GETITEMHEIGHT, 0, 0L)) - 1);
+}
+
 BOOL
 MarkKey(HWND hwndLB, UINT vkKey)
 {
    INT iItem = (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L);
    INT iLast = (INT)SendMessage(hwndLB, LB_GETCOUNT, 0, 0L) - 1;
+   BOOL bShift = GetKeyState(VK_SHIFT) < 0;
    INT iNew = iItem;
 
-   if (!s_bOn || GetKeyState(VK_CONTROL) >= 0 || GetKeyState(VK_SHIFT) < 0 || GetKeyState(VK_MENU) < 0 ||
+   s_idsTold = 0;
+   s_iToggled = -1;
+   if (!(s_bMode || (s_bOn && GetKeyState(VK_CONTROL) < 0 && !bShift)) || GetKeyState(VK_MENU) < 0 ||
       iItem < 0 || iLast < 0)
       return FALSE;
 
    switch (vkKey) {
    case VK_SPACE:
+      s_iToggled = iItem;
       Toggle(hwndLB, iItem);
       return TRUE;
    case VK_UP:
@@ -79,6 +112,12 @@ MarkKey(HWND hwndLB, UINT vkKey)
       break;
    case VK_DOWN:
       iNew = min(iItem + 1, iLast);
+      break;
+   case VK_PRIOR:
+      iNew = max(iItem - LinesShown(hwndLB), 0);
+      break;
+   case VK_NEXT:
+      iNew = min(iItem + LinesShown(hwndLB), iLast);
       break;
    case VK_HOME:
       iNew = 0;
@@ -90,9 +129,73 @@ MarkKey(HWND hwndLB, UINT vkKey)
       return FALSE;
    }
 
-   if (iNew != iItem)
-      SendMessage(hwndLB, LB_SETCARETINDEX, iNew, FALSE);
+   GoThrough(hwndLB, iItem, iNew, bShift);
    return TRUE;
+}
+
+/* ---- One by one ---- */
+
+static HWND
+ListOf(HWND hwndActive)
+{
+   HWND hwndDir = hwndActive == hwndSearch ? hwndActive : HasDirWindow(hwndActive);
+
+   return hwndDir && !IsIconic(hwndActive) ? GetDlgItem(hwndDir, IDCW_LISTBOX) : NULL;
+}
+
+VOID
+MarkMode(HWND hwndActive)
+{
+   HWND hwndLB = ListOf(hwndActive);
+
+   if (!hwndLB)
+      return;
+   if (GetFocus() != hwndLB)
+      SetFocus(hwndLB);
+
+   s_bMode = !s_bMode;
+   s_idsTold = s_bMode ? IDS_A11Y_MARKON : IDS_A11Y_MARKOFF;
+   s_iToggled = -1;
+   A11yLineChanged(hwndLB, (INT)SendMessage(hwndLB, LB_GETCARETINDEX, 0, 0L));
+}
+
+VOID
+MarkEnd(HWND hwndActive)
+{
+   HWND hwndLB = ListOf(hwndActive);
+
+   if (s_bMode && hwndLB && GetFocus() == hwndLB)
+      MarkMode(hwndActive);
+}
+
+VOID
+MarkMenu(HMENU hmenu, HWND hwndActive)
+{
+   CheckMenuItem(hmenu, IDM_MARKMODE, MF_BYCOMMAND | (s_bMode ? MF_CHECKED : MF_UNCHECKED));
+   EnableMenuItem(hmenu, IDM_MARKMODE, MF_BYCOMMAND | (ListOf(hwndActive) ? MF_ENABLED : MF_GRAYED));
+}
+
+BOOL
+MarkGoTo(HWND hwndLB, INT iItem)
+{
+   if (!s_bMode)
+      return FALSE;
+   SendMessage(hwndLB, LB_SETCARETINDEX, iItem, FALSE);
+   return TRUE;
+}
+
+VOID
+MarkWords(HWND hwndLB, INT iItem, UINT aids[2])
+{
+   aids[0] = s_idsTold;
+   aids[1] = !s_bMode ? 0 :
+      SendMessage(hwndLB, LB_GETSEL, iItem, 0L) > 0 ? IDS_A11Y_SELECTED : IDS_A11Y_NOTSELECTED;
+}
+
+BOOL
+MarkTellsState(HWND hwndLB, INT iItem)
+{
+   return s_bMode && iItem != s_iToggled && SendMessage(hwndLB, LB_GETSEL, iItem, 0L) == 0;
 }
 
 /* ---- Enter ---- */
@@ -155,9 +258,13 @@ MarkOpen(HWND hwndActive)
    BOOL bStarted = FALSE;
    INT cFiles;
 
-   if (!s_bOn || IsIconic(hwndActive) ||
+   if (!(s_bOn || s_bMode) || IsIconic(hwndActive) ||
       (hwndActive != hwndSearch && (!hwndDir || GetTreeFocus(hwndActive) != hwndDir)))
       return FALSE;
+
+   /* Enter on a file when none is chosen is meant for that file. */
+   if (s_bMode && SendMessage(ListOf(hwndActive), LB_GETSELCOUNT, 0, 0L) == 0)
+      A11yChooseLine(ListOf(hwndActive), FALSE);
 
    pszFiles = (LPWSTR)SendMessage(hwndActive, FS_GETSELECTION, 4, 0L);
    cFiles = pszFiles ? CountFiles(pszFiles) : 0;

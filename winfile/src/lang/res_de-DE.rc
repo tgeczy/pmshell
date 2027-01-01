@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "Ver&zeichnis erstellen...\tUmschalt+Strg+N",     IDM_MAKEDIR
     MENUITEM    "&Suchen...\tStrg+F",                             IDM_SEARCH
     MENUITEM    "Dateien aus&wählen...",                          IDM_SELECT
+    MENUITEM    "Einzeln auswählen\tUmschalt+F8", IDM_MARKMODE
     POPUP       "Starte (&.)"
     BEGIN
     MENUITEM    "&Bash Shell...\tStrg+B",                         IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "Über&lappend\tUmschalt+F5",                      IDM_CASCADE
     MENUITEM    "&Untereinander",                                 IDM_TILEHORIZONTALLY
     MENUITEM    "&Nebeneinander\tUmschalt+F4",                    IDM_TILE
+    MENUITEM    "&Zwei Ordner nebeneinander", IDM_PAIR
+    MENUITEM    "Zum &anderen Ordner\tF4", IDM_OTHERFOLDER
     MENUITEM    "&Symbole anordnen",                              IDM_ARRANGE
     MENUITEM    "&Aktualisieren\tF5",                             IDM_REFRESH
     END
@@ -559,6 +562,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,         "Erstellen eines Verzeichnisses"
     MH_MYITEMS+IDM_SEARCH,          "Suchen nach Dateien und Verzeichnissen"
     MH_MYITEMS+IDM_SELECT,          "Auswählen einer Datei oder eines Verzeichnisses"
+    MH_MYITEMS+IDM_MARKMODE,    "Mit den Pfeiltasten durch die Dateien gehen, mit der Leertaste auswählen"
     MH_MYITEMS+IDM_EXIT,            "Beenden von Datei-Manager"
 
     MH_MYITEMS+IDM_DISKCOPY,        "Inhalt eines Datenträgers kopieren"
@@ -612,6 +616,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY,  "Anordnen der Fenster horizontal"
     MH_MYITEMS+IDM_TILE,              "Anordnen der Fenster vertikal"
     MH_MYITEMS+IDM_ARRANGE,           "Symbole anordnen"
+    MH_MYITEMS+IDM_PAIR,        "Zwei Ordner nebeneinander, um vom einen in den anderen zu kopieren"
+    MH_MYITEMS+IDM_OTHERFOLDER, "Zum anderen von zwei Ordnern nebeneinander gehen"
     MH_MYITEMS+IDM_REFRESH,           "Aktualisieren des Fensterinhalts"
 
     MH_MYITEMS+IDM_PERMISSIONS        "Anzeigen und Ändern der Berechtigungen für ausgewählte Elemente"

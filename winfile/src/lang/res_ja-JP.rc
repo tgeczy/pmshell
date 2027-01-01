@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "ディレクトリを作成(&E)...\tCtrl+Shift+N", IDM_MAKEDIR
     MENUITEM    "検索(&C)...\tCtrl+F",       IDM_SEARCH
     MENUITEM    "ファイルを選択(&F)...", IDM_SELECT
+    MENUITEM    "1 つずつ選択\tShift+F8", IDM_MARKMODE
     POPUP       "を起動(&.)"
     BEGIN
     MENUITEM    "&Bash を起動...\tCtrl+B", IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "重ねて表示(&C)\tShift+F5",   IDM_CASCADE
     MENUITEM    "上下に並べて表示(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "左右に並べて表示(&T)\tShift+F4",      IDM_TILE
+    MENUITEM    "2 つのフォルダーを左右に並べる(&W)", IDM_PAIR
+    MENUITEM    "もう一方のフォルダーへ(&G)\tF4", IDM_OTHERFOLDER
     MENUITEM    "アイコンの整列(&A)",       IDM_ARRANGE
     MENUITEM    "更新(&R)\tF5",         IDM_REFRESH
     END
@@ -559,6 +562,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,     "ディレクトリを作成する"
     MH_MYITEMS+IDM_SEARCH,      "ファイルまたはディレクトリを検索する"
     MH_MYITEMS+IDM_SELECT,      "ファイルまたはディレクトリを選択する"
+    MH_MYITEMS+IDM_MARKMODE,    "方向キーでファイルを移動し、Space で選択する"
     MH_MYITEMS+IDM_EXIT,        "ファイル マネージャーを終了する"
 
     MH_MYITEMS+IDM_DISKCOPY,    "ディスクをコピーする"
@@ -612,6 +616,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY,    "ウィンドウを上下に並べて表示する"
     MH_MYITEMS+IDM_TILE,        "ウィンドウを左右に並べて表示する"
     MH_MYITEMS+IDM_ARRANGE,     "アイコンを整列する"
+    MH_MYITEMS+IDM_PAIR,        "2 つのフォルダーを左右に並べて、一方から他方へコピーする"
+    MH_MYITEMS+IDM_OTHERFOLDER, "左右に並べたもう一方のフォルダーに移動する"
     MH_MYITEMS+IDM_REFRESH,     "ウィンドウの内容を更新する"
 
     MH_MYITEMS+IDM_PERMISSIONS  "選択アイテムの権限情報を表示する"

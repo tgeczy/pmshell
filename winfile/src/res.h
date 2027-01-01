@@ -101,6 +101,7 @@
 #define IDM_HARDLINK        133
 #define IDM_STARTEXPLORER   134
 #define IDM_OPENWITH        135
+#define IDM_MARKMODE        136    // ours, see wfmark.h
 
 // This IDM_ is reserved for IDH_GROUP_ATTRIBS
 #define IDM_GROUP_ATTRIBS   199
@@ -195,7 +196,9 @@
 #define IDM_REFRESH          1704
 #define IDM_ARRANGE          1705
 #define IDM_NEWWINDOW        1706
-#define IDM_CHILDSTART       1707
+#define IDM_PAIR             1707   // ours, see wfpair.h
+#define IDM_OTHERFOLDER      1708
+#define IDM_CHILDSTART       1710
 
 #define IDM_HELP            17
 #define IDM_HELPINDEX       1801
@@ -234,6 +237,7 @@
 
 
 #define BITMAPS             100
+#define BITMAPSOLD          103    // ours: the pictures of Windows NT, with what came later
 
 #define IDB_TOOLBAR  101
 #define IDB_EXTRATOOLS  102
@@ -657,6 +661,11 @@
 #define IDS_NET_ONLYFTP       3310
 #define IDS_NET_ONLYTOPC      3311
 #define IDS_NET_NOFOLDERS     3312
+#define IDS_A11Y_HARDLINK     3313
+#define IDS_A11Y_SELECTED     3314
+#define IDS_A11Y_NOTSELECTED  3315
+#define IDS_A11Y_MARKON       3316
+#define IDS_A11Y_MARKOFF      3317
 
 #if defined(JAPAN) && defined(i386)
 //

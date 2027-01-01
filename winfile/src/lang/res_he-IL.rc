@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "&יצירת תיקיה...\tCtrl+Shift+N", IDM_MAKEDIR
     MENUITEM    "&חיפוש...\tCtrl+F",       IDM_SEARCH
     MENUITEM    "&בחירת קבצים...", IDM_SELECT
+    MENUITEM    "בחירה אחד אחד\tShift+F8", IDM_MARKMODE
     POPUP       "הפעלת (&.)"
     BEGIN
     MENUITEM    "הפעלת &Bash Shell...\tCtrl+B", IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "&מדורג\tShift+F5",   IDM_CASCADE
     MENUITEM    "פרוש &אופקית",   IDM_TILEHORIZONTALLY
     MENUITEM    "&פרוש אנכית\tShift+F4",      IDM_TILE
+    MENUITEM    "שתי תיקיות זו לצד זו", IDM_PAIR
+    MENUITEM    "מעבר לתיקייה השנייה\tF4", IDM_OTHERFOLDER
     MENUITEM    "&סדר סמלים",       IDM_ARRANGE
     MENUITEM    "&רענון\tF5",         IDM_REFRESH
     END
@@ -561,6 +564,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,     "יצירת תיקיה"
     MH_MYITEMS+IDM_SEARCH,      "חיפוש קבצים ותיקיות"
     MH_MYITEMS+IDM_SELECT,      "בחירת קבצים ותיקיות"
+    MH_MYITEMS+IDM_MARKMODE,    "מעבר בין הקבצים במקשי החצים ובחירה במקש הרווח"
     MH_MYITEMS+IDM_EXIT,        "יציאה ממנהל הקבצים"
 
     MH_MYITEMS+IDM_DISKCOPY,    "העתקת תוכן של תקליטון"
@@ -614,6 +618,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY,    "פריסת חלונות באופן אופקי"
     MH_MYITEMS+IDM_TILE,        "פריסת חלונות באופן אנכי"
     MH_MYITEMS+IDM_ARRANGE,     "סידור סמלים"
+    MH_MYITEMS+IDM_PAIR,        "הצבת שתי תיקיות זו לצד זו להעתקה ביניהן"
+    MH_MYITEMS+IDM_OTHERFOLDER, "מעבר לתיקייה השנייה מבין השתיים"
     MH_MYITEMS+IDM_REFRESH,     "עדכון תוכן של חלון"
 
     MH_MYITEMS+IDM_PERMISSIONS  "תצוגה וקביעת מידע הרשאות עבור הפריטים הנבחרים"

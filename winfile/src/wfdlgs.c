@@ -788,6 +788,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
             CheckDlgButton(hDlg, IDC_MIRROR, bMirrorContent);
             CheckDlgButton(hDlg, IDC_PLACES, A11yTellsPlaces());
             CheckDlgButton(hDlg, IDC_SEVERAL, MarkIsOn());
+            CheckDlgButton(hDlg, IDC_OLDPICTURES, GetPrivateProfileInt(szSettings, szOldPictures, FALSE, szTheINIFile));
 
             /* Only Hebrew shows it. Elsewhere it has no size, but the arrow keys would still go there. */
             GetClientRect(GetDlgItem(hDlg, IDC_MIRROR), &rcMirror);
@@ -830,6 +831,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
                     WritePrivateProfileBool(szMirrorContent, bMirrorContent);
                     A11yTellPlaces(IsDlgButtonChecked(hDlg, IDC_PLACES));
                     MarkTurnOn(IsDlgButtonChecked(hDlg, IDC_SEVERAL));
+                    WritePrivateProfileBool(szOldPictures, IsDlgButtonChecked(hDlg, IDC_OLDPICTURES));
 
                     EndDialog(hDlg, TRUE);
                     break;

@@ -12,6 +12,7 @@
 #define PUBLIC           // avoid collision with shell.h
 #include "winfile.h"
 #include "wfa11y.h"
+#include "wfinks.h"
 #include "wfmenu.h"
 #include "treectl.h"
 #include "lfn.h"
@@ -1749,22 +1750,7 @@ TCWP_DrawItem(
       }
       else
       {
-          //
-          //  Set Text color of Compressed items to BLUE and Encrypted items
-          //  to GREEN.
-          //
-          if (pNode->dwAttribs & ATTR_COMPRESSED)
-          {
-              rgbText = SetTextColor(hdc, RGB(0, 0, 255));
-          }
-          else if (pNode->dwAttribs & ATTR_ENCRYPTED)
-          {
-              rgbText = SetTextColor(hdc, RGB(0, 192, 0));
-          }
-          else
-          {
-              rgbText = SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
-          }
+          rgbText = SetTextColor(hdc, InkOf(pNode->dwAttribs & (ATTR_COMPRESSED | ATTR_ENCRYPTED)));
           rgbBackground = SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
       }
 

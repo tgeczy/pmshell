@@ -36,6 +36,7 @@ BEGIN
     MENUITEM    "创建目录(&E)...\tCtrl+Shift+N", IDM_MAKEDIR
     MENUITEM    "搜索(&H)...\tCtrl+F",       IDM_SEARCH
     MENUITEM    "选择文件(&F)...", IDM_SELECT
+    MENUITEM    "逐个选择\tShift+F8", IDM_MARKMODE
     POPUP       "打开 (&.)"
     BEGIN
     MENUITEM    "打开 &Bash...\tCtrl+B", IDM_STARTBASHSHELL
@@ -116,6 +117,8 @@ BEGIN
     MENUITEM    "层叠(&C)\tShift+F5",   IDM_CASCADE
     MENUITEM    "水平平铺(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "垂直平铺(&T)\tShift+F4",      IDM_TILE
+    MENUITEM    "两个文件夹并排(&W)", IDM_PAIR
+    MENUITEM    "转到另一个文件夹(&G)\tF4", IDM_OTHERFOLDER
     MENUITEM    "排列图标(&A)",       IDM_ARRANGE
     MENUITEM    "刷新(&R)\tF5",         IDM_REFRESH
     END
@@ -557,6 +560,7 @@ BEGIN
     MH_MYITEMS+IDM_MAKEDIR,     "创建目录"
     MH_MYITEMS+IDM_SEARCH,      "搜索文件及目录"
     MH_MYITEMS+IDM_SELECT,      "选择文件及目录"
+    MH_MYITEMS+IDM_MARKMODE,    "用箭头键浏览文件，用空格键选择"
     MH_MYITEMS+IDM_EXIT,        "退出文件管理器"
 
     MH_MYITEMS+IDM_DISKCOPY,    "复制软盘的内容"
@@ -610,6 +614,8 @@ BEGIN
     MH_MYITEMS+IDM_TILEHORIZONTALLY,    "水平平铺窗口"
     MH_MYITEMS+IDM_TILE,        "垂直平铺窗口"
     MH_MYITEMS+IDM_ARRANGE,     "排列图标"
+    MH_MYITEMS+IDM_PAIR,        "将两个文件夹并排放置，以便互相复制"
+    MH_MYITEMS+IDM_OTHERFOLDER, "转到并排的另一个文件夹"
     MH_MYITEMS+IDM_REFRESH,     "更新窗口的内容"
 
     MH_MYITEMS+IDM_PERMISSIONS  "查看或设置指定项目的授权信息"
