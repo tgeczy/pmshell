@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "&Untereinander",                                 IDM_TILEHORIZONTALLY
     MENUITEM    "&Nebeneinander\tUmschalt+F4",                    IDM_TILE
     MENUITEM    "&Zwei Ordner nebeneinander", IDM_PAIR
-    MENUITEM    "Zum &anderen Ordner\tF4", IDM_OTHERFOLDER
+    MENUITEM    "Zum &anderen Ordner\tStrg+2", IDM_OTHERFOLDER
     MENUITEM    "&Symbole anordnen",                              IDM_ARRANGE
     MENUITEM    "&Aktualisieren\tF5",                             IDM_REFRESH
     END

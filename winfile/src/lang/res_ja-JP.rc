@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "上下に並べて表示(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "左右に並べて表示(&T)\tShift+F4",      IDM_TILE
     MENUITEM    "2 つのフォルダーを左右に並べる(&W)", IDM_PAIR
-    MENUITEM    "もう一方のフォルダーへ(&G)\tF4", IDM_OTHERFOLDER
+    MENUITEM    "もう一方のフォルダーへ(&G)\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "アイコンの整列(&A)",       IDM_ARRANGE
     MENUITEM    "更新(&R)\tF5",         IDM_REFRESH
     END

@@ -50,13 +50,21 @@ BOOL Attention_IsWantedBy(HWND hwnd)
 void Attention_GetName(HWND hwnd, WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szName[256];
+    UINT cchNews;
 
     szName[0] = L'\0';
     Tasks_GetName(hwnd, szName, ARRAYSIZE(szName));
-    if (Attention_IsWantedBy(hwnd))
-        wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_ATTENTION), szName);
-    else
+    if (!Attention_IsWantedBy(hwnd))
+    {
         Str_Copy(pszOut, cchOut, szName);
+        return;
+    }
+
+    /* If there is no room for both, a long title is cut, and never the news. */
+    cchNews = (UINT)wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_ATTENTION), L"");
+    if (cchNews + 1 < cchOut && (UINT)lstrlenW(szName) > cchOut - 1 - cchNews)
+        szName[cchOut - 1 - cchNews] = L'\0';
+    wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_ATTENTION), szName);
 }
 
 void Attention_OnShellHook(WPARAM nCode, HWND hwnd)

@@ -114,15 +114,61 @@ PairGo(HWND hwndActive)
 {
    HWND hwndOther = OtherOf(hwndActive);
 
-   /* The key opens the list of drives when the keyboard is there, as in every such list. */
-   if (GetFocus() == hwndDriveList)
-      SendMessage(hwndDriveList, CB_SHOWDROPDOWN, !SendMessage(hwndDriveList, CB_GETDROPPEDSTATE, 0, 0L), 0L);
-   else if (hwndOther)
+   if (hwndOther)
       GoTo(hwndOther);
    else if (IsOn())
       GoTo(s_ahwnd[0]);
    else
       Begin(hwndActive);
+}
+
+/* The tree and the files of a window, as far as the keyboard can be on them. Returns how many it has written. */
+static INT
+AddPanes(HWND hwnd, HWND *phwndPanes)
+{
+   HWND hwndTree = HasTreeWindow(hwnd);
+   HWND hwndDir = HasDirWindow(hwnd);
+   HWND hwndFiles = hwndDir ? GetDlgItem(hwndDir, IDCW_LISTBOX) : NULL;
+   PVOID pv = NULL;
+   INT c = 0;
+
+   if (hwndTree)
+      phwndPanes[c++] = hwndTree;
+
+   /* As with Tab, a folder without files is passed over. */
+   if (hwndFiles && SendMessage(hwndFiles, LB_GETTEXT, 0, (LPARAM)&pv) != LB_ERR && pv)
+      phwndPanes[c++] = hwndFiles;
+   return c;
+}
+
+BOOL
+PairOnMessage(PMSG pMsg)
+{
+   HWND ahwndPanes[4];
+   HWND hwndActive, hwndOther;
+   INT cOwn, cAll, iPane;
+
+   if (pMsg->message != WM_KEYDOWN || pMsg->wParam != VK_F6 || GetKeyState(VK_CONTROL) < 0)
+      return FALSE;
+
+   hwndActive = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
+   hwndOther = OtherOf(hwndActive);
+   if (!hwndOther)
+      return FALSE;
+
+   cOwn = AddPanes(hwndActive, ahwndPanes);
+   cAll = cOwn + AddPanes(hwndOther, ahwndPanes + cOwn);
+   for (iPane = 0; iPane < cOwn && pMsg->hwnd != ahwndPanes[iPane] && !IsChild(ahwndPanes[iPane], pMsg->hwnd); iPane++)
+      ;
+   /* On the drives, or beside them: from there the key goes on as it always did. */
+   if (iPane == cOwn || cAll < 2)
+      return FALSE;
+
+   iPane = (iPane + (GetKeyState(VK_SHIFT) < 0 ? cAll - 1 : 1)) % cAll;
+   if (iPane >= cOwn)
+      GoTo(hwndOther);
+   SetFocus(ahwndPanes[iPane]);
+   return TRUE;
 }
 
 VOID

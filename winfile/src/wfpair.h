@@ -18,8 +18,11 @@
 /* The command on the Window menu: puts this window and another one side by side, or lets them go again. */
 VOID PairToggle(HWND hwndActive);
 
-/* F4: to the other one of the two. Without a pair it makes one. */
+/* Ctrl+2: to the other one of the two. Without a pair it makes one. */
 VOID PairGo(HWND hwndActive);
+
+/* F6 and Shift+F6 go through the trees and the files of both. TRUE if the message was that, and has been dealt with. */
+BOOL PairOnMessage(PMSG pMsg);
 
 /* The main window has another size. */
 VOID PairPlace(VOID);

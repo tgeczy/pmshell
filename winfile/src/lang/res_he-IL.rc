@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "פרוש &אופקית",   IDM_TILEHORIZONTALLY
     MENUITEM    "&פרוש אנכית\tShift+F4",      IDM_TILE
     MENUITEM    "שתי תיקיות זו לצד זו", IDM_PAIR
-    MENUITEM    "מעבר לתיקייה השנייה\tF4", IDM_OTHERFOLDER
+    MENUITEM    "מעבר לתיקייה השנייה\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "&סדר סמלים",       IDM_ARRANGE
     MENUITEM    "&רענון\tF5",         IDM_REFRESH
     END

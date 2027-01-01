@@ -10,6 +10,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "attention.h"
 #include "arrange.h"
 #include "hotkeys.h"
 #include "settings.h"
@@ -471,11 +472,24 @@ static void ShellHook(UINT uCode, HWND hwnd)
 
 static void a_window_that_wants_attention_is_told(void)
 {
+    WCHAR szLong[200], szName[100];
+    UINT i;
+
     OpenPrograms();
     ShellHook(0x8006, s_hwndBeta);
     Press(HOTKEY_SWITCHSTAY);
     Hold();
     CHECK_STR(Selected(), L"Beta, wants attention");
+
+    /* A title as long as some web pages have does not push the news out. */
+    for (i = 0; i < ARRAYSIZE(szLong) - 1; i++)
+        szLong[i] = L'x';
+    szLong[i] = L'\0';
+    SetWindowTextW(s_hwndBeta, szLong);
+    Attention_GetName(s_hwndBeta, szName, ARRAYSIZE(szName));
+    CHECK_INT(lstrlenW(szName), ARRAYSIZE(szName) - 1);
+    CHECK_STR(szName + lstrlenW(szName) - 17, L", wants attention");
+    SetWindowTextW(s_hwndBeta, L"Beta");
     Key(VK_ESCAPE, 0);
 
     ShellHook(4, s_hwndBeta);

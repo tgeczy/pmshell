@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "&Sąsiadująco w poziomie",          IDM_TILEHORIZONTALLY
     MENUITEM    "Sąsia&dująco w pionie\tShift+F4",  IDM_TILE
     MENUITEM    "Dwa &foldery obok siebie", IDM_PAIR
-    MENUITEM    "Przejdź do dru&giego folderu\tF4", IDM_OTHERFOLDER
+    MENUITEM    "Przejdź do dru&giego folderu\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "&Rozmieść zminimalizowane",        IDM_ARRANGE
     MENUITEM    "&Odśwież\tF5",                     IDM_REFRESH
     END

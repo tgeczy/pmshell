@@ -365,13 +365,16 @@ IsEditChar(WPARAM ch)
    return ch >= L' ' || ch == VK_BACK || ch == 'C' - '@' || ch == 'V' - '@' || ch == 'X' - '@' || ch == 'Z' - '@';
 }
 
-/* Alt+D, or Ctrl+L, which is there in every language. Both are so in Explorer and in browsers. */
+/* Alt+D, or Ctrl+L and F4, which are there in every language. All three are so in Explorer. */
 static BOOL
 IsWayIn(PMSG pMsg)
 {
    if (!hwndFrame || !IsWindowEnabled(hwndFrame) || IsDown(VK_SHIFT))
       return FALSE;
 
+   /* In a list that opens, the address bar too, the key opens it, as everywhere in Windows. */
+   if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F4)
+      return !IsDown(VK_CONTROL) && GetFocus() != s_hwndEdit && GetFocus() != hwndDriveList;
    if (pMsg->message == WM_KEYDOWN)
       return pMsg->wParam == 'L' && IsDown(VK_CONTROL) && !IsDown(VK_MENU);
    return pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == 'D' && !IsDown(VK_CONTROL) && !OpensMenu(L'D');

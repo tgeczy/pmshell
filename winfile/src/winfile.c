@@ -104,7 +104,7 @@ WinMain(
 
          } else {
 
-            if (!bDialogMessage(&msg) && !AddressOnMessage(&msg)) {
+            if (!bDialogMessage(&msg) && !AddressOnMessage(&msg) && !PairOnMessage(&msg)) {
 
                if (!TranslateMDISysAccel(hwndMDIClient, &msg) &&
                   (!hwndFrame || !TranslateAccelerator(hwndFrame,

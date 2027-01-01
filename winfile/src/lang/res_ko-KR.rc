@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "가로로 배열(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "세로로 배열(&T)\tShift+F4",      IDM_TILE
     MENUITEM    "두 폴더를 나란히(&W)", IDM_PAIR
-    MENUITEM    "다른 폴더로 이동(&G)\tF4", IDM_OTHERFOLDER
+    MENUITEM    "다른 폴더로 이동(&G)\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "아이콘 정렬(&A)",       IDM_ARRANGE
     MENUITEM    "새로고침(&R)\tF5",         IDM_REFRESH
     END

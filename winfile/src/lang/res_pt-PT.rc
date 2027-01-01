@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "Em Mosaico na &Horizontal",   IDM_TILEHORIZONTALLY
     MENUITEM    "Em Mosaico na &Vertical\tShift+F4",      IDM_TILE
     MENUITEM    "&Duas Pastas Lado a Lado", IDM_PAIR
-    MENUITEM    "Ir para a &Outra Pasta\tF4", IDM_OTHERFOLDER
+    MENUITEM    "Ir para a &Outra Pasta\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "D&ispor Ícones",       IDM_ARRANGE
     MENUITEM    "&Actualizar\tF5",         IDM_REFRESH
     END

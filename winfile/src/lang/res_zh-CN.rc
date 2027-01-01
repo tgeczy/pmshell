@@ -118,7 +118,7 @@ BEGIN
     MENUITEM    "水平平铺(&H)",   IDM_TILEHORIZONTALLY
     MENUITEM    "垂直平铺(&T)\tShift+F4",      IDM_TILE
     MENUITEM    "两个文件夹并排(&W)", IDM_PAIR
-    MENUITEM    "转到另一个文件夹(&G)\tF4", IDM_OTHERFOLDER
+    MENUITEM    "转到另一个文件夹(&G)\tCtrl+2", IDM_OTHERFOLDER
     MENUITEM    "排列图标(&A)",       IDM_ARRANGE
     MENUITEM    "刷新(&R)\tF5",         IDM_REFRESH
     END

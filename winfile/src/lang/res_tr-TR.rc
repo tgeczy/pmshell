@@ -118,7 +118,7 @@ BEGIN
         MENUITEM    "Yatay &Döşe",                  IDM_TILEHORIZONTALLY
         MENUITEM    "Döş&e\tÜstKrkt+F4",            IDM_TILE
     MENUITEM    "Yan Yana İ&ki Klasör", IDM_PAIR
-    MENUITEM    "&Diğer Klasöre Git\tF4", IDM_OTHERFOLDER
+    MENUITEM    "&Diğer Klasöre Git\tCtrl+2", IDM_OTHERFOLDER
         MENUITEM    "&Simgeleri Yerleştir",         IDM_ARRANGE
         MENUITEM    "Ye&nile\tF5",                  IDM_REFRESH
     END

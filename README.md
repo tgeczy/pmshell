@@ -86,7 +86,7 @@ legacy long forgotten, and it is still a good one to build on.
 | The Desktop | The window with the files and shortcuts on your Windows desktop. There is one | |
 | Main | The group of the programs that are in no folder of the Start Menu | Home, the first workspace, which shows every group |
 | Split, in File Manager | How wide the folder tree is, beside the files of the one folder chosen in it | Two folders |
-| Two folders side by side, F4 in File Manager | Two windows, each with its own folder, its own tree and its own files. F8 copies from one to the other | Split |
+| Two folders side by side, Ctrl+2 in File Manager | Two windows, each with its own folder, its own tree and its own files. F8 copies from one to the other | Split |
 | A number key | Windows+1 to Windows+0: starts the program, or goes to its window | The shortcut key of a program item, such as Ctrl+Alt+N, which starts it |
 
 ## Program Manager
@@ -138,7 +138,7 @@ It has a help of its own on F1, and Shift+F1 lists its keys. [The most useful on
 
 ### Get to a folder
 
-- **Alt+D** or **Ctrl+L** goes to the address bar, with the path of the folder to be read, copied
+- **F4**, as in Explorer, **Alt+D** or **Ctrl+L** goes to the address bar, with the path of the folder to be read, copied
   or typed. It lists what begins like that as you type, and before that the last ten folders you typed
   and the drives. Show Address Bar on the View menu keeps it there. The Disk menu opens with Alt+K.
 - **Ctrl+G** goes to a folder by a part of its name, and says the best match as you type. It reads the
@@ -156,13 +156,13 @@ It has a help of its own on F1, and Shift+F1 lists its keys. [The most useful on
 ### Copy, move and delete
 
 - **F8** copies and **F7** moves: type where to. Ctrl+C, Ctrl+X and Ctrl+V work as well, also with other programs.
-- **F4** puts two folders side by side and goes from one to the other. F8 and F7 then have the other folder
+- **Ctrl+2** puts two folders side by side and goes from one to the other. F8 and F7 then have the other folder
   filled in, so Enter is enough.
 - **Delete** puts files in the Recycle Bin; **Shift+Delete** deletes them for good, and the title of its dialog
   says so. It asks once, with the name of the file, and the keyboard is on OK.
 
 **Split or two folders?** Split, on the View menu, is a slider for the width of the folder tree in one window. Both sides of
-that window belong to the same folder. For the files of two folders at a time, press F4: that is two windows, each with its own tree and files.
+that window belong to the same folder. For the files of two folders at a time, press Ctrl+2: that is two windows, each with its own tree and files.
 
 ### Open files
 
@@ -535,10 +535,11 @@ Shift+F1 in File Manager lists all of them.
 | Tab, Shift+Tab | Between the tree, the files and the drives |
 | Enter, Backspace | Open; the folder above |
 | Alt+Left Arrow, Alt+Right Arrow | The folder before, the folder after |
-| Alt+D, Ctrl+L | The address bar |
+| F4, Alt+D, Ctrl+L | The address bar |
 | Ctrl+G | Go to a folder by a part of its name |
 | Ctrl+F | Search for files |
-| F4 | Two folders side by side, and from one to the other |
+| Ctrl+2 | Two folders side by side, and from one to the other |
+| F6, Shift+F6 | From pane to pane, as with Tab; with two folders side by side, through the tree and the files of both |
 | F8, F7 | Copy, move; with two folders side by side, into the other one |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
 | Shift+F8 | Select one by one with Space; Shift+F8 or Escape ends it |

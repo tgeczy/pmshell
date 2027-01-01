@@ -1654,9 +1654,10 @@ static void one_by_one_it_is_said_first_what_is_chosen(void)
 static void two_folders_side_by_side_copy_into_each_other(void)
 {
     HWND hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
-    HWND hwndLeft, hwndRight, hwndDialog;
+    HWND hwndLeft, hwndRight, hwndDialog, hwndPane;
     WCHAR szTo[MAX_PATH];
     RECT rcLeft, rcRight;
+    int i, cRight;
     DWORD dwStart;
     BOOL fBeside;
 
@@ -1667,8 +1668,8 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
 
-    /* F4 opens the chosen folder beside this one, and then goes from one to the other. */
-    Key(VK_F4);
+    /* Ctrl+2 opens the chosen folder beside this one, and then goes from one to the other. */
+    CtrlKey('2');
     hwndRight = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
     CHECK(hwndRight != hwndLeft);
     /* On a busy computer the window is still being laid out for a moment. */
@@ -1684,8 +1685,29 @@ static void two_folders_side_by_side_copy_into_each_other(void)
         printf("    %ld,%ld to %ld,%ld and %ld,%ld to %ld,%ld\n", rcLeft.left, rcLeft.top, rcLeft.right, rcLeft.bottom,
             rcRight.left, rcRight.top, rcRight.right, rcRight.bottom);
     CHECK(fBeside);
-    Key(VK_F4);
+    CtrlKey('2');
     CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
+
+    /* F6 goes round the panes of both and is caught in neither: the tree and the files of one, then of the other. */
+    hwndPane = FocusWindow();
+    for (i = cRight = 0; i < 8; i++)
+    {
+        Key(VK_F6);
+        cRight += IsChild(hwndRight, FocusWindow());
+        if (FocusWindow() == hwndPane)
+            break;
+    }
+    if (s_fShow)
+        printf("    back after %d, %d on the right\n", i + 1, cRight);
+    CHECK(i + 1 == 4 && cRight == 2);
+    CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
+
+    /* F4 is the address bar, as in Explorer, and Escape leads back. */
+    Key(VK_F4);
+    GetClassNameW(FocusWindow(), szTo, MAX_PATH);
+    CHECK(lstrcmpiW(szTo, L"Edit") == 0);
+    Key(VK_ESCAPE);
+    CHECK(FocusWindow() == hwndPane);
 
     Key(VK_F8);
     hwndDialog = GetLastActivePopup(s_hwndFrame);
