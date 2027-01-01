@@ -220,6 +220,29 @@ static void a_damaged_group_harms_nobody(void)
     CHECK_INT(GrpRead((const BYTE *)"[Settings]", 10, 1252, &pg), GRP_NOTONE);
 }
 
+/* Ctrl+A or A alone as the key of an item would be lost to every program. */
+static void a_key_that_others_need_is_refused(void)
+{
+    static const struct { UINT uKey, uRead; } c_a[] = { { 0x0641, 0x0641 }, { 0x0241, 0 }, { 0x0041, 0 }, { 0x0600, 0 } };
+    GROUPREC *pg;
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(c_a); i++)
+    {
+        BeginGroup(FALSE, "Keys", 1);
+        AddItem(0, 21, 0, "One", "ONE.EXE", "", 0);
+        PutOffset(6, s_cb);
+        AddTag(0x8000, 0xFFFF, "PMCC", 0);
+        AddTag(0x8102, 0, NULL, c_a[i].uKey);
+        AddTag(0xFFFF, 0xFFFF, NULL, 0);
+        Finish();
+        CHECK_INT(GrpRead(s_ab, s_cb, 1252, &pg), GRP_READ);
+        if (pg != NULL)
+            CHECK_INT(pg->pItems[0].wKey, c_a[i].uRead);
+        GroupRec_Free(pg);
+    }
+}
+
 /* An item that leads nowhere is counted, and the others come all the same. */
 static void one_bad_item_does_not_spoil_the_group(void)
 {
@@ -418,6 +441,7 @@ void Tests_Exchange(void)
     RUN(a_group_of_windows_nt_is_read);
     RUN(the_code_page_decides_about_the_letters);
     RUN(a_damaged_group_harms_nobody);
+    RUN(a_key_that_others_need_is_refused);
     RUN(one_bad_item_does_not_spoil_the_group);
     RUN(only_whole_folders_are_replaced);
     RUN(an_old_group_becomes_a_new_one);

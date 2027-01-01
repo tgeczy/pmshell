@@ -148,6 +148,17 @@ static BOOL SetCommand(TEXTS *pt, GROUPITEM *pi)
     return GroupRec_SetCommand(pi, pt->szNew, pszRest) && GroupRec_Set(&pi->pszFolder, pt->szProgram);
 }
 
+/*
+ * A shortcut key as Windows 3.1 takes one: with two of Ctrl, Alt and Shift.
+ * Any other would be taken away from all programs, such as the letter A.
+ */
+static WORD CheckedKey(UINT u)
+{
+    UINT uWith = HIBYTE(u) & (HOTKEYF_SHIFT | HOTKEYF_CONTROL | HOTKEYF_ALT);
+
+    return LOBYTE(u) != 0 && (uWith & (uWith - 1)) != 0 ? (WORD)u : 0;
+}
+
 /* The tags are behind the group, each with its length. FALSE if they do not hold together. */
 static BOOL ReadTags(const READER *pr, UINT iSlot, WCHAR *pszFolder, GROUPITEM *pi)
 {
@@ -178,7 +189,7 @@ static BOOL ReadTags(const READER *pr, UINT iSlot, WCHAR *pszFolder, GROUPITEM *
             if (uTag == TAG_FOLDER && !Text(pr, at + pl->cbTag, at + cbTag, pszFolder))
                 return FALSE;
             if (uTag == TAG_KEY && cbTag >= pl->cbTag + 2)
-                pi->wKey = (WORD)Word(pr, at + pl->cbTag);
+                pi->wKey = CheckedKey(Word(pr, at + pl->cbTag));
             if (uTag == TAG_MINIMIZED)
                 pi->fMinimized = TRUE;
         }
