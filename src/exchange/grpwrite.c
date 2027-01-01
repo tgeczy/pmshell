@@ -12,7 +12,8 @@
 #include "util.h"
 
 #define TEXT_CCH        1024
-#define LABEL_MOST_31   40      /* characters, in Windows 3.1 */
+/* What one can type in the Properties of Windows 3.11; measured there. */
+#define LABEL_MOST_31   40
 #define PATH_MOST_31    127
 
 /* Where the icons stand, as Program Manager puts them itself. */

@@ -13,8 +13,8 @@
 #include "util.h"
 
 #define FILE_MOST       0x2000000   /* a .reg file has six bytes for one */
-#define FOUND_MOST      200
-#define ORDER_MOST      100
+#define FOUND_MOST      1000
+#define ORDER_MOST      1000
 
 /* NULL if it cannot be read; an empty one is no group. */
 static BYTE *ReadAll(const WCHAR *pszFile, UINT *pcb)
@@ -71,6 +71,11 @@ BOOL GroupSource_AddBytes(GROUPSOURCE *ps, const WCHAR *pszName, BYTE *pb, UINT 
     pf->cb = cb;
     pf->nResult = GRP_NOTONE;
     return TRUE;
+}
+
+BOOL GroupSource_IsFull(const GROUPSOURCE *ps)
+{
+    return ps->cFound >= FOUND_MOST;
 }
 
 BOOL GroupSource_AddReady(GROUPSOURCE *ps, GROUPREC *pg)

@@ -14,7 +14,13 @@
 #include "groupsource.h"
 #include "model.h"
 
-/* Adds every folder with items below this one. Links to other folders are not followed. FALSE only without memory. */
+/*
+ * Adds every folder with items below this one. Links to other folders are
+ * not followed, and it ends after FOLDERS_MOST folders or when the source is
+ * full: somebody may choose a whole drive. FALSE only without memory.
+ */
+#define FOLDERS_MOST    2000
+
 BOOL GroupFolder_AddGroups(GROUPSOURCE *ps, const WCHAR *pszFolder);
 
 /* Writes a group into this folder, which is a new one. pcLeft gets how many of its items could not be copied. */

@@ -22,6 +22,7 @@ typedef struct WALK {
     GROUPSOURCE *ps;
     WCHAR szList[MAX_PATH];         /* groups.ini */
     WCHAR szRoot[MAX_PATH];
+    UINT  cFolders;
     SHORTCUTDATA data;              /* too much for the stack of each folder */
 } WALK;
 
@@ -132,8 +133,9 @@ static BOOL AddFolder(WALK *pw, const WCHAR *pszFolder, UINT nDepth)
     GROUPREC *pg;
     WCHAR *psz;
 
-    if (nDepth > DEPTH_MOST)
+    if (nDepth > DEPTH_MOST || pw->cFolders >= FOLDERS_MOST || GroupSource_IsFull(pw->ps))
         return TRUE;
+    pw->cFolders++;
     pg = GroupRec_New();
     if (pg == NULL || !AddWhatIsIn(pw, pszFolder, pg, nDepth))
     {

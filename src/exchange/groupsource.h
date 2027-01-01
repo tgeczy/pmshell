@@ -38,6 +38,9 @@ BOOL GroupSource_AddBytes(GROUPSOURCE *ps, const WCHAR *pszName, BYTE *pb, UINT 
 /* A group that is in memory already, and belongs to the source from now on. */
 BOOL GroupSource_AddReady(GROUPSOURCE *ps, GROUPREC *pg);
 
+/* No more than so many groups at a time. */
+BOOL GroupSource_IsFull(const GROUPSOURCE *ps);
+
 /* Reads them all, again if need be, with the text in this code page. Returns how many are groups. */
 UINT GroupSource_Read(GROUPSOURCE *ps, UINT uCodePage);
 
