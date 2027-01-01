@@ -4825,18 +4825,23 @@ static BOOL IsMine(const char *pszName)
 
 static void RunAll(void)
 {
+    /* Those with a server take long, and each has a File Manager of its own: they are spread over the parts. */
     RUN(nothing_is_asked_of_the_runtime_that_windows_xp_lacks);
     RUN(the_keyboard_begins_in_the_list_of_files);
     RUN(every_line_of_the_file_list_has_a_name);
     RUN(every_line_says_how_many_there_are);
     RUN(with_details_the_size_is_told);
     RUN(the_columns_are_gone_through_and_arranged_only_on_purpose);
+    RUN(files_and_folders_go_to_a_webdav_server);
+    RUN(a_folder_on_the_web_opens_in_the_network_window);
     RUN(every_line_of_the_tree_has_a_name_and_is_a_tree_item);
     RUN(right_arrow_opens_a_folder_and_left_arrow_closes_it);
     RUN(a_closed_folder_says_that_it_can_be_opened);
     RUN(opening_and_closing_a_folder_is_told_once);
     RUN(tab_goes_round_and_every_stop_has_a_name);
     RUN(the_line_come_to_in_the_list_of_files_is_told_and_chosen);
+    RUN(an_upload_goes_on_when_the_window_is_closed);
+    RUN(two_folders_of_a_server_and_this_pc);
     RUN(a_capital_letter_chooses_one_file_only);
     RUN(enter_in_the_tree_goes_to_the_files_of_the_folder);
     RUN(the_arrows_on_the_drive_bar_say_each_drive);
@@ -4845,6 +4850,7 @@ static void RunAll(void)
     RUN(the_network_drive_dialog_is_in_the_disk_menu);
     RUN(every_button_of_the_preferences_has_a_name);
     RUN(f3_can_leave_the_places_to_the_screen_reader);
+    RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(saving_the_settings_keeps_the_drives_of_go_to);
     RUN(go_to_reads_the_folders_when_it_is_first_needed);
     RUN(the_drives_of_go_to_can_be_chosen);
@@ -4861,13 +4867,8 @@ static void RunAll(void)
     RUN(a_program_shows_a_file_in_its_folder);
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
-    RUN(a_folder_on_the_web_opens_in_the_network_window);
     RUN(a_password_goes_only_to_its_own_server);
     RUN(a_webdav_folder_opens_in_the_network_window);
-    RUN(files_and_folders_go_to_a_webdav_server);
-    RUN(an_upload_goes_on_when_the_window_is_closed);
-    RUN(two_folders_of_a_server_and_this_pc);
-    RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);
     RUN(one_place_has_one_window);
