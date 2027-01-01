@@ -152,6 +152,9 @@ void Settings_Load(void)
     g_settings.nNetworkOpens = ReadInt(c_szSettings, L"NetworkOpens", NETWORKOPENS_LIST);
     if (g_settings.nNetworkOpens < NETWORKOPENS_LIST || g_settings.nNetworkOpens > NETWORKOPENS_MENU)
         g_settings.nNetworkOpens = NETWORKOPENS_LIST;
+    g_settings.nVolumeOpens = ReadInt(c_szSettings, L"VolumeOpens", VOLUMEOPENS_MIXER);
+    if (g_settings.nVolumeOpens < VOLUMEOPENS_MIXER || g_settings.nVolumeOpens >= VOLUMEOPENS_COUNT)
+        g_settings.nVolumeOpens = VOLUMEOPENS_MIXER;
     g_settings.nAltTab = ReadInt(c_szSettings, L"AltTab", ALTTAB_WINDOWS);
     if (g_settings.nAltTab < ALTTAB_WINDOWS || g_settings.nAltTab >= ALTTAB_COUNT)
         g_settings.nAltTab = ALTTAB_WINDOWS;
@@ -201,6 +204,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
         WriteInt(c_szSettings, L"WindowsKey", g_settings.nWinKey) &&
         WriteInt(c_szSettings, L"NetworkOpens", g_settings.nNetworkOpens) &&
+        WriteInt(c_szSettings, L"VolumeOpens", g_settings.nVolumeOpens) &&
         WriteInt(c_szSettings, L"NotificationSound", g_settings.fNoteSound) &&
         WriteInt(c_szSettings, L"AltTab", g_settings.nAltTab) &&
         WriteInt(c_szSettings, L"DesktopKeys", g_settings.nDeskKeys) &&

@@ -44,11 +44,14 @@ enum {
 
 enum { NETWORKOPENS_LIST, NETWORKOPENS_CONNECTIONS, NETWORKOPENS_MENU };
 
+enum { VOLUMEOPENS_MIXER, VOLUMEOPENS_SOUND, VOLUMEOPENS_SETTINGS, VOLUMEOPENS_MENU, VOLUMEOPENS_COUNT };
+
 typedef struct PMSETTINGS {
     BOOL fMinOnRun;         /* minimize PMShell when it starts a program */
     BOOL fSaveOnExit;       /* remember the windows when PMShell closes */
     int  nWinKey;           /* the Windows key by itself: WINKEY_* */
     int  nNetworkOpens;     /* the network on Windows+B and Windows+X: NETWORKOPENS_* */
+    int  nVolumeOpens;      /* the volume on Windows+B: VOLUMEOPENS_* */
     int  nAltTab;           /* ALTTAB_* */
     int  nDeskKeys;         /* DESKKEYS_*, see desks.h */
     int  nDesksMost;        /* so many desktops at one time, from 1 to DESKS_MAX */

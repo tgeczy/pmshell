@@ -144,7 +144,7 @@ static const struct {
 } c_aOpens[STATUS_COUNT] = {
     { NULL,                         NULL,                   L"osk.exe" },
     { SAFELY_REMOVE,                NULL,                   SAFELY_REMOVE },
-    { L"sndvol.exe",                NULL,                   L"control.exe mmsys.cpl" },
+    { NULL,                         NULL,                   NULL },     /* OpenVolume */
     { L"control.exe ncpa.cpl",      L"ms-settings:network-status", L"control.exe ncpa.cpl" },
     { L"control.exe powercfg.cpl",  NULL,                   L"control.exe powercfg.cpl" },
     { L"control.exe timedate.cpl",  NULL,                   L"control.exe timedate.cpl" },
@@ -203,16 +203,75 @@ static BOOL OpenNetwork(void)
     return TRUE;
 }
 
-BOOL Status_Open(int nWhat, BOOL fMore)
+static void StartMixer(void)
+{
+    g_sysint.StartCommand(Windows_IsAtLeast(6, 0) ? L"sndvol.exe" : L"sndvol32.exe");
+}
+
+/* Up to Windows XP the first page is another one; the number is that of the page with the sound devices. */
+static void StartSound(void)
+{
+    g_sysint.StartCommand(Windows_IsAtLeast(6, 0) ? L"control.exe mmsys.cpl" :
+        Windows_IsAtLeast(5, 1) ? L"control.exe mmsys.cpl,,2" : L"control.exe mmsys.cpl,,1");
+}
+
+/* One of VOLUMEOPENS_*, but for the menu. */
+static void StartForVolume(int nWhich)
+{
+    if (nWhich == VOLUMEOPENS_SOUND)
+        StartSound();
+    else if (nWhich == VOLUMEOPENS_SETTINGS && g_sysint.HasAppHost())
+        AppWatch_Open(L"ms-settings:apps-volume");
+    else
+        StartMixer();
+}
+
+/* FALSE if nothing was chosen. */
+static BOOL OpenVolumeMenu(void)
+{
+    HMENU hMenu = CreatePopupMenu();
+    UINT nChoice, i;
+
+    if (hMenu == NULL)
+        return FALSE;
+
+    for (i = 0; i < VOLUMEOPENS_MENU; i++)
+    {
+        if (i != VOLUMEOPENS_SETTINGS || g_sysint.HasAppHost())
+            AppendMenuW(hMenu, MF_STRING, i + 1, Str_Load(IDS_VOLMENU_MIXER + i));
+    }
+
+    nChoice = g_sysint.AskMenu(hMenu, GetActiveWindow());
+    DestroyMenu(hMenu);
+
+    if (nChoice != 0)
+        StartForVolume((int)nChoice - 1);
+    return nChoice != 0;
+}
+
+static BOOL OpenVolume(BOOL fMore)
 {
     VOLUME volume;
 
+    /* No device, no mixer. */
+    if (!g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
+        StartSound();
+    else if (fMore)
+        StartForVolume(g_settings.nVolumeOpens == VOLUMEOPENS_SOUND ? VOLUMEOPENS_MIXER : VOLUMEOPENS_SOUND);
+    else if (g_settings.nVolumeOpens == VOLUMEOPENS_MENU)
+        return OpenVolumeMenu();
+    else
+        StartForVolume(g_settings.nVolumeOpens);
+    return TRUE;
+}
+
+BOOL Status_Open(int nWhat, BOOL fMore)
+{
     if (nWhat < 0 || nWhat >= STATUS_COUNT)
         return TRUE;
 
-    /* No device, no mixer. */
-    if (nWhat == STATUS_VOLUME && !g_sysint.PressVolumeKey(VOLUME_ASK, &volume))
-        fMore = TRUE;
+    if (nWhat == STATUS_VOLUME)
+        return OpenVolume(fMore);
 
     if (fMore)
         g_sysint.StartCommand(c_aOpens[nWhat].pszMore);
@@ -220,8 +279,6 @@ BOOL Status_Open(int nWhat, BOOL fMore)
         return OpenNetwork();
     else if (nWhat == STATUS_TOUCH)
         g_sysint.OpenInputPanel(INPUTPANEL_KEYBOARD);
-    else if (nWhat == STATUS_VOLUME && !Windows_IsAtLeast(6, 0))
-        g_sysint.StartCommand(L"sndvol32.exe");
     else
         StartOrOpen(nWhat);
     return TRUE;

@@ -198,6 +198,9 @@ Enter joins one or leaves it, and the Forget button removes a password that Wind
 have Network Connections, or a menu with both, choose so on the Shell tab of F3.
 The network on Windows+X opens the same.
 
+**The volume** in that list opens the volume mixer, Sound in Control Panel, the mixer
+in Settings of Windows 11, or a menu with all of them: choose on the Shell tab of F3.
+
 **Settings and the apps of the Microsoft Store** cannot open their windows by
 themselves: Explorer does it for them. In its place PMShell uses a program of
 Microsoft's, `ShellAppRuntime.exe`. Every Windows 11 has it, and so do Windows
@@ -375,7 +378,7 @@ In every program, when PMShell is in place of Explorer:
 | Windows+Ctrl+D | A new desktop, and you are on it. The windows that are open stay on the one before. Before Windows 10 it is Windows+Ctrl+Alt+F3 |
 | Windows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow | With more than one desktop: to the one before or after. It goes round. Before Windows 10 these are with Alt as well; F3 changes that, also to Shift instead of Alt, or turns the keys off |
 | Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |
-| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens the sound settings |
+| Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens Sound in Control Panel. F3 has other choices for the volume and the network |
 | Windows+N | The last notifications; one that comes while the list is open is added. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
 | Windows+1 to Windows+9, Windows+0 | The program you gave the number to: choose it in its group, then Number Key on the File menu. It starts, or if it is open, you go to its window, also on another desktop. Once more goes to its next window, or minimizes the only one. With Shift it is started again |
 | Windows+R | Run a command |

@@ -179,6 +179,7 @@
 #define IDC_NUMBERSLABEL        1081
 #define IDC_NUMBERFREE          1082    /* no button: the Delete key */
 #define IDC_ALTTAB              1083
+#define IDC_VOLUME              1085
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -440,3 +441,10 @@
 #define IDS_ALTTAB_OURS         271
 #define IDS_ALTTAB_WITHOUT      272
 #define IDS_KEYS_SHELL          273     /* the second half of IDS_KEYS: a text here has at most 4096 characters */
+#define IDS_VOLUME_MIXER        274     /* and the three after it, in the order of VOLUMEOPENS_* */
+#define IDS_VOLUME_SOUND        275
+#define IDS_VOLUME_SETTINGS     276
+#define IDS_VOLUME_MENU         277
+#define IDS_VOLMENU_MIXER       278     /* and the two after it, in the same order */
+#define IDS_VOLMENU_SOUND       279
+#define IDS_VOLMENU_SETTINGS    280

@@ -208,7 +208,7 @@ FONT 8, "MS Shell Dlg"
     DEFPUSHBUTTON   "Cancel", IDCANCEL, 75, 29, 50, 14
 }
 
-DLG_SETTINGS DIALOGEX 0, 0, 268, 229
+DLG_SETTINGS DIALOGEX 0, 0, 268, 249
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Settings"
 FONT 8, "MS Shell Dlg"
@@ -242,16 +242,18 @@ FONT 8, "MS Shell Dlg"
     COMBOBOX        IDC_WINKEY, 14, 43, 240, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "The ne&twork on Windows+B and Windows+X opens:", -1, 14, 63, 240, 8
     COMBOBOX        IDC_NETWORK, 14, 74, 240, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 14, 98, 206, 8
-    EDITTEXT        IDC_NOTEMINUTES, 224, 95, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    AUTOCHECKBOX    "Play a soun&d with notifications", IDC_NOTESOUND, 14, 114, 240, 10
-    LTEXT           "&Most desktops at one time (up to 20; 1 turns them off):", -1, 14, 132, 206, 8
-    EDITTEXT        IDC_DESKSMOST, 224, 129, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
-    LTEXT           "Keys for des&ktops (in place of Explorer only):", IDC_DESKKEYSLABEL, 14, 150, 150, 8
-    COMBOBOX        IDC_DESKKEYS, 168, 147, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "&Alt+Tab shows:", -1, 14, 171, 90, 8
-    COMBOBOX        IDC_ALTTAB, 108, 168, 146, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX    "Run Windows apps in the &background (uses more memory)", IDC_BACKGROUNDAPPS, 14, 187, 240, 10
+    LTEXT           "The &volume on Windows+B opens:", -1, 14, 98, 112, 8
+    COMBOBOX        IDC_VOLUME, 128, 95, 126, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Clear &notifications after minutes (0 keeps them):", -1, 14, 118, 206, 8
+    EDITTEXT        IDC_NOTEMINUTES, 224, 115, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Play a soun&d with notifications", IDC_NOTESOUND, 14, 134, 240, 10
+    LTEXT           "&Most desktops at one time (up to 20; 1 turns them off):", -1, 14, 152, 206, 8
+    EDITTEXT        IDC_DESKSMOST, 224, 149, 30, 14, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT           "Keys for des&ktops (in place of Explorer only):", IDC_DESKKEYSLABEL, 14, 170, 150, 8
+    COMBOBOX        IDC_DESKKEYS, 168, 167, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Alt+Tab shows:", -1, 14, 191, 90, 8
+    COMBOBOX        IDC_ALTTAB, 108, 188, 146, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Run Windows apps in the &background (uses more memory)", IDC_BACKGROUNDAPPS, 14, 207, 240, 10
 
     GROUPBOX        "When I sign in to Windows, start:", IDC_LOGONFIRST, 14, 28, 240, 72
     AUTORADIOBUTTON "&Explorer", IDC_LOGON_EXPLORER, 21, 40, 226, 10, WS_GROUP | WS_TABSTOP
@@ -260,8 +262,8 @@ FONT 8, "MS Shell Dlg"
     AUTOCHECKBOX    "For all &users of this computer", IDC_FORALL, 33, 83, 214, 10, WS_GROUP | WS_TABSTOP
     AUTOCHECKBOX    "&Always run PMShell as administrator (not required, for power users)", IDC_ADMIN, 14, 106, 240, 20, BS_MULTILINE | BS_TOP | WS_GROUP | WS_TABSTOP
 
-    DEFPUSHBUTTON   "OK", IDOK, 157, 208, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 211, 208, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 157, 228, 50, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 211, 228, 50, 14
 }
 
 /* For all accounts, but in a folder of the user's own. */
@@ -486,6 +488,13 @@ STRINGTABLE
     IDS_NETWORK_LIST    "The list of wireless networks"
     IDS_NETWORK_CONNECTIONS "Network Connections"
     IDS_NETWORK_MENU    "A menu with both"
+    IDS_VOLUME_MIXER    "The volume mixer"
+    IDS_VOLUME_SOUND    "Sound in Control Panel"
+    IDS_VOLUME_SETTINGS "The volume mixer in Settings"
+    IDS_VOLUME_MENU     "A menu with all of them"
+    IDS_VOLMENU_MIXER   "&Volume Mixer"
+    IDS_VOLMENU_SOUND   "&Sound in Control Panel"
+    IDS_VOLMENU_SETTINGS "Volume Mixer in S&ettings"
     IDS_NETMENU_LIST    "&Wireless Networks"
     IDS_NETMENU_SETTINGS "&Network Settings"
     IDS_NETMENU_CONNECTIONS "Network &Connections"

@@ -62,6 +62,7 @@ static const struct {
     { IDC_GROUPORDER,    &g_settings.nGroupOrder,       IDS_ORDER_NAME,     GROUPS_BYHAND + 1 },
     { IDC_WINKEY,        &g_settings.nWinKey,           IDS_WINKEY_NOTHING, WINKEY_FIND + 1 },
     { IDC_NETWORK,       &g_settings.nNetworkOpens,     IDS_NETWORK_LIST,   NETWORKOPENS_MENU + 1 },
+    { IDC_VOLUME,        &g_settings.nVolumeOpens,      IDS_VOLUME_MIXER,   VOLUMEOPENS_COUNT },
     { IDC_DESKKEYS,      &g_settings.nDeskKeys,         IDS_DESKKEYS_NONE,  DESKKEYS_COUNT },
     { IDC_ALTTAB,        &g_settings.nAltTab,           IDS_ALTTAB_WINDOWS, ALTTAB_COUNT },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
@@ -142,6 +143,16 @@ static void OnTabShown(HWND hwndDlg)
     ShowControl(hwndDlg, IDC_BACKGROUNDAPPS, g_sysint.HasAppHost());
 }
 
+/* This Windows may have no list for Alt+Tab, or no way to open Settings. */
+static BOOL IsOffered(UINT ids)
+{
+    if (ids == IDS_ALTTAB_WINDOWS)
+        return g_sysint.HasSwitcher();
+    if (ids == IDS_VOLUME_SETTINGS)
+        return g_sysint.HasAppHost();
+    return TRUE;
+}
+
 static void FillLists(HWND hwndDlg)
 {
     WCHAR szName[MAX_PATH];
@@ -154,8 +165,7 @@ static void FillLists(HWND hwndDlg)
 
         for (iEntry = 0; iEntry < c_aLists[i].cEntries; iEntry++)
         {
-            /* This Windows may have none. */
-            if (c_aLists[i].ids + iEntry == IDS_ALTTAB_WINDOWS && !g_sysint.HasSwitcher())
+            if (!IsOffered(c_aLists[i].ids + iEntry))
                 continue;
 
             Str_Copy(szName, ARRAYSIZE(szName), Str_Load(c_aLists[i].ids + iEntry));

@@ -277,6 +277,7 @@ static const WCHAR *GetClassic(const WCHAR *pszApp)
         { L"ms-settings:powersleep",     L"powercfg.cpl" },
         { L"ms-settings:about",          L"sysdm.cpl" },
         { L"ms-settings:network-status", L"ncpa.cpl" },
+        { L"ms-settings:apps-volume",    L"sndvol.exe" },
     };
     UINT i;
 

@@ -20,6 +20,7 @@
 #include "settings.h"
 #include "status.h"
 #include "sysint.h"
+#include "util.h"
 #include "volumebox.h"
 
 static WCHAR s_szText[256];
@@ -30,6 +31,17 @@ static const WCHAR *Say(int nWhat)
     if (!Status_GetText(nWhat, s_szText, ARRAYSIZE(s_szText)))
         lstrcpyW(s_szText, L"none");
     return s_szText;
+}
+
+static const WCHAR *SoundPage(void)
+{
+    return Windows_IsAtLeast(6, 0) ? L"control.exe mmsys.cpl" :
+        Windows_IsAtLeast(5, 1) ? L"control.exe mmsys.cpl,,2" : L"control.exe mmsys.cpl,,1";
+}
+
+static const WCHAR *Mixer(void)
+{
+    return Windows_IsAtLeast(6, 0) ? L"sndvol.exe" : L"sndvol32.exe";
 }
 
 static void the_volume_and_the_network_are_told_in_words(void)
@@ -44,7 +56,7 @@ static void the_volume_and_the_network_are_told_in_words(void)
     g_outside.fNoSound = TRUE;
     CHECK_STR(Say(STATUS_VOLUME), L"Volume: no sound device");
     Status_Open(STATUS_VOLUME, FALSE);
-    CHECK_STR(g_outside.szStarted, L"control.exe mmsys.cpl");
+    CHECK_STR(g_outside.szStarted, SoundPage());
 
     CHECK_STR(Say(STATUS_NETWORK), L"Network: not connected");
     g_outside.nNetwork = NETWORK_INTERNET;
@@ -176,7 +188,46 @@ static void the_menu_of_the_volume_is_the_sound_settings(void)
 {
     Fixture_Reset();
     Open(MenuOfTheFirst);
-    CHECK_STR(g_outside.szStarted, L"control.exe mmsys.cpl");
+    CHECK_STR(g_outside.szStarted, SoundPage());
+}
+
+static void the_user_says_what_the_volume_opens(void)
+{
+    Fixture_Reset();
+    Status_Open(STATUS_VOLUME, FALSE);
+    CHECK_STR(g_outside.szStarted, Mixer());
+
+    /* The Applications key has the other one. */
+    g_settings.nVolumeOpens = VOLUMEOPENS_SOUND;
+    Status_Open(STATUS_VOLUME, FALSE);
+    CHECK_STR(g_outside.szStarted, SoundPage());
+    Status_Open(STATUS_VOLUME, TRUE);
+    CHECK_STR(g_outside.szStarted, Mixer());
+    CHECK_INT(g_outside.cStarted, 3);
+
+    /* A Windows that cannot open Settings has the mixer. */
+    g_settings.nVolumeOpens = VOLUMEOPENS_SETTINGS;
+    Status_Open(STATUS_VOLUME, FALSE);
+    CHECK_INT(g_outside.cStarted, 4);
+    CHECK_STR(g_outside.szStarted, Mixer());
+    g_outside.fHasAppHost = TRUE;
+    Status_Open(STATUS_VOLUME, FALSE);
+    CHECK_STR(g_outside.szApp, L"ms-settings:apps-volume");
+
+    /* Escape in the menu leaves the list as it was. */
+    g_settings.nVolumeOpens = VOLUMEOPENS_MENU;
+    CHECK(!Status_Open(STATUS_VOLUME, FALSE));
+    CHECK_INT(g_outside.cMenuItems, 3);
+    CHECK_INT(g_outside.cStarted, 4);
+    g_outside.iMenuChoice = 2;
+    CHECK(Status_Open(STATUS_VOLUME, FALSE));
+    CHECK_STR(g_outside.szStarted, SoundPage());
+    g_outside.fHasAppHost = FALSE;
+    g_outside.iMenuChoice = 1;
+    CHECK(Status_Open(STATUS_VOLUME, FALSE));
+    CHECK_INT(g_outside.cMenuItems, 2);
+    CHECK_STR(g_outside.szStarted, Mixer());
+    g_settings.nVolumeOpens = VOLUMEOPENS_MIXER;
 }
 
 static void the_network_opens_settings_where_it_can(void)
@@ -311,6 +362,7 @@ void Tests_Status(void)
     RUN(a_battery_is_told_only_where_there_is_one);
     RUN(the_clock_is_at_the_end_of_windows_b);
     RUN(the_menu_of_the_volume_is_the_sound_settings);
+    RUN(the_user_says_what_the_volume_opens);
     RUN(the_network_opens_settings_where_it_can);
     RUN(the_user_says_what_the_network_opens);
     RUN(the_bar_has_a_clock_in_place_of_explorer);
