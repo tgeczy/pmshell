@@ -459,8 +459,6 @@ VOID  CheckEsc(LPTSTR);
 VOID  GetMDIWindowVolume(HWND hWnd, LPTSTR szTitle, INT size);
 BOOL TypeAheadString(WCHAR ch, LPWSTR szT);
 
-VOID SaveHistoryDir(HWND hwnd, LPWSTR szDir);
-BOOL GetPrevHistoryDir(BOOL forward, HWND *phwnd, LPWSTR szDir);
 
 DRIVE DRIVEID(LPCTSTR path);
 DRIVE AddUNCDrive(LPTSTR path);

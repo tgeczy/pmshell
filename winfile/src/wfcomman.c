@@ -19,6 +19,7 @@
 #include "wfmenu.h"
 #include "wfopenwith.h"
 #include "wfmark.h"
+#include "wfback.h"
 #include "wfpair.h"
 #include "wfrecycle.h"
 #include "wfsort.h"
@@ -1069,16 +1070,8 @@ AppCommandProc(DWORD id)
 
    case IDM_HISTORYBACK:
    case IDM_HISTORYFWD:
-       {
-	   HWND hwndT;
-	   if (GetPrevHistoryDir(id == IDM_HISTORYFWD, &hwndT, szPath))
-	   {
-		   // history is saved with wildcard spec; remove it
-		   StripFilespec(szPath);
-		   SetCurrentPathOfWindow(szPath);
-	   }
-	   }
-	   break;
+       BackGo(hwndActive, id == IDM_HISTORYFWD);
+       break;
 
    case IDM_SEARCH:
 

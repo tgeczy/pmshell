@@ -2,8 +2,8 @@
 
    wfup.h
 
-   Alt+Up Arrow, which goes to the folder above, as in Explorer and as
-   Backspace does.
+   Alt+Up Arrow, which goes to the folder above, and Backspace, which
+   goes back to where one was, both as in Explorer.
 
    Written for PMShell; not part of Microsoft's File Manager.
 
@@ -16,5 +16,5 @@
 
 #include <windows.h>
 
-/* TRUE if the message was that key, and has been dealt with. */
+/* TRUE if the message was one of these keys, and has been dealt with. */
 BOOL UpOnMessage(PMSG pMsg);

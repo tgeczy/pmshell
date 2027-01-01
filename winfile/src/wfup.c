@@ -2,7 +2,7 @@
 
    wfup.c
 
-   Alt+Up Arrow: see wfup.h.
+   Alt+Up Arrow and Backspace: see wfup.h.
 
    Written for PMShell; not part of Microsoft's File Manager.
 
@@ -14,7 +14,7 @@
 #include "winfile.h"
 #include "wfup.h"
 
-/* The list whose Backspace goes up: the one with the keyboard, or the files when it is on the drives. */
+/* The list whose own Backspace goes up, as it did before Windows Vista: the one with the keyboard, or the files when it is on the drives. */
 static HWND
 FindList(HWND hwndFocus)
 {
@@ -43,14 +43,25 @@ BOOL
 UpOnMessage(PMSG pMsg)
 {
    HWND hwndList;
+   BOOL bUp = pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_UP;
+   BOOL bBack = pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_BACK;
 
-   if (pMsg->message != WM_SYSKEYDOWN || pMsg->wParam != VK_UP || GetKeyState(VK_CONTROL) < 0 ||
-      GetKeyState(VK_SHIFT) < 0 || !IsWindowEnabled(GetAncestor(pMsg->hwnd, GA_ROOT)))
+   if ((!bUp && !bBack) || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_SHIFT) < 0 ||
+      !IsWindowEnabled(GetAncestor(pMsg->hwnd, GA_ROOT)))
       return FALSE;
 
    hwndList = FindList(pMsg->hwnd);
    if (!hwndList)
       return FALSE;
+
+   /* The Network window has no history; there both keys go up. */
+   if (bBack) {
+      if (GetAncestor(hwndList, GA_ROOT) != hwndFrame)
+         return FALSE;
+      TypeAheadString(CHAR_NULL, NULL);
+      SendMessage(hwndFrame, WM_COMMAND, IDM_HISTORYBACK, 0L);
+      return TRUE;
+   }
 
    /* Windows has to know of the key, or Alt let go counts as Alt alone, and the menu bar takes the next letter. */
    DispatchMessage(pMsg);

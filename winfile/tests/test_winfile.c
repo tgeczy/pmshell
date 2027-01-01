@@ -1656,6 +1656,49 @@ static void one_by_one_it_is_said_first_what_is_chosen(void)
     CHECK(StrCmpNW(NameOf(hwndFiles, 3), L"b, folder", 9) == 0);
 }
 
+/* As in Explorer: Backspace goes back to before a jump, and Alt+Up Arrow to what is above, however one came there. */
+static void back_is_where_one_was_and_up_is_above(void)
+{
+    HWND hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
+    HWND hwndFirst, hwndSecond;
+
+    CreateDirectoryW(InRoot(L"here"), NULL);
+    CreateDirectoryW(InRoot(L"here\\in"), NULL);
+    CreateDirectoryW(InRoot(L"there"), NULL);
+    CreateDirectoryW(InRoot(L"there\\deep"), NULL);
+    TypeAddress(InRoot(L"here"));
+    CHECK(WaitForFocusOn(L"in, folder"));
+    hwndFirst = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+
+    TypeAddress(InRoot(L"there\\deep"));
+    CHECK(StrStrIW(TextOf(hwndFirst), L"\\there\\deep\\") != NULL);
+    Key(VK_BACK);
+    CHECK(StrStrIW(TextOf(hwndFirst), L"\\here\\*") != NULL);
+    SendMessageW(s_hwndFrame, WM_COMMAND, IDM_HISTORYFWD, 0);
+    Settle();
+    CHECK(StrStrIW(TextOf(hwndFirst), L"\\there\\deep\\") != NULL);
+
+    AltKey(VK_UP);
+    CHECK(StrStrIW(TextOf(hwndFirst), L"\\there\\*") != NULL);
+    CHECK(WaitForFocusOn(L"deep, folder"));
+    Key(VK_BACK);
+    CHECK(StrStrIW(TextOf(hwndFirst), L"\\there\\deep\\") != NULL);
+
+    /* A second window does not lead back into the first. */
+    SendMessageW(s_hwndFrame, WM_COMMAND, IDM_NEWWINDOW, 0);
+    Settle();
+    hwndSecond = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+    CHECK(hwndSecond != hwndFirst);
+    TypeAddress(InRoot(L"here\\in"));
+    SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndFirst, 0);
+    Settle();
+    Key(VK_BACK);
+    CHECK(StrStrIW(TextOf(hwndFirst), L"\\here\\*") != NULL);
+    CHECK(StrStrIW(TextOf(hwndSecond), L"\\here\\in\\") != NULL);
+    PostMessageW(hwndSecond, WM_SYSCOMMAND, SC_CLOSE, 0);
+    Settle();
+}
+
 static void two_folders_side_by_side_copy_into_each_other(void)
 {
     HWND hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
@@ -1672,13 +1715,6 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     TypeAddress(InRoot(L"pair"));
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
-
-    /* In, and with Alt+Up Arrow out again, as in Explorer. */
-    Key(VK_RETURN);
-    CHECK(StrStrIW(TextOf(hwndLeft), L"\\pair\\a") != NULL);
-    AltKey(VK_UP);
-    CHECK(StrStrIW(TextOf(hwndLeft), L"\\pair\\a") == NULL);
-    CHECK(WaitForFocusOn(L"a, folder"));
 
     /* Ctrl+2 opens the chosen folder beside this one, and then goes from one to the other. */
     CtrlKey('2');
@@ -3929,6 +3965,7 @@ static void RunAll(void)
     RUN(deleting_for_good_says_so);
     RUN(ctrl_space_marks_and_enter_opens_all);
     RUN(one_by_one_it_is_said_first_what_is_chosen);
+    RUN(back_is_where_one_was_and_up_is_above);
     RUN(two_folders_side_by_side_copy_into_each_other);
 }
 

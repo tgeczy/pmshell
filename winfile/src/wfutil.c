@@ -12,6 +12,7 @@
 #include "winfile.h"
 #include "lfn.h"
 #include "wfaddress.h"
+#include "wfback.h"
 #include "wfapps.h"
 #include "../../src/apps/frontpass.h"
 #include "wfbook.h"
@@ -19,49 +20,6 @@
 #include <stdlib.h>
 
 LPTSTR CurDirCache[MAX_DRIVES];
-
-#define MAXHISTORY 32
-DWORD historyCur = 0;
-typedef struct HistoryDir
-{
-    HWND hwnd;
-    TCHAR szDir[MAXPATHLEN];
-} HistoryDir;
-HistoryDir rghistoryDir[MAXHISTORY];
-
-VOID
-SaveHistoryDir(HWND hwnd, LPWSTR szDir)
-{
-    if (rghistoryDir[historyCur].hwnd == hwnd && lstrcmpi(rghistoryDir[historyCur].szDir, szDir) == 0)
-        return;
-
-    historyCur = (historyCur + 1) % MAXHISTORY;
-
-    rghistoryDir[historyCur].hwnd = hwnd;
-    lstrcpy(rghistoryDir[historyCur].szDir, szDir);
-
-    // always leave one NULL entry after current
-    DWORD historyT = (historyCur + 1) % MAXHISTORY;
-    rghistoryDir[historyT].hwnd = NULL;
-    rghistoryDir[historyT].szDir[0] = '\0';
-}
-
-BOOL
-GetPrevHistoryDir(BOOL forward, HWND *phwnd, LPWSTR szDir)
-{
-    DWORD historyNext = (historyCur + 1) % MAXHISTORY;
-    DWORD historyPrev = (historyCur == 0 ? MAXHISTORY : historyCur )- 1;
-    DWORD historyT = forward ? historyNext : historyPrev;
-
-    if (rghistoryDir[historyT].hwnd == NULL)
-        return FALSE;
-
-    historyCur = historyT;
-
-    *phwnd = rghistoryDir[historyCur].hwnd;  
-    lstrcpy(szDir, rghistoryDir[historyCur].szDir);
-    return TRUE;
-}
 
 LPWSTR
 pszNextComponent(
@@ -795,7 +753,7 @@ SetMDIWindowText(
    //
    szTitle[uTitleLen] = CHAR_NULL;
 
-   SaveHistoryDir(hwnd, szTitle);
+   BackNote(hwnd, szTitle);
    AddressFollow(hwnd);
 }
 
