@@ -41,5 +41,15 @@ GROUPITEM *GroupRec_Add(GROUPREC *pg);
 /* Puts a copy of the text there, in place of what was. */
 BOOL       GroupRec_Set(WCHAR **ppsz, const WCHAR *psz);
 
+/*
+ * The program of a command line, without its quotes. Returns what comes
+ * behind it, with the space. It goes by the text alone: a path with spaces
+ * and no quotes ends where ".exe" or the like does.
+ */
+const WCHAR *GroupRec_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram);
+
+/* The other way round, with quotes if there is a space in the program. pszRest is what the function above returns. */
+BOOL       GroupRec_SetCommand(GROUPITEM *pi, const WCHAR *pszProgram, const WCHAR *pszRest);
+
 /* As one reads them: the rows from the top, and each from the left. Those in the same place stay as they are. */
 void       GroupRec_SortByPlace(GROUPREC *pg);

@@ -89,6 +89,59 @@ GROUPITEM *GroupRec_Add(GROUPREC *pg)
     return pi;
 }
 
+static BOOL IsEnd(WCHAR ch)
+{
+    return ch == L'\0' || ch == L' ';
+}
+
+const WCHAR *GroupRec_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram)
+{
+    static const WCHAR *const c_apszEnds[] = { L".exe", L".com", L".bat", L".cmd", L".pif" };
+    const WCHAR *pszEnd = NULL, *psz;
+    UINT i;
+
+    while (*pszCommand == L' ')
+        pszCommand++;
+
+    if (*pszCommand == L'"')
+    {
+        pszEnd = StrChrW(++pszCommand, L'"');
+        if (pszEnd == NULL)
+            pszEnd = pszCommand + lstrlenW(pszCommand);
+        Str_Copy(pszProgram, (UINT)min((UINT_PTR)cchProgram, (UINT_PTR)(pszEnd - pszCommand) + 1), pszCommand);
+        return *pszEnd == L'"' ? pszEnd + 1 : pszEnd;
+    }
+
+    for (i = 0; i < ARRAYSIZE(c_apszEnds); i++)
+    {
+        psz = StrStrIW(pszCommand, c_apszEnds[i]);
+        if (psz != NULL && IsEnd(psz[4]) && (pszEnd == NULL || psz + 4 < pszEnd))
+            pszEnd = psz + 4;
+    }
+    if (pszEnd == NULL)
+        for (pszEnd = pszCommand; !IsEnd(*pszEnd); pszEnd++)
+            ;
+    Str_Copy(pszProgram, (UINT)min((UINT_PTR)cchProgram, (UINT_PTR)(pszEnd - pszCommand) + 1), pszCommand);
+    return pszEnd;
+}
+
+BOOL GroupRec_SetCommand(GROUPITEM *pi, const WCHAR *pszProgram, const WCHAR *pszRest)
+{
+    UINT cch = lstrlenW(pszProgram) + lstrlenW(pszRest) + 3;
+    WCHAR *psz = Mem_Alloc(cch * sizeof(WCHAR));
+    BOOL fQuoted = StrChrW(pszProgram, L' ') != NULL;
+
+    if (psz == NULL)
+        return FALSE;
+    Str_Cat(psz, cch, fQuoted ? L"\"" : L"");
+    Str_Cat(psz, cch, pszProgram);
+    Str_Cat(psz, cch, fQuoted ? L"\"" : L"");
+    Str_Cat(psz, cch, pszRest);
+    Mem_Free(pi->pszCommand);
+    pi->pszCommand = psz;
+    return TRUE;
+}
+
 static BOOL IsBefore(const GROUPITEM *pi, const GROUPITEM *piOther, BOOL fByRow)
 {
     if (fByRow)

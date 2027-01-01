@@ -18,6 +18,8 @@ BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand);
 /* The same with all that a shortcut can say. What is NULL, "" or 0 is as above. */
 typedef struct NEWSHORTCUT {
     const WCHAR *pszCommand;
+    const WCHAR *pszProgram;    /* or NULL; if it is there, it is taken as it is, with pszArgs, and nothing is looked for */
+    const WCHAR *pszArgs;
     const WCHAR *pszFolder;     /* where the program starts */
     WORD         wKey;          /* as Shortcut_ReadKey has it */
     BOOL         fMinimized;

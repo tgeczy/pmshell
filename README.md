@@ -610,6 +610,7 @@ thing:
 | `settings.c` | The settings file |
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
 | `a11y.c` | What a screen reader needs from a plain list |
+| `safename.c` | Names from a server or an old group file, as names of files |
 | `parcel.c` | Hands memory from a thread to a window without trusting what a message says |
 | `util.c` | Memory, strings, paths, windows, message boxes |
 | `xml.c` | Reads XML with the reader of Windows |
@@ -663,6 +664,7 @@ thing:
 |---|---|
 | `grouprec.c` | A group in memory, in no particular format |
 | `grpread.c` | Reads the .GRP files of Windows 3.1, and the groups of Windows NT |
+| `groupin.c` | Makes a group of the Start Menu of one, and finds out which items would start |
 
 `src\dialogs`: dialogs, and the help.
 

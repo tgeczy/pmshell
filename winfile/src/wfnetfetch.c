@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfnetfetch.h"
+#include "../../src/safename.h"
 
 #include <shlwapi.h>
 
@@ -20,36 +21,6 @@
 #define PATH_MOST       (MAX_PATH - PART_CCH)
 #define ITEMS_MAX       200000               /* a server can think up as many as it likes */
 #define DEPTH_MAX       40                   /* a link on the server may lead back to where it is */
-
-static BOOL
-IsDevice(LPCWSTR psz)
-{
-   static const LPCWSTR c_apsz[] = { L"CON", L"PRN", L"AUX", L"NUL", L"CONIN$", L"CONOUT$", L"CLOCK$" };
-   INT i, cch = StrCSpnW(psz, L". ");
-
-   for (i = 0; i < (INT)COUNTOF(c_apsz); i++)
-      if (cch == lstrlenW(c_apsz[i]) && StrCmpNIW(psz, c_apsz[i], cch) == 0)
-         return TRUE;
-   return cch == 4 && (StrCmpNIW(psz, L"COM", 3) == 0 || StrCmpNIW(psz, L"LPT", 3) == 0);
-}
-
-VOID
-NetFetchName(LPWSTR pszName)
-{
-   LPWSTR psz;
-   INT cch, cchName = lstrlenW(pszName);
-
-   for (psz = pszName; *psz; psz++)
-      if (*psz < L' ' || StrChrW(L"\\/:*?\"<>|", *psz))
-         *psz = L'_';
-   /* Windows drops these at the end; "." and ".." are nothing but them. */
-   for (cch = cchName; cch && (pszName[cch - 1] == L'.' || pszName[cch - 1] == L' '); cch--)
-      pszName[cch - 1] = L'_';
-   if (IsDevice(pszName) && cchName < NETTITLE_CCH - 1) {
-      MoveMemory(pszName + 1, pszName, (cchName + 1) * sizeof(WCHAR));
-      pszName[0] = L'_';
-   }
-}
 
 static INT
 DepthOf(LPCWSTR pszPath)
@@ -71,7 +42,7 @@ PathFor(const NETTREE *pTree, LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszPath
 
    for (n = 2;; n++) {
       lstrcpynW(szName, pszName, COUNTOF(szName));
-      NetFetchName(szName);
+      SafeName_Make(szName, COUNTOF(szName));
       pszDot = PathFindExtensionW(szName);
       lstrcpynW(szType, pszDot, COUNTOF(szType));
       if (!szName[0] || lstrlenW(pszFolder) + lstrlenW(szName) + lstrlenW(szEnd) + 2 > PATH_MOST)

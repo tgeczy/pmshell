@@ -13,6 +13,10 @@
 #include "fixture.h"
 #include "standin.h"
 #include "grpread.h"
+#include "groupin.h"
+#include "itemorder.h"
+#include "shortcut.h"
+#include "startmenu.h"
 
 static BYTE s_ab[2048];
 static UINT s_cb;
@@ -233,6 +237,82 @@ static void one_bad_item_does_not_spoil_the_group(void)
     GroupRec_Free(pg);
 }
 
+static GROUPITEM *AddTo(GROUPREC *pg, const WCHAR *pszLabel, const WCHAR *pszCommand, const WCHAR *pszIcon)
+{
+    GROUPITEM *pi = GroupRec_Add(pg);
+
+    CHECK(pi != NULL);
+    GroupRec_Set(&pi->pszLabel, pszLabel);
+    GroupRec_Set(&pi->pszCommand, pszCommand);
+    GroupRec_Set(&pi->pszIconFile, pszIcon);
+    return pi;
+}
+
+static void only_whole_folders_are_replaced(void)
+{
+    GROUPREC *pg = GroupRec_New();
+
+    AddTo(pg, L"A", L"C:\\VOICE\\SAY.EXE C:\\VOICE\\A.TXT", L"c:\\voice\\say.ico");
+    AddTo(pg, L"B", L"C:\\VOICE2\\SAY.EXE", L"");
+    AddTo(pg, L"C", L"CALC.EXE /x", L"C:\\WINDOWS\\CALC.EXE");
+    CHECK(GroupIn_Complete(pg));
+    CHECK_STR(pg->pItems[2].pszCommand, L"C:\\WINDOWS\\CALC.EXE /x");
+    CHECK_INT(GroupIn_ReplaceFolder(pg, L"C:\\VOICE\\", L"D:\\Old Voice"), 1);
+    CHECK_STR(pg->pItems[0].pszCommand, L"\"D:\\Old Voice\\SAY.EXE\" C:\\VOICE\\A.TXT");
+    CHECK_STR(pg->pItems[0].pszIconFile, L"D:\\Old Voice\\say.ico");
+    CHECK_STR(pg->pItems[1].pszCommand, L"C:\\VOICE2\\SAY.EXE");
+    CHECK_INT(GroupIn_StateOf(&pg->pItems[1]), ITEM_MISSING);
+    GroupRec_Set(&pg->pItems[1].pszIconFile, L"\\\\SERVER\\x.ico");
+    CHECK_INT(GroupIn_StateOf(&pg->pItems[1]), ITEM_REMOTE);
+    GroupRec_Free(pg);
+}
+
+/* One called StartUp never becomes the real one, no name leads out of the folder, and a second import stands beside the
+   first. The order is that of the old group. */
+static void an_old_group_becomes_a_new_one(void)
+{
+    GROUPREC *pg = GroupRec_New();
+    BOOL afTake[3] = { TRUE, FALSE, TRUE };
+    WCHAR szName[MAX_PATH], szFolder[MAX_PATH], szFile[MAX_PATH], szProgram[MAX_PATH], szArgs[MAX_PATH];
+    GROUPITEM *pi;
+    PMGROUP *pgNew;
+    UINT cFailed;
+
+    Fixture_Reset();
+    GroupRec_Set(&pg->pszTitle, L"StartUp");
+    pi = AddTo(pg, L"..\\Zoo", L"\"Z:\\no such\\zoo.exe\" /a b", L"");
+    pi->wKey = 0x064B;
+    AddTo(pg, L"Not this", L"x.exe", L"");
+    AddTo(pg, L"Ant", L"Z:\\no\\ant.exe", L"");
+
+    CHECK(GroupIn_GetName(pg->pszTitle, szName, ARRAYSIZE(szName)));
+    CHECK_STR(szName, L"StartUp (Imported)");
+    CHECK(GroupIn_Make(pg, afTake, szName, &cFailed));
+    CHECK_INT(cFailed, 0);
+    CHECK(StartMenu_FindFolder(szName, FALSE, szFolder, ARRAYSIZE(szFolder)));
+    PathCombineW(szFile, szFolder, L".._Zoo.lnk");
+    CHECK(Shortcut_GetProgram(szFile, szProgram, ARRAYSIZE(szProgram), szArgs, ARRAYSIZE(szArgs)));
+    CHECK_STR(szProgram, L"Z:\\no such\\zoo.exe");
+    CHECK_STR(szArgs, L"/a b");
+    CHECK_INT(Shortcut_ReadKey(szFile), 0x064B);
+    PathCombineW(szFile, szFolder, L"Not this.lnk");
+    CHECK(!PathFileExistsW(szFile));
+
+    StartMenu_Scan(&g_model);
+    pgNew = Model_FindGroup(&g_model, szName);
+    CHECK(pgNew != NULL);
+    if (pgNew != NULL)
+    {
+        ItemOrder_Sort(pgNew);
+        CHECK_INT(pgNew->cItems, 2);
+        CHECK_STR(pgNew->pItems[0].pszName, L".._Zoo");
+    }
+    CHECK(GroupIn_GetName(pg->pszTitle, szName, ARRAYSIZE(szName)));
+    CHECK_STR(szName, L"StartUp (Imported) (2)");
+    GroupRec_Free(pg);
+    Fixture_Reset();
+}
+
 void Tests_Exchange(void)
 {
     Test_Suite("Groups of the old Program Managers");
@@ -242,4 +322,6 @@ void Tests_Exchange(void)
     RUN(the_code_page_decides_about_the_letters);
     RUN(a_damaged_group_harms_nobody);
     RUN(one_bad_item_does_not_spoil_the_group);
+    RUN(only_whole_folders_are_replaced);
+    RUN(an_old_group_becomes_a_new_one);
 }

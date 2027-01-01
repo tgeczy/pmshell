@@ -578,3 +578,5 @@
 #define IDS_EXITTITLE           343
 #define IDS_EXITLOOK_LIST       344     /* and the one after it, in the order of EXITLOOK_* */
 #define IDS_EXITLOOK_BUTTONS    345
+#define IDS_IMPORT_NONAME       346
+#define IDS_IMPORT_IMPORTED     347

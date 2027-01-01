@@ -27,10 +27,15 @@ BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns)
 {
     static WCHAR s_szProgram[PROGRAM_CCH];
     WCHAR szFolder[MAX_PATH];
-    const WCHAR *pszArgs = Shortcut_FindProgram(pns->pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
+    const WCHAR *pszArgs = pns->pszArgs;
     IShellLinkW *pLink = NULL;
     IPersistFile *pFile = NULL;
     BOOL fDone = FALSE;
+
+    if (pns->pszProgram != NULL)
+        Str_Copy(s_szProgram, ARRAYSIZE(s_szProgram), pns->pszProgram);
+    else
+        pszArgs = Shortcut_FindProgram(pns->pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
 
     /* The program starts in its own folder, unless the user has said where. */
     Str_Copy(szFolder, ARRAYSIZE(szFolder), pns->pszFolder != NULL ? pns->pszFolder : L"");
@@ -46,7 +51,7 @@ BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns)
         return FALSE;
 
     IShellLinkW_SetPath(pLink, s_szProgram);
-    IShellLinkW_SetArguments(pLink, pszArgs);
+    IShellLinkW_SetArguments(pLink, pszArgs != NULL ? pszArgs : L"");
     if (szFolder[0] != L'\0')
         IShellLinkW_SetWorkingDirectory(pLink, szFolder);
     if (pns->wKey != 0)

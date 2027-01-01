@@ -555,6 +555,8 @@ STRINGTABLE
     IDS_EXITTITLE       "Exit Windows"
     IDS_EXITLOOK_LIST   "A list (classic)"
     IDS_EXITLOOK_BUTTONS "Buttons (modern)"
+    IDS_IMPORT_NONAME   "No name"
+    IDS_IMPORT_IMPORTED " (Imported)"
     IDS_EXIT_UPDATEOFF  "Update and shut down"
     IDS_EXIT_UPDATERESTART "Update and restart"
     IDS_EXITFAIL        "Windows would not do that. Your account may not have the right to, a program may have stopped it, or somebody else may still be signed in."

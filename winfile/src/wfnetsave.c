@@ -18,6 +18,7 @@
 #include "wfnetfile.h"
 #include "wfnetweb.h"
 #include "wfnetfetch.h"
+#include "../../src/safename.h"
 
 #include <shlwapi.h>
 
@@ -312,7 +313,7 @@ NetSaveNew(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder, NETPRO
    lstrcpynW(pSave->szUrl, pszUrl, COUNTOF(pSave->szUrl));
    lstrcpynW(pSave->szName, pszName, COUNTOF(pSave->szName));
    lstrcpynW(szName, pszName, COUNTOF(szName));
-   NetFetchName(szName);
+   SafeName_Make(szName, COUNTOF(szName));
    if (!pszFolder && IsFolder(pSave)) {
       dwError = NetFileAskFolder(hwnd, pszName, szFolder);
       pszFolder = szFolder;

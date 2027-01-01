@@ -34,7 +34,7 @@ static const LAYOUT c_lWide = { TRUE, 4, 36, 48, 56, 32, 0, 4, 14, 20, 24, 28, 1
 typedef struct TEXTS {
     WCHAR szLabel[TEXT_CCH], szCommand[TEXT_CCH], szIconFile[TEXT_CCH];
     WCHAR szFolder[TEXT_CCH];       /* the one of the tag, where the program is */
-    WCHAR szProgram[TEXT_CCH], szStart[TEXT_CCH], szNew[2 * TEXT_CCH + 4];
+    WCHAR szProgram[TEXT_CCH], szNew[2 * TEXT_CCH + 4];
 } TEXTS;
 
 typedef struct READER {
@@ -132,36 +132,20 @@ static BOOL IsWhole(const READER *pr)
 /* "C:\WORK\EDIT.EXE A.TXT" with the program in C:\DOS\: that is C:\DOS\EDIT.EXE A.TXT, and it starts in C:\WORK. */
 static BOOL SetCommand(TEXTS *pt, GROUPITEM *pi)
 {
-    const WCHAR *pszCommand = pt->szCommand, *pszFolder = pt->szFolder;
     const WCHAR *pszRest;
-    BOOL fQuoted = pszCommand[0] == L'"';
-    UINT cch;
 
-    if (pszFolder[0] == L'\0')
-        return GroupRec_Set(&pi->pszCommand, pszCommand);
+    if (pt->szFolder[0] == L'\0')
+        return GroupRec_Set(&pi->pszCommand, pt->szCommand);
 
-    pszRest = fQuoted ? StrChrW(pszCommand + 1, L'"') : StrChrW(pszCommand, L' ');
-    if (pszRest == NULL)
-        pszRest = pszCommand + lstrlenW(pszCommand);
-    cch = (UINT)(pszRest - pszCommand) - (fQuoted ? 1 : 0);
-    Str_Copy(pt->szProgram, min(cch + 1, TEXT_CCH), pszCommand + (fQuoted ? 1 : 0));
-    if (fQuoted && *pszRest == L'"')
-        pszRest++;
-
-    Str_Copy(pt->szStart, TEXT_CCH, pt->szProgram);
-    *PathFindFileNameW(pt->szStart) = L'\0';
-    PathRemoveBackslashW(pt->szStart);
-
-    /* Not wnsprintfW: that stops at 1024 characters. */
-    fQuoted = StrChrW(pszFolder, L' ') != NULL || StrChrW(pt->szProgram, L' ') != NULL;
-    Str_Copy(pt->szNew, ARRAYSIZE(pt->szNew), fQuoted ? L"\"" : L"");
-    Str_Cat(pt->szNew, ARRAYSIZE(pt->szNew), pszFolder);
-    if (pszFolder[lstrlenW(pszFolder) - 1] != L'\\')
+    pszRest = GroupRec_SplitCommand(pt->szCommand, pt->szProgram, TEXT_CCH);
+    Str_Copy(pt->szNew, ARRAYSIZE(pt->szNew), pt->szFolder);
+    if (pt->szFolder[lstrlenW(pt->szFolder) - 1] != L'\\')
         Str_Cat(pt->szNew, ARRAYSIZE(pt->szNew), L"\\");
     Str_Cat(pt->szNew, ARRAYSIZE(pt->szNew), PathFindFileNameW(pt->szProgram));
-    Str_Cat(pt->szNew, ARRAYSIZE(pt->szNew), fQuoted ? L"\"" : L"");
-    Str_Cat(pt->szNew, ARRAYSIZE(pt->szNew), pszRest);
-    return GroupRec_Set(&pi->pszCommand, pt->szNew) && GroupRec_Set(&pi->pszFolder, pt->szStart);
+
+    *PathFindFileNameW(pt->szProgram) = L'\0';
+    PathRemoveBackslashW(pt->szProgram);
+    return GroupRec_SetCommand(pi, pt->szNew, pszRest) && GroupRec_Set(&pi->pszFolder, pt->szProgram);
 }
 
 /* The tags are behind the group, each with its length. FALSE if they do not hold together. */

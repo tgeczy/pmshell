@@ -26,6 +26,3 @@
    does not show them or there is no room for the path. pbSizes: cbAll of the tree is right. 0 or an error. */
 DWORD NetFetchRead(const NETWAITER *pWaiter, LPCWSTR pszUrl, LPCWSTR pszPath, NETFTPPUT *pFtp, NETTREE **ppTree,
    INT *pcLeft, BOOL *pbSizes);
-
-/* Makes a name of it that Windows can have for a file, without any path in it. pszName has NETTITLE_CCH. */
-VOID NetFetchName(LPWSTR pszName);
