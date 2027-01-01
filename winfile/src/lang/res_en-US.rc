@@ -190,6 +190,7 @@ BEGIN
     IDS_PAIR_LAST,                "The two folders I used last"
     IDS_PAIR_SAME,                "The folder I am in, twice"
     IDS_PAIR_ONE,                 "One folder"
+    IDS_PAIR_TWO,                 "Two folders"
 END
 
 STRINGTABLE
@@ -791,6 +792,7 @@ BEGIN
     IDS_NET_LEFT,                 "%s is saved, but the server did not give everything that is in it. %d could not be saved."
     IDS_LOCAL_FOLDER,             "T&his PC, %s:"
     IDS_LOCAL_DRIVES,             "T&his PC, drives:"
+    IDS_LOCAL_UNREADABLE,         "This folder cannot be read."
     IDS_LOCAL_SAVE,               "S&ave"
     IDS_LOCAL_SAVEAS,             "S&ave As..."
     IDS_LOCAL_UPLOAD,             "Up&load"

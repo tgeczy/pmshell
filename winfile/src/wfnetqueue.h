@@ -34,7 +34,7 @@ typedef struct {
    WCHAR szFrom[NETPATH_CCH];             /* the line the user was on */
    WPARAM id;                             /* from here on the queue fills it in */
    JOBSTATE nState;
-   DWORD dwError;
+   DWORD dwError;                         /* also of one that is done, if something had to be left out */
    WCHAR szLast[NETPATH_CCH];             /* an upload that is over: the last one there, or nothing, */
    WCHAR szEnd[NETTITLE_CCH];             /* and the name of the one it ended with */
 } NETJOB;

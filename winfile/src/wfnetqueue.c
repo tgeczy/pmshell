@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfnetqueue.h"
+#include "wfnetsave.h"
 #include "wfnetsend.h"
 
 static NETJOB *s_apJobs[NETJOBS_MAX];     /* the oldest first */
@@ -100,10 +101,12 @@ const NETJOB *
 NetQueueOver(WPARAM id)
 {
    NETJOB *pJob = (NETJOB *)NetQueueNow();
+   DWORD dwError;
 
    if (!pJob || pJob->id != id || !pJob->pWork->bOver)
       return NULL;
-   Finish(pJob, pJob->pWork->dwError ? JOB_FAILED : JOB_DONE, pJob->pWork->dwError);
+   dwError = pJob->pWork->dwError;
+   Finish(pJob, !dwError || (dwError & 0xFFFF0000) == NETERROR_LEFT ? JOB_DONE : JOB_FAILED, dwError);
    if (pJob->dwError == ERROR_CANCELLED)
       pJob->nState = JOB_STOPPED;
    BeginNext();

@@ -82,7 +82,7 @@ SayState(const NETJOB *pJob, LPWSTR psz, INT cch)
 static VOID
 SayEnd(const NETJOB *pJob, LPWSTR psz, INT cch)
 {
-   if (pJob->nState == JOB_FAILED)
+   if (pJob->nState != JOB_STOPPED && pJob->dwError)
       NetworkErrorText(pJob->bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, pJob->dwError, pJob->szEnd, L" ",
          psz, cch);
    else
@@ -183,14 +183,15 @@ ShowNumbers(BOOL bNow)
    HWND hwndText = GetDlgItem(s_hwnd, IDC_JOB_NUMBERS);
    const NETJOB *pJob = Chosen();
    WCHAR sz[TEXT_CCH] = L"", szBefore[TEXT_CCH];
+   ULONGLONG cbAll;
    INT nPos = 0;
 
    if (pJob) {
       SayMore(pJob, sz, COUNTOF(sz));
       if (pJob->nState == JOB_DONE)
          nPos = 100;
-      else if (pJob->nState == JOB_RUNNING && pJob->pWork->cbAll)
-         nPos = (INT)min(pJob->pWork->cbDone * 100 / pJob->pWork->cbAll, 100);
+      else if (pJob->nState == JOB_RUNNING && (cbAll = pJob->pWork->cbAll) != 0)
+         nPos = (INT)min(pJob->pWork->cbDone * 100 / cbAll, 100);
    }
    SendDlgItemMessage(s_hwnd, IDC_NET_PROGRESS, PBM_SETPOS, nPos, 0);
    GetWindowText(hwndText, szBefore, COUNTOF(szBefore));
@@ -296,7 +297,7 @@ static VOID
 OnOver(const NETJOB *pJob)
 {
    WCHAR sz[TEXT_CCH];
-   BOOL bHere = GetActiveWindow() == s_hwnd, bError = pJob->nState == JOB_FAILED;
+   BOOL bHere = GetActiveWindow() == s_hwnd, bError = pJob->dwError != NO_ERROR;
 
    s_dwOver = GetTickCount();
    if (!NetQueueBusy())

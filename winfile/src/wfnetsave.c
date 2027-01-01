@@ -81,14 +81,15 @@ MarkAsFromElsewhere(LPCWSTR pszPath)
 static BOOL
 FindFree(LPWSTR pszPath)
 {
-   WCHAR szNew[PATH_CCH];
+   WCHAR szBegin[PATH_CCH], szNew[PATH_CCH];
    LPCWSTR pszDot = PathFindExtensionW(pszPath);
    INT n;
 
    if (GetFileAttributesW(pszPath) == INVALID_FILE_ATTRIBUTES)
       return TRUE;
+   lstrcpynW(szBegin, pszPath, (INT)(pszDot - pszPath) + 1);
    for (n = 2; n < 1000; n++) {
-      wnsprintfW(szNew, COUNTOF(szNew), L"%.*s (%d)%s", (INT)(pszDot - pszPath), pszPath, n, pszDot);
+      wnsprintfW(szNew, COUNTOF(szNew), L"%s (%d)%s", szBegin, n, pszDot);
       if (GetFileAttributesW(szNew) == INVALID_FILE_ATTRIBUTES) {
          lstrcpynW(pszPath, szNew, PATH_CCH);
          return TRUE;

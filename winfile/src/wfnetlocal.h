@@ -37,8 +37,11 @@ VOID NetLocalEnter(VOID);
 VOID NetLocalUp(VOID);
 VOID NetLocalSelectAll(VOID);
 
-/* Something has come there: if it is this folder, it is read again. */
+/* Something has come there: if it is in this folder, it gets its line. What is selected stays selected. */
 VOID NetLocalCame(LPCWSTR pszPath);
 
 /* Reads it again; the line stays where it is. */
 VOID NetLocalRefresh(VOID);
+
+/* A click beside the lines takes the selection away: there is always one. */
+VOID NetLocalKeepLine(VOID);

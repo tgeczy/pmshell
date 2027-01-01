@@ -165,6 +165,7 @@ BEGIN
     IDS_PAIR_LAST,                "最後に使った 2 つのフォルダー"
     IDS_PAIR_SAME,                "現在のフォルダーを 2 つ"
     IDS_PAIR_ONE,                 "フォルダー 1 つ"
+    IDS_PAIR_TWO,                 "2 つのフォルダー"
 END
 
 STRINGTABLE

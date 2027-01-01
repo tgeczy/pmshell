@@ -698,11 +698,11 @@ OnJobOver(const NETJOB *pJob)
 
    if (!pJob->bUpload) {
       NetLocalCame(pJob->szFolder);
-      if (pJob->nState == JOB_DONE && pJob->nView && bHere)
+      if (pJob->nState == JOB_DONE && pJob->nView && GetActiveWindow())        /* this one or the transfers */
          NetViewOpen(hwnd, pJob->szFolder, (NETVIEW)pJob->nView);
-      else if (pJob->nState == JOB_DONE && IsWindowVisible(hwnd))
+      else if (pJob->nState == JOB_DONE && !pJob->dwError && IsWindowVisible(hwnd))
          SayAloud(IDS_NET_ISSAVED, pJob->szName);
-      else if (pJob->nState == JOB_FAILED && bHere)
+      else if (pJob->nState != JOB_STOPPED && bHere)
          NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, pJob->dwError, pJob->szName);
       return bHere;
    }
@@ -1132,10 +1132,14 @@ TurnLocal(HWND hwnd, BOOL bOn, BOOL bKey)
    NetLocalTurn(bOn);
    ShowTransferWords(hwnd);
    ShowButtons(hwnd);
-   if (bKey && bOn)
+   if (bKey && bOn) {
       SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(hwnd, IDC_LOCAL_LIST), TRUE);
+      SayAloud(IDS_PAIR_TWO, NULL);
+   }
    else if (bKey && bWas)
       SayAloud(IDS_PAIR_ONE, NULL);
+   else if (bKey)
+      MessageBeep(MB_OK);
 }
 
 static VOID
@@ -1165,6 +1169,17 @@ OnInit(HWND hwnd)
    ShowButtons(hwnd);
 }
 
+/* What would run is not looked at: that is saved first. */
+static BOOL
+IsProgram(LPCWSTR pszName)
+{
+   static const WCHAR szTypes[] = L".exe.com.bat.cmd.msi.msp.scr.pif.lnk.url.cpl.hta.reg.vbs.vbe.js.jse.wsf.wsh.ps1.jar.";
+   WCHAR szType[16];
+
+   wnsprintfW(szType, COUNTOF(szType), L"%s.", PathFindExtension(pszName));
+   return lstrlen(szType) > 2 && StrStrI(szTypes, szType) != NULL;
+}
+
 static VOID
 ShowLocalMenu(HWND hwnd, LPARAM lPoint)
 {
@@ -1191,14 +1206,15 @@ ShowMenu(HWND hwnd, LPARAM lPoint)
    const ITEM *pItem = ItemAt(Selected());
    BOOL bFile = pItem && pItem->nKind == KIND_WEBFILE, bKept = bFile && NetWebOnlySaves(pItem->szPath);
    UINT auFits[12], uId;
-   INT c = 0;
+   WCHAR szPath[NETPATH_CCH];
+   INT i, c = 0;
 
    if (!pItem || pItem->nKind == KIND_WAIT)
       return;
    s_bTouched = TRUE;
    /* What neither a player nor the browser gets is looked at in a copy. */
    if (pItem->nKind != KIND_NONE)
-      auFits[c++] = bKept ? IDC_NET_VIEW : IDOK;
+      auFits[c++] = bKept && !IsProgram(pItem->szName) ? IDC_NET_VIEW : IDOK;
    if (bFile)
       auFits[c++] = IDC_NET_VIEWWITH;
    if (IsOnServer(pItem))
@@ -1217,9 +1233,20 @@ ShowMenu(HWND hwnd, LPARAM lPoint)
    if (IsFolder(pItem))
       auFits[c++] = IDC_NET_DRIVE;
    auFits[c++] = IDC_NET_REFRESH;
+   lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
    uId = NetMenuAsk(hwnd, s_hwndList, lPoint, auFits, c);
-   if (uId)
-      PostMessage(hwnd, WM_COMMAND, uId, 0);
+   if (!uId)
+      return;
+   /* The list may have been read again meanwhile. It is for the line that the menu was for. */
+   pItem = ItemAt(Selected());
+   if (!pItem || lstrcmp(pItem->szPath, szPath)) {
+      for (i = 0; (pItem = ItemAt(i)) != NULL && lstrcmp(pItem->szPath, szPath); i++)
+         ;
+      if (!pItem)
+         return;
+      Select(i);
+   }
+   SendMessage(hwnd, WM_COMMAND, uId, 0);
 }
 
 /* The keys that both lists have. */
@@ -1251,7 +1278,13 @@ OnLocalNotify(HWND hwnd, const NMHDR *pnm)
       ShowButtons(hwnd);
       break;
 
+   case NM_CLICK:
+   case NM_RCLICK:
+      NetLocalKeepLine();
+      break;
+
    case NM_DBLCLK:
+      NetLocalKeepLine();
       NetLocalEnter();
       break;
 
@@ -1263,6 +1296,8 @@ OnLocalNotify(HWND hwnd, const NMHDR *pnm)
          NetLocalRefresh();
       else if (vkKey == 'A' && GetKeyState(VK_CONTROL) < 0)
          NetLocalSelectAll();
+      else if (vkKey == VK_DELETE || vkKey == VK_F2)
+         MessageBeep(MB_OK);        /* that is for File Manager */
       else
          OnCtrlKey(hwnd, vkKey);
       break;
@@ -1291,6 +1326,7 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
       break;
 
    case NM_CLICK:
+   case NM_RCLICK:
       s_bTouched = TRUE;
       if (Selected() < 0)              /* a click beside the lines takes the selection away */
          Select(max(0, ListView_GetNextItem(s_hwndList, -1, LVNI_FOCUSED)));

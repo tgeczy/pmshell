@@ -3378,6 +3378,8 @@ static DWORD WINAPI FtpTalk(void *pv)
             FtpFind(pszName)->szName[0] = '\0';
             FtpSay(h, "250 Gone\r\n", 0, 0);
         }
+        else if (strcmp(sz, "RETR pub/caf\xc3\xa9/menu.txt") == 0)
+            FtpSend(h, hData, "soup, bread\n", 12);
         else if (strcmp(sz, "RETR pub/a b.bin") == 0)
         {
             memset(s_abFile, 'x', sizeof(s_abFile));
@@ -3542,6 +3544,57 @@ static void DeleteSongs(const WCHAR *pszFolder)
     PathCombineW(sz, pszFolder, L"one.txt");
     DeleteFileW(sz);
     CHECK(RemoveDirectoryW(pszFolder));
+}
+
+/* A whole folder of the server, on one line: in and out of each folder in it. One is not shown, and that is told. */
+static void CheckFtpFolderToFileManager(int nPort)
+{
+    PROCESS_INFORMATION pi, piNetwork = s_pi;
+    HWND hwndFocus, hwndNetwork = s_hwndFrame;
+    WCHAR szFolder[MAX_PATH + 2], sz[MAX_PATH], *psz;
+    HANDLE hMutex = TakeClipboard();
+    HGLOBAL hMem = GlobalAlloc(GHND, 256 * sizeof(WCHAR));
+    LONG cVisits = s_cFtpVisits;
+    DWORD dwStart;
+
+    psz = GlobalLock(hMem);
+    wnsprintfW(psz, 200, L"ftp://127.0.0.1:%d/pub/", nPort);
+    lstrcpyW(psz + lstrlenW(psz) + 1, L"pub");
+    GlobalUnlock(hMem);
+    for (dwStart = GetTickCount(); !OpenClipboard(NULL) && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(20);
+    EmptyClipboard();
+    CHECK(SetClipboardData(RegisterClipboardFormatW(L"PMShell file on a server"), hMem) != NULL);
+    CloseClipboard();
+    wnsprintfW(szFolder, ARRAYSIZE(szFolder), L"\"%s\"", InRoot(L"files\\Beta"));
+    s_hwndFrame = StartSecond(szFolder, &pi, &hwndFocus);
+    s_pi = pi;
+    CtrlKey('V');
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
+        lstrcmpW(TextOf(GetLastActivePopup(s_hwndFrame)), L"Network") != 0; )
+        Sleep(50);
+    CHECK(AnswerBox(IDCANCEL));
+    GiveClipboard(hMutex);
+    Settle();
+    StopSecond(s_hwndFrame, &pi);
+    s_hwndFrame = hwndNetwork;
+    s_pi = piNetwork;
+    CHECK(s_cFtpVisits - cVisits == 1);
+
+    PathCombineW(sz, InRoot(L"files\\Beta"), L"pub\\caf\x00e9\\menu.txt");
+    CHECK(SizeOfFile(sz) == 12);
+    CHECK(DeleteFileW(sz));
+    PathRemoveFileSpecW(sz);
+    CHECK(RemoveDirectoryW(sz));
+    PathRemoveFileSpecW(sz);
+    PathAppendW(sz, L"a b.bin");
+    CHECK(SizeOfFile(sz) == FTP_FILE_CB);
+    CHECK(DeleteFileW(sz));
+    PathRemoveFileSpecW(sz);
+    PathAppendW(sz, L"hidden");
+    CHECK(RemoveDirectoryW(sz));
+    PathRemoveFileSpecW(sz);
+    CHECK(RemoveDirectoryW(sz));
 }
 
 /* In the folder of foo, who may. A refusal and a server that is full are told, and nothing half is left there. */
@@ -3718,6 +3771,7 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     CheckSaved(L"a b.bin is saved.", FTP_FILE_CB);
     CHECK_STR(NetworkLine(), L"a b.bin");
     CheckCopyToFileManager(L"a b.bin", FTP_FILE_CB);
+    CheckFtpFolderToFileManager(nPort);
 
     WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
     PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);

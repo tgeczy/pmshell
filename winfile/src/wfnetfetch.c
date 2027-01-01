@@ -18,6 +18,7 @@
 
 #define PART_CCH        16                   /* ".%08lx.part": see wfnetsave.c */
 #define PATH_MOST       (MAX_PATH - PART_CCH)
+#define ITEMS_MAX       200000               /* a server can think up as many as it likes */
 #define DEPTH_MAX       40                   /* a link on the server may lead back to where it is */
 
 static BOOL
@@ -64,7 +65,7 @@ DepthOf(LPCWSTR pszPath)
 static BOOL
 PathFor(const NETTREE *pTree, LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszPath)
 {
-   WCHAR szName[NETTITLE_CCH], szEnd[16] = L"";
+   WCHAR szName[NETTITLE_CCH], szType[NETTITLE_CCH], szEnd[16] = L"";
    LPWSTR pszDot;
    INT n, i;
 
@@ -72,9 +73,11 @@ PathFor(const NETTREE *pTree, LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszPath
       lstrcpynW(szName, pszName, COUNTOF(szName));
       NetFetchName(szName);
       pszDot = PathFindExtensionW(szName);
+      lstrcpynW(szType, pszDot, COUNTOF(szType));
       if (!szName[0] || lstrlenW(pszFolder) + lstrlenW(szName) + lstrlenW(szEnd) + 2 > PATH_MOST)
          return FALSE;
-      wnsprintfW(pszPath, MAX_PATH, L"%s\\%.*s%s%s", pszFolder, (INT)(pszDot - szName), szName, szEnd, pszDot);
+      *pszDot = CHAR_NULL;
+      wnsprintfW(pszPath, MAX_PATH, L"%s\\%s%s%s", pszFolder, szName, szEnd, szType);
       for (i = pTree->c - 1; i > 0 && i > pTree->c - 1 - n; i--)
          if (lstrcmpiW(pszPath, NetTreePath(pTree, i)) == 0)
             break;
@@ -94,7 +97,7 @@ AddEntries(NETTREE *pTree, LPCWSTR pszFolder, const NETPAGE *pPage, INT *pcLeft,
    for (i = 0; i < pPage->cEntries && !dwError; i++) {
       const NETENTRY *pEntry = &pPage->pEntries[i];
 
-      if (!NetWebIs(pEntry->szUrl) || !PathFor(pTree, pszFolder, pEntry->szName, szPath)) {
+      if (pTree->c >= ITEMS_MAX || !NetWebIs(pEntry->szUrl) || !PathFor(pTree, pszFolder, pEntry->szName, szPath)) {
          (*pcLeft)++;
          continue;
       }
@@ -142,7 +145,10 @@ NetFetchRead(const NETWAITER *pWaiter, LPCWSTR pszUrl, LPCWSTR pszPath, NETFTPPU
       else
          NetWebRead(pWaiter, pPage);
       dwError = pPage->dwError;
-      if (!dwError)
+      /* Sent on to somewhere else: that is not in this folder. */
+      if (!dwError && i && StrCmpNIW(pPage->szUrl, NetTreeName(pTree, i), lstrlenW(NetTreeName(pTree, i))) != 0)
+         (*pcLeft)++;
+      else if (!dwError)
          dwError = AddEntries(pTree, szFolder, pPage, pcLeft, pbSizes);
       else if (i && NetWebIsRefused(dwError)) {
          dwError = NO_ERROR;

@@ -36,6 +36,7 @@ static const WCHAR c_szFolderKey[] = L"NetworkLocalFolder", c_szOnKey[] = L"Netw
 static HWND s_hwnd, s_hwndList;
 static RECT s_rcList, s_rcLabel;                /* of the server, when it has all the room */
 static BOOL s_bOn;
+static BOOL s_bKnown;                           /* the folder of last time has been looked for */
 static WCHAR s_szFolder[FOLDER_CCH];            /* without a backslash at its end, but for "C:\\"; empty: the drives */
 
 /* ---- Reading ---- */
@@ -48,8 +49,18 @@ Compare(const VOID *pv1, const VOID *pv2)
    return p1->bFolder != p2->bFolder ? p2->bFolder - p1->bFolder : lstrcmpiW(p1->szName, p2->szName);
 }
 
+static VOID
+MakeEntry(const WIN32_FIND_DATAW *pfd, ENTRY *pEntry)
+{
+   pEntry->bFolder = (pfd->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+   pEntry->cb = ((ULONGLONG)pfd->nFileSizeHigh << 32) | pfd->nFileSizeLow;
+   pEntry->ft = pfd->ftLastWriteTime;
+   lstrcpynW(pEntry->szName, pfd->cFileName, COUNTOF(pEntry->szName));
+}
+
+/* NULL and *pbRead FALSE if it cannot be read. */
 static ENTRY *
-Read(INT *pc)
+Read(INT *pc, BOOL *pbRead)
 {
    WCHAR sz[FOLDER_CCH + 2];
    WIN32_FIND_DATAW fd;
@@ -63,6 +74,7 @@ Read(INT *pc)
       lstrcatW(sz, L"\\");
    lstrcatW(sz, L"*");
    hFind = FindFirstFileW(sz, &fd);
+   *pbRead = hFind != INVALID_HANDLE_VALUE || GetLastError() == ERROR_FILE_NOT_FOUND;
    if (hFind == INVALID_HANDLE_VALUE)
       return NULL;
    do {
@@ -79,11 +91,7 @@ Read(INT *pc)
          pEntries = pNew;
          cRoom = (cRoom + 256) * 2;
       }
-      pEntries[c].bFolder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-      pEntries[c].cb = ((ULONGLONG)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
-      pEntries[c].ft = fd.ftLastWriteTime;
-      lstrcpynW(pEntries[c].szName, fd.cFileName, COUNTOF(pEntries[c].szName));
-      c++;
+      MakeEntry(&fd, &pEntries[c++]);
    } while (FindNextFileW(hFind, &fd));
    FindClose(hFind);
    if (c)
@@ -120,31 +128,41 @@ AddDrives(VOID)
       Add(i++, TRUE, psz, L"");
 }
 
+/* Size and date. */
+static VOID
+About(const ENTRY *pEntry, LPWSTR psz, INT cch)
+{
+   WCHAR szDate[40];
+   FILETIME ft;
+   SYSTEMTIME st;
+
+   if (pEntry->bFolder) {
+      LoadString(hAppInstance, IDS_NET_FOLDER, psz, cch);
+      return;
+   }
+   StrFormatByteSizeW((LONGLONG)pEntry->cb, psz, cch);
+   if (FileTimeToLocalFileTime(&pEntry->ft, &ft) && FileTimeToSystemTime(&ft, &st) &&
+      GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, NULL, szDate, COUNTOF(szDate))) {
+      StrCatBuffW(psz, L", ", cch);
+      StrCatBuffW(psz, szDate, cch);
+   }
+}
+
 static VOID
 AddFiles(VOID)
 {
-   WCHAR sz[NETTITLE_CCH], szDate[40];
-   FILETIME ft;
-   SYSTEMTIME st;
+   WCHAR sz[NETTITLE_CCH];
+   BOOL bRead;
    INT i, c;
-   ENTRY *pEntries = Read(&c);
+   ENTRY *pEntries = Read(&c, &bRead);
 
    for (i = 0; i < c; i++) {
-      if (pEntries[i].bFolder)
-         LoadString(hAppInstance, IDS_NET_FOLDER, sz, COUNTOF(sz));
-      else {
-         StrFormatByteSizeW((LONGLONG)pEntries[i].cb, sz, COUNTOF(sz));
-         if (FileTimeToLocalFileTime(&pEntries[i].ft, &ft) && FileTimeToSystemTime(&ft, &st) &&
-            GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, NULL, szDate, COUNTOF(szDate))) {
-            StrCatBuffW(sz, L", ", COUNTOF(sz));
-            StrCatBuffW(sz, szDate, COUNTOF(sz));
-         }
-      }
+      About(&pEntries[i], sz, COUNTOF(sz));
       Add(i, pEntries[i].bFolder, pEntries[i].szName, sz);
    }
    LocalFree(pEntries);
    if (!c) {
-      LoadString(hAppInstance, IDS_NET_NOFILES, sz, COUNTOF(sz));
+      LoadString(hAppInstance, bRead ? IDS_NET_NOFILES : IDS_LOCAL_UNREADABLE, sz, COUNTOF(sz));
       Add(0, -1, sz, L"");
    }
 }
@@ -299,6 +317,20 @@ RectOf(INT id, RECT *prc)
    MapWindowPoints(NULL, s_hwnd, (POINT *)prc, 2);
 }
 
+/* Not before it is wanted: a network drive that is off takes its time. */
+static VOID
+FillFirst(VOID)
+{
+   if (!s_bKnown) {
+      s_bKnown = TRUE;
+      GetPrivateProfileString(szSettings, c_szFolderKey, L"?", s_szFolder, COUNTOF(s_szFolder), szTheINIFile);
+      if (s_szFolder[0] && !PathIsDirectoryW(s_szFolder) &&
+         SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, s_szFolder) != S_OK)
+         s_szFolder[0] = CHAR_NULL;
+   }
+   Fill(L"");
+}
+
 VOID
 NetLocalInit(HWND hwnd)
 {
@@ -317,13 +349,9 @@ NetLocalInit(HWND hwnd)
       lvc.cx = 100;
       ListView_InsertColumn(s_hwndList, i, &lvc);
    }
-   GetPrivateProfileString(szSettings, c_szFolderKey, L"?", s_szFolder, COUNTOF(s_szFolder), szTheINIFile);
-   if (s_szFolder[0] && !PathIsDirectoryW(s_szFolder) &&
-      SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, s_szFolder) != S_OK)
-      s_szFolder[0] = CHAR_NULL;
    s_bOn = GetPrivateProfileInt(szSettings, c_szOnKey, FALSE, szTheINIFile) != 0;
    if (s_bOn)
-      Fill(L"");
+      FillFirst();
    Arrange();
 }
 
@@ -341,7 +369,7 @@ NetLocalTurn(BOOL bOn)
    s_bOn = bOn;
    WritePrivateProfileString(szSettings, c_szOnKey, bOn ? L"1" : L"0", szTheINIFile);
    if (bOn)
-      Fill(L"");
+      FillFirst();
    else if (GetFocus() == s_hwndList)
       SendMessage(s_hwnd, WM_NEXTDLGCTL, (WPARAM)GetDlgItem(s_hwnd, IDC_NET_LIST), TRUE);
    Arrange();
@@ -401,7 +429,9 @@ NetLocalChosen(VOID)
 VOID
 NetLocalEnter(VOID)
 {
-   WCHAR sz[FOLDER_CCH];
+   WCHAR sz[FOLDER_CCH], szAll[FOLDER_CCH + 2];
+   WIN32_FIND_DATAW fd;
+   HANDLE hFind;
    INT i = Here();
    BOOL bFolder;
 
@@ -411,10 +441,17 @@ NetLocalEnter(VOID)
       MessageBeep(MB_OK);
    else if (!bFolder)
       NetViewOpen(s_hwnd, sz, VIEW_OPEN);
-   else if (GetFileAttributesW(sz) == INVALID_FILE_ATTRIBUTES)
-      NetworkShowError(s_hwnd, IDS_NET_CANNOTOPEN, GetLastError(), sz);
-   else
+   else {
+      wnsprintfW(szAll, COUNTOF(szAll), sz[lstrlenW(sz) - 1] == L'\\' ? L"%s*" : L"%s\\*", sz);
+      hFind = FindFirstFileW(szAll, &fd);
+      if (hFind != INVALID_HANDLE_VALUE)
+         FindClose(hFind);
+      else if (GetLastError() != ERROR_FILE_NOT_FOUND) {
+         NetworkShowError(s_hwnd, IDS_NET_CANNOTOPEN, GetLastError(), sz);
+         return;
+      }
       GoTo(sz, L"");
+   }
 }
 
 VOID
@@ -443,10 +480,38 @@ VOID
 NetLocalCame(LPCWSTR pszPath)
 {
    WCHAR sz[FOLDER_CCH];
+   WIN32_FIND_DATAW fd;
+   ENTRY entry, other;
+   HANDLE hFind;
+   BOOL bFolder;
+   INT i, c, nOrder = 1;
 
    lstrcpynW(sz, pszPath, COUNTOF(sz));
-   if (s_szFolder[0] && PathRemoveFileSpecW(sz) && lstrcmpiW(sz, s_szFolder) == 0)
-      NetLocalRefresh();
+   if (!s_bOn || !s_szFolder[0] || !PathRemoveFileSpecW(sz) || lstrcmpiW(sz, s_szFolder))
+      return;
+   hFind = FindFirstFileW(pszPath, &fd);
+   if (hFind == INVALID_HANDLE_VALUE)
+      return;
+   FindClose(hFind);
+   if (!IsFile(0, &bFolder)) {
+      Fill(L"");                    /* "This folder is empty." */
+      return;
+   }
+   MakeEntry(&fd, &entry);
+   About(&entry, sz, COUNTOF(sz));
+   c = ListView_GetItemCount(s_hwndList);
+   for (i = 0; i < c; i++) {
+      IsFile(i, &other.bFolder);
+      GetName(i, other.szName);
+      nOrder = Compare(&other, &entry);
+      if (nOrder >= 0)
+         break;
+   }
+   if (i < c && !nOrder) {
+      ListView_SetItemText(s_hwndList, i, 1, sz);
+   }
+   else
+      Add(i, entry.bFolder, entry.szName, sz);
 }
 
 VOID
@@ -458,4 +523,13 @@ NetLocalRefresh(VOID)
       return;
    GetName(Here(), sz);
    Fill(sz);
+}
+
+VOID
+NetLocalKeepLine(VOID)
+{
+   INT i = Here();
+
+   if (ListView_GetNextItem(s_hwndList, -1, LVNI_SELECTED) < 0)
+      ListView_SetItemState(s_hwndList, max(i, 0), LVIS_FOCUSED | LVIS_SELECTED, LVIS_FOCUSED | LVIS_SELECTED);
 }

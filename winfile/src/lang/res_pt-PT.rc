@@ -165,6 +165,7 @@ BEGIN
     IDS_PAIR_LAST,                "As duas últimas pastas usadas"
     IDS_PAIR_SAME,                "A pasta atual, duas vezes"
     IDS_PAIR_ONE,                 "Uma pasta"
+    IDS_PAIR_TWO,                 "Duas pastas"
 END
 
 STRINGTABLE

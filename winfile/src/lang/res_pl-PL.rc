@@ -165,6 +165,7 @@ BEGIN
     IDS_PAIR_LAST,                "Dwa ostatnio używane foldery"
     IDS_PAIR_SAME,                "Bieżący folder dwa razy"
     IDS_PAIR_ONE,                 "Jeden folder"
+    IDS_PAIR_TWO,                 "Dwa foldery"
 END
 
 STRINGTABLE

@@ -165,6 +165,7 @@ BEGIN
     IDS_PAIR_LAST,                "שתי התיקיות האחרונות שהשתמשתי בהן"
     IDS_PAIR_SAME,                "את התיקייה הנוכחית פעמיים"
     IDS_PAIR_ONE,                 "תיקייה אחת"
+    IDS_PAIR_TWO,                 "שתי תיקיות"
 END
 
 STRINGTABLE

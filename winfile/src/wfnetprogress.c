@@ -53,19 +53,20 @@ static VOID
 ShowHowFar(HWND hwnd, const NETPROGRESS *pWork)
 {
    WCHAR szDone[40], szAll[40], szFormat[128], sz[NETPROGRESS_CCH], szBefore[NETPROGRESS_CCH];
+   ULONGLONG cbDone = pWork->cbDone, cbAll = pWork->cbAll;     /* the thread goes on */
 
    pWork->pfnTitle(pWork, sz, COUNTOF(sz));
    GetWindowText(hwnd, szBefore, COUNTOF(szBefore));
    if (lstrcmp(sz, szBefore))
       SetWindowText(hwnd, sz);
 
-   StrFormatByteSizeW((LONGLONG)pWork->cbDone, szDone, COUNTOF(szDone));
-   StrFormatByteSizeW((LONGLONG)pWork->cbAll, szAll, COUNTOF(szAll));
-   LoadString(hAppInstance, pWork->cbAll ? IDS_NET_SAVEDOF : IDS_NET_SAVED, szFormat, COUNTOF(szFormat));
+   StrFormatByteSizeW((LONGLONG)cbDone, szDone, COUNTOF(szDone));
+   StrFormatByteSizeW((LONGLONG)cbAll, szAll, COUNTOF(szAll));
+   LoadString(hAppInstance, cbAll ? IDS_NET_SAVEDOF : IDS_NET_SAVED, szFormat, COUNTOF(szFormat));
    wnsprintfW(sz, COUNTOF(sz), szFormat, szDone, szAll);
    SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
-   if (pWork->cbAll)
-      SendDlgItemMessage(hwnd, IDC_NET_PROGRESS, PBM_SETPOS, (WPARAM)(pWork->cbDone * 100 / pWork->cbAll), 0);
+   if (cbAll)
+      SendDlgItemMessage(hwnd, IDC_NET_PROGRESS, PBM_SETPOS, (WPARAM)min(cbDone * 100 / cbAll, 100), 0);
 }
 
 BOOL

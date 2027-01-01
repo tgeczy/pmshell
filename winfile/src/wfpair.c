@@ -98,16 +98,16 @@ TakeNumberAway(HWND hwnd)
    SetMDIWindowText(hwnd, szText);
 }
 
-/* The keyboard may be in the window that stays. Then nothing else would tell that the key did something. */
+/* A title and a file are read, but that there are two now, or one, would be told by nothing else. */
 static VOID
-TellOne(VOID)
+Tell(UINT ids)
 {
    static HWND s_hwndWords;
    WCHAR szWords[64];
 
    if (!s_hwndWords)
       s_hwndWords = CreateWindowEx(0, WC_STATIC, NULL, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwndFrame, NULL, hAppInstance, NULL);
-   if (!s_hwndWords || !LoadString(hAppInstance, IDS_PAIR_ONE, szWords, COUNTOF(szWords)))
+   if (!s_hwndWords || !LoadString(hAppInstance, ids, szWords, COUNTOF(szWords)))
       return;
    SetWindowText(s_hwndWords, szWords);
    A11yTell(s_hwndWords);
@@ -236,6 +236,7 @@ Make(HWND hwndActive)
       SendMessage(hwndMDIClient, WM_MDIRESTORE, (WPARAM)hwndSecond, 0L);
    PairPlace();
    GoTo(hwndSecond);
+   Tell(IDS_PAIR_TWO);
 }
 
 static VOID
@@ -276,7 +277,7 @@ PairEnd(VOID)
       SendMessage(hwndMDIClient, WM_MDIMAXIMIZE, (WPARAM)hwndFirst, 0L);
    if (s_bOpened)
       CloseSecond(hwndSecond, hwndFirst);
-   TellOne();
+   Tell(IDS_PAIR_ONE);
 }
 
 VOID
