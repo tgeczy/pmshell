@@ -1098,8 +1098,8 @@ static BOOL BeginsWith(const WCHAR *pszText, const WCHAR *pszStart);
 
 /* ---- The address bar ---- */
 
-/* Alt+D, and the box the keyboard is in then. */
-static HWND GoToAddress(void)
+/* The key with Alt. */
+static void AltKey(UINT vkKey)
 {
     HWND hwnd = FocusWindow();
     BOOL fAttached = AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, TRUE);
@@ -1107,11 +1107,16 @@ static HWND GoToAddress(void)
 
     ZeroMemory(abKeys, sizeof(abKeys));
     SetKeyboardState(abKeys);
-    PostMessageW(hwnd, WM_SYSKEYDOWN, 'D', 1 | (1 << 29));
+    PostMessageW(hwnd, WM_SYSKEYDOWN, vkKey, 1 | (1 << 29));
     Settle();
     if (fAttached)
         AttachThreadInput(GetCurrentThreadId(), s_pi.dwThreadId, FALSE);
+}
 
+/* Alt+D, and the box the keyboard is in then. */
+static HWND GoToAddress(void)
+{
+    AltKey('D');
     CHECK(GetParent(FocusWindow()) == GetDlgItem(s_hwndFrame, IDC_ADDRESS));
     return FocusWindow();
 }
@@ -1667,6 +1672,13 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     TypeAddress(InRoot(L"pair"));
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
+
+    /* In, and with Alt+Up Arrow out again, as in Explorer. */
+    Key(VK_RETURN);
+    CHECK(StrStrIW(TextOf(hwndLeft), L"\\pair\\a") != NULL);
+    AltKey(VK_UP);
+    CHECK(StrStrIW(TextOf(hwndLeft), L"\\pair\\a") == NULL);
+    CHECK(WaitForFocusOn(L"a, folder"));
 
     /* Ctrl+2 opens the chosen folder beside this one, and then goes from one to the other. */
     CtrlKey('2');

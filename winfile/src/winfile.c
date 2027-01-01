@@ -11,6 +11,7 @@
 #include "winfile.h"
 #include "wfmark.h"
 #include "wfpair.h"
+#include "wfup.h"
 #include "lfn.h"
 #include "wfa11y.h"
 #include "wfaddress.h"
@@ -104,7 +105,7 @@ WinMain(
 
          } else {
 
-            if (!bDialogMessage(&msg) && !AddressOnMessage(&msg) && !PairOnMessage(&msg)) {
+            if (!UpOnMessage(&msg) && !bDialogMessage(&msg) && !AddressOnMessage(&msg) && !PairOnMessage(&msg)) {
 
                if (!TranslateMDISysAccel(hwndMDIClient, &msg) &&
                   (!hwndFrame || !TranslateAccelerator(hwndFrame,

@@ -533,7 +533,7 @@ Shift+F1 in File Manager lists all of them.
 | Key | What it does |
 |---|---|
 | Tab, Shift+Tab | Between the tree, the files and the drives |
-| Enter, Backspace | Open; the folder above |
+| Enter; Backspace or Alt+Up Arrow | Open; the folder above |
 | Alt+Left Arrow, Alt+Right Arrow | The folder before, the folder after |
 | F4, Alt+D, Ctrl+L | The address bar |
 | Ctrl+G | Go to a folder by a part of its name |
@@ -803,6 +803,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfshow.c` | "Show in folder" of other programs |
 | `wfsort.c` | Remembers the order of each folder |
 | `wfsplit.c` | The slider for the width of the tree |
+| `wfup.c` | Alt+Up Arrow, to the folder above |
 | `wfxp.c` | Lets it start on Windows XP |
 
 The Network window, and servers:
