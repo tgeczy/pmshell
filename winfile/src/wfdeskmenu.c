@@ -29,6 +29,8 @@ ReadPlace(LPCWSTR psz, POINT *ppt)
 {
    INT cch = COUNTOF(DESKMENU_SWITCH) - 1;
 
+   while (*psz == CHAR_SPACE)
+      psz++;
    if (StrCmpNIW(psz, DESKMENU_SWITCH, cch) != 0 || (psz[cch] != CHAR_NULL && psz[cch] != CHAR_SPACE))
       return FALSE;
 
