@@ -861,8 +861,10 @@ code was lifted from any of them:
   [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
   with no Explorer at all.
 - [Open-Shell](https://github.com/Open-Shell/Open-Shell-Menu): the Start menu of
-  Windows 7 and older on today's Windows, and a good one with a screen reader: each
-  of its menus tells what it holds. It showed us that a shell has to offer Update and shut down,
+  Windows 7 and older on today's Windows. It is accessibility friendly: its menus
+  tell a screen reader what they hold, and in September 2026 it got
+  [better still](https://github.com/Open-Shell/Open-Shell-Menu/pull/2518) with screen readers,
+  the keyboard and high contrast. It showed us that a shell has to offer Update and shut down,
   and how a search finds the settings of Windows.
 - [Files](https://github.com/files-community/Files): how a program that wants to show a
   file in its folder is told that the folder is open.
