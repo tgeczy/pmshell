@@ -716,7 +716,9 @@ static void an_empty_group_says_so_until_it_has_something(void)
 {
     Fixture_Reset();
     Workspace_OpenGroup(Group(L"Empty"), -1);
-    CHECK_STR(AccessibleDescription(GetFocus()), L"This group is empty.");
+    /* And what to press; the words on the list are no item. */
+    CHECK(StrStrW(AccessibleDescription(GetFocus()), L"This group is empty. Press Ctrl+N") != NULL);
+    CHECK_INT(ListCount(Group(L"Empty")), 0);
     Fixture_MakeFile(L"user\\Empty\\One.lnk");
     Key(VK_F5, 0);
     CHECK_STR(SelectedItem(), L"One");

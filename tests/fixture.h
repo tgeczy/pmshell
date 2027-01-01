@@ -201,6 +201,8 @@ typedef struct OUTSIDE {
     const WCHAR *pszIconPicked;     /* the icon the user picks, or NULL if they give up */
     const WCHAR *pszGroupsPicked;   /* the file of old groups the user chooses; NULL for none */
     int   iIconPicked;
+    COLORREF crPicked;              /* the colour the user picks in Windows' dialog, or CLR_DEFAULT if they give up */
+    const WCHAR *pszPicturePicked;  /* and the picture, or NULL */
     int   cArranged;                /* windows cascaded or tiled, the first of them, and ARRANGE_* */
     HWND  hwndArranged;
     int   nArranged;

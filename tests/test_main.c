@@ -233,6 +233,7 @@ static void (*const c_aSuites[])(void) = {
     Tests_Lists,
     Tests_Groups,
     Tests_GroupOrder,
+    Tests_Looks,
     Tests_Search,
     Tests_Apps,
     Tests_Toolbar,

@@ -117,6 +117,7 @@ every other group minimized.
 | `test_settings.c` | The settings file |
 | `test_lists.c` | Inside a group: moving, and the commands on an item |
 | `test_groups.c` | Between groups: minimized groups, the list of groups, new groups, F5 |
+| `test_looks.c` | The size of the icons, the colour of a group, and what is behind the groups |
 | `test_search.c` | The search box and its results |
 | `test_apps.c` | The Windows Apps group |
 | `test_desktop.c` | The Desktop, Windows+D, and Ctrl+Tab between open windows |
