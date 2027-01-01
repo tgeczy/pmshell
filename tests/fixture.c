@@ -1323,6 +1323,23 @@ const WCHAR *AccessibleDescription(HWND hwnd)
     return AccessibleText(hwnd, TRUE);
 }
 
+BOOL AccessibleAct(HWND hwnd, LONG lChild)
+{
+    IAccessible *pAccessible = NULL;
+    VARIANT varChild;
+    HRESULT hr;
+
+    if (FAILED(AccessibleObjectFromWindow(hwnd, (DWORD)OBJID_CLIENT, &IID_IAccessible, (void **)&pAccessible)))
+        return FALSE;
+
+    varChild.vt = VT_I4;
+    varChild.lVal = lChild;
+    hr = IAccessible_accDoDefaultAction(pAccessible, varChild);
+    IAccessible_Release(pAccessible);
+    Pump();
+    return hr == S_OK;
+}
+
 const WCHAR *AccessibleNameAt(HWND hwnd, int x, int y)
 {
     static WCHAR s_szName[TEXT_BUFFER_CCH];

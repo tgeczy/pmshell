@@ -614,6 +614,8 @@ static void a_finger_finds_each_minimized_window(void)
 
     DoubleClick(StripList(), 10, 10);
     CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
+    CHECK(AccessibleAct(StripList(), 2));
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[BETA]);
 
     /* Those of another desktop are there. */
     Press(HOTKEY_DESKNEW);
@@ -638,6 +640,8 @@ static const WCHAR *ChosenInStrip(void)
 
 static void windows_t_goes_to_the_minimized_windows(void)
 {
+    WCHAR szText[200];
+
     Begin();
     Tray_Start();
     CHECK(HasIcons(0));
@@ -664,6 +668,18 @@ static void windows_t_goes_to_the_minimized_windows(void)
     CHECK_STR(ChosenInStrip(), L"Alpha, minimized, 1 of 2");
     SendMessageW(StripList(), WM_CHAR, 'b', 0);
     CHECK_STR(ChosenInStrip(), L"Beta, minimized, 2 of 2");
+
+    /* One that changes its title meanwhile has the new one as soon as the user has gone on. */
+    SetWindowTextW(s_ahwnd[ALPHA], L"Alpha 2");
+    SendMessageW(Strip(), WM_TIMER, 1, 0);
+    SendMessageW(Strip(), WM_TIMER, 1, 0);
+    SendMessageW(Strip(), WM_ACTIVATE, WA_INACTIVE, 0);
+    SendMessageW(Strip(), WM_TIMER, 1, 0);
+    SendMessageW(StripList(), LB_GETTEXT, 0, (LPARAM)szText);
+    CHECK_STR(szText, L"Alpha 2, minimized, 1 of 2");
+    SetWindowTextW(s_ahwnd[ALPHA], L"Alpha");
+    SendMessageW(Strip(), WM_TIMER, 1, 0);
+    SendMessageW(Strip(), WM_ACTIVATE, WA_ACTIVE, 0);
 
     /* Escape and Alt+F4 go back, and the icons stay. */
     PressIn(StripList(), VK_ESCAPE);

@@ -19,5 +19,8 @@ void Dpi_Set(UINT nDpi);
 /* As GetSystemMetrics, for a size. */
 int Dpi_Metric(int nIndex);
 
+/* The same for a window that is not on the screen of the main one. nDpi is 0 as long as Windows has said nothing. */
+int Dpi_ScaleTo(int n, UINT nDpi);
+
 /* A size for the first screen, made one for this. */
 int Dpi_Scale(int n);

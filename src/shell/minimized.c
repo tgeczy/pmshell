@@ -18,6 +18,7 @@
 
 #include "pmshell.h"
 #include "minimized.h"
+#include "a11y.h"
 #include "attention.h"
 #include "desks.h"
 #include "dpi.h"
@@ -40,6 +41,7 @@
 #define ICON_MS         100
 #define ICONS_MS        500         /* for all of them together */
 #define IDT_LOOK        1
+#define WM_OPENLINE     (WM_USER + 1)
 
 typedef struct ITEM {
     HWND  hwnd;
@@ -53,6 +55,8 @@ static HWND          s_hwnd;
 static HWND          s_hwndList;
 static HWND          s_hwndPrevious;
 static HWND          s_hwndNext;
+static HWND          s_hwndTip;
+static int           s_iTip = -1;   /* whose whole name it has */
 static WNDPROC       s_pfnList;
 static HWINEVENTHOOK s_hHook;
 static HFONT         s_hFont;
@@ -60,10 +64,12 @@ static ITEM          s_aItems[ITEMS_MAX];   /* as the lines of the list */
 static int           s_cItems;
 static int           s_cShown = 1;  /* so many fit in the row */
 static SIZE          s_sizeItem;
+static SIZE          s_sizeIcon;
+static UINT          s_nDpi;        /* of the first screen, where it stands; the main window may be on another */
 static int           s_cxTurn;      /* one of the buttons at the ends */
 static int           s_nWheel;      /* of a turn of the wheel that is not whole yet */
 static BOOL          s_fFront;      /* the keyboard is in it */
-static BOOL          s_fOwed;       /* a name has changed meanwhile */
+static BOOL          s_fOwed;       /* a name has changed meanwhile, and the lines do not have it yet */
 static HWND          s_hwndBefore;  /* where the user was */
 
 /* A program that does not answer must not hold the others up: then it is the icon of its class. */
@@ -133,6 +139,14 @@ static void Turn(int nSets)
     UpdateTurns();
 }
 
+static void NoteBefore(void)
+{
+    HWND hwnd = g_sysint.GetFront();
+
+    if (!s_fFront && hwnd != s_hwnd)
+        s_hwndBefore = hwnd;
+}
+
 /* The button: the user is then on the first of those that have come, and the button itself keeps nobody. */
 static void OnTurn(int nSets)
 {
@@ -143,8 +157,16 @@ static void OnTurn(int nSets)
     /* At the end fewer come than a whole set. */
     iFirst = nSets > 0 ? iFirst + s_cShown : GetFirst();
     SendMessageW(s_hwndList, LB_SETCURSEL, (WPARAM)min(iFirst, s_cItems - 1), 0);
-    SetFocus(s_hwndList);
     UpdateTurns();
+
+    /* A screen reader presses it without a click, and then nothing has brought the strip to the front. */
+    if (s_fFront)
+        SetFocus(s_hwndList);
+    else
+    {
+        NoteBefore();
+        SetForegroundWindow(s_hwnd);
+    }
 }
 
 static void GoBack(void)
@@ -154,14 +176,6 @@ static void GoBack(void)
     if (hwnd == NULL || hwnd == s_hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd))
         hwnd = g_hwndFrame;
     g_sysint.SwitchTo(hwnd);
-}
-
-static void NoteBefore(void)
-{
-    HWND hwnd = g_sysint.GetFront();
-
-    if (!s_fFront && hwnd != s_hwnd)
-        s_hwndBefore = hwnd;
 }
 
 static void Place(void)
@@ -223,6 +237,7 @@ static void Fill(int iChosen)
     WCHAR szLine[160];
     int i;
 
+    s_iTip = -1;
     SendMessageW(s_hwndList, WM_SETREDRAW, FALSE, 0);
     SendMessageW(s_hwndList, LB_RESETCONTENT, 0, 0);
     for (i = 0; i < s_cItems; i++)
@@ -246,7 +261,7 @@ static void Look(void)
     int iChosen = GetChosen();
     int iNewChosen = iChosen;
     BOOL fChanged = FALSE;
-    BOOL fRenamed = FALSE;
+    BOOL fRenamed = s_fOwed;
     DWORD dwBegan = GetTickCount();
     int c = 0;
     int i;
@@ -287,7 +302,7 @@ static void Look(void)
 
     /* A program that goes on changing its title must not be read out each time to who stands in the list. */
     s_fOwed = fRenamed && !fChanged && s_fFront;
-    if (fChanged || (fRenamed && !s_fFront))
+    if (fChanged || (fRenamed && !s_fOwed))
     {
         Fill(iNewChosen);
         Place();
@@ -341,7 +356,7 @@ static void TakeMetrics(void)
     s_hFont = NULL;
     if (SystemParametersInfoW(SPI_GETICONTITLELOGFONT, sizeof(lf), &lf, 0))
     {
-        lf.lfHeight = Dpi_Scale(lf.lfHeight);
+        lf.lfHeight = Dpi_ScaleTo(lf.lfHeight, s_nDpi);
         s_hFont = CreateFontIndirectW(&lf);
     }
 
@@ -353,8 +368,10 @@ static void TakeMetrics(void)
     SelectObject(hdc, hOld);
     ReleaseDC(s_hwnd, hdc);
 
-    s_sizeItem.cx = max(Dpi_Metric(SM_CXICONSPACING), Dpi_Metric(SM_CXICON) + 2 * GAP);
-    s_sizeItem.cy = min(Dpi_Metric(SM_CYICON) + NAME_LINES * tm.tmHeight + 4 * GAP, CELL_CY_MAX);
+    s_sizeIcon.cx = Dpi_ScaleTo(GetSystemMetrics(SM_CXICON), s_nDpi);
+    s_sizeIcon.cy = Dpi_ScaleTo(GetSystemMetrics(SM_CYICON), s_nDpi);
+    s_sizeItem.cx = max(Dpi_ScaleTo(GetSystemMetrics(SM_CXICONSPACING), s_nDpi), s_sizeIcon.cx + 2 * GAP);
+    s_sizeItem.cy = min(s_sizeIcon.cy + NAME_LINES * tm.tmHeight + 4 * GAP, CELL_CY_MAX);
     s_cxTurn = sizeMore.cx + 4 * GAP;
 
     SendMessageW(s_hwndList, LB_SETCOLUMNWIDTH, (WPARAM)s_sizeItem.cx, 0);
@@ -377,8 +394,8 @@ static void PaintItem(const DRAWITEMSTRUCT *pdis)
     const ITEM *pItem = &s_aItems[pdis->itemID];
     const RECT *prcItem = &pdis->rcItem;
     BOOL fChosen = (pdis->itemState & ODS_FOCUS) != 0;
-    int cxIcon = Dpi_Metric(SM_CXICON);
-    int cyIcon = Dpi_Metric(SM_CYICON);
+    int cxIcon = s_sizeIcon.cx;
+    int cyIcon = s_sizeIcon.cy;
     UINT uFormat = DT_CENTER | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS | DT_NOPREFIX;
     HGDIOBJ hOld = SelectNameFont(pdis->hDC);
     RECT rcName, rcRoom;
@@ -441,12 +458,12 @@ static void PaintTurn(const DRAWITEMSTRUCT *pdis)
 
     DrawFrameControl(pdis->hDC, &rc, DFC_BUTTON, DFCS_BUTTONPUSH | (pdis->itemState & ODS_SELECTED ? DFCS_PUSHED : 0));
 
-    PaintArrow(pdis->hDC, rc.right / 2, GAP + Dpi_Metric(SM_CYICON) / 2, Dpi_Metric(SM_CYICON) * 3 / 4, fBack,
+    PaintArrow(pdis->hDC, rc.right / 2, GAP + s_sizeIcon.cy / 2, s_sizeIcon.cy * 3 / 4, fBack,
         pdis->itemState & ODS_DISABLED ? COLOR_BTNSHADOW : COLOR_BTNTEXT);
 
     if (cMore > 0)
     {
-        rc.top = Dpi_Metric(SM_CYICON) + 2 * GAP;
+        rc.top = s_sizeIcon.cy + 2 * GAP;
         wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_MINIMIZEDMORE), (UINT)cMore);
         SetBkMode(pdis->hDC, TRANSPARENT);
         SetTextColor(pdis->hDC, GetSysColor(COLOR_BTNTEXT));
@@ -457,10 +474,8 @@ static void PaintTurn(const DRAWITEMSTRUCT *pdis)
 
 /* ---- The keys, the mouse and the window ---- */
 
-static void OpenChosen(void)
+static void Open(int i)
 {
-    int i = GetChosen();
-
     if (i >= 0 && i < s_cItems)
         Desks_SwitchTo(s_aItems[i].hwnd);
 }
@@ -475,6 +490,42 @@ static void OnWheel(int nDelta)
     s_nWheel = 0;
 }
 
+/* The whole name for the mouse: below the icon there is room for two lines. */
+static void UpdateTip(HWND hwndList, LPARAM lParam)
+{
+    DWORD dwAt = (DWORD)SendMessageW(hwndList, LB_ITEMFROMPOINT, 0, lParam);
+    int iAt = HIWORD(dwAt) == 0 && LOWORD(dwAt) < s_cItems ? (int)LOWORD(dwAt) : -1;
+    TOOLINFOW ti;
+
+    if (iAt == s_iTip || s_hwndTip == NULL)
+        return;
+    s_iTip = iAt;
+
+    ZeroMemory(&ti, sizeof(ti));
+    ti.cbSize = TTTOOLINFOW_V1_SIZE;
+    ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    ti.hwnd = s_hwnd;
+    ti.uId = (UINT_PTR)hwndList;
+    ti.lpszText = iAt >= 0 ? s_aItems[iAt].szName : L"";
+    SendMessageW(s_hwndTip, TTM_POP, 0, 0);
+    SendMessageW(s_hwndTip, TTM_UPDATETIPTEXTW, 0, (LPARAM)&ti);
+}
+
+static void MakeTip(void)
+{
+    TOOLINFOW ti;
+
+    s_hwndTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+        0, 0, 0, 0, s_hwnd, NULL, g_hInst, NULL);
+    ZeroMemory(&ti, sizeof(ti));
+    ti.cbSize = TTTOOLINFOW_V1_SIZE;
+    ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+    ti.hwnd = s_hwnd;
+    ti.uId = (UINT_PTR)s_hwndList;
+    ti.lpszText = L"";
+    SendMessageW(s_hwndTip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+}
+
 static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     switch (uMsg)
@@ -482,7 +533,7 @@ static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
     case WM_KEYDOWN:
         if (wParam == VK_RETURN)
         {
-            OpenChosen();
+            Open(GetChosen());
             return 0;
         }
         if (wParam == VK_ESCAPE)
@@ -493,6 +544,10 @@ static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
         /* There is nowhere else to go: the buttons at the ends are for the mouse, and the arrow keys do without. */
         if (wParam == VK_TAB)
             wParam = GetKeyState(VK_SHIFT) < 0 ? VK_LEFT : VK_RIGHT;
+        break;
+
+    case WM_MOUSEMOVE:
+        UpdateTip(hwnd, lParam);
         break;
 
     case WM_MOUSEWHEEL:
@@ -519,7 +574,7 @@ static void OnCommand(WORD id, WORD nCode)
     {
     case IDC_MINIMIZED:
         if (nCode == LBN_DBLCLK)
-            OpenChosen();
+            Open(GetChosen());
         else if (nCode == LBN_SELCHANGE)
             UpdateTurns();
         break;
@@ -543,6 +598,10 @@ static LRESULT CALLBACK MinimizedWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LP
     case WM_TIMER:
         KillTimer(hwnd, IDT_LOOK);
         Look();
+        return 0;
+
+    case WM_OPENLINE:
+        Open((int)wParam);
         return 0;
 
     case WM_COMMAND:
@@ -589,6 +648,8 @@ static LRESULT CALLBACK MinimizedWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LP
     case WM_SETTINGCHANGE:
     case WM_SYSCOLORCHANGE:
     case WM_DPICHANGED:
+        if (uMsg == WM_DPICHANGED)
+            s_nDpi = LOWORD(wParam);
         if (s_hwndList != NULL)
         {
             TakeMetrics();
@@ -623,6 +684,7 @@ void Minimized_Show(void)
     {
         SendMessageW(s_hwndList, LB_SETCURSEL, (WPARAM)((GetChosen() + 1) % max(1, s_cItems)), 0);
         UpdateTurns();
+        SetForegroundWindow(s_hwnd);
         return;
     }
 
@@ -634,6 +696,7 @@ void Minimized_Show(void)
     }
     NoteBefore();
     SetForegroundWindow(s_hwnd);
+    SetFocus(s_hwndList);
 }
 
 static HWND MakeTurn(UINT id)
@@ -673,6 +736,8 @@ void Minimized_Start(void)
         g_hInst, NULL);
     s_hwndNext = MakeTurn(IDC_MINIMIZEDNEXT);
     s_pfnList = (WNDPROC)SetWindowLongPtrW(s_hwndList, GWLP_WNDPROC, (LONG_PTR)ListProc);
+    A11y_SetLineAction(s_hwndList, WM_OPENLINE);
+    MakeTip();
 
     TakeMetrics();
     s_hHook = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, NULL, OnMinimize, 0, 0,
@@ -690,7 +755,10 @@ void Minimized_Stop(void)
         DestroyWindow(s_hwnd);
     s_hwnd = NULL;
     s_hwndList = NULL;
+    s_hwndTip = NULL;       /* it goes with the window it belongs to */
+    s_iTip = -1;
     s_cItems = 0;
+    s_fOwed = FALSE;
     s_fFront = FALSE;
     s_hwndBefore = NULL;
 

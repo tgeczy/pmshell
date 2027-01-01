@@ -138,6 +138,9 @@ const WCHAR *AccessibleDescription(HWND hwnd);
 /* The name of what is at this place in the window: what a finger on the screen, or a mouse, has read out. */
 const WCHAR *AccessibleNameAt(HWND hwnd, int x, int y);
 
+/* Does what a double tap does there with a screen reader; lChild counts from 1. */
+BOOL AccessibleAct(HWND hwnd, LONG lChild);
+
 /* The current group becomes an icon and stays current though others are open, as after a click on an icon. */
 void StayOnIcon(void);
 

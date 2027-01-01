@@ -53,6 +53,61 @@ void A11y_SetDescription(HWND hwnd, const WCHAR *pszText)
     SetText(hwnd, PROPID_ACC_DESCRIPTION, pszText);
 }
 
+/* ---- The default action ---- */
+
+static const WCHAR c_szAction[] = L"PMShellAction";
+
+static HRESULT STDMETHODCALLTYPE Action_QueryInterface(IAccPropServer *pThis, REFIID riid, void **ppv)
+{
+    *ppv = IsEqualIID(riid, &IID_IUnknown) || IsEqualIID(riid, &IID_IAccPropServer) ? pThis : NULL;
+    return *ppv != NULL ? S_OK : E_NOINTERFACE;
+}
+
+/* There is one for all lists, as long as the program runs, so nobody counts. */
+static ULONG STDMETHODCALLTYPE Action_Count(IAccPropServer *pThis)
+{
+    (void)pThis;
+    return 1;
+}
+
+/* To ask for this property is to ask for the action. What it opens may take long, so it is only posted. */
+static HRESULT STDMETHODCALLTYPE Action_GetPropValue(IAccPropServer *pThis, const BYTE *pIdentity, DWORD cbIdentity,
+    MSAAPROPID propid, VARIANT *pvar, BOOL *pfHas)
+{
+    IAccPropServices *pServices = GetAnnotationService();
+    DWORD idObject, idChild;
+    HWND hwnd;
+    UINT uMsg;
+
+    (void)pThis;
+    pvar->vt = VT_EMPTY;
+    *pfHas = FALSE;
+    if (!IsEqualGUID(&propid, &PROPID_ACC_DODEFAULTACTION) || pServices == NULL ||
+        FAILED(IAccPropServices_DecomposeHwndIdentityString(pServices, pIdentity, cbIdentity, &hwnd, &idObject,
+            &idChild)) ||
+        idObject != (DWORD)OBJID_CLIENT || idChild == CHILDID_SELF)
+        return S_OK;
+
+    uMsg = (UINT)(UINT_PTR)GetPropW(hwnd, c_szAction);
+    *pfHas = uMsg != 0 && PostMessageW(GetParent(hwnd), uMsg, idChild - 1, (LPARAM)hwnd);
+    return S_OK;
+}
+
+void A11y_SetLineAction(HWND hwndList, UINT uMsg)
+{
+    static IAccPropServerVtbl s_Vtbl = {
+        Action_QueryInterface, Action_Count, Action_Count, Action_GetPropValue
+    };
+    static IAccPropServer s_Server = { &s_Vtbl };
+    IAccPropServices *pServices = GetAnnotationService();
+    MSAAPROPID propid = PROPID_ACC_DODEFAULTACTION;
+
+    SetPropW(hwndList, c_szAction, (HANDLE)(UINT_PTR)uMsg);
+    if (pServices != NULL)
+        IAccPropServices_SetHwndPropServer(pServices, hwndList, (DWORD)OBJID_CLIENT, CHILDID_SELF, &propid, 1,
+            &s_Server, ANNO_CONTAINER);
+}
+
 void A11y_NameChanged(HWND hwnd)
 {
     NotifyWinEvent(EVENT_OBJECT_NAMECHANGE, hwnd, OBJID_CLIENT, CHILDID_SELF);

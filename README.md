@@ -252,9 +252,11 @@ Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
   how many there can be; 1 turns it off. With one desktop nothing is different and
   nothing extra runs.
 - **Minimized windows** stand along the bottom of the screen, each an icon with its
-  name, as in Windows 3.1; a double click opens one again. They fill two rows at most:
-  if there are more, the last icon says so, "12 more...", and opens the Task List. Its button on
-  the toolbar has all open windows as well, for whoever would rather use the mouse.
+  name, as in Windows 3.1; a double click opens one again. If they do not all fit, a
+  button at each end says how many more there are, "7 more", and turns to them.
+  Windows+T goes there with the keyboard, and the arrow keys go through all of them.
+  On a touch screen a screen reader reads each one under the finger, and a double tap
+  opens it.
 
 ### Notifications and tray icons
 
@@ -503,6 +505,7 @@ that is not among the first is shown while it is open or you are on it.
 | Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |
 | Windows+B | The tray icons, of programs that run in the background. Enter clicks, Ctrl+Enter double clicks, the Applications key opens the icon's menu. After them come the touch keyboard, on a computer with a touch screen, the volume, the network, the battery and, last of all, the clock: Enter opens the mixer, the network settings, the power options, the date and time; the Applications key on the volume opens Sound in Control Panel. F3 has other choices for the volume and the network |
 | Windows+N | The last notifications; one that comes while the list is open is added. Enter does what a click on the notification would have done, or opens the app it is from. Tab goes to its buttons, if it has any, and to the box for a reply, where Enter sends it |
+| Windows+T | The minimized windows along the bottom of the screen; once more goes to the next one. Arrow keys, Home, End or a letter go through all of them, Enter opens one, Escape goes back to where you were |
 | Windows+1 to Windows+9, Windows+0 | The program you gave the number to: choose it in its group, then Number Key on the File menu. It starts, or if it is open, you go to its window, also on another desktop. Once more goes to its next window, or minimizes the only one. With Shift it is started again |
 | Windows+R | Run a command |
 | Windows+E | File Manager, at your drives: the arrow keys go through them and Enter opens one. On F3 you can choose another place for it to start, or Explorer. If a File Manager is open there already, you go to it |

@@ -30,9 +30,14 @@ void Dpi_Set(UINT nDpi)
     s_nDpi = (int)nDpi;
 }
 
+int Dpi_ScaleTo(int n, UINT nDpi)
+{
+    return nDpi > 0 ? MulDiv(n, (int)nDpi, GetFirstDpi()) : n;
+}
+
 int Dpi_Scale(int n)
 {
-    return s_nDpi > 0 ? MulDiv(n, s_nDpi, GetFirstDpi()) : n;
+    return Dpi_ScaleTo(n, (UINT)s_nDpi);
 }
 
 int Dpi_Metric(int nIndex)

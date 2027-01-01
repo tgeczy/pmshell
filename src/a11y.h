@@ -35,6 +35,13 @@ void A11y_TellFocus(HWND hwnd);
  */
 void A11y_AnnounceStatus(HWND hwndStatus);
 
+/*
+ * The default action of each line of a list, such as a double tap on a
+ * touch screen: Windows promises a double click there, and then refuses
+ * it. The window the list is in gets uMsg, posted, with the line.
+ */
+void A11y_SetLineAction(HWND hwndList, UINT uMsg);
+
 /* Takes the name back; call before the control is destroyed. */
 void A11y_ClearName(HWND hwnd);
 

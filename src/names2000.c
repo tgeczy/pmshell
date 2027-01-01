@@ -267,6 +267,10 @@ static HRESULT STDMETHODCALLTYPE Acc_accHitTest(IAccessible *pThis, LONG x, LONG
 
 static HRESULT STDMETHODCALLTYPE Acc_accDoDefaultAction(IAccessible *pThis, VARIANT varChild)
 {
+    VARIANT varDone;
+
+    if (AskServer(pThis, &varChild, &PROPID_ACC_DODEFAULTACTION, &varDone))
+        return S_OK;
     return IAccessible_accDoDefaultAction(INNER(pThis), varChild);
 }
 
