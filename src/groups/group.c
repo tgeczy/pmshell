@@ -623,6 +623,16 @@ void GroupWnd_RefreshOn(PMGROUP *pg, int iItem)
         Populate(pg);
 }
 
+/*
+ * Behind another program PMShell leaves the keyboard alone. SetFocus would pull it to the front on the way, and Windows
+ * then names it as the window in front only when all is done: NVDA has stopped listening by then. Whoever wants PMShell
+ * in front brings it there, and the frame gives the keyboard to the current group as it comes.
+ */
+static BOOL IsBehind(void)
+{
+    return GetActiveWindow() == NULL;
+}
+
 void GroupWnd_TakeFocus(PMGROUP *pg)
 {
     if (pg->hwnd == NULL)
@@ -631,7 +641,8 @@ void GroupWnd_TakeFocus(PMGROUP *pg)
     /* A minimized window cannot hold the keyboard; the MDI client does. */
     if (IsIconic(pg->hwnd))
     {
-        SetFocus(g_hwndMDI);
+        if (!IsBehind())
+            SetFocus(g_hwndMDI);
         return;
     }
 
@@ -641,7 +652,7 @@ void GroupWnd_TakeFocus(PMGROUP *pg)
 
     A11y_EnsureListSelection(pg->hwndList);
 
-    if (GetFocus() == pg->hwndList)
+    if (IsBehind() || GetFocus() == pg->hwndList)
         return;
 
     /*

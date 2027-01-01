@@ -381,6 +381,39 @@ static void windows_d_goes_there_and_back(void)
     End();
 }
 
+/*
+ * To put the keyboard into a group pulls PMShell to the front, but Windows says so only when all is done, and NVDA has
+ * stopped listening by then. So it comes forward first, and the keyboard goes to the list after that.
+ */
+static void windows_d_takes_the_keyboard_only_in_front(void)
+{
+    HWND hwndOther;
+
+    Begin();
+    Workspace_OpenGroup(Group(L"Main"), 0);
+
+    /* The active window goes and no other is to be seen: none is active now, as when another program is in front. */
+    hwndOther = CreateWindowW(L"STATIC", L"Other", WS_POPUP | WS_VISIBLE, 0, 0, 9, 9, NULL, NULL, NULL, NULL);
+    SetActiveWindow(hwndOther);
+    ShowWindow(g_hwndFrame, SW_HIDE);
+    DestroyWindow(hwndOther);
+    Pump();
+    CHECK(GetActiveWindow() == NULL);
+
+    g_outside.hwndFront = GetDesktopWindow();
+    g_outside.fBehind = TRUE;
+    PressD();
+    CHECK_STR(ActiveGroup(), L"Desktop");
+    CHECK(GetActiveWindow() == NULL);
+    CHECK(g_outside.hwndSwitchedTo == g_hwndFrame);
+
+    ShowWindow(g_hwndFrame, SW_SHOW);
+    SetActiveWindow(g_hwndFrame);
+    Pump();
+    CHECK_STR(Focus(), L"list of Desktop");
+    End();
+}
+
 /* Minimized, or behind a menu or a list of its own, PMShell is not where the user is. */
 static void windows_d_brings_a_minimized_pmshell_up(void)
 {
@@ -601,6 +634,7 @@ void Tests_Desktop(void)
     RUN(it_is_not_renamed_or_deleted_itself);
     RUN(what_lands_there_is_found_and_disturbs_nobody);
     RUN(windows_d_goes_there_and_back);
+    RUN(windows_d_takes_the_keyboard_only_in_front);
     RUN(windows_d_brings_a_minimized_pmshell_up);
     RUN(it_has_a_button_and_only_if_it_is_there);
     RUN(a_document_can_go_from_there_to_a_group);
