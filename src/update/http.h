@@ -30,6 +30,7 @@ typedef struct HTTPGET {
     HTTPSOURCE   pfnSource;     /* NULL, or a file that is sent along, of cbSource bytes, and pszBody is not */
     void        *pvSource;
     ULONGLONG    cbSource;
+    DWORD        dwStatus;      /* gets the answer of the server, 0 if there was none: errors of Windows may have the same numbers */
     DWORD        dwScheme;      /* gets how we have proved who we are. Given back with the next question to this server,
                                    that one proves it at once if it can, and a file does not go over twice. */
     DWORD        cbMax;         /* for pb */

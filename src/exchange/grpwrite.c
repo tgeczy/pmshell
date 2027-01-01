@@ -158,10 +158,11 @@ static UINT PutPicture(WRITER *pw, const BYTE *pbPicture)
 /* "C:\WORK\EDIT.EXE A.TXT" and the folder of the program beside it: what GrpRead takes apart. TRUE if pszProgram is needed. */
 static BOOL JoinCommand(const GROUPITEM *pi, WCHAR *pszOut, WCHAR *pszProgramFolder)
 {
+    static WCHAR s_szAgain[TEXT_CCH];
     WCHAR szProgram[TEXT_CCH];
     const WCHAR *pszRest = GroupRec_SplitCommand(pi->pszCommand, szProgram, ARRAYSIZE(szProgram));
     const WCHAR *pszFile = PathFindFileNameW(szProgram);
-    BOOL fOther;
+    BOOL fOther, fQuotes = StrChrW(szProgram, L' ') != NULL;
 
     Str_Copy(pszProgramFolder, TEXT_CCH, szProgram);
     *PathFindFileNameW(pszProgramFolder) = L'\0';
@@ -174,8 +175,18 @@ static BOOL JoinCommand(const GROUPITEM *pi, WCHAR *pszOut, WCHAR *pszProgramFol
     if (pszOut[lstrlenW(pszOut) - 1] != L'\\')
         Str_Cat(pszOut, TEXT_CCH, L"\\");
 
+    /* With a space in the folder only an end such as ".exe" says how far the program goes. */
+    if (!fQuotes)
+    {
+        Str_Copy(s_szAgain, ARRAYSIZE(s_szAgain), pszOut);
+        Str_Cat(s_szAgain, ARRAYSIZE(s_szAgain), pszFile);
+        fQuotes = GroupRec_SplitCommand(s_szAgain, pszProgramFolder, TEXT_CCH)[0] != L'\0';
+        Str_Copy(pszProgramFolder, TEXT_CCH, szProgram);
+        *PathFindFileNameW(pszProgramFolder) = L'\0';
+    }
+
     /* A program with a space in its path has all of it in quotes, behind the folder. */
-    if (StrChrW(szProgram, L' ') != NULL)
+    if (fQuotes)
     {
         Str_Cat(pszOut, TEXT_CCH, L"\"");
         Str_Cat(pszOut, TEXT_CCH, szProgram);
@@ -327,7 +338,7 @@ static BOOL Write(WRITER *pw, const GROUPREC *pg, const WCHAR *pszTitle, UINT iF
     return TRUE;
 }
 
-BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken,
+BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, UINT cMost, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken,
     UINT *pcPlain)
 {
     WCHAR *pszTexts = Mem_Alloc(2 * TEXT_CCH * sizeof(WCHAR));
@@ -339,8 +350,10 @@ BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRP
     w.pf = pf;
     w.cbRoom = pf->cbMost & ~3u;
     w.pb = Mem_Alloc(w.cbRoom);
-    if (c > GRP_ITEMS_MOST)
-        c = GRP_ITEMS_MOST;
+    if (cMost == 0 || cMost > GRP_ITEMS_MOST)
+        cMost = GRP_ITEMS_MOST;
+    if (c > cMost)
+        c = cMost;
 
     /* One item fewer, until their texts fit. */
     while (w.pb != NULL && pszTexts != NULL)

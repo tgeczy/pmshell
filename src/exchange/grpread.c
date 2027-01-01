@@ -171,16 +171,22 @@ static WORD CheckedKey(UINT u)
     return LOBYTE(u) != 0 && (uWith & (uWith - 1)) != 0 ? (WORD)u : 0;
 }
 
+#define TAGS_MOST   4000
+
 /* The tags are behind the group, each with its length. FALSE if they do not hold together. */
 static BOOL ReadTags(const READER *pr, UINT iSlot, WCHAR *pszFolder, GROUPITEM *pi)
 {
     const LAYOUT *pl = pr->pl;
-    UINT at = pr->cbGroup;
+    UINT at = pr->cbGroup, cTags = 0;
 
     pszFolder[0] = L'\0';
     while (at < pr->cb)
     {
         UINT uTag, cbTag, iItem;
+
+        /* Three for an item are all there can be. */
+        if (++cTags > TAGS_MOST)
+            return FALSE;
 
         /* In the registry some bytes may be left over. */
         if (!IsInside(pr, at, pl->cbTag))

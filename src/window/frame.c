@@ -583,16 +583,26 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_DPICHANGED:
         {
-            const RECT *prc = (const RECT *)lParam;
-            RECT rc;
+            /* Where Windows wants it is at an address in the message, which another program can send as well. So it is
+               worked out here: as large to the eye as before, and not if that brought it to another screen. */
+            UINT nDpi = LOWORD(wParam), nWas = max(1, Dpi_Get());
+            RECT rcNew, rc;
             UINT i;
 
-            Dpi_Set(LOWORD(wParam));
+            if (!Windows_IsAtLeast(6, 3) || !Dpi_IsOne(nDpi))
+                return 0;
+            GetWindowRect(hwnd, &rcNew);
+            rcNew.right = rcNew.left + MulDiv(rcNew.right - rcNew.left, (int)nDpi, (int)nWas);
+            rcNew.bottom = rcNew.top + MulDiv(rcNew.bottom - rcNew.top, (int)nDpi, (int)nWas);
+            if (IsIconic(hwnd) || IsZoomed(hwnd) ||
+                MonitorFromRect(&rcNew, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST))
+                GetWindowRect(hwnd, &rcNew);
+            Dpi_Set(nDpi);
             Toolbar_OnNewDpi(hwnd);
             Icons_OnNewSizes();
             for (i = 0; i < g_model.cGroups; i++)
                 GroupWnd_UpdateIcon(g_model.ppGroups[i]);
-            SetWindowPos(hwnd, NULL, prc->left, prc->top, prc->right - prc->left, prc->bottom - prc->top,
+            SetWindowPos(hwnd, NULL, rcNew.left, rcNew.top, rcNew.right - rcNew.left, rcNew.bottom - rcNew.top,
                 SWP_NOZORDER | SWP_NOACTIVATE);
 
             /* Also if it has the same size in the end. */

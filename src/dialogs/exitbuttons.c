@@ -78,6 +78,8 @@ static void GoUpOrDown(HWND hwnd, BOOL fDown)
 
     if (i >= 0 && i < (int)s_eb.cHow)
         SetFocus(GetDlgItem(GetParent(hwnd), IDC_EXITBUTTON + i));
+    else
+        MessageBeep(MB_OK);
 }
 
 static LRESULT CALLBACK ButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)

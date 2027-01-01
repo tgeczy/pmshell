@@ -55,6 +55,9 @@ const WCHAR *GroupRec_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, U
 /* The other way round, with quotes if there is a space in the program. pszRest is what the function above returns. */
 BOOL       GroupRec_SetCommand(GROUPITEM *pi, const WCHAR *pszProgram, const WCHAR *pszRest);
 
+/* The same program, told the same; one of them may have it in quotes. FALSE also if there is no memory. */
+BOOL       GroupRec_IsSameCommand(const WCHAR *pszCommand, const WCHAR *pszOther);
+
 /* The one that was added last goes again. */
 void       GroupRec_DropLast(GROUPREC *pg);
 

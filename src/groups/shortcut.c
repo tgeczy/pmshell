@@ -23,6 +23,45 @@ const WCHAR *Shortcut_FindProgram(const WCHAR *pszCommand, WCHAR *pszProgram, UI
     return pszArgs;
 }
 
+static BOOL IsDriveGone(const WCHAR *pszPath)
+{
+    WCHAR szRoot[] = L"?:\\";
+
+    if (pszPath[0] == L'\0' || pszPath[1] != L':')
+        return FALSE;
+    szRoot[0] = pszPath[0];
+    return GetDriveTypeW(szRoot) == DRIVE_NO_ROOT_DIR;
+}
+
+/*
+ * On a drive that is not there Windows XP makes "Z:\\no_such" of
+ * "Z:\\no such". The shortcut has a place for the path as it was meant, and
+ * Windows goes by that one when it is opened.
+ */
+static void KeepRealPath(IShellLinkW *pLink, const WCHAR *pszProgram)
+{
+    WCHAR szNow[MAX_PATH] = L"";
+    IShellLinkDataList *pList;
+    EXP_SZ_LINK exp;
+    DWORD dwFlags = 0;
+
+    if (lstrlenW(pszProgram) >= MAX_PATH || !IsDriveGone(pszProgram))
+        return;
+    IShellLinkW_GetPath(pLink, szNow, ARRAYSIZE(szNow), NULL, SLGP_RAWPATH);
+    if (lstrcmpiW(szNow, pszProgram) == 0 ||
+        FAILED(IShellLinkW_QueryInterface(pLink, &IID_IShellLinkDataList, (void **)&pList)))
+        return;
+
+    ZeroMemory(&exp, sizeof(exp));
+    exp.cbSize = sizeof(exp);
+    exp.dwSignature = EXP_SZ_LINK_SIG;
+    WideCharToMultiByte(CP_ACP, 0, pszProgram, -1, exp.szTarget, ARRAYSIZE(exp.szTarget) - 1, NULL, NULL);
+    Str_Copy(exp.swzTarget, ARRAYSIZE(exp.swzTarget), pszProgram);
+    if (SUCCEEDED(IShellLinkDataList_AddDataBlock(pList, &exp)) && SUCCEEDED(IShellLinkDataList_GetFlags(pList, &dwFlags)))
+        IShellLinkDataList_SetFlags(pList, dwFlags | SLDF_HAS_EXP_SZ);
+    IShellLinkDataList_Release(pList);
+}
+
 BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns)
 {
     static WCHAR s_szProgram[PROGRAM_CCH];
@@ -51,6 +90,7 @@ BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns)
         return FALSE;
 
     IShellLinkW_SetPath(pLink, s_szProgram);
+    KeepRealPath(pLink, s_szProgram);
     IShellLinkW_SetArguments(pLink, pszArgs != NULL ? pszArgs : L"");
     if (szFolder[0] != L'\0')
         IShellLinkW_SetWorkingDirectory(pLink, szFolder);
@@ -102,6 +142,8 @@ static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN
         if (SUCCEEDED(IPersistFile_Load(pFile, pszLinkFile, STGM_READ)))
         {
             IShellLinkW_GetPath(pLink, pszOut, cchOut, pfd, 0);
+            if (IsDriveGone(pszOut))
+                IShellLinkW_GetPath(pLink, pszOut, cchOut, NULL, SLGP_RAWPATH);     /* see KeepRealPath */
             if (pszArgs != NULL)
                 IShellLinkW_GetArguments(pLink, pszArgs, cchArgs);
         }

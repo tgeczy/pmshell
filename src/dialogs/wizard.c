@@ -17,6 +17,20 @@ static HICON s_hIcon;       /* of the wizard that is open; there is one at a tim
 static HFONT s_hBold;
 static UINT s_idiPicture;
 
+static WNDPROC s_pfnText;
+
+/*
+ * A field of several lines takes Enter, Escape and Tab for itself, and its
+ * parent is the page, which has no buttons. So it says that it wants only
+ * the arrow keys, and the wizard goes on with Enter as on the other pages.
+ */
+static LRESULT CALLBACK TextProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if (uMsg == WM_GETDLGCODE)
+        return DLGC_WANTARROWS;
+    return CallWindowProcW(s_pfnText, hwnd, uMsg, wParam, lParam);
+}
+
 void Wizard_InitPage(HWND hwndPage, LPARAM lParam)
 {
     HWND hwndPicture = GetDlgItem(hwndPage, IDC_WIZ_PICTURE);
@@ -42,6 +56,9 @@ void Wizard_InitPage(HWND hwndPage, LPARAM lParam)
     }
     if (s_hBold != NULL)
         SendDlgItemMessageW(hwndPage, IDC_WIZ_HEAD, WM_SETFONT, (WPARAM)s_hBold, FALSE);
+
+    if (GetDlgItem(hwndPage, IDC_WIZ_TEXT) != NULL)
+        s_pfnText = (WNDPROC)SetWindowLongPtrW(GetDlgItem(hwndPage, IDC_WIZ_TEXT), GWLP_WNDPROC, (LONG_PTR)TextProc);
 }
 
 UINT Wizard_IdOf(HWND hwndPage)

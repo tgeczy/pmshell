@@ -8,6 +8,7 @@
  */
 
 #include "test.h"
+#include <stdlib.h>
 #include "fixture.h"
 #include "backdrop.h"
 #include "colors.h"
@@ -225,6 +226,13 @@ static void MakePicture(void)
 }
 
 /* What is painted there, at this place. */
+/* A screen with 16 bits has not every color. */
+static BOOL IsNear(COLORREF cr, COLORREF crOther)
+{
+    return abs(GetRValue(cr) - GetRValue(crOther)) < 8 && abs(GetGValue(cr) - GetGValue(crOther)) < 8 &&
+        abs(GetBValue(cr) - GetBValue(crOther)) < 8;
+}
+
 static COLORREF GetPainted(int x, int y)
 {
     HDC hdcScreen = GetDC(NULL);
@@ -265,12 +273,12 @@ static void behind_the_groups_is_what_the_user_chose(void)
     CHECK_STR(g_settings.szBackPicture, Fixture_Path(L"back.bmp"));
     if (Colors_IsHighContrast())
         return;
-    CHECK_INT(GetPainted(5, 5), RGB(255, 0, 0));
+    CHECK(IsNear(GetPainted(5, 5), RGB(255, 0, 0)));
 
     /* When it has gone, the colour is there. */
     DeleteFileW(Fixture_Path(L"back.bmp"));
     Backdrop_Update();
-    CHECK_INT(GetPainted(5, 5), BACKDROP_COLOR);
+    CHECK(IsNear(GetPainted(5, 5), BACKDROP_COLOR));
 }
 
 void Tests_Looks(void)

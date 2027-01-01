@@ -23,7 +23,7 @@ typedef struct {
    /* One is over. TRUE if the user has seen or heard of it there. */
    BOOL (*pfnOver)(const NETJOB *pJob);
    VOID (*pfnGoTo)(LPCWSTR pszFolder);       /* shows this folder of a server */
-   VOID (*pfnAllOver)(VOID);                 /* nothing runs any more: what was kept for it can go */
+   VOID (*pfnAllOver)(BOOL bCanceled);                 /* nothing runs any more: what was kept for it can go */
    VOID (*pfnPutAway)(VOID);                 /* and the user has put the window away, too */
 } NETJOBSOWNER;
 

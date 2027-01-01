@@ -149,10 +149,10 @@ BOOL GroupIn_LookAt(const GROUPITEM *pi, TAKEITEM *pt)
     if (!Path_Expand(pszProgram, szFull, ARRAYSIZE(szFull)))
         szFull[0] = L'\0';
 
-    if (szFull[0] == L'\0')
-        pt->nState = pi->pszCopy != NULL ? ITEM_READY : ITEM_BARE;
-    else if (IsRemote(szFull) || IsRemote(pi->pszFolder) || IsRemote(pi->pszIconFile))
+    if (IsRemote(szFull) || IsRemote(pi->pszFolder) || IsRemote(pi->pszIconFile))
         pt->nState = ITEM_REMOTE;
+    else if (szFull[0] == L'\0')
+        pt->nState = pi->pszCopy != NULL ? ITEM_READY : ITEM_BARE;
     else if (!PathIsRelativeW(szFull))
         pt->nState = IsThere(szFull) ? ITEM_READY : ITEM_MISSING;
     else if (IsBare(pszProgram) && FindBare(pszProgram, szFound))

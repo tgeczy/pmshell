@@ -26,6 +26,7 @@ typedef struct EXPORTGROUP {
     BOOL      fTake;
     GROUPREC *pg;       /* the items that go along; NULL before Export_Read */
     UINT      cParts;   /* more than 1 if it is too large for one old group */
+    BYTE     *pbTaken;  /* how many items are in each of them */
 } EXPORTGROUP;
 
 typedef struct EXPORTPLAN {
@@ -37,6 +38,7 @@ typedef struct EXPORTPLAN {
     UINT         cItems;
     UINT         cNoProgram, cLetters, cLong;   /* these stay behind */
     UINT         cLongNames;                    /* these go, but Windows 3.1 cannot start them */
+    UINT         cTitles;                       /* groups whose names have letters that Windows 3.1 does not have */
     UINT         cPlain;                        /* these go without their picture */
     WCHAR       *pszLeft;               /* the names of those that stay behind, a line for each; those too many are not in it */
     UINT         cNamed;

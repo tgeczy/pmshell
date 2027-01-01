@@ -718,6 +718,7 @@
 #define IDS_EXPORT_MORELEFT     589     /* and the one after it: for one, and for many */
 #define IDS_EXPORT_PLAIN        591     /* and the one after it: for one, and for many */
 #define IDS_IMPORT_MORE         593
+#define IDS_EXPORT_TITLES       594     /* and the one after it: for one, and for many */
 
 /* What helps to see and to know: the kinds of notifications, and About PMShell */
 #define DLG_ABOUT               225

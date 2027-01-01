@@ -50,6 +50,8 @@
 
 #define COMPUTERS_MAX   256
 #define ID_WAITTIMER    1
+#define ID_FORGETTIMER     2
+#define FORGET_MS          15000
 #define WAIT_LINE_MS    500
 #define COMEBACK_MS     3000
 #define TEXT_CCH        (NETPATH_CCH + 256)
@@ -748,11 +750,16 @@ GoToFolder(LPCWSTR pszFolder)
 
 /* Nobody is here, and nothing is left to do: the servers are not open any more, either. */
 static VOID
-OnAllOver(VOID)
+OnAllOver(BOOL bCanceled)
 {
    if (IsWindowVisible(s_hwndNetwork))
       return;
-   NetWhoForget();
+
+   /* What was canceled may still have to take its half away again, and the server wants to know who it is. */
+   if (bCanceled)
+      SetTimer(s_hwndNetwork, ID_FORGETTIMER, FORGET_MS, NULL);
+   else
+      NetWhoForget();
    ShowTop(s_hwndNetwork, s_szPlace);
 }
 
@@ -772,7 +779,7 @@ CloseIt(VOID)
    if (NetQueueBusy() || NetJobsIsShown()) {
       ShowWindow(s_hwndNetwork, SW_HIDE);
       if (!NetQueueBusy())
-         OnAllOver();
+         OnAllOver(FALSE);
    }
    else
       PostQuitMessage(0);
@@ -783,6 +790,7 @@ QueueIt(NETJOB *pJob, UINT ids)
 {
    const ITEM *pItem = ItemAt(Selected());
    WCHAR szName[NETTITLE_CCH];
+   BOOL bUpload = pJob->bUpload;        /* if it is not taken, it is gone afterwards */
 
    lstrcpyn(szName, pJob->szName, COUNTOF(szName));
    if (pItem)
@@ -791,7 +799,7 @@ QueueIt(NETJOB *pJob, UINT ids)
    if (NetJobsAdd(&c_owner, pJob))
       SayAloud(ids, szName);
    else
-      NetworkShowError(s_hwndNetwork, pJob->bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, ERROR_BUSY, szName);
+      NetworkShowError(s_hwndNetwork, bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, ERROR_BUSY, szName);
 }
 
 /* A file or a folder of a web or FTP server, into the folder of this PC that is shown, or where the user says. nView: a
@@ -1105,17 +1113,28 @@ Refresh(HWND hwnd)
       Search(hwnd);
 }
 
+/* A button that goes off does not take the keyboard with it. */
+static VOID
+EnableButton(HWND hwnd, INT id, BOOL bOn)
+{
+   HWND hwndButton = GetDlgItem(hwnd, id);
+
+   if (!bOn && GetFocus() == hwndButton)
+      SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)s_hwndList, TRUE);
+   EnableWindow(hwndButton, bOn);
+}
+
 static VOID
 ShowButtons(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
 
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), IsLocal() ? NetLocalFolder()[0] != CHAR_NULL : s_szServer[0] != CHAR_NULL);
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), IsOnServer(pItem));
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_UPLOAD), CanUpload() && (!NetLocalIsOn() || NetLocalIsChosen()));
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_RENAME), pItem && pItem->nKind == KIND_PLACE);
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_REMOVE), pItem && pItem->nKind == KIND_PLACE);
+   EnableButton(hwnd, IDC_NET_UP, IsLocal() ? NetLocalFolder()[0] != CHAR_NULL : s_szServer[0] != CHAR_NULL);
+   EnableButton(hwnd, IDC_NET_SAVE, IsOnServer(pItem));
+   EnableButton(hwnd, IDC_NET_UPLOAD, CanUpload() && (!NetLocalIsOn() || NetLocalIsChosen()));
+   EnableButton(hwnd, IDC_NET_DRIVE, IsFolder(pItem));
+   EnableButton(hwnd, IDC_NET_RENAME, pItem && pItem->nKind == KIND_PLACE);
+   EnableButton(hwnd, IDC_NET_REMOVE, pItem && pItem->nKind == KIND_PLACE);
 }
 
 /* With the other folder there, nothing is asked any more: the points at the end go. */
@@ -1389,6 +1408,12 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       return TRUE;
 
    case WM_TIMER:
+      if (wParam == ID_FORGETTIMER) {
+         KillTimer(hwnd, ID_FORGETTIMER);
+         if (!IsWindowVisible(hwnd) && !NetQueueBusy())
+            NetWhoForget();
+         return TRUE;
+      }
       ShowWaiting(hwnd);
       return TRUE;
 
@@ -1570,7 +1595,13 @@ IsKeyForTwo(const MSG *pMsg)
 
    if (pMsg->message != WM_KEYDOWN || !IsHere())
       return FALSE;
-   if (pMsg->wParam == VK_F6 && NetLocalIsOn())
+   if (pMsg->wParam == VK_F6 && !NetLocalIsOn()) {
+      /* There is only this one. */
+      if (GetFocus() == s_hwndList)
+         MessageBeep(MB_OK);
+      SendMessage(s_hwndNetwork, WM_NEXTDLGCTL, (WPARAM)s_hwndList, TRUE);
+   }
+   else if (pMsg->wParam == VK_F6)
       SendMessage(s_hwndNetwork, WM_NEXTDLGCTL, (WPARAM)(GetFocus() == hwndLocal ? s_hwndList : hwndLocal), TRUE);
    else if (bCtrl && pMsg->wParam == '2')
       TurnLocal(s_hwndNetwork, !NetLocalIsOn(), TRUE);

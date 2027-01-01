@@ -10,6 +10,7 @@
 #include "icons.h"
 #include "backdrop.h"
 #include "dpi.h"
+#include "frame.h"
 #include "group.h"
 #include "grouporder.h"
 #include "iconrow.h"
@@ -87,11 +88,22 @@ static BOOL OnList(UINT uMsg, WPARAM wParam, LPARAM lParam)
     if (uMsg != WM_DROPFILES)
         return FALSE;
 
+    /* Not under an open box, which may be about these very items. */
+    if (!IsWindowEnabled(g_hwndFrame))
+    {
+        DragFinish((HDROP)wParam);
+        return TRUE;
+    }
+
     DragQueryPoint((HDROP)wParam, &pt);
     ClientToScreen(s_row.hwndList, &pt);
     pg = Icons_FromPoint(pt);
     if (pg != NULL && !pg->fApps && !pg->fResults)
+    {
+        Frame_Hold(TRUE);
         PasteItems_Drop(g_hwndFrame, pg, (HDROP)wParam);
+        Frame_Hold(FALSE);
+    }
     else
         DragFinish((HDROP)wParam);
     return TRUE;

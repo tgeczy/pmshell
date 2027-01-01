@@ -47,6 +47,8 @@ BOOL NetIndexAddress(LPCWSTR pszFolder, LPCSTR pszName, LPWSTR pszOut);
 /* The same for what is further down: "Songs/One/a b.mp3". */
 BOOL NetIndexBelow(LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszOut);
 
+#define NETENTRIES_MAX     10000     /* in one folder; a whole folder with more is refused */
+
 /* Makes room for one more entry behind the c there are. Begins with NULL and *pcRoom 0. FALSE if there is none; what is
    there stays. */
 BOOL NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom);

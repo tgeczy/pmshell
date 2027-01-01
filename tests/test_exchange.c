@@ -936,7 +936,7 @@ static void a_group_is_written_as_windows_31_has_it(void)
     pi->wKey = 0x064B;
     pi->fMinimized = TRUE;
     pi->iIcon = 3;
-    pb = GrpWrite(pg, L"T\x00F6ne", 0, &c_format, &cb, &cTaken, NULL);
+    pb = GrpWrite(pg, L"T\x00F6ne", 0, 0, &c_format, &cb, &cTaken, NULL);
     CHECK(pb != NULL && cb > 100);
     if (pb == NULL || cb <= 100)
         return;
@@ -977,6 +977,39 @@ static void a_group_is_written_as_windows_31_has_it(void)
     GroupRec_Set(&pi->pszLabel, L"T\x0171z");
     CHECK_INT(GrpWrite_CheckItem(pi, &c_format), GRPITEM_LETTERS);
     GroupRec_Free(pg);
+}
+
+/* In a folder with a space only ".exe" and the like say where the program ends; and "Games" is not the folder of both. */
+static void every_command_comes_back_as_it_was(void)
+{
+    static const WCHAR *const c_apsz[][2] = {
+        { L"C:\\WINNT\\compmgmt.msc /s", L"C:\\Documents and Settings\\x" },
+        { L"C:\\WINNT\\notepad.exe a b", L"C:\\Documents and Settings\\x" },
+        { L"\"C:\\Program Files\\A B\\c.exe\" \"d e.txt\"", L"D:\\" },
+        { L"C:\\WINNT\\notepad.exe", L"c:\\winnt" },
+        { L"C:\\x.exe", L"" }
+    };
+    static const GRPFORMAT c_aFormats[] = { { TRUE, 0, REGGROUP_MOST }, { FALSE, 1252, 0xFFF0 } };
+    UINT i, j, cb, cTaken;
+
+    for (j = 0; j < ARRAYSIZE(c_aFormats); j++)
+    {
+        GROUPREC *pg = GroupRec_New(), *pgBack = NULL;
+        BYTE *pb;
+
+        for (i = 0; i < ARRAYSIZE(c_apsz); i++)
+            GroupRec_Set(&AddTo(pg, L"x", c_apsz[i][0], L"C:\\x.exe")->pszFolder, c_apsz[i][1]);
+        pb = GrpWrite(pg, L"All", 0, 0, &c_aFormats[j], &cb, &cTaken, NULL);
+        CHECK(pb != NULL && GrpRead(pb, cb, 1252, &pgBack) == GRP_READ);
+        CHECK(pgBack != NULL && pgBack->cItems == ARRAYSIZE(c_apsz));
+        for (i = 0; pgBack != NULL && i < pgBack->cItems; i++)
+            CHECK(GroupRec_IsSameCommand(pgBack->pItems[i].pszCommand, c_apsz[i][0]));
+        for (i = 0; pgBack != NULL && i < 2 && i < pgBack->cItems; i++)
+            CHECK_STR(pgBack->pItems[i].pszFolder, c_apsz[i][1]);
+        GroupRec_Free(pgBack);
+        GroupRec_Free(pg);
+        Mem_Free(pb);
+    }
 }
 
 /* Out of the Start Menu into files and back, in all three ways; 60 items are two old groups, and the order stays. */
@@ -1116,6 +1149,23 @@ static void the_parts_of_a_large_group_have_names_of_their_own(void)
     Fixture_Reset();
 }
 
+/* With a real key, in the place where the keyboard is: a field of several lines would keep Enter for itself. */
+static HWND PressEnter(HWND hwndSheet, UINT idExpected)
+{
+    HWND hwndPage;
+    MSG msg;
+
+    PostMessageW(GetFocus(), WM_KEYDOWN, VK_RETURN, 0);
+    while (PeekMessageW(&msg, NULL, 0, 0, PM_REMOVE))
+    {
+        if (msg.message != WM_TIMER && !PropSheet_IsDialogMessage(hwndSheet, &msg))
+            DispatchMessageW(&msg);
+    }
+    hwndPage = (HWND)SendMessageW(hwndSheet, PSM_GETCURRENTPAGEHWND, 0, 0);
+    CHECK_INT(Wizard_IdOf(hwndPage), (int)idExpected);
+    return hwndPage;
+}
+
 static void WalkExport(HWND hwndSheet)
 {
     HWND hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_GROUPS);
@@ -1131,7 +1181,7 @@ static void WalkExport(HWND hwndSheet)
     CHECK(GetFocus() == GetDlgItem(hwndPage, IDC_WIZ_TEXT));
     CHECK(StrStrW(PageText(hwndPage), L"Nothing has been written yet.") != NULL);
     CHECK(!Fixture_Exists(L"out\\PMShell Groups"));
-    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_DONE);
+    hwndPage = PressEnter(hwndSheet, DLG_EXPORT_DONE);
     CHECK(StrStrW(PageText(hwndPage), L"They are in ") != NULL);
     CheckDlgButton(hwndPage, IDC_EXPORT_OPEN, BST_UNCHECKED);
     Go(hwndSheet, WIZ_FINISH, 0);
@@ -1174,6 +1224,7 @@ void Tests_Exchange(void)
     RUN(two_old_groups_of_one_name_make_nothing_double);
     RUN(a_group_is_written_as_windows_31_has_it);
     RUN(the_parts_of_a_large_group_have_names_of_their_own);
+    RUN(every_command_comes_back_as_it_was);
     RUN(what_is_exported_can_be_imported);
     RUN(the_export_wizard_goes_from_page_to_page);
 }

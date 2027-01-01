@@ -302,7 +302,7 @@ OnOver(const NETJOB *pJob)
 
    s_dwOver = GetTickCount();
    if (!NetQueueBusy())
-      s_pOwner->pfnAllOver();
+      s_pOwner->pfnAllOver(pJob->nState == JOB_STOPPED);
    SayEnd(pJob, sz, COUNTOF(sz));
    ShowAll();
    Tell(sz);
@@ -394,7 +394,7 @@ JobsDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          ShowAll();
          ShowIcon(TRUE);
          if (!NetQueueBusy())
-            s_pOwner->pfnAllOver();
+            s_pOwner->pfnAllOver(FALSE);
       }
       else
          OnOver(pJob);

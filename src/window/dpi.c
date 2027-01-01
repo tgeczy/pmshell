@@ -25,6 +25,11 @@ static int GetFirstDpi(void)
     return max(1, s_nFirst);
 }
 
+BOOL Dpi_IsOne(UINT nDpi)
+{
+    return nDpi >= 48 && nDpi <= 960;
+}
+
 void Dpi_Set(UINT nDpi)
 {
     s_nDpi = (int)nDpi;

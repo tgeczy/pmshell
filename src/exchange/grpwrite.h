@@ -34,10 +34,11 @@ int GrpWrite_CheckItem(const GROUPITEM *pi, const GRPFORMAT *pf);
 BOOL GrpWrite_HasLetters(const WCHAR *psz, const GRPFORMAT *pf);
 
 /*
- * A group with the items from iFirst on, as many as fit; pcTaken gets how
+ * A group with the items from iFirst on, as many as fit but not more than
+ * cMost, if that is not 0; pcTaken gets how
  * many, and pcPlain, if it is not NULL, how many of them have no picture.
  * All of them must have passed the check. Free the bytes with Mem_Free;
  * NULL if there is no memory.
  */
-BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, const GRPFORMAT *pf, UINT *pcb, UINT *pcTaken,
-    UINT *pcPlain);
+BYTE *GrpWrite(const GROUPREC *pg, const WCHAR *pszTitle, UINT iFirst, UINT cMost, const GRPFORMAT *pf, UINT *pcb,
+    UINT *pcTaken, UINT *pcPlain);

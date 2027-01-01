@@ -40,6 +40,7 @@ void Export_Free(EXPORTPLAN *pPlan)
         Mem_Free(pPlan->pGroups[i].pszRel);
         Mem_Free(pPlan->pGroups[i].pszName);
         GroupRec_Free(pPlan->pGroups[i].pg);
+        Mem_Free(pPlan->pGroups[i].pbTaken);
     }
     Mem_Free(pPlan->pGroups);
     Mem_Free(pPlan->pszLeft);
@@ -181,19 +182,25 @@ static BOOL ReadItem(EXPORTPLAN *pPlan, const PMGROUP *pgFrom, GROUPREC *pg, con
     return TRUE;
 }
 
-/* How many old groups it takes. */
-static UINT CountParts(EXPORTPLAN *pPlan, const EXPORTGROUP *pe)
+/* How many old groups it takes. Measured with the longest name it may get, so that each has room for its own. */
+static UINT CountParts(EXPORTPLAN *pPlan, EXPORTGROUP *pe)
 {
+    WCHAR szName[MAX_PATH];
     UINT iFirst = 0, cParts = 0, cb, cTaken, cPlain;
 
+    Mem_Free(pe->pbTaken);
+    pe->pbTaken = Mem_Alloc(PARTS_MOST);
+    if (pe->pbTaken == NULL)
+        return 0;
+    wnsprintfW(szName, ARRAYSIZE(szName), L"%.130s (10000)", pe->pszName);
     do
     {
-        BYTE *pb = GrpWrite(pe->pg, pe->pszName, iFirst, FormatOf(pPlan), &cb, &cTaken, &cPlain);
+        BYTE *pb = GrpWrite(pe->pg, szName, iFirst, 0, FormatOf(pPlan), &cb, &cTaken, &cPlain);
 
         if (pb == NULL)
             return 0;
         Mem_Free(pb);
-        cParts++;
+        pe->pbTaken[cParts++] = (BYTE)cTaken;
         pPlan->cPlain += cPlain;
         iFirst += cTaken;
     } while (iFirst < pe->pg->cItems && cTaken > 0 && cParts < PARTS_MOST);
@@ -207,7 +214,7 @@ BOOL Export_Read(EXPORTPLAN *pPlan)
     UINT i, j;
 
     pPlan->cItems = pPlan->cNoProgram = pPlan->cLetters = pPlan->cLong = pPlan->cLongNames = 0;
-    pPlan->cNamed = pPlan->cPlain = 0;
+    pPlan->cNamed = pPlan->cPlain = pPlan->cTitles = 0;
     pPlan->pszLeft[0] = L'\0';
     for (i = 0; fDone && i < pPlan->cGroups; i++)
     {
@@ -230,6 +237,7 @@ BOOL Export_Read(EXPORTPLAN *pPlan)
                     pPlan->cItems++;
             continue;
         }
+        pPlan->cTitles += !GrpWrite_HasLetters(pe->pszName, FormatOf(pPlan));
         for (j = 0; fDone && j < pg->cItems; j++)
             fDone = ReadItem(pPlan, pg, pe->pg, &pg->pItems[j], pData);
         if (fDone)
@@ -300,6 +308,7 @@ void Export_Describe(const EXPORTPLAN *pPlan, WCHAR *pszOut, UINT cchOut)
     Say(pszOut, cchOut, IDS_EXPORT_LONG, pPlan->cLong);
     Say(pszOut, cchOut, IDS_EXPORT_LONGNAMES, pPlan->cLongNames);
     Say(pszOut, cchOut, IDS_EXPORT_PLAIN, pPlan->cPlain);
+    Say(pszOut, cchOut, IDS_EXPORT_TITLES, pPlan->cTitles);
     for (i = 0; i < pPlan->cGroups; i++)
     {
         if (!pPlan->pGroups[i].fTake || pPlan->pGroups[i].cParts < 2)
@@ -403,7 +412,7 @@ static BOOL WriteBytes(const WCHAR *pszFile, const BYTE *pb, UINT cb)
 /* A name of MS-DOS that is not there yet: GAMES.GRP, GAMES2.GRP. */
 static BOOL MakeShortName(const WCHAR *pszFolder, const WCHAR *pszName, WCHAR *pszOut, WCHAR *pszFile)
 {
-    WCHAR szStem[9], szNumber[8];
+    WCHAR szStem[9], szNumber[8], szWhole[24], szSafe[24];
     UINT i, c = 0, n;
 
     for (i = 0; pszName[i] != L'\0' && c < 8; i++)
@@ -424,6 +433,13 @@ static BOOL MakeShortName(const WCHAR *pszFolder, const WCHAR *pszName, WCHAR *p
     {
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), n == 1 ? L"" : L"%u", n);
         szStem[min(lstrlenW(szStem), 8 - lstrlenW(szNumber))] = L'\0';
+
+        /* "LPT2" is a printer, in any folder. */
+        wnsprintfW(szWhole, ARRAYSIZE(szWhole), L"%s%s", szStem, szNumber);
+        Str_Copy(szSafe, ARRAYSIZE(szSafe), szWhole);
+        SafeName_Make(szSafe, ARRAYSIZE(szSafe));
+        if (n > 1 && lstrcmpW(szSafe, szWhole) != 0)
+            continue;
         wnsprintfW(pszOut, 16, L"%s%s.GRP", szStem, szNumber);
         if (!Path_Join(pszFile, MAX_PATH, pszFolder, pszOut))
             return FALSE;
@@ -450,7 +466,7 @@ static BOOL WriteGrp(const EXPORTPLAN *pPlan, EXPORTDONE *pDone)
             BYTE *pb;
 
             NamePart(pPlan, i, iPart, &nName, szName, ARRAYSIZE(szName));
-            pb = GrpWrite(pe->pg, szName, iFirst, &c_formatGrp, &cb, &cTaken, NULL);
+            pb = GrpWrite(pe->pg, szName, iFirst, pe->pbTaken[iPart], &c_formatGrp, &cb, &cTaken, NULL);
             fDone = pb != NULL && MakeShortName(pDone->szFolder, pe->pszName, szShort, szFile) && WriteBytes(szFile, pb, cb);
             Mem_Free(pb);
             wnsprintfW(szKey, ARRAYSIZE(szKey), L"Group%u", ++nGroup);
@@ -485,8 +501,8 @@ static BOOL WriteReg(const EXPORTPLAN *pPlan, EXPORTDONE *pDone)
                     NamePart(pPlan, i, 1, &nName, pParts[c].szName, ARRAYSIZE(pParts[c].szName));
                     iOther = (UINT)-1;
                 }
-            pParts[c].pb = GrpWrite(pe->pg, pParts[c].szName, iFirst, &c_formatReg, &pParts[c].cb,
-                &cTaken, NULL);
+            pParts[c].pb = GrpWrite(pe->pg, pParts[c].szName, iFirst, pe->pbTaken[iPart], &c_formatReg,
+                &pParts[c].cb, &cTaken, NULL);
             fDone = pParts[c++].pb != NULL;
         }
         if (fDone && !pPlan->fOneFile && c > cBefore)
@@ -532,7 +548,7 @@ static BOOL WriteFolders(const EXPORTPLAN *pPlan, EXPORTDONE *pDone)
 
 static BOOL IsSameItem(const GROUPITEM *pi, const GROUPITEM *piOther)
 {
-    return lstrcmpW(pi->pszLabel, piOther->pszLabel) == 0 && lstrcmpW(pi->pszCommand, piOther->pszCommand) == 0 &&
+    return lstrcmpW(pi->pszLabel, piOther->pszLabel) == 0 && GroupRec_IsSameCommand(pi->pszCommand, piOther->pszCommand) &&
         lstrcmpW(pi->pszIconFile, piOther->pszIconFile) == 0 && pi->iIcon == piOther->iIcon &&
         pi->fMinimized == piOther->fMinimized;
 }

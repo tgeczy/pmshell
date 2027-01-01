@@ -16,6 +16,7 @@
 #include "minimized.h"
 #include "attention.h"
 #include "desks.h"
+#include "a11y.h"
 #include "dpi.h"
 #include "iconrow.h"
 #include "resource.h"
@@ -239,6 +240,8 @@ static void CALLBACK OnMinimize(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, L
 
 static BOOL OnList(UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+    int iWas;
+
     if (uMsg != WM_KEYDOWN)
         return FALSE;
 
@@ -254,7 +257,12 @@ static BOOL OnList(UINT uMsg, WPARAM wParam, LPARAM lParam)
 
     /* There is nowhere else to go: the buttons at the ends are for the mouse, and the arrow keys do without. */
     case VK_TAB:
+        iWas = ListView_GetNextItem(s_row.hwndList, -1, LVNI_SELECTED);
         SendMessageW(s_row.hwndList, WM_KEYDOWN, GetKeyState(VK_SHIFT) < 0 ? VK_LEFT : VK_RIGHT, lParam);
+
+        /* At the end: the name once more, and no silence. */
+        if (ListView_GetNextItem(s_row.hwndList, -1, LVNI_SELECTED) == iWas)
+            A11y_TellListItem(s_row.hwndList);
         return TRUE;
     }
     return FALSE;
@@ -310,7 +318,7 @@ static LRESULT CALLBACK MinimizedWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LP
     case WM_SETTINGCHANGE:
     case WM_SYSCOLORCHANGE:
     case WM_DPICHANGED:
-        if (uMsg == WM_DPICHANGED)
+        if (uMsg == WM_DPICHANGED && Dpi_IsOne(LOWORD(wParam)))
             s_nDpi = LOWORD(wParam);
         if (s_row.hwndList != NULL)
         {

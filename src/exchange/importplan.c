@@ -86,15 +86,23 @@ static void GiveName(IMPORTPLAN *pPlan, UINT iGroup)
 {
     WCHAR szTitle[PLANNAME_CCH];
     PLANGROUP *pp = &pPlan->pGroups[iGroup];
-    UINT i = 0, n = 2;
+    UINT i, n = 2;
 
+    /* So many have that title already, and each of them has a number. */
+    for (i = 0; i < iGroup; i++)
+        n += lstrcmpiW(pPlan->pGroups[i].pg->pszTitle, pp->pg->pszTitle) == 0;
     Str_Copy(szTitle, ARRAYSIZE(szTitle), pp->pg->pszTitle);
+    if (n > 2)
+        wnsprintfW(szTitle, ARRAYSIZE(szTitle), L"%.90s (%u)", pp->pg->pszTitle, n - 1);
     GroupIn_GetName(szTitle, pp->szName, ARRAYSIZE(pp->szName));
-    while (i < iGroup)
+
+    /* GroupIn_GetName has room for the number behind 90 letters; if that were not so, this has an end all the same. */
+    i = 0;
+    while (i < iGroup && n < 10000)
     {
         if (lstrcmpiW(pPlan->pGroups[i++].szName, pp->szName) != 0)
             continue;
-        wnsprintfW(szTitle, ARRAYSIZE(szTitle), L"%.100s (%u)", pp->pg->pszTitle, n++);
+        wnsprintfW(szTitle, ARRAYSIZE(szTitle), L"%.90s (%u)", pp->pg->pszTitle, n++);
         GroupIn_GetName(szTitle, pp->szName, ARRAYSIZE(pp->szName));
         i = 0;
     }

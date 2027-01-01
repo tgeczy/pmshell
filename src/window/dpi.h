@@ -14,6 +14,8 @@
 #endif
 
 /* That message, from Windows 8.1 on, says which one it is now. */
+/* FALSE for a number that no screen has: any program can send the message that brings it. */
+BOOL Dpi_IsOne(UINT nDpi);
 void Dpi_Set(UINT nDpi);
 
 /* The last of them, or 0 if Windows has said nothing. */

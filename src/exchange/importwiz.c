@@ -314,6 +314,8 @@ static void Replace(HWND hwndPage)
     HWND hwndStatus = GetDlgItem(hwndPage, IDC_IMPORT_STATUS);
     UINT c;
 
+    if (s_iGroup >= s_plan.cGroups || Wizard_IdOf(hwndPage) != DLG_IMPORT_ITEMS)
+        return;
     GetDlgItemTextW(hwndPage, IDC_IMPORT_FROM, szFrom, ARRAYSIZE(szFrom));
     GetDlgItemTextW(hwndPage, IDC_IMPORT_TO, szTo, ARRAYSIZE(szTo));
     c = Plan_ReplaceFolder(&s_plan, szFrom, szTo);
@@ -330,6 +332,9 @@ static void TakeAll(HWND hwndPage)
     const PLANGROUP *pp = &s_plan.pGroups[s_iGroup];
     UINT i;
 
+    /* Another program may send this at any time. */
+    if (s_iGroup >= s_plan.cGroups || Wizard_IdOf(hwndPage) != DLG_IMPORT_ITEMS)
+        return;
     for (i = 0; i < pp->pg->cItems; i++)
         if (pp->pItems[i].nTwin != TWIN_SAME)
             Plan_TakeItem(&s_plan, s_iGroup, i, TRUE);

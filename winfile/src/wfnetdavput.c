@@ -45,7 +45,7 @@ Ask(NETDAVPUT *pPut, LPCWSTR pszMethod, LPCWSTR pszName, HTTPGET *pGet, LPSTR *p
       CopyMemory(*ppszAnswer, pGet->pb, pGet->cb);
    if (pGet->pb)
       HeapFree(GetProcessHeap(), 0, pGet->pb);
-   return dwError >= 200 && dwError < 300 ? NO_ERROR : dwError;
+   return dwError == pGet->dwStatus && dwError >= 200 && dwError < 300 ? NO_ERROR : dwError;
 }
 
 /* Of itself only, and not of what is in it. */

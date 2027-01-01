@@ -39,9 +39,14 @@ static BOOL AddItem(WALK *pw, GROUPREC *pg, const WCHAR *pszFile)
     WCHAR szLabel[MAX_PATH], szRest[ARRAYSIZE(pw->data.szArgs) + 2];
     GROUPITEM *pi;
 
-    /* A web address has no more than its file. */
-    if (lstrcmpiW(PathFindExtensionW(pszFile), L".url") == 0)
+    /* A web address has no more than its file; its picture may be on another computer. Other files are only copied. */
+    if (lstrcmpiW(PathFindExtensionW(pszFile), L".lnk") != 0)
+    {
         ZeroMemory(&pw->data, sizeof(pw->data));
+        if (lstrcmpiW(PathFindExtensionW(pszFile), L".url") == 0)
+            GetPrivateProfileStringW(L"InternetShortcut", L"IconFile", L"", pw->data.szIconFile,
+                ARRAYSIZE(pw->data.szIconFile), pszFile);
+    }
     else if (!Shortcut_Read(pszFile, &pw->data))
     {
         pg->cBad++;
@@ -76,8 +81,8 @@ static int CompareFiles(const WCHAR *psz1, UINT u1, const WCHAR *psz2, UINT u2)
 
 static BOOL AddFolder(WALK *pw, const WCHAR *pszFolder, UINT nDepth);
 
-/* The folders in this one, or the items: both are found with the same search. */
-static BOOL AddWhatIsIn(WALK *pw, const WCHAR *pszFolder, GROUPREC *pg, UINT nDepth)
+/* The folders in this one, or the items: both are found with the same search. Of other files those that the list names. */
+static BOOL AddWhatIsIn(WALK *pw, const WCHAR *pszFolder, GROUPREC *pg, const WCHAR *pszSection, UINT nDepth)
 {
     WCHAR szPath[MAX_PATH];
     WIN32_FIND_DATAW *pfd = Mem_Alloc(sizeof(*pfd));
@@ -96,7 +101,8 @@ static BOOL AddWhatIsIn(WALK *pw, const WCHAR *pszFolder, GROUPREC *pg, UINT nDe
             if (pg == NULL && fFolder && !(pfd->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
                 lstrcmpW(pfd->cFileName, L".") != 0 && lstrcmpW(pfd->cFileName, L"..") != 0)
                 fDone = AddFolder(pw, szPath, nDepth + 1);
-            else if (pg != NULL && !fFolder && (lstrcmpiW(pszExt, L".lnk") == 0 || lstrcmpiW(pszExt, L".url") == 0))
+            else if (pg != NULL && !fFolder && (lstrcmpiW(pszExt, L".lnk") == 0 || lstrcmpiW(pszExt, L".url") == 0 ||
+                PlaceOf(pw, pszSection, pfd->cFileName) <= ITEMS_MOST))
             {
                 if (pg->cItems < ITEMS_MOST)
                     fDone = AddItem(pw, pg, szPath);
@@ -143,15 +149,15 @@ static BOOL AddFolder(WALK *pw, const WCHAR *pszFolder, UINT nDepth)
         return TRUE;
     }
     pw->cFolders++;
+    Str_Copy(szSection, ARRAYSIZE(szSection), pszRel[0] != L'\0' ? pszRel : PathFindFileNameW(pszFolder));
     pg = GroupRec_New();
-    if (pg == NULL || !AddWhatIsIn(pw, pszFolder, pg, nDepth))
+    if (pg == NULL || !AddWhatIsIn(pw, pszFolder, pg, szSection, nDepth))
     {
         GroupRec_Free(pg);
         return FALSE;
     }
 
     /* A folder that has only folders in it is no group; one that is in the list is, even if it is empty. */
-    Str_Copy(szSection, ARRAYSIZE(szSection), pszRel[0] != L'\0' ? pszRel : PathFindFileNameW(pszFolder));
     GetPrivateProfileStringW(szSection, L"Name*", L"", szTitle, ARRAYSIZE(szTitle), pw->szList);
     if (pg->cItems + pg->cBad > 0 || szTitle[0] != L'\0')
     {
@@ -170,7 +176,7 @@ static BOOL AddFolder(WALK *pw, const WCHAR *pszFolder, UINT nDepth)
     }
     else
         GroupRec_Free(pg);
-    return AddWhatIsIn(pw, pszFolder, NULL, nDepth);
+    return AddWhatIsIn(pw, pszFolder, NULL, szSection, nDepth);
 }
 
 BOOL GroupFolder_AddGroups(GROUPSOURCE *ps, const WCHAR *pszFolder)
@@ -220,6 +226,31 @@ static void MakeList(const WCHAR *pszList)
     CloseHandle(hFile);
 }
 
+/* Another one of that name may be there, out of the Start Menu of all users: then it gets a number. pszOut has MAX_PATH. */
+static BOOL CopyBeside(const WCHAR *pszFrom, const WCHAR *pszFolder, WCHAR *pszOut)
+{
+    WCHAR szName[MAX_PATH], szNew[MAX_PATH + 16];
+    const WCHAR *pszExt = PathFindExtensionW(pszFrom);
+    UINT n;
+
+    Str_Copy(szName, ARRAYSIZE(szName), PathFindFileNameW(pszFrom));
+    PathRemoveExtensionW(szName);
+    for (n = 1; n < 1000; n++)
+    {
+        if (n == 1)
+            wnsprintfW(szNew, ARRAYSIZE(szNew), L"%s%s", szName, pszExt);
+        else
+            wnsprintfW(szNew, ARRAYSIZE(szNew), L"%s (%u)%s", szName, n, pszExt);
+        if (!Path_Join(pszOut, MAX_PATH, pszFolder, szNew))
+            return FALSE;
+        if (CopyFileW(pszFrom, pszOut, TRUE))
+            return TRUE;
+        if (GetLastError() != ERROR_FILE_EXISTS)
+            return FALSE;
+    }
+    return FALSE;
+}
+
 BOOL GroupFolder_Write(const PMGROUP *pg, const WCHAR *pszFolder, UINT *pcLeft)
 {
     const WCHAR *pszRel = pg->pszRel;
@@ -243,17 +274,14 @@ BOOL GroupFolder_Write(const PMGROUP *pg, const WCHAR *pszFolder, UINT *pcLeft)
         return FALSE;
     for (i = 0; i < pg->cItems; i++)
     {
-        const WCHAR *pszFile = PathFindFileNameW(pg->pItems[i].pszPath);
-
-        /* The same shortcut may be there from the Start Menu of all users: the first one is the one that is shown. */
         if (pg->pItems[i].fPlace || PathIsDirectoryW(pg->pItems[i].pszPath) ||
-            !Path_Join(szFile, ARRAYSIZE(szFile), szGroup, pszFile) || !CopyFileW(pg->pItems[i].pszPath, szFile, TRUE))
+            !CopyBeside(pg->pItems[i].pszPath, szGroup, szFile))
         {
             (*pcLeft)++;
             continue;
         }
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", i + 1);
-        WritePrivateProfileStringW(pszRel, pszFile, szNumber, szList);
+        WritePrivateProfileStringW(pszRel, PathFindFileNameW(szFile), szNumber, szList);
     }
     WritePrivateProfileStringW(NULL, NULL, NULL, szList);
     return TRUE;

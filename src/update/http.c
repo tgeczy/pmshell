@@ -331,6 +331,8 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
     DWORD dwNobody = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
     DWORD dwStatus;
 
+    pGet->dwStatus = 0;
+
     /* Nobody is told who is signed in to Windows. */
     s_http.SetOption(hRequest, WINHTTP_OPTION_AUTOLOGON_POLICY, &dwNobody, sizeof(dwNobody));
     if ((pGet->pszUser != NULL || pGet->pszMethod != NULL) &&
@@ -353,6 +355,7 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
         return dwStatus != 0 ? dwStatus : ERROR_WINHTTP_INVALID_SERVER_RESPONSE;
     }
 
+    pGet->dwStatus = dwStatus;
     TellEnd(hRequest, dwStatus, pGet);
     if (dwStatus != HTTP_STATUS_OK && dwStatus != STATUS_MULTI)
         return dwStatus;

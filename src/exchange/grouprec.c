@@ -150,6 +150,17 @@ BOOL GroupRec_SetCommand(GROUPITEM *pi, const WCHAR *pszProgram, const WCHAR *ps
     return TRUE;
 }
 
+BOOL GroupRec_IsSameCommand(const WCHAR *pszCommand, const WCHAR *pszOther)
+{
+    UINT cch = (UINT)lstrlenW(pszCommand) + 1, cchOther = (UINT)lstrlenW(pszOther) + 1;
+    WCHAR *psz = Mem_Alloc((cch + cchOther) * sizeof(WCHAR));
+    BOOL fSame = psz != NULL && lstrcmpW(GroupRec_SplitCommand(pszCommand, psz, cch),
+        GroupRec_SplitCommand(pszOther, psz + cch, cchOther)) == 0 && lstrcmpW(psz, psz + cch) == 0;
+
+    Mem_Free(psz);
+    return fSame;
+}
+
 static BOOL IsBefore(const GROUPITEM *pi, const GROUPITEM *piOther, BOOL fByRow)
 {
     if (fByRow)

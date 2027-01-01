@@ -112,14 +112,22 @@ VOID
 BackGo(HWND hwnd, BOOL bForward)
 {
    PBACK pBack = (PBACK)GetProp(hwnd, c_szProp);
-   WCHAR szFolder[2 * MAXPATHLEN];
+   WCHAR szFolder[2 * MAXPATHLEN], szRoot[2 * MAXPATHLEN], szGone[2 * MAXPATHLEN] = L"";
    INT iStep;
 
    /* One that has been deleted since is passed over. */
    if (pBack) {
       for (iStep = pBack->iNow + (bForward ? 1 : -1); iStep >= 0 && iStep < pBack->cSteps; iStep += bForward ? 1 : -1) {
-         if (!PathIsDirectory(pBack->apszFolder[iStep]))
+         /* A server that is gone is waited for once, and not for each folder on it. */
+         lstrcpyn(szRoot, pBack->apszFolder[iStep], COUNTOF(szRoot));
+         PathStripToRoot(szRoot);
+         if (szGone[0] && lstrcmpi(szRoot, szGone) == 0)
             continue;
+         if (!PathIsDirectory(pBack->apszFolder[iStep])) {
+            if (!PathIsDirectory(szRoot))
+               lstrcpy(szGone, szRoot);
+            continue;
+         }
          pBack->iNow = iStep;
          lstrcpy(szFolder, pBack->apszFolder[iStep]);
          SetCurrentPathOfWindow(szFolder);

@@ -116,6 +116,9 @@ NetFetchRead(const NETWAITER *pWaiter, LPCWSTR pszUrl, LPCWSTR pszPath, NETFTPPU
       else
          NetWebRead(pWaiter, pPage);
       dwError = pPage->dwError;
+      /* There may be more in it, and a part is not the folder. */
+      if (!dwError && pPage->cEntries >= NETENTRIES_MAX)
+         dwError = ERROR_IMPLEMENTATION_LIMIT;
       /* Sent on to somewhere else: that is not in this folder. */
       if (!dwError && i && StrCmpNIW(pPage->szUrl, NetTreeName(pTree, i), lstrlenW(NetTreeName(pTree, i))) != 0)
          (*pcLeft)++;

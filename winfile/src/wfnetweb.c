@@ -103,7 +103,7 @@ NetWebAsk(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
    }
    pGet->pszUser = pGet->pszPassword = NULL;
    NetWhoWipe(&who);
-   return dwError >= 300 && dwError < 600 ? NETWEB_STATUS | dwError : dwError;
+   return dwError == pGet->dwStatus && dwError >= 300 && dwError < 600 ? NETWEB_STATUS | dwError : dwError;
 }
 
 DWORD

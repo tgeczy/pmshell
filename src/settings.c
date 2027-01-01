@@ -105,7 +105,27 @@ static void WriteColor(const WCHAR *pszSection, const WCHAR *pszKey, COLORREF cr
 
 static const WCHAR *GroupKey(const WCHAR *pszRel)
 {
-    return pszRel[0] != L'\0' ? pszRel : c_szMainKey;
+    static WCHAR s_aszKeys[2][MAX_PATH + 8];
+    static UINT s_iNext;
+    WCHAR *pszKey = s_aszKeys[s_iNext];
+    UINT i, c = 0;
+
+    if (pszRel[0] == L'\0')
+        return c_szMainKey;
+    if (StrChrW(pszRel, L'=') == NULL && pszRel[0] != L'[' && pszRel[0] != L';')
+        return pszRel;
+
+    /* A folder may have these in its name, and in a line of the file they mean something. */
+    s_iNext = (s_iNext + 1) % ARRAYSIZE(s_aszKeys);
+    for (i = 0; pszRel[i] != L'\0' && c + 4 < ARRAYSIZE(s_aszKeys[0]); i++)
+    {
+        if (pszRel[i] == L'=' || (i == 0 && (pszRel[i] == L'[' || pszRel[i] == L';')))
+            c += (UINT)wnsprintfW(pszKey + c, 4, L"%%%02X", pszRel[i]);
+        else
+            pszKey[c++] = pszRel[i];
+    }
+    pszKey[c] = L'\0';
+    return pszKey;
 }
 
 /* The two bytes a Unicode text file starts with. */

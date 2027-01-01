@@ -140,7 +140,15 @@ SaveOne(SAVE *pSave, const NETWAITER *pWaiter, NETFTPPUT **ppFtp, LPCWSTR pszUrl
 
    if (!dwError && !pWork->bStopped) {
       MarkAsFromElsewhere(pSave->szPart);
-      if (!MoveFileExW(pSave->szPart, pszPath, MOVEFILE_REPLACE_EXISTING))
+
+      /* Another one of that name may have come while this one was waiting or on its way: nobody was asked about that. */
+      if (pSave->bReplace || pszPath != pSave->szPath) {
+         if (!MoveFileExW(pSave->szPart, pszPath, MOVEFILE_REPLACE_EXISTING))
+            dwError = GetLastError();
+      }
+      else if (!FindFree(pSave->szPath))
+         dwError = ERROR_FILE_EXISTS;
+      else if (!MoveFileExW(pSave->szPart, pSave->szPath, 0))
          dwError = GetLastError();
    }
    if (dwError || pWork->bStopped)

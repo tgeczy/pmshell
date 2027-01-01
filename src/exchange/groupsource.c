@@ -13,6 +13,7 @@
 #include "util.h"
 
 #define FILE_MOST       0x2000000   /* a .reg file has six bytes for one */
+#define LIST_MOST       0x40000     /* PROGMAN.INI with a thousand groups has not a quarter of it */
 #define FOUND_MOST      1000
 #define ORDER_MOST      1000
 
@@ -212,7 +213,7 @@ BOOL GroupSource_Add(GROUPSOURCE *ps, const WCHAR *pszFile)
     }
 
     /* A list is known by what is in it, whatever its name is. */
-    if (pb != NULL && pb[0] != 'P')
+    if (pb != NULL && pb[0] != 'P' && cb <= LIST_MOST)
     {
         GetValue((const char *)pb, "[Settings]", "Window", szTry, sizeof(szTry));
         if (szTry[0] == '\0')

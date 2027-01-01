@@ -14,7 +14,6 @@
 #include <shlwapi.h>
 #include <stdlib.h>
 
-#define ENTRIES_MAX     10000
 #define ENTRIES_FIRST   128
 #define TEXT_CB         512
 
@@ -368,7 +367,7 @@ NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom)
    INT cNew = *pcRoom ? 2 * *pcRoom : ENTRIES_FIRST;
    NETENTRY *pNew;
 
-   if (c >= ENTRIES_MAX)
+   if (c >= NETENTRIES_MAX)
       return FALSE;
    if (c < *pcRoom)
       return TRUE;
