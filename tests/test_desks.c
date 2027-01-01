@@ -417,9 +417,9 @@ static void a_new_desktop_is_made_from_the_list_that_stays(void)
     CHECK(GetFocus() == List());
 
     /* Enter on it makes one, and the way back leads to what was in front, not to the list. */
-    g_outside.hwndFront = s_ahwnd[GAMMA];
-    Press(HOTKEY_TASKS);
     PressIn(List(), VK_ESCAPE);
+    Press(HOTKEY_DESKLEFT);
+    g_outside.hwndFront = s_ahwnd[ALPHA];
     Press(HOTKEY_TASKS);
     g_outside.hwndFront = FindWindowW(L"PMShellSwitcher", NULL);
     SetFocus(NewButton());
@@ -428,8 +428,9 @@ static void a_new_desktop_is_made_from_the_list_that_stays(void)
     CHECK_INT(Desks_Count(), 3);
     CHECK_INT(Desks_Current(), 3);
     g_outside.hwndFront = g_hwndFrame;
-    Press(HOTKEY_DESKLEFT);
-    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[GAMMA]);
+    Press(HOTKEY_DESKRIGHT);
+    CHECK_INT(Desks_Current(), 1);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
 
     /* So does Alt+W in a list. At the limit there is no button. */
     g_settings.nDesksMost = 4;
