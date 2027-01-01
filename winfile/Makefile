@@ -15,9 +15,9 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/editkeys.o $(OBJ)/frontpass.o $(OBJ)/http.o $(OBJ)/standin.o $(OBJ)/parcel.o $(OBJ)/safename.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/editkeys.o $(OBJ)/frontpass.o $(OBJ)/http.o $(OBJ)/standin.o $(OBJ)/parcel.o $(OBJ)/percentbar.o $(OBJ)/safename.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
 HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/textdlg.h $(SHARED)/dialogs/editkeys.h $(SHARED)/apps/frontpass.h \
-          $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/parcel.h $(SHARED)/safename.h $(SHARED)/spin.h $(SHARED)/version.h
+          $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/parcel.h $(SHARED)/percentbar.h $(SHARED)/safename.h $(SHARED)/spin.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
 OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfneticon wfnetclip wfnetdav wfnetdavput wfnetdrive wfnetfetch wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetjobs wfnetline wfnetlocal wfnetmenu wfnetplace wfnetprogress wfnetqueue wfnetsave wfnetsend wfnetshare wfnetspeed wfnettree wfnettrust wfnetvault wfnetview wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
@@ -63,6 +63,9 @@ $(OBJ)/standin.o: $(SHARED)/apps/standin.c $(SHARED)/apps/standin.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/parcel.o: $(SHARED)/parcel.c $(SHARED)/parcel.h $(SHARED)/spin.h | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/percentbar.o: $(SHARED)/percentbar.c $(SHARED)/percentbar.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/safename.o: $(SHARED)/safename.c $(SHARED)/safename.h | $(OBJ)

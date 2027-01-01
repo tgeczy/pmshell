@@ -1047,14 +1047,29 @@ static BOOL s_fCancelled;
 /* The search ends by itself; the zip waits at the gate. */
 static void CancelTheZip(HWND hwndDlg)
 {
+    HWND hwndBar = GetDlgItem(hwndDlg, IDC_UPDATEBAR);
     WCHAR szText[128];
+    int i;
 
     GetDlgItemTextW(hwndDlg, IDC_UPDATETEXT, szText, ARRAYSIZE(szText));
     if (StrStrW(szText, L"Getting") == NULL)
     {
+        CHECK(!IsWindowVisible(hwndBar));
         OnNextDialog(CancelTheZip);
         return;
     }
+
+    /* Half of it has come. The bar is still one of Windows', which a screen reader asks for that. */
+    for (i = 0; i < 100 && SendMessageW(hwndBar, PBM_GETPOS, 0, 0) != 50; i++)
+    {
+        Sleep(10);
+        SendMessageW(hwndDlg, WM_TIMER, 0, 0);
+    }
+    CHECK(IsWindowVisible(hwndBar));
+    CHECK_INT(SendMessageW(hwndBar, PBM_GETPOS, 0, 0), 50);
+    CHECK_INT(SendMessageW(hwndBar, PBM_GETRANGE, FALSE, 0), 100);
+    GetClassNameW(hwndBar, szText, ARRAYSIZE(szText));
+    CHECK_STR(szText, PROGRESS_CLASSW);
     s_fCancelled = TRUE;
     Dialog_Press(hwndDlg, IDCANCEL);
 }

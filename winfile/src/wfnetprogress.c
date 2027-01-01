@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfnetprogress.h"
+#include "../../src/percentbar.h"
 
 #include <commctrl.h>
 #include <shlwapi.h>
@@ -49,6 +50,14 @@ WorkThread(LPVOID pv)
    return 0;
 }
 
+INT
+NetProgressPercent(const NETPROGRESS *pWork)
+{
+   ULONGLONG cbDone = pWork->cbDone, cbAll = pWork->cbAll;     /* the thread goes on */
+
+   return cbAll ? (INT)min(cbDone * 100 / cbAll, 100) : PERCENT_UNKNOWN;
+}
+
 static VOID
 ShowHowFar(HWND hwnd, const NETPROGRESS *pWork)
 {
@@ -65,8 +74,7 @@ ShowHowFar(HWND hwnd, const NETPROGRESS *pWork)
    LoadString(hAppInstance, cbAll ? IDS_NET_SAVEDOF : IDS_NET_SAVED, szFormat, COUNTOF(szFormat));
    wnsprintfW(sz, COUNTOF(sz), szFormat, szDone, szAll);
    SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
-   if (cbAll)
-      SendDlgItemMessage(hwnd, IDC_NET_PROGRESS, PBM_SETPOS, (WPARAM)min(cbDone * 100 / cbAll, 100), 0);
+   PercentBar_Set(GetDlgItem(hwnd, IDC_NET_PROGRESS), NetProgressPercent(pWork));
 }
 
 BOOL
@@ -118,6 +126,7 @@ WorkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          return TRUE;            /* not from Windows */
       pWork = (NETPROGRESS *)lParam;
       SetWindowLongPtr(hwnd, DWLP_USER, lParam);
+      PercentBar_Begin(GetDlgItem(hwnd, IDC_NET_PROGRESS));
       ShowHowFar(hwnd, pWork);
       pWork->hwnd = pWork->hwndTell = hwnd;
       pWork->uMsgTell = UM_DONE;

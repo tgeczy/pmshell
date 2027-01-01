@@ -217,7 +217,7 @@ typedef struct OUTSIDE {
     const BYTE *pbWebZip;
     DWORD cbWebZip;
     int   cWebAsked;
-    HANDLE hWebGate;                /* the zip does not come before this is set */
+    HANDLE hWebGate;                /* only half of the zip comes before this is set */
     WCHAR szWebAsked[256];
     BOOL  fNewFails;                /* the new version ends before its window comes */
     int   cNewStarted;

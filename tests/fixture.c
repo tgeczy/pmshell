@@ -659,7 +659,7 @@ static BOOL StandInBrowseForFolder(HWND hwndOwner, const WCHAR *pszWords, WCHAR 
 }
 
 /* On a thread of its own, as the real one. */
-static DWORD StandInGetFromWeb(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb)
+static DWORD StandInGetFromWeb(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWORD *pcb, volatile LONG *pcbDone)
 {
     BOOL fZip = StrStrIW(pszUrl, L".zip") != NULL;
     const void *pv = fZip ? (const void *)g_outside.pbWebZip : g_outside.pszWebList;
@@ -667,6 +667,8 @@ static DWORD StandInGetFromWeb(const WCHAR *pszUrl, DWORD cbMax, BYTE **ppb, DWO
     (void)cbMax;
     g_outside.cWebAsked++;
     lstrcpynW(g_outside.szWebAsked, pszUrl, ARRAYSIZE(g_outside.szWebAsked));
+    if (pcbDone != NULL)
+        *pcbDone = (LONG)((g_outside.cbWebZip + 1) / 2);
     if (fZip && g_outside.hWebGate != NULL)
         WaitForSingleObject(g_outside.hWebGate, 5000);
     if (g_outside.dwWebError != 0 || pv == NULL)

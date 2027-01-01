@@ -12,6 +12,7 @@
 #include "install.h"
 #include "logon.h"
 #include "notify.h"
+#include "percentbar.h"
 #include "place.h"
 #include "release.h"
 #include "settings.h"
@@ -42,6 +43,7 @@ enum { JOB_WORKING, JOB_DONE, JOB_GIVENUP };
 typedef struct JOB {
     LONG    nState;
     BOOL    fInstall;
+    volatile LONG cbDone;           /* so much of the zip is there */
     BOOL    fLaid;
     RELEASE release;                /* the one to get, or the one that was found */
     BOOL    fAsAdmin;               /* it is done by one with the rights for it */
@@ -76,7 +78,7 @@ static void Look(JOB *pjob)
 {
     BYTE *pb;
     DWORD cb;
-    DWORD dwError = g_sysint.GetFromWeb(L"https://" RELEASE_HOST RELEASE_PATH, CB_LIST_MAX, &pb, &cb);
+    DWORD dwError = g_sysint.GetFromWeb(L"https://" RELEASE_HOST RELEASE_PATH, CB_LIST_MAX, &pb, &cb, NULL);
 
     if (dwError != 0)
     {
@@ -95,7 +97,7 @@ static void Get(JOB *pjob)
     WCHAR szDigest[SHA256_CCH];
     BYTE *pb;
     DWORD cb;
-    DWORD dwError = g_sysint.GetFromWeb(pjob->release.szUrl, CB_ZIP_MAX, &pb, &cb);
+    DWORD dwError = g_sysint.GetFromWeb(pjob->release.szUrl, CB_ZIP_MAX, &pb, &cb, &pjob->cbDone);
 
     if (dwError != 0)
     {
@@ -320,6 +322,15 @@ typedef struct WAITING {
     JOB *pjob;
 } WAITING;
 
+/* The size is the one that the list of releases gives, and may make no sense. Up to the most there can be, 100 times fits. */
+static int GetPercent(const WAITING *pw)
+{
+    DWORD cbAll = pw->pr->cbZip;
+    DWORD cbDone = min((DWORD)pw->pjob->cbDone, cbAll);
+
+    return cbAll == 0 || cbAll > CB_ZIP_MAX ? PERCENT_UNKNOWN : (int)(cbDone * 100 / cbAll);
+}
+
 static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     WCHAR szText[128];
@@ -335,6 +346,13 @@ static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         wnsprintfW(szText, ARRAYSIZE(szText), Str_Load(pw->pr != NULL ? IDS_UPDATE_GETTING : IDS_UPDATE_LOOKING),
             pw->pr != NULL ? pw->pr->szVersion : L"");
         SetDlgItemTextW(hwndDlg, IDC_UPDATETEXT, szText);
+
+        /* Only what this PMShell fetches can be counted. */
+        if (pw->pr != NULL && !pw->pjob->fAsAdmin)
+        {
+            PercentBar_Begin(GetDlgItem(hwndDlg, IDC_UPDATEBAR));
+            ShowWindow(GetDlgItem(hwndDlg, IDC_UPDATEBAR), SW_SHOW);
+        }
         if (!SetTimer(hwndDlg, IDT_UPDATE, WAIT_MS, NULL))
             EndDialog(hwndDlg, IDCANCEL);
 
@@ -344,6 +362,8 @@ static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
         return TRUE;
 
     case WM_TIMER:
+        if (pw->pr != NULL && !pw->pjob->fAsAdmin)
+            PercentBar_Set(GetDlgItem(hwndDlg, IDC_UPDATEBAR), GetPercent(pw));
         if (IsDone(pw->pjob))
             EndDialog(hwndDlg, IDOK);
         return TRUE;

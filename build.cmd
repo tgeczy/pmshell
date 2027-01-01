@@ -106,8 +106,8 @@ set WF=%ROOT%winfile\src
 set WFDEF=/DUNICODE /D_UNICODE /DLFN /DFASTMOVE /DUSELASTDOT /DMEMDOUBLE /DSTRSAFE_NO_DEPRECATE /DWINVER=0x0601 /D_WIN32_WINNT=0x0601
 set WFLIBS=secur32.lib gdi32.lib user32.lib advapi32.lib oleaut32.lib ole32.lib shell32.lib shlwapi.lib comctl32.lib version.lib uuid.lib netapi32.lib mpr.lib ws2_32.lib crypt32.lib
 set WF_SRC=
-set WF_OUR_SRC="%ROOT%src\dialogs\viewer.c" "%ROOT%src\dialogs\textdlg.c" "%ROOT%src\dialogs\editkeys.c" "%ROOT%src\apps\frontpass.c" "%ROOT%src\apps\standin.c" "%ROOT%src\parcel.c" "%ROOT%src\safename.c" "%ROOT%src\update\http.c"
-set WF_OUR_OBJ=viewer.obj textdlg.obj editkeys.obj frontpass.obj standin.obj parcel.obj safename.obj http.obj
+set WF_OUR_SRC="%ROOT%src\dialogs\viewer.c" "%ROOT%src\dialogs\textdlg.c" "%ROOT%src\dialogs\editkeys.c" "%ROOT%src\apps\frontpass.c" "%ROOT%src\apps\standin.c" "%ROOT%src\parcel.c" "%ROOT%src\percentbar.c" "%ROOT%src\safename.c" "%ROOT%src\update\http.c"
+set WF_OUR_OBJ=viewer.obj textdlg.obj editkeys.obj frontpass.obj standin.obj parcel.obj percentbar.obj safename.obj http.obj
 for %%n in (%WF_OURS%) do call set WF_OUR_SRC=%%WF_OUR_SRC%% "%WF%\%%n.c"&& call set WF_OUR_OBJ=%%WF_OUR_OBJ%% %%n.obj
 for %%f in ("%WF%\*.c" "%WF%\*.cpp") do echo  %WF_OURS% | findstr /i /c:" %%~nf " >nul || call set WF_SRC=%%WF_SRC%% "%%f"
 

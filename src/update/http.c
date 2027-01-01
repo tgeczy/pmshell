@@ -136,7 +136,7 @@ static HINTERNET GetSession(const WCHAR *pszAgent)
 }
 
 /* All of the answer. 0, or what went wrong. */
-static DWORD ReadAll(HINTERNET hRequest, DWORD cbMax, BYTE **ppb, DWORD *pcb)
+static DWORD ReadAll(HINTERNET hRequest, HTTPGET *pGet)
 {
     BYTE *pbAll = NULL;
     DWORD cbAll = 0;
@@ -162,11 +162,13 @@ static DWORD ReadAll(HINTERNET hRequest, DWORD cbMax, BYTE **ppb, DWORD *pcb)
         if (cb == 0)
             break;
         cbAll += cb;
-        if (cbAll > cbMax)
+        if (cbAll > pGet->cbMax)
         {
             dwError = ERROR_FILE_TOO_LARGE;
             break;
         }
+        if (pGet->pcbDone != NULL)
+            InterlockedExchange(pGet->pcbDone, (LONG)cbAll);
     }
 
     if (dwError != 0)
@@ -175,8 +177,8 @@ static DWORD ReadAll(HINTERNET hRequest, DWORD cbMax, BYTE **ppb, DWORD *pcb)
             HeapFree(GetProcessHeap(), 0, pbAll);
         return dwError;
     }
-    *ppb = pbAll;
-    *pcb = cbAll;
+    pGet->pb = pbAll;
+    pGet->cb = cbAll;
     return 0;
 }
 
@@ -354,7 +356,7 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
     TellEnd(hRequest, dwStatus, pGet);
     if (dwStatus != HTTP_STATUS_OK && dwStatus != STATUS_MULTI)
         return dwStatus;
-    return pGet->pfnSink != NULL ? PassOn(hRequest, pGet) : ReadAll(hRequest, pGet->cbMax, &pGet->pb, &pGet->cb);
+    return pGet->pfnSink != NULL ? PassOn(hRequest, pGet) : ReadAll(hRequest, pGet);
 }
 
 DWORD Http_Get(HTTPGET *pGet)
