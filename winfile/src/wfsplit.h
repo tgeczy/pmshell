@@ -22,3 +22,6 @@
 
 /* Asks how wide the tree is to be in this window. Cancel leaves it as it was. */
 VOID SplitAsk(HWND hwndWindow);
+
+/* Another place and size for a window, in which the tree and the files keep their shares. */
+VOID SplitResize(HWND hwnd, INT x, INT y, INT cx, INT cy);

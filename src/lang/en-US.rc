@@ -38,7 +38,7 @@ IDM_MAIN MENU
         MENUITEM SEPARATOR
         MENUITEM "Rename Current Gro&up...\tCtrl+F2",       IDM_FILE_RENAMEGROUP
         MENUITEM "De&lete Current Group...",                IDM_FILE_DELETEGROUP
-        MENUITEM "Change Group Ico&n...",                   IDM_FILE_GROUPICON
+        MENUITEM "C&hange Group Icon...",                   IDM_FILE_GROUPICON
         MENUITEM SEPARATOR
         MENUITEM "&Find\tCtrl+F",                           IDM_FILE_FIND
         MENUITEM "&Run...\tCtrl+R",                         IDM_FILE_RUN

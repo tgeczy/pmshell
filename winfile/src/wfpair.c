@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wfpair.h"
+#include "wfsplit.h"
 
 static HWND s_ahwnd[2];       /* the one on the left, the one on the right */
 
@@ -67,7 +68,7 @@ PairPlace(VOID)
    GetClientRect(hwndMDIClient, &rc);
    cx = rc.right / 2;
    for (i = 0; i < 2; i++)
-      MoveWindow(s_ahwnd[i], i * cx, 0, cx, rc.bottom, TRUE);
+      SplitResize(s_ahwnd[i], i * cx, 0, cx, rc.bottom);
 }
 
 static VOID

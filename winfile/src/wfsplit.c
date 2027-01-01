@@ -27,12 +27,12 @@ WidthOf(HWND hwnd)
 }
 
 static VOID
-SetSplit(INT x)
+SetSplit(HWND hwnd, INT x)
 {
    RECT rc;
 
-   if (GetClientRect(s_hwndWindow, &rc) && ResizeSplit(s_hwndWindow, x))
-      SendMessage(s_hwndWindow, WM_SIZE, SIZENOMDICRAP, MAKELONG(rc.right, rc.bottom));
+   if (GetClientRect(hwnd, &rc) && ResizeSplit(hwnd, x))
+      SendMessage(hwnd, WM_SIZE, SIZENOMDICRAP, MAKELONG(rc.right, rc.bottom));
 }
 
 /*
@@ -46,7 +46,7 @@ ShowSplit(INT nPercent)
    INT cxLeast = dxDriveBitmap * 2 + 1;
 
    if (cx > 2 * cxLeast)
-      SetSplit(min(max(MulDiv(cx, nPercent, 100), cxLeast), cx - cxLeast));
+      SetSplit(s_hwndWindow, min(max(MulDiv(cx, nPercent, 100), cxLeast), cx - cxLeast));
 }
 
 static INT_PTR CALLBACK
@@ -90,6 +90,18 @@ SplitDlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 }
 
 VOID
+SplitResize(HWND hwnd, INT x, INT y, INT cx, INT cy)
+{
+   INT cxBefore = WidthOf(hwnd);
+   INT xSplit = GetSplit(hwnd);
+   BOOL bBoth = HasTreeWindow(hwnd) && HasDirWindow(hwnd) && cxBefore > 0;
+
+   MoveWindow(hwnd, x, y, cx, cy, TRUE);
+   if (bBoth && WidthOf(hwnd) != cxBefore)
+      SetSplit(hwnd, MulDiv(WidthOf(hwnd), xSplit, cxBefore));
+}
+
+VOID
 SplitAsk(HWND hwndWindow)
 {
    INITCOMMONCONTROLSEX icc;
@@ -108,7 +120,7 @@ SplitAsk(HWND hwndWindow)
 
    cx = WidthOf(hwndWindow);
    if (nPercent < 0)
-      SetSplit(xBefore);
+      SetSplit(hwndWindow, xBefore);
    else if (nPercent == 0 || nPercent == 100)
-      SetSplit(nPercent ? cx : 0);
+      SetSplit(hwndWindow, nPercent ? cx : 0);
 }
