@@ -31,6 +31,9 @@ BOOL LogonReg_GetRunCommand(UINT iCommand, WCHAR *pszOut, UINT cchOut);
  */
 void LogonReg_ClaimStartup(void);
 
+/* TRUE if somebody has switched off locking this computer: then there is no use in offering it. */
+BOOL LogonReg_IsLockOff(void);
+
 /* TRUE unless the user has switched off this item of a Startup folder in Task Manager. */
 BOOL LogonReg_IsStartupItemOn(BOOL fCommon, const WCHAR *pszFileName);
 

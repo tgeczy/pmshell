@@ -75,6 +75,33 @@ BOOL LogonReg_SetShell(const WCHAR *pszCommand)
     return lResult == ERROR_SUCCESS || (pszCommand == NULL && lResult == ERROR_FILE_NOT_FOUND);
 }
 
+/* ---- Locking ---- */
+
+/* The policy "Remove Lock Computer" is for a user; the value of Winlogon, which Windows goes by as well, is for all. */
+BOOL LogonReg_IsLockOff(void)
+{
+    static const WCHAR c_szPolicy[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
+    static const struct { BOOL fMachine; const WCHAR *pszKey; } c_aPlaces[] = {
+        { FALSE, c_szPolicy }, { TRUE, c_szPolicy }, { TRUE, c_szWinlogon }
+    };
+    BOOL fOff = FALSE;
+    UINT i;
+
+    for (i = 0; !fOff && i < ARRAYSIZE(c_aPlaces); i++)
+    {
+        DWORD dwValue = 0, dwType = 0, cb = sizeof(dwValue);
+        HKEY hKey;
+
+        if (RegOpenKeyExW(Hive(c_aPlaces[i].fMachine), c_aPlaces[i].pszKey, 0,
+            KEY_QUERY_VALUE | (c_aPlaces[i].fMachine ? KEY_WOW64_64KEY : 0), &hKey) != ERROR_SUCCESS)
+            continue;
+        fOff = RegQueryValueExW(hKey, L"DisableLockWorkstation", NULL, &dwType, (BYTE *)&dwValue, &cb) == ERROR_SUCCESS &&
+            dwType == REG_DWORD && dwValue != 0;
+        RegCloseKey(hKey);
+    }
+    return fOff;
+}
+
 /* ---- What starts with Windows ---- */
 
 /* Task Manager keeps a few bytes for each program; the first is odd when it is off. */

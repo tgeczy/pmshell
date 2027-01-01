@@ -24,7 +24,7 @@
 #define PICTURE_TOP     5
 #define WORD_TOP        36
 #define MARGIN          12
-#define BAND_CY         28      /* above with the question, and below with Cancel */
+#define BAND_CY         28      /* above with the title, and below with Cancel */
 #define CANCEL_CX       50
 #define CANCEL_CY       14
 
@@ -43,7 +43,7 @@ typedef struct EXITBUTTONS {
     UINT    cRow;               /* buttons in a row */
     BOOL    fContrast;
     HFONT   hfontWord;
-    HFONT   hfontQuestion;
+    HFONT   hfontTitle;
     HBRUSH  hbrBand;
     WNDPROC pfnButton;
     HWND    hwndMouse;          /* the button the mouse is on */
@@ -71,15 +71,37 @@ static int UnitsY(HWND hwndDlg, int n)
 
 /* ---- The buttons ---- */
 
-/* The button above or below this one. In the last row there may be none; then it stays. */
+/*
+ * The button above or below this one. Below the last row comes the top of
+ * the next column, and after the last column the first: so each of the two
+ * keys reaches every button by itself, and with one row only they do the
+ * same as Left and Right.
+ */
 static void GoUpOrDown(HWND hwnd, BOOL fDown)
 {
-    int i = GetDlgCtrlID(hwnd) - IDC_EXITBUTTON + (fDown ? (int)s_eb.cRow : -(int)s_eb.cRow);
+    UINT i = (UINT)(GetDlgCtrlID(hwnd) - IDC_EXITBUTTON);
+    UINT cRows = (s_eb.cHow + s_eb.cRow - 1) / s_eb.cRow;
+    UINT iRow = i / s_eb.cRow, iColumn = i % s_eb.cRow;
+    HWND hwndNext;
 
-    if (i >= 0 && i < (int)s_eb.cHow)
-        SetFocus(GetDlgItem(GetParent(hwnd), IDC_EXITBUTTON + i));
-    else
-        MessageBeep(MB_OK);
+    /* The last row may have empty places. This ends at the button itself at the latest. */
+    do
+    {
+        if (fDown && ++iRow == cRows)
+        {
+            iRow = 0;
+            iColumn = (iColumn + 1) % s_eb.cRow;
+        }
+        else if (!fDown && iRow-- == 0)
+        {
+            iRow = cRows - 1;
+            iColumn = (iColumn + s_eb.cRow - 1) % s_eb.cRow;
+        }
+        i = iRow * s_eb.cRow + iColumn;
+        hwndNext = i < s_eb.cHow ? GetDlgItem(GetParent(hwnd), (int)(IDC_EXITBUTTON + i)) : NULL;
+    } while (hwndNext == NULL);
+
+    SetFocus(hwndNext);
 }
 
 static LRESULT CALLBACK ButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -128,7 +150,7 @@ static LRESULT CALLBACK ButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
 
 static void AddButtons(HWND hwndDlg)
 {
-    HWND hwndAfter = GetDlgItem(hwndDlg, IDC_TEXTABOVE);
+    HWND hwndAfter = HWND_TOP;
     WCHAR szName[64];
     UINT i;
 
@@ -181,6 +203,22 @@ static void DrawBack(HWND hwndDlg, HDC hdc)
     DeleteObject(hbr);
     InflateRect(&rc, 0, -max(1, UnitsY(hwndDlg, 1) / 2));
     Gradient_Fill(hdc, &rc, CR_TOP, CR_BOTTOM);
+}
+
+/* The name of the window, as it has no bar with one: the choices speak for themselves. */
+static void DrawTitle(HWND hwndDlg, HDC hdc)
+{
+    HGDIOBJ hfontBefore = SelectObject(hdc, s_eb.hfontTitle);
+    RECT rc;
+
+    GetClientRect(hwndDlg, &rc);
+    rc.bottom = UnitsY(hwndDlg, BAND_CY);
+    InflateRect(&rc, -UnitsX(hwndDlg, MARGIN), 0);
+    SetBkMode(hdc, TRANSPARENT);
+    SetTextColor(hdc, s_eb.fContrast ? GetSysColor(COLOR_WINDOWTEXT) : CR_WORD);
+    DrawTextW(hdc, Str_Load(IDS_EXITTITLE), -1, &rc,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+    SelectObject(hdc, hfontBefore);
 }
 
 static void DrawButton(HWND hwndDlg, const DRAWITEMSTRUCT *pdis)
@@ -249,32 +287,7 @@ static void MakeFonts(HWND hwndDlg)
     lf.lfWeight = FW_BOLD;
     s_eb.hfontWord = CreateFontIndirectW(&lf);
     lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
-    s_eb.hfontQuestion = CreateFontIndirectW(&lf);
-}
-
-/* The question is large, but never so large that it is cut off. */
-static void FitQuestion(HWND hwndQuestion)
-{
-    WCHAR szQuestion[128];
-    LOGFONTW lf;
-    RECT rc;
-    SIZE size;
-    HDC hdc = GetDC(hwndQuestion);
-    HGDIOBJ hfontBefore = SelectObject(hdc, s_eb.hfontQuestion);
-
-    GetClientRect(hwndQuestion, &rc);
-    GetTextExtentPoint32W(hdc, szQuestion, GetWindowTextW(hwndQuestion, szQuestion, ARRAYSIZE(szQuestion)), &size);
-    SelectObject(hdc, hfontBefore);
-    ReleaseDC(hwndQuestion, hdc);
-
-    /* A little room is left, as letters do not shrink evenly. */
-    if (size.cx > MulDiv(rc.right, 24, 25) && GetObjectW(s_eb.hfontQuestion, sizeof(lf), &lf) != 0)
-    {
-        DeleteObject(s_eb.hfontQuestion);
-        lf.lfHeight = MulDiv(lf.lfHeight, MulDiv(rc.right, 24, 25), size.cx);
-        s_eb.hfontQuestion = CreateFontIndirectW(&lf);
-    }
-    SendMessageW(hwndQuestion, WM_SETFONT, (WPARAM)s_eb.hfontQuestion, FALSE);
+    s_eb.hfontTitle = CreateFontIndirectW(&lf);
 }
 
 /* As large as its buttons need, in the middle of the screen PMShell is on. */
@@ -285,17 +298,13 @@ static void Place(HWND hwndDlg)
     int cyUnits = 2 * BAND_CY + MARGIN + (int)cRows * (BUTTON_CY + BUTTON_GAP) - BUTTON_GAP;
     HWND hwndOwner = GetWindow(hwndDlg, GW_OWNER);
     MONITORINFO mi;
-    RECT rc, rcQuestion, rcCancel;
+    RECT rc, rcCancel;
 
-    SetRect(&rcQuestion, MARGIN, (BAND_CY - 14) / 2, cxUnits - MARGIN, (BAND_CY - 14) / 2 + 14);
     SetRect(&rcCancel, cxUnits - MARGIN - CANCEL_CX, cyUnits - (BAND_CY + CANCEL_CY) / 2, CANCEL_CX, CANCEL_CY);
     SetRect(&rc, 0, 0, cxUnits, cyUnits);
-    MapDialogRect(hwndDlg, &rcQuestion);
     MapDialogRect(hwndDlg, &rcCancel);
     MapDialogRect(hwndDlg, &rc);
 
-    MoveWindow(GetDlgItem(hwndDlg, IDC_TEXTABOVE), rcQuestion.left, rcQuestion.top,
-        rcQuestion.right - rcQuestion.left, rcQuestion.bottom - rcQuestion.top, FALSE);
     MoveWindow(GetDlgItem(hwndDlg, IDCANCEL), rcCancel.left, rcCancel.top, rcCancel.right, rcCancel.bottom, FALSE);
 
     AdjustWindowRectEx(&rc, (DWORD)GetWindowLongPtrW(hwndDlg, GWL_STYLE), FALSE,
@@ -322,13 +331,13 @@ static INT_PTR CALLBACK ExitButtonsProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
         SetWindowTextW(hwndDlg, Str_Load(IDS_EXITTITLE));
         MakeFonts(hwndDlg);
         Place(hwndDlg);
-        FitQuestion(GetDlgItem(hwndDlg, IDC_TEXTABOVE));
         AddButtons(hwndDlg);
         SetFocus(GetDlgItem(hwndDlg, IDC_EXITBUTTON));
         return FALSE;
 
     case WM_ERASEBKGND:
         DrawBack(hwndDlg, (HDC)wParam);
+        DrawTitle(hwndDlg, (HDC)wParam);
         SetWindowLongPtrW(hwndDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
 
@@ -382,7 +391,7 @@ INT_PTR ExitButtons_Ask(HWND hwndOwner, const int *pnHow, UINT cHow)
     DeleteObject(s_eb.hbrBand);
     if (s_eb.hfontWord != NULL)
         DeleteObject(s_eb.hfontWord);
-    if (s_eb.hfontQuestion != NULL)
-        DeleteObject(s_eb.hfontQuestion);
+    if (s_eb.hfontTitle != NULL)
+        DeleteObject(s_eb.hfontTitle);
     return nHow;
 }

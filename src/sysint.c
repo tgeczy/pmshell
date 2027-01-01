@@ -204,6 +204,8 @@ static BOOL RealCanLeaveWindows(int nHow)
 
     if (nHow == EXITWIN_UPDATEOFF || nHow == EXITWIN_UPDATERESTART)
         return WaitingUpdates_Are();
+    if (nHow == EXITWIN_LOCK)
+        return !LogonReg_IsLockOff();
 
     if (nHow != EXITWIN_SLEEP && nHow != EXITWIN_HIBERNATE)
         return TRUE;

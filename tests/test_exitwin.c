@@ -110,6 +110,12 @@ static void what_the_computer_cannot_do_is_not_offered(void)
 
     CHECK(DialogCameUp());
     CHECK_INT(s_cChoices, 4);
+
+    g_outside.fNoLock = TRUE;
+    OnNextDialog(LookAndCancel);
+    AskToExitWindows();
+    CHECK(DialogCameUp());
+    CHECK_INT(s_cChoices, 3);
 }
 
 static void ChooseUpdate(HWND hwndDlg)
@@ -134,6 +140,8 @@ static void updates_that_wait_can_be_installed_on_the_way_out(void)
     CHECK_INT(g_outside.cExits, 1);
     CHECK_INT(g_outside.nExit, EXITWIN_UPDATEOFF);
 }
+
+static int s_cButtons;
 
 /* As the keyboard does it, through the dialog. */
 static void KeyIn(HWND hwndDlg, UINT uMsg, WPARAM wKey)
@@ -175,12 +183,60 @@ static void EnterOnSignOut(HWND hwndDlg)
     KeyIn(hwndDlg, WM_KEYDOWN, VK_RETURN);
 }
 
+/* Down alone comes to every button once and then to the first again, and Up goes the same way back. */
+static void GoAllTheWay(HWND hwndDlg)
+{
+    HWND ahwnd[16];
+    int i, j, c = 0;
+
+    while (GetDlgItem(hwndDlg, IDC_EXITBUTTON + c) != NULL)
+        c++;
+    for (i = 0; i <= c; i++)
+    {
+        ahwnd[i] = GetFocus();
+        CHECK(GetDlgCtrlID(ahwnd[i]) >= IDC_EXITBUTTON && GetDlgCtrlID(ahwnd[i]) < IDC_EXITBUTTON + c);
+        for (j = 1; j < i && i < c; j++)
+            CHECK(ahwnd[j] != ahwnd[i]);
+        if (i < c)
+            KeyIn(hwndDlg, WM_KEYDOWN, VK_DOWN);
+    }
+    CHECK(ahwnd[c] == ahwnd[0]);
+    for (i = c - 1; i >= 0; i--)
+    {
+        KeyIn(hwndDlg, WM_KEYDOWN, VK_UP);
+        CHECK(GetFocus() == ahwnd[i]);
+    }
+    s_cButtons = c;
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_ESCAPE);
+}
+
+static void up_and_down_reach_every_button(void)
+{
+    static const struct { BOOL fNoLock, fNoSleep, fUpdatesWait; int cButtons; } c_a[] = {
+        { FALSE, FALSE, FALSE, 6 }, { TRUE, FALSE, FALSE, 5 }, { FALSE, TRUE, FALSE, 4 }, { TRUE, TRUE, FALSE, 3 },
+        { FALSE, FALSE, TRUE, 8 }, { TRUE, FALSE, TRUE, 7 }
+    };
+    UINT i;
+
+    Fixture_Reset();
+    g_settings.nExitLook = EXITLOOK_BUTTONS;
+    for (i = 0; i < ARRAYSIZE(c_a); i++)
+    {
+        g_outside.fNoLock = c_a[i].fNoLock;
+        g_outside.fNoSleep = c_a[i].fNoSleep;
+        g_outside.fUpdatesWait = c_a[i].fUpdatesWait;
+        OnNextDialog(GoAllTheWay);
+        AskToExitWindows();
+        CHECK(DialogCameUp());
+        CHECK_INT(s_cButtons, c_a[i].cButtons);
+    }
+    CHECK_INT(g_outside.cExits, 0);
+}
+
 static void LetterH(HWND hwndDlg)
 {
     KeyIn(hwndDlg, WM_CHAR, 'h');
 }
-
-static int s_cButtons;
 
 /* To ask once more while it is open changes nothing. */
 static void CountAndEscape(HWND hwndDlg)
@@ -262,6 +318,7 @@ void Tests_ExitWin(void)
     RUN(what_the_computer_cannot_do_is_not_offered);
     RUN(updates_that_wait_can_be_installed_on_the_way_out);
     RUN(exit_windows_with_buttons_is_done_in_one_press);
+    RUN(up_and_down_reach_every_button);
     RUN(a_refusal_is_told);
     RUN(ctrl_e_opens_file_manager_beside_pmshell);
 }
