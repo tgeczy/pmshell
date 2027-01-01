@@ -164,6 +164,7 @@ STRINGTABLE
 BEGIN
     IDS_PAIR_LAST,                "最近使用的两个文件夹"
     IDS_PAIR_SAME,                "当前文件夹显示两次"
+    IDS_PAIR_ONE,                 "一个文件夹"
 END
 
 STRINGTABLE

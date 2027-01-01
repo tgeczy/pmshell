@@ -162,6 +162,7 @@ STRINGTABLE
 BEGIN
     IDS_PAIR_LAST,                "Die zwei zuletzt benutzten Ordner"
     IDS_PAIR_SAME,                "Den aktuellen Ordner zweimal"
+    IDS_PAIR_ONE,                 "Ein Ordner"
 END
 
 STRINGTABLE

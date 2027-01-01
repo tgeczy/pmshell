@@ -1703,7 +1703,7 @@ static void two_folders_side_by_side_copy_into_each_other(void)
 {
     HWND hwndMDI = FindWindowExW(s_hwndFrame, NULL, L"MDICLIENT", NULL);
     HWND hwndLeft, hwndRight, hwndDialog, hwndPane;
-    WCHAR szTo[MAX_PATH];
+    WCHAR szTo[MAX_PATH], szTitle[600];
     RECT rcBefore, rcLeft, rcRight;
     int i, cRight;
     DWORD dwStart;
@@ -1730,6 +1730,8 @@ static void two_folders_side_by_side_copy_into_each_other(void)
         for (dwStart = GetTickCount(); IsWindow(hwndRight) && GetTickCount() - dwStart < WAIT_MS;)
             Settle();
         CHECK(!IsWindow(hwndRight));
+        GetWindowTextW(hwndLeft, szTitle, ARRAYSIZE(szTitle));
+        CHECK(StrStrW(szTitle, L"*.*:") == NULL);
     }
 
     /* Twice so fast that the second window is still being made. */

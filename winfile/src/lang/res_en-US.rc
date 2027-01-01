@@ -168,6 +168,7 @@ STRINGTABLE
 BEGIN
     IDS_PAIR_LAST,                "The two folders I used last"
     IDS_PAIR_SAME,                "The folder I am in, twice"
+    IDS_PAIR_ONE,                 "One folder"
 END
 
 STRINGTABLE

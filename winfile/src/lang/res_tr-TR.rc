@@ -164,6 +164,7 @@ STRINGTABLE
 BEGIN
     IDS_PAIR_LAST,                "Son kullandığım iki klasör"
     IDS_PAIR_SAME,                "Bulunduğum klasörü iki kez"
+    IDS_PAIR_ONE,                 "Tek klasör"
 END
 
 STRINGTABLE

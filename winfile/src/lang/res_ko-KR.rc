@@ -164,6 +164,7 @@ STRINGTABLE
 BEGIN
     IDS_PAIR_LAST,                "마지막으로 사용한 두 폴더"
     IDS_PAIR_SAME,                "현재 폴더를 두 번"
+    IDS_PAIR_ONE,                 "폴더 하나"
 END
 
 STRINGTABLE

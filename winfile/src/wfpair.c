@@ -12,6 +12,7 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wfa11y.h"
 #include "wfpair.h"
 #include "wfsplit.h"
 
@@ -27,6 +28,7 @@ static BOOL s_bMaking;        /* while the second one reads its folder, the user
 static BOOL s_bEndWhenMade;
 
 static HWND s_hwndClosing;    /* that one, when it is to go */
+static HWND s_hwndStays;
 static UINT_PTR s_idClosing;
 static INT s_cTries;
 
@@ -84,6 +86,33 @@ PairPlace(VOID)
       SplitResize(s_ahwnd[i], i * cx, 0, cx, rc.bottom);
 }
 
+/* Two windows with the same folder have a number in the title. The one that stays does not need it. */
+static VOID
+TakeNumberAway(HWND hwnd)
+{
+   WCHAR szText[2 * MAXPATHLEN + 10];
+
+   if (!IsFolderWindow(hwnd))
+      return;
+   GetMDIWindowText(hwnd, szText, COUNTOF(szText));
+   SetMDIWindowText(hwnd, szText);
+}
+
+/* The keyboard may be in the window that stays. Then nothing else would tell that the key did something. */
+static VOID
+TellOne(VOID)
+{
+   static HWND s_hwndWords;
+   WCHAR szWords[64];
+
+   if (!s_hwndWords)
+      s_hwndWords = CreateWindowEx(0, WC_STATIC, NULL, WS_CHILD | WS_VISIBLE, 0, 0, 0, 0, hwndFrame, NULL, hAppInstance, NULL);
+   if (!s_hwndWords || !LoadString(hAppInstance, IDS_PAIR_ONE, szWords, COUNTOF(szWords)))
+      return;
+   SetWindowText(s_hwndWords, szWords);
+   A11yTell(s_hwndWords);
+}
+
 static VOID
 StopClosing(VOID)
 {
@@ -104,19 +133,24 @@ OnClosing(HWND hwnd, UINT uMsg, UINT_PTR id, DWORD dwTime)
 
    if (IsFolderWindow(s_hwndClosing))
       SendMessage(s_hwndClosing, WM_CLOSE, 0, 0L);
-   if (!IsFolderWindow(s_hwndClosing) || --s_cTries <= 0)
+   if (!IsFolderWindow(s_hwndClosing) || --s_cTries <= 0) {
       StopClosing();
+      TakeNumberAway(s_hwndStays);
+   }
 }
 
 static VOID
-CloseSecond(HWND hwnd)
+CloseSecond(HWND hwnd, HWND hwndStays)
 {
    SendMessage(hwnd, WM_CLOSE, 0, 0L);
-   if (!IsFolderWindow(hwnd))
+   if (!IsFolderWindow(hwnd)) {
+      TakeNumberAway(hwndStays);
       return;
+   }
 
    StopClosing();
    s_hwndClosing = hwnd;
+   s_hwndStays = hwndStays;
    s_cTries = CLOSE_TRIES;
    s_idClosing = SetTimer(NULL, 0, CLOSE_MS, OnClosing);
 }
@@ -241,7 +275,8 @@ PairEnd(VOID)
    if (s_bWasZoomed)
       SendMessage(hwndMDIClient, WM_MDIMAXIMIZE, (WPARAM)hwndFirst, 0L);
    if (s_bOpened)
-      CloseSecond(hwndSecond);
+      CloseSecond(hwndSecond, hwndFirst);
+   TellOne();
 }
 
 VOID
