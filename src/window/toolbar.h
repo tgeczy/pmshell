@@ -17,5 +17,8 @@ BOOL Toolbar_Create(HWND hwndFrame);
 /* Lays the bar out across the top of the frame; returns its height. */
 int  Toolbar_Layout(int cxFrame);
 
+/* The window is on a screen with another scale: fonts and pictures in the new size. A layout has to follow. */
+void Toolbar_OnNewDpi(HWND hwndFrame);
+
 /* Looks at a message before the accelerators do; returns KEY_*. */
 int  Toolbar_PreTranslate(const MSG *pmsg);

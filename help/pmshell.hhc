@@ -26,6 +26,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Copy a program item to another group"><param name="Local" value="copy_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Move a program item to another group"><param name="Local" value="move_item.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Change the icon of a program item"><param name="Local" value="change_icon.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Change the picture of a group"><param name="Local" value="group_icon.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Arrange group windows"><param name="Local" value="arrange_groups.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Put the items of a group in order"><param name="Local" value="arrange_items.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Work with workspaces"><param name="Local" value="workspaces.htm"></OBJECT>

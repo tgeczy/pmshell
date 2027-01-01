@@ -10,6 +10,7 @@
 #include "test.h"
 #include "fixture.h"
 #include "group.h"
+#include "groupicon.h"
 #include "grouporder.h"
 #include "settings.h"
 #include "util.h"
@@ -648,6 +649,65 @@ static void after_a_deleted_group_comes_the_next_in_the_order(void)
     CHECK(IsShown(L"Accessories"));
 }
 
+static void PickOpenGames(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, current"));
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void TakeMicrophone(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_ICONLIST);
+
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_ICONLIST), L"Chosen by PMShell");
+    CHECK(GetFocus() == hwndList);
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_ICONLIST, L"Microphone"));
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void TakeFromFile(HWND hwndDlg)
+{
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_ICONLIST), L"Microphone");
+    Dialog_Press(hwndDlg, IDC_BROWSE);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_ICONLIST), L"Number 4 in shell32.dll");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void ChangeIcon(void (*pfnInDialog)(HWND hwndDlg))
+{
+    HICON hBefore = Workspace_GetActive()->hIcon;
+
+    OnNextDialog(pfnInDialog);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_GROUPICON, 0);
+    CHECK(DialogCameUp());
+    CHECK(Workspace_GetActive()->hIcon != NULL && Workspace_GetActive()->hIcon != hBefore);
+}
+
+static void each_group_has_a_picture_and_the_user_can_choose_it(void)
+{
+    WCHAR szIcon[MAX_PATH];
+
+    Fixture_Reset();
+    CHECK_INT(GroupIcon_GetOwn(Group(L"Main")), IDI_WINDOW);
+    CHECK_INT(GroupIcon_GetOwn(Group(L"Accessories")), IDI_TOOLBOX);
+    CHECK_INT(GroupIcon_GetOwn(Group(L"Games")), IDI_DICE);
+    CHECK_INT(GroupIcon_GetOwn(Group(L"Empty")), IDI_GROUP);
+
+    Workspace_OpenGroup(Group(L"Games"), 0);
+    ChangeIcon(TakeMicrophone);
+    Settings_GetGroupIcon(L"Games", szIcon, ARRAYSIZE(szIcon));
+    CHECK_STR(szIcon, L"microphone");
+
+    g_outside.pszIconPicked = L"%SystemRoot%\\system32\\shell32.dll";
+    g_outside.iIconPicked = 3;
+    ChangeIcon(TakeFromFile);
+    Settings_GetGroupIcon(L"Games", szIcon, ARRAYSIZE(szIcon));
+    CHECK_STR(szIcon, L"%SystemRoot%\\system32\\shell32.dll,3");
+
+    /* The list on F6 has them too, and its lines say what they said. */
+    PressF6(PickOpenGames);
+}
+
 void Tests_GroupOrder(void)
 {
     Test_Suite("The order of the groups");
@@ -672,5 +732,6 @@ void Tests_GroupOrder(void)
     RUN(a_group_put_away_is_shown_until_the_user_goes_on);
     RUN(the_icons_follow_the_settings_and_the_sort_button_at_once);
     RUN(picking_the_group_one_is_in_brings_the_icons_up_to_date);
+    RUN(each_group_has_a_picture_and_the_user_can_choose_it);
     RUN(after_a_deleted_group_comes_the_next_in_the_order);
 }

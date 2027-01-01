@@ -38,6 +38,7 @@ IDM_MAIN MENU
         MENUITEM SEPARATOR
         MENUITEM "Rename Current Gro&up...\tCtrl+F2",       IDM_FILE_RENAMEGROUP
         MENUITEM "De&lete Current Group...",                IDM_FILE_DELETEGROUP
+        MENUITEM "Change Group Ico&n...",                   IDM_FILE_GROUPICON
         MENUITEM SEPARATOR
         MENUITEM "&Find\tCtrl+F",                           IDM_FILE_FIND
         MENUITEM "&Run...\tCtrl+R",                         IDM_FILE_RUN
@@ -134,6 +135,7 @@ IDM_GROUPMENU MENU
         MENUITEM SEPARATOR
         MENUITEM "&Rename...\tF2",                          IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
+        MENUITEM "Change Group &Icon...",                   IDM_FILE_GROUPICON
         POPUP "&Sort This Group"
         {
             MENUITEM "By &Name, A to Z",                    IDM_ITEMS_NAME
@@ -242,6 +244,19 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "&Apply", IDC_APPLY, 223, 181, 50, 14, WS_DISABLED
 }
 
+DLG_GROUPICON DIALOGEX 0, 0, 280, 202
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Group Icon"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&Icon:", -1, 7, 7, 266, 8
+    CONTROL         "", IDC_ICONLIST, "SysListView32", LVS_ICON | LVS_AUTOARRANGE | LVS_SINGLESEL |
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 18, 266, 151
+    PUSHBUTTON      "&Browse...", IDC_BROWSE, 7, 181, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 169, 181, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 223, 181, 50, 14
+}
+
 DLG_EXITWIN DIALOGEX 0, 0, 200, 110
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Exit Windows"
@@ -303,7 +318,8 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "Sort groups b&y:", -1, 14, 55, 90, 8
     COMBOBOX        IDC_GROUPORDER, 108, 52, 146, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     AUTOCHECKBOX    "&Open each group in its own window", IDC_OWNWINDOWS, 14, 74, 240, 10
-    AUTOCHECKBOX    "Show a Windows Apps group, for S&tore apps", IDC_APPS, 14, 89, 240, 10
+    AUTOCHECKBOX    "&Use workspaces: sets of groups, such as Home and Work", IDC_WORKSPACES, 14, 89, 240, 10
+    AUTOCHECKBOX    "Show a Windows Apps group, for S&tore apps", IDC_APPS, 14, 104, 240, 10
 
     LTEXT           "Open &folders with (as the shell):", IDC_FILESFIRST, 14, 35, 140, 8
     COMBOBOX        IDC_FOLDERS, 158, 32, 96, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
@@ -510,10 +526,10 @@ STRINGTABLE
     IDS_APPFAIL         "Windows did not open the app. It may still be getting ready: try again in a moment.\n\nWindows gave the number %s."
     IDS_GROUPFAIL       "The group %s could not be renamed."
     IDS_DELETEGROUP     "Delete the group %s and every item in it?\n\n%sIt goes to the Recycle Bin. Choose OK to delete it."
-    IDS_DELETESHARED    "The group %s is shared by everyone who uses this computer. Delete it and every item in it, for all of them?\n\nIt goes to the Recycle Bin. Choose OK to delete it."
+    IDS_DELETESHARED    "The group %s is shared by everyone who uses this computer. Delete it and every item in it, for all of them?\n\n%sIt goes to the Recycle Bin. Choose OK to delete it."
     IDS_DESTROYITEM     "Permanently delete the item %s from the group %s?\n\n%sIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
     IDS_DESTROYGROUP    "Permanently delete the group %s and every item in it?\n\n%sIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
-    IDS_DESTROYSHARED   "The group %s is shared by everyone who uses this computer. Permanently delete it and every item in it, for all of them?\n\nIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
+    IDS_DESTROYSHARED   "The group %s is shared by everyone who uses this computer. Permanently delete it and every item in it, for all of them?\n\n%sIt does not go to the Recycle Bin and cannot be brought back. Choose OK to delete it."
     IDS_FINDEMPTY       "Type part of a program's name first."
     IDS_FINDNONE        "No program has ""%s"" in its name."
 
@@ -694,7 +710,30 @@ STRINGTABLE
     IDS_START_LAST      "Those I had open last time"
     IDS_START_SAVED     "As at Save Settings Now"
     IDS_START_MAIN      "Only Main"
-    IDS_WS_DEFAULT      "Default"
+    IDS_WS_HOME         "Home"
+    IDS_WS_TAKENOUT     "%s is out of the active workspace. The group itself is not deleted."
+    IDS_WS_OFF          "Workspaces are off. Settings on F3, on the tab Groups, turns them on."
+    IDS_WS_MENU         "Work&space"
+    IDS_WS_ALSO         "It is deleted for all of your workspaces, not only for the active one. "
+    IDS_PIC_TITLE       "Icon of %s"
+    IDS_PIC_OWN         "Chosen by PMShell"
+    IDS_PIC_FILE        "Number %d in %s"
+    IDS_PIC_GROUP       "Program group"
+    IDS_PIC_WINDOW      "Program Manager window"
+    IDS_PIC_TOOLBOX     "Toolbox"
+    IDS_PIC_STARTUP     "Clock with an arrow"
+    IDS_PIC_DICE        "Pair of dice"
+    IDS_PIC_CASSETTE    "Cassette tape"
+    IDS_PIC_BRIEFCASE   "Briefcase"
+    IDS_PIC_EAR         "Ear and keyboard"
+    IDS_PIC_GLASS       "Magnifying glass"
+    IDS_PIC_NETWORK     "Two linked computers"
+    IDS_PIC_MIC         "Microphone"
+    IDS_PIC_GLOBE       "Globe"
+    IDS_PIC_LETTER      "Sheet of paper"
+    IDS_PIC_PALETTE     "Paint palette"
+    IDS_PIC_STAR        "Star"
+    IDS_PIC_DESKTOP     "Desktop"
     IDS_WS_NOW          "Now active: %s workspace"
     IDS_WS_NONE         "There is no workspace %s."
     IDS_WS_NEWTITLE     "New Workspace"
@@ -702,8 +741,8 @@ STRINGTABLE
     IDS_WS_NAMELABEL    "Workspace &name:"
     IDS_WS_EXISTS       "There is already a workspace named %s."
     IDS_WS_FULL         "There are nine workspaces already, and that is the most there can be."
-    IDS_WS_ALLHERE      "The Default workspace always has every group. To show only some of them, choose New Workspace on the Workspace menu."
-    IDS_WS_DELETE       "Delete the workspace %s? Its groups and the programs in them stay: they are all in the Default workspace."
+    IDS_WS_ALLHERE      "The %s workspace always has every group. To show only some of them, choose New Workspace on the Workspace menu."
+    IDS_WS_DELETE       "Delete the workspace %s? Its groups and the programs in them stay: they are all in the workspace %s."
     IDS_WS_INALL        "%s is in every workspace, and cannot be taken out of one."
     IDS_WS_GROUPSTITLE  "Groups in %s"
     IDS_WS_VIEW         "%s workspace, visible groups"
@@ -732,6 +771,6 @@ STRINGTABLE
     IDS_ADMINFAIL       "Windows did not let PMShell set up a start as administrator. The Task Scheduler of Windows is needed for it; it may be turned off."
     IDS_SHELLDRIVE      "PMShell must be on a drive inside this computer to take the place of Explorer. Copy pmshell.exe and winfile.exe to a folder there, start PMShell from it and choose this again."
 
-    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nShift+Enter: start it minimized\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nCtrl+Up, Ctrl+Down: move the item a place forward or back, in an order of your own\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, Ctrl+Up and Ctrl+Down move it, and the Sort button changes the order; OK or Apply keeps the new order, Cancel does not\nCtrl+F2: give the group you are in another name\nTab: from the group to the Manage groups button, to the actions, to the Find box, and back\nOn the actions, arrow keys go from button to button and Enter presses: tray icons, notifications, Task List with the open windows, Show Desktop, back to the Main group\nCtrl+Tab, Ctrl+Shift+Tab: between the open windows\nCtrl+F6: next group, open or not\nShift+F6: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another one of those shown\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+1 to Ctrl+9: go to another workspace; in one with a name, Delete takes a group out of it\nCtrl+F4 or Ctrl+W: minimize the group, back to the window before\nAlt+W: the Window menu, with the groups the workspace shows at its end; F3 says how many, and in what order\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter starts it, Ctrl+Shift+Enter as administrator, Tab or Down Arrow goes to all results, Escape leaves them\nCtrl+N: new program item\nCtrl+V: make items of the files you have copied\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager, in the folder you were in last\nF3: settings; Ctrl+Tab goes to the next tab there\nF5: read everything again\nF1: help topics, or on a command of a menu the topic about it\nShift+F1: this list\nAlt+F4: exit\n\n"
+    IDS_KEYS            "In a group:\nArrow keys or a letter: choose an item\nEnter: start the item\nCtrl+Shift+Enter: start it as administrator\nShift+Enter: start it minimized\nAlt+Enter: properties of the item\nF7: move the item to another group\nF8: copy the item to another group\nF2: give the item another name\nDelete: delete the item, to the Recycle Bin\nShift+Delete: delete it for good\nCtrl+Up, Ctrl+Down: move the item a place forward or back, in an order of your own\nApplications key or Shift+F10: menu of the item\nWith no items in the group, F2, Delete and Shift+Delete are for the group itself\n\nGroups:\nF6: the list of all groups; Enter opens the one you choose, F2 renames it, Delete and Shift+Delete delete it, Ctrl+Up and Ctrl+Down move it, and the Sort button changes the order; OK or Apply keeps the new order, Cancel does not\nCtrl+F2: give the group you are in another name\nTab: from the group to the Manage groups button, to the actions, to the Find box, and back\nOn the actions, arrow keys go from button to button and Enter presses: tray icons, notifications, Task List with the open windows, Show Desktop, back to the Main group\nCtrl+Tab, Ctrl+Shift+Tab: between the open windows\nCtrl+F6: next group, open or not\nShift+F6: previous group\nOn a minimized group, arrow keys, Home, End or a letter: another one of those shown\nEnter on a minimized group: open it\nF2 on a minimized group: give it another name\nDelete on a minimized group: delete it and what is in it, to the Recycle Bin\nShift+Delete on a minimized group: delete them for good\nCtrl+1 to Ctrl+9: go to another workspace, if you have turned them on in the settings; in one with a name, Delete takes a group out of it\nCtrl+F4 or Ctrl+W: minimize the group, back to the window before\nAlt+W: the Window menu, with the groups the workspace shows at its end; F3 says how many, and in what order\nShift+F5: cascade the groups\nShift+F4: tile the groups\n\nEverywhere:\nCtrl+F: find a program in any group. The best match is told as you type; Enter starts it, Ctrl+Shift+Enter as administrator, Tab or Down Arrow goes to all results, Escape leaves them\nCtrl+N: new program item\nCtrl+V: make items of the files you have copied\nCtrl+Shift+N: new program group\nCtrl+R: run a command\nCtrl+E: File Manager, in the folder you were in last\nF3: settings; Ctrl+Tab goes to the next tab there\nF5: read everything again\nF1: help topics, or on a command of a menu the topic about it\nShift+F1: this list\nAlt+F4: exit\n\n"
     IDS_KEYS_SHELL      "In every program, when PMShell is in place of Explorer:\nAlt+Tab, Alt+Shift+Tab: the list of open windows; let Alt go to switch, Escape to stay\nWindows+Tab, Ctrl+Esc, Ctrl+Alt+Tab: the list of open windows, which stays until Enter or Escape; Delete closes a window; with more than one desktop, first a list of them, where Enter lists the windows of one\nWindows+Ctrl+D: a new desktop; the windows that are open stay on the one before\nWindows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow: with more than one desktop, to the next one\nWindows+Ctrl+F4: close this desktop; its windows stay open\nIn that list, Shift+F5 and Shift+F4: cascade or tile the windows of programs\nBefore Windows 10 these are with Alt as well, and F3 instead of D for a new one; settings, Shell, changes them\nWindows+B: the tray icons, of programs that run in the background; Enter clicks, Ctrl+Enter double clicks, Applications key opens the menu; the last lines are the volume, the network, the battery and the clock, and before them a drive that can be unplugged\nWindows+N: the last notifications; Enter does what a click would have done, Tab goes to the buttons of the chosen one and to the box for a reply\nWindows+1 to Windows+9, Windows+0: the program you gave the number to, with Number Key on the File menu; once more goes to its next window, or minimizes the only one; with Shift it is started again\nWindows+R: run a command\nWindows+E: File Manager, at the drives or where you chose on F3, or Explorer if you chose that\nWindows+I: Settings, or the Control Panel in older versions of Windows\nWindows+X: the menu of Windows tools, such as Device Manager, Terminal and Task Manager, and shut down\nWindows+D: the Desktop; once more, back to where you were\nWindows+P: which screens to use, with a projector or a second one; once more goes to the next choice\nWindows+S, Windows+F, Windows+Q: to the Find box\nWindows+Pause: about this computer\nWindows+Period: emoji, in the program you are in\nWindows+V: the last things copied, if Windows keeps them\nWindows+H: dictate; once more to stop\nWindows+Space: the next keyboard language\nWindows+M: to PMShell\nVolume Up, Volume Down, Mute: the volume of the computer; the new level is shown and told\nPlay, Next, Previous, Stop: for the program that plays something\nThe key of a shortcut, such as Ctrl+Alt+N for NVDA: starts it\nThe Windows key by itself: what you have chosen in the settings; nothing, the group you opened last, or the Find box"
 }

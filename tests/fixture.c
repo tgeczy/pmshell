@@ -1575,9 +1575,12 @@ void Fixture_Reset(void)
     g_settings.nNoteMinutes = 0;
     g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.nMenuGroups = MENUGROUPS_DEFAULT;
-    Workspaces_Go(WORKSPACE_DEFAULT);
+    g_settings.fWorkspaces = FALSE;
+    Workspaces_OnSetting();
     for (i = WORKSPACE_DEFAULT + 1; i <= WORKSPACES_MAX; i++)
         Settings_SetWorkspaceName(i, NULL);
+    WritePrivateProfileStringW(L"Workspaces", NULL, NULL, Fixture_Path(L"pmshell.ini"));
+    WritePrivateProfileStringW(L"GroupIcons", NULL, NULL, Fixture_Path(L"pmshell.ini"));
     WritePrivateProfileStringW(L"ItemOrder", NULL, NULL, Fixture_Path(L"pmshell.ini"));
     WritePrivateProfileStringW(L"Opened", NULL, NULL, Fixture_Path(L"pmshell.ini"));
     WritePrivateProfileStringW(L"Visits", NULL, NULL, Fixture_Path(L"pmshell.ini"));

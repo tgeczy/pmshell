@@ -40,6 +40,9 @@ void GroupWnd_Refresh(PMGROUP *pg);
 /* The same, and the user is on this item then. */
 void GroupWnd_RefreshOn(PMGROUP *pg, int iItem);
 
+/* The user has chosen another picture. */
+void GroupWnd_UpdateIcon(PMGROUP *pg);
+
 /* Two items beside each other have changed places in the group; the one that was on iFrom is the one the user is on. */
 void GroupWnd_SwapItems(PMGROUP *pg, int iFrom, int iTo);
 

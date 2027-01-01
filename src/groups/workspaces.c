@@ -23,10 +23,9 @@ static UINT s_nCurrent = WORKSPACE_DEFAULT;
 
 void Workspaces_GetName(UINT n, WCHAR *pszOut, UINT cchOut)
 {
-    if (n == WORKSPACE_DEFAULT)
-        Str_Copy(pszOut, cchOut, Str_Load(IDS_WS_DEFAULT));
-    else
-        Settings_GetWorkspaceName(n, pszOut, cchOut);
+    Settings_GetWorkspaceName(n, pszOut, cchOut);
+    if (n == WORKSPACE_DEFAULT && pszOut[0] == L'\0')
+        Str_Copy(pszOut, cchOut, Str_Load(IDS_WS_HOME));
 }
 
 static BOOL IsThere(UINT n)
@@ -37,6 +36,39 @@ static BOOL IsThere(UINT n)
         return FALSE;
     Workspaces_GetName(n, szName, ARRAYSIZE(szName));
     return szName[0] != L'\0';
+}
+
+/* The menu is there only if the user wants workspaces. It is taken off the bar, and kept. */
+static void ShowMenu(void)
+{
+    static HMENU s_hMenu;
+    HMENU hBar = GetMenu(g_hwndFrame);
+    int iHelp = -1;
+    int i;
+
+    for (i = GetMenuItemCount(hBar) - 1; i >= 0; i--)
+    {
+        HMENU hMenu = GetSubMenu(hBar, i);
+
+        if (hMenu == NULL)
+            continue;
+        if (GetMenuState(hMenu, IDM_HELP_ABOUT, MF_BYCOMMAND) != (UINT)-1)
+            iHelp = i;
+        if (GetMenuState(hMenu, IDM_WORKSPACE_NEW, MF_BYCOMMAND) == (UINT)-1)
+            continue;
+        if (g_settings.fWorkspaces)
+            return;
+        s_hMenu = hMenu;
+        RemoveMenu(hBar, (UINT)i, MF_BYPOSITION);
+        DrawMenuBar(g_hwndFrame);
+        return;
+    }
+
+    if (g_settings.fWorkspaces && s_hMenu != NULL && iHelp >= 0)
+    {
+        InsertMenuW(hBar, (UINT)iHelp, MF_BYPOSITION | MF_POPUP, (UINT_PTR)s_hMenu, Str_Load(IDS_WS_MENU));
+        DrawMenuBar(g_hwndFrame);
+    }
 }
 
 /* "PMShell", or "PMShell - Work". */
@@ -55,13 +87,45 @@ static void NameFrame(void)
     SetWindowTextW(g_hwndFrame, szTitle);
 }
 
+/* The one the user was in last; without workspaces the first one, which has every group. The others stay written down. */
+static UINT GetWanted(void)
+{
+    UINT n = g_settings.fWorkspaces ? Settings_GetWorkspace() : WORKSPACE_DEFAULT;
+
+    return IsThere(n) ? n : WORKSPACE_DEFAULT;
+}
+
 void Workspaces_Load(void)
 {
-    s_nCurrent = Settings_GetWorkspace();
-    if (!IsThere(s_nCurrent))
-        s_nCurrent = WORKSPACE_DEFAULT;
+    s_nCurrent = GetWanted();
     Settings_UseWorkspace(s_nCurrent);
     NameFrame();
+    ShowMenu();
+}
+
+void Workspaces_OnSetting(void)
+{
+    UINT n = GetWanted();
+
+    ShowMenu();
+    if (n != s_nCurrent)
+    {
+        Workspace_Leave();
+        s_nCurrent = n;
+        Settings_UseWorkspace(n);
+        NameFrame();
+        Workspace_Enter();
+    }
+    Workspace_DescribeActive();
+}
+
+BOOL Workspaces_HasOthers(void)
+{
+    UINT n = WORKSPACE_DEFAULT + 1;
+
+    while (n <= WORKSPACES_MAX && !IsThere(n))
+        n++;
+    return n <= WORKSPACES_MAX;
 }
 
 UINT Workspaces_Current(void)
@@ -105,13 +169,8 @@ static void TellWhere(void)
 void Workspaces_GetViewName(WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szName[WORKSPACE_CCH];
-    UINT n = WORKSPACE_DEFAULT + 1;
 
-    while (n <= WORKSPACES_MAX && !IsThere(n))
-        n++;
-
-    /* With only one there is nothing to tell apart. */
-    if (n > WORKSPACES_MAX)
+    if (!g_settings.fWorkspaces)
     {
         Str_Copy(pszOut, cchOut, Str_Load(IDS_WS_ONLYVIEW));
         return;
@@ -133,6 +192,11 @@ void Workspaces_Go(UINT n)
     WCHAR szNumber[16];
     WCHAR szText[64];
 
+    if (!g_settings.fWorkspaces)
+    {
+        Search_Tell(Str_Load(IDS_WS_OFF));
+        return;
+    }
     if (!IsThere(n))
     {
         wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", n);
@@ -205,10 +269,19 @@ void Workspaces_New(HWND hwndOwner)
     TellWhere();
 }
 
+/* The first one always has every group, and is always there. */
+static void TellAllHere(HWND hwndOwner)
+{
+    WCHAR szName[WORKSPACE_CCH];
+
+    Workspaces_GetName(WORKSPACE_DEFAULT, szName, ARRAYSIZE(szName));
+    Msg_Show(hwndOwner, IDS_WS_ALLHERE, szName, NULL, MB_OK | MB_ICONINFORMATION);
+}
+
 void Workspaces_ChooseGroups(HWND hwndOwner)
 {
     if (s_nCurrent == WORKSPACE_DEFAULT)
-        Msg_Show(hwndOwner, IDS_WS_ALLHERE, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+        TellAllHere(hwndOwner);
     else if (WorkspaceDlg_Show(hwndOwner))
         Workspace_Reload(NULL, FALSE);
 }
@@ -217,45 +290,42 @@ void Workspaces_Rename(HWND hwndOwner)
 {
     WCHAR szName[WORKSPACE_CCH];
 
-    if (s_nCurrent == WORKSPACE_DEFAULT)
-    {
-        Msg_Show(hwndOwner, IDS_WS_ALLHERE, NULL, NULL, MB_OK | MB_ICONINFORMATION);
-        return;
-    }
-
     Workspaces_GetName(s_nCurrent, szName, ARRAYSIZE(szName));
     if (!AskName(hwndOwner, IDS_WS_RENAMETITLE, szName, s_nCurrent))
         return;
     Settings_SetWorkspaceName(s_nCurrent, szName);
     NameFrame();
+    Workspace_DescribeActive();
 }
 
 void Workspaces_Delete(HWND hwndOwner)
 {
-    WCHAR szName[WORKSPACE_CCH];
+    WCHAR szName[WORKSPACE_CCH], szHome[WORKSPACE_CCH];
     UINT n = s_nCurrent;
 
     if (n == WORKSPACE_DEFAULT)
     {
-        Msg_Show(hwndOwner, IDS_WS_ALLHERE, NULL, NULL, MB_OK | MB_ICONINFORMATION);
+        TellAllHere(hwndOwner);
         return;
     }
 
     Workspaces_GetName(n, szName, ARRAYSIZE(szName));
-    if (Msg_Show(hwndOwner, IDS_WS_DELETE, szName, NULL, MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
+    Workspaces_GetName(WORKSPACE_DEFAULT, szHome, ARRAYSIZE(szHome));
+    if (Msg_Show(hwndOwner, IDS_WS_DELETE, szName, szHome, MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
 
     Workspaces_Go(WORKSPACE_DEFAULT);
     Settings_SetWorkspaceName(n, NULL);
 }
 
-BOOL Workspaces_TakeOutGroup(HWND hwndOwner, const PMGROUP *pg)
+BOOL Workspaces_TakeOutGroup(HWND hwndOwner, const PMGROUP *pg, WCHAR *pszTold, UINT cchTold)
 {
     WCHAR szRel[MAX_PATH], szNext[MAX_PATH];
 
     if (s_nCurrent == WORKSPACE_DEFAULT || pg == NULL || pg->fResults)
         return FALSE;
 
+    pszTold[0] = L'\0';
     if (IsInAll(pg))
     {
         Msg_Show(hwndOwner, IDS_WS_INALL, pg->pszName, NULL, MB_OK | MB_ICONINFORMATION);
@@ -265,6 +335,7 @@ BOOL Workspaces_TakeOutGroup(HWND hwndOwner, const PMGROUP *pg)
     Str_Copy(szRel, ARRAYSIZE(szRel), pg->pszRel);
     GroupOrder_GetNeighbour(pg, szNext, ARRAYSIZE(szNext));
     Workspaces_TakeOut(szRel);
+    wnsprintfW(pszTold, (int)cchTold, Str_Load(IDS_WS_TAKENOUT), pg->pszName);
     Workspace_Reload(pg == Workspace_GetActive() ? szNext : NULL, FALSE);
     return TRUE;
 }
@@ -289,6 +360,5 @@ void Workspaces_FillMenu(HMENU hMenu)
     }
 
     EnableMenuItem(hMenu, IDM_WORKSPACE_GROUPS, MF_BYCOMMAND | (fNamed ? MF_ENABLED : MF_GRAYED));
-    EnableMenuItem(hMenu, IDM_WORKSPACE_RENAME, MF_BYCOMMAND | (fNamed ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(hMenu, IDM_WORKSPACE_DELETE, MF_BYCOMMAND | (fNamed ? MF_ENABLED : MF_GRAYED));
 }

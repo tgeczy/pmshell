@@ -54,6 +54,9 @@
 #include "winkey.h"
 #include "workspace.h"
 #include "workspaces.h"
+#include "dpi.h"
+#include "groupicon.h"
+#include "icons.h"
 #include "itemorder.h"
 #include "pasteitems.h"
 
@@ -218,6 +221,8 @@ static int s_cCommands;     /* commands under way; they hold on to items, which 
 /* TRUE if the command was one of ours. */
 static BOOL DoCommand(HWND hwnd, UINT id)
 {
+    WCHAR szTold[MAX_PATH + 64];
+
     switch (id)
     {
     case IDM_FILE_NEW_GROUP:    Groups_New(hwnd);                   break;
@@ -232,8 +237,10 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_FILE_DESTROY:
         if (!Groups_IsMeant())
             Items_Delete(hwnd, id == IDM_FILE_DESTROY);
-        else if (id == IDM_FILE_DESTROY || !Workspaces_TakeOutGroup(hwnd, Workspace_GetActive()))
+        else if (id == IDM_FILE_DESTROY || !Workspaces_TakeOutGroup(hwnd, Workspace_GetActive(), szTold, ARRAYSIZE(szTold)))
             Groups_Delete(hwnd, Workspace_GetActive(), id == IDM_FILE_DESTROY);
+        else if (szTold[0] != L'\0')
+            Search_Tell(szTold);
         break;
 
     case IDM_FILE_RENAME:
@@ -244,6 +251,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
         break;
 
     case IDM_FILE_NUMBER:       Items_ChooseNumber(hwnd);           break;
+    case IDM_FILE_GROUPICON:    GroupIcon_Choose(hwnd, Workspace_GetActive());     break;
     case IDM_FILE_RENAMEGROUP:  Groups_Rename(hwnd, Workspace_GetActive());        break;
     case IDM_FILE_DELETEGROUP:  Groups_Delete(hwnd, Workspace_GetActive(), FALSE); break;
 
@@ -529,6 +537,26 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             return TRUE;
         }
         break;
+
+    case WM_DPICHANGED:
+        {
+            const RECT *prc = (const RECT *)lParam;
+            RECT rc;
+            UINT i;
+
+            Dpi_Set(LOWORD(wParam));
+            Toolbar_OnNewDpi(hwnd);
+            for (i = 0; i < g_model.cGroups; i++)
+                GroupWnd_UpdateIcon(g_model.ppGroups[i]);
+            SetWindowPos(hwnd, NULL, prc->left, prc->top, prc->right - prc->left, prc->bottom - prc->top,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+
+            /* Also if it has the same size in the end. */
+            GetClientRect(hwnd, &rc);
+            OnSize(rc.right, rc.bottom);
+            Icons_Update();
+        }
+        return 0;
 
     case WM_TIMER:
         if (Search_OnTimer((UINT_PTR)wParam) || AppWatch_OnTimer((UINT_PTR)wParam) || Clock_OnTimer((UINT_PTR)wParam) ||

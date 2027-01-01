@@ -223,6 +223,7 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
 {
     WCHAR szFolder[2][MAX_PATH];
     WCHAR szNextRel[MAX_PATH];
+    WCHAR szReach[256];
     BOOL fShared, fDone = TRUE;
     BOOL fCurrent = (pg == Workspace_GetActive());
     UINT idsQuestion;
@@ -247,7 +248,12 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
     else
         idsQuestion = fShared ? IDS_DELETESHARED : IDS_DELETEGROUP;
 
-    if (Msg_Show(hwndOwner, idsQuestion, pg->pszName, fShared ? NULL : Str_Load(IDS_ONLYYOURS),
+    /* Workspaces may be off now, but the user has made some, and would miss it there. */
+    Str_Copy(szReach, ARRAYSIZE(szReach), fShared ? L"" : Str_Load(IDS_ONLYYOURS));
+    if (Workspaces_HasOthers())
+        Str_Cat(szReach, ARRAYSIZE(szReach), Str_Load(IDS_WS_ALSO));
+
+    if (Msg_Show(hwndOwner, idsQuestion, pg->pszName, szReach,
         MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK)
         return;
 

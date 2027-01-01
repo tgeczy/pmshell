@@ -39,3 +39,6 @@ BOOL Actions_OnKey(UINT vkKey);
 
 /* Width and height of the pictures on the bar. */
 int Actions_GetPictureSize(void);
+
+/* The window is on a screen with another scale: its pictures are loaded in the new size. */
+void Actions_OnNewDpi(void);

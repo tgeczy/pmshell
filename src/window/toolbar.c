@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "toolbar.h"
+#include "dpi.h"
 #include "a11y.h"
 #include "actions.h"
 #include "buttonpic.h"
@@ -36,7 +37,10 @@ static HFONT CreateBarFont(void)
 
     ncm.cbSize = sizeof(ncm);
     if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0))
+    {
+        ncm.lfMessageFont.lfHeight = Dpi_Scale(ncm.lfMessageFont.lfHeight);
         hFont = CreateFontIndirectW(&ncm.lfMessageFont);
+    }
 
     return hFont ? hFont : (HFONT)GetStockObject(DEFAULT_GUI_FONT);
 }
@@ -97,6 +101,33 @@ BOOL Toolbar_Create(HWND hwndFrame)
     AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 
     return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont) && Clock_Create(hwndFrame, s_hFont);
+}
+
+static void SetPicture(void)
+{
+    s_fPicture = ButtonPic_Set(s_hwndGroups, IDI_GROUPS, Actions_GetPictureSize(), (s_cyRow - Actions_GetPictureSize()) / 2);
+}
+
+/* Whatever had the font of the bar gets the new one. */
+static BOOL CALLBACK ChangeFont(HWND hwnd, LPARAM lParam)
+{
+    if ((HFONT)SendMessageW(hwnd, WM_GETFONT, 0, 0) == (HFONT)lParam)
+        SendMessageW(hwnd, WM_SETFONT, (WPARAM)s_hFont, FALSE);
+    return TRUE;
+}
+
+void Toolbar_OnNewDpi(HWND hwndFrame)
+{
+    HFONT hOld = s_hFont;
+
+    s_hFont = CreateBarFont();
+    MeasureBar(hwndFrame);
+    EnumChildWindows(hwndFrame, ChangeFont, (LPARAM)hOld);
+    DeleteObject(hOld);
+
+    ButtonPic_Free(s_hwndGroups);
+    SetPicture();
+    Actions_OnNewDpi();
 }
 
 int Toolbar_Layout(int cxFrame)

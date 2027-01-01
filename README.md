@@ -349,7 +349,7 @@ Groups:
 | Enter on a minimized group | Open it |
 | F2 or Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
-| Ctrl+1 to Ctrl+9 | Go to another workspace; 1 is Default, with every group. The Workspace menu makes one, and says which groups it shows. In one with a name, Delete takes a group out of it and deletes nothing |
+| Ctrl+1 to Ctrl+9 | Go to another workspace; 1 is Home, with every group. For those who have turned workspaces on in F3. The Workspace menu makes one, and says which groups it shows. In one with a name, Delete takes a group out of it and deletes nothing |
 | Shift+Delete on a minimized group | The same, but for good: it does not go to the Recycle Bin |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4, Ctrl+W | Put the group away as an icon, and go back to the window you were in before. With no other open, you are on the icon |
@@ -468,6 +468,7 @@ thing:
 | `buttonpic.c` | A small picture on a button |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
+| `dpi.c` | Sizes for the screen the window is on, if the screens are scaled differently |
 | `clock.c` | The clock at the end of the bar |
 
 `src\groups`: the groups and what is in them.
@@ -480,6 +481,7 @@ thing:
 | `groupops.c` | The commands that act on a group: new, another name, delete |
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
+| `groupicon.c` | The picture of a group, and choosing another |
 | `itemops.c` | The commands that act on an item |
 | `itemorder.c` | Which item comes first in a group |
 | `pasteitems.c` | Files that were copied, or dragged onto a group, become items |
@@ -543,6 +545,7 @@ thing:
 | `toastact.c` | Tells a program that its toast, or a button on it, was clicked |
 | `wifi.c` | Finding, joining and leaving wireless networks |
 | `status.c` | The volume, the network, the battery and the clock, in words |
+| `statuspic.c` | The pictures beside them |
 | `network.c` | Whether there is a network, and its name |
 | `drives.c` | Drives that are plugged in and out: the notification, and safe removal |
 | `volume.c` | How loud the computer is, and the steps of the volume keys |

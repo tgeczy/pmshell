@@ -14,6 +14,7 @@
 #include "notebox.h"
 #include "notify.h"
 #include "status.h"
+#include "statuspic.h"
 #include "tray.h"
 #include "util.h"
 
@@ -33,6 +34,7 @@ static BOOL s_fNextNotes;   /* which, */
 static HWND s_hwndNext;     /* and for whom */
 static BOOL s_fFilling;
 static WNDPROC s_pfnList;
+static LINEPICTURES s_pictures;    /* those of the tray icons, and of the status lines */
 
 /* The columns. Notifications: title, text, and how many buttons. */
 static const int c_acxIcons[LINE_COLUMNS] = { 100, 0, 0 };
@@ -48,6 +50,7 @@ static void FillWithIcons(LINEFILL *pf)
     {
         Tray_GetName(pti, szName, ARRAYSIZE(szName));
         LineList_Add(pf, pti->idIcon, szName, NULL, NULL);
+        LineList_SetPicture(pf, &s_pictures, pti->idIcon, pti->hIcon);
     }
 
     /* The clock is the last one: End goes there. */
@@ -57,7 +60,10 @@ static void FillWithIcons(LINEFILL *pf)
         if (pf->fQuiet && (i == STATUS_DRIVES || i == STATUS_TOUCH))
             LineList_Keep(pf, ID_STATUS + i);
         else if (Status_GetText((int)i, szName, ARRAYSIZE(szName)))
+        {
             LineList_Add(pf, ID_STATUS + i, szName, NULL, NULL);
+            LineList_SetPicture(pf, &s_pictures, ID_STATUS + i, StatusPic_Get((int)i));
+        }
     }
 }
 
@@ -162,6 +168,8 @@ static void OnInit(HWND hwndDlg)
     LineList_Init(hwndList, s_fNotes ? c_acxNotes : c_acxIcons);
     if (s_fNotes)
         NoteBox_Begin(hwndDlg);
+    else
+        LineList_InitPictures(hwndList, &s_pictures);
     Fill(hwndDlg, FALSE);
     SetTimer(hwndDlg, 1, LOOK_MS, NULL);
     s_hwndDlg = hwndDlg;

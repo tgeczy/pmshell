@@ -50,6 +50,8 @@ static void NameThenChoose(HWND hwndDlg)
 
 static void MakeWork(void)
 {
+    g_settings.fWorkspaces = TRUE;
+    Workspaces_OnSetting();
     OnNextDialog(NameThenChoose);
     Command(IDM_WORKSPACE_NEW);
     CHECK(DialogCameUp());
@@ -80,6 +82,7 @@ static void a_workspace_shows_only_its_own_groups(void)
     CHECK(Group(L"Empty") == NULL);
     CHECK_INT(g_outside.cMessages, 0);
     CHECK_INT(g_outside.cFileOperations, 0);
+    CHECK_STR(FindBoxStatus(), L"Empty is out of the active workspace. The group itself is not deleted.");
 
     /* Find knows the others too. */
     Key('F', WITH_CTRL);
@@ -90,7 +93,7 @@ static void a_workspace_shows_only_its_own_groups(void)
 
     Key('1', WITH_CTRL);
     CHECK_STR(Title(), L"PMShell");
-    CHECK_STR(FindBoxStatus(), L"Now active: Default workspace");
+    CHECK_STR(FindBoxStatus(), L"Now active: Home workspace");
     CHECK(Group(L"Games") != NULL);
     CHECK(Group(L"Empty") != NULL);
 
@@ -103,6 +106,42 @@ static void a_workspace_shows_only_its_own_groups(void)
     Command(IDM_WORKSPACE_DELETE);
     CHECK_INT(Workspaces_Current(), WORKSPACE_DEFAULT);
     CHECK(Group(L"Games") != NULL);
+}
+
+static BOOL HasMenu(void)
+{
+    return GetMenuState(GetMenu(g_hwndFrame), IDM_WORKSPACE_NEW, MF_BYCOMMAND) != (UINT)-1;
+}
+
+static void turned_off_they_are_not_seen_and_not_lost(void)
+{
+    Fixture_Reset();
+    CHECK(!HasMenu());
+    Key('2', WITH_CTRL);
+    CHECK_STR(FindBoxStatus(), L"Workspaces are off. Settings on F3, on the tab Groups, turns them on.");
+    CHECK_STR(AccessibleDescription(g_hwndMDI), L"");
+
+    MakeWork();
+    CHECK(HasMenu());
+    g_settings.fWorkspaces = FALSE;
+    Workspaces_OnSetting();
+    CHECK(!HasMenu());
+    CHECK_STR(Title(), L"PMShell");
+    CHECK(Group(L"Games") != NULL);
+    Key('2', WITH_CTRL);
+    CHECK(Group(L"Games") != NULL);
+
+    /* Delete is for the group itself again, and the question says how far that goes. */
+    g_outside.nAnswer = IDCANCEL;
+    Workspace_OpenGroup(Group(L"Empty"), 0);
+    StayOnIcon();
+    Key(VK_DELETE, 0);
+    CHECK(StrStrW(g_outside.szMessage, L"for all of your workspaces") != NULL);
+
+    g_settings.fWorkspaces = TRUE;
+    Workspaces_OnSetting();
+    CHECK_STR(Title(), L"PMShell - Work");
+    CHECK(Group(L"Games") == NULL);
 }
 
 static void each_workspace_has_its_own_open_groups(void)
@@ -165,6 +204,7 @@ void Tests_Workspaces(void)
     Test_Suite("Workspaces");
 
     RUN(a_workspace_shows_only_its_own_groups);
+    RUN(turned_off_they_are_not_seen_and_not_lost);
     RUN(each_workspace_has_its_own_open_groups);
     RUN(the_place_of_the_icons_has_the_name_of_the_workspace);
     RUN(the_groups_of_last_time_are_open_again);

@@ -61,6 +61,7 @@ typedef struct PMSETTINGS {
     int  nDeskKeys;         /* DESKKEYS_*, see desks.h */
     int  nDesksMost;        /* so many desktops at one time, from 1 to DESKS_MAX */
     BOOL fNoteSound;        /* notifications have a sound, the one Windows is set to */
+    BOOL fWorkspaces;       /* there can be more than one, see workspaces.h */
     BOOL fApps;             /* there is a group for the apps of the Microsoft Store */
     BOOL fBackgroundApps;   /* what gives them their windows stays when the last one is closed, see appwatch.h */
     BOOL fOwnWindows;       /* groups stay open side by side; if not, one takes the place of the other */
@@ -154,6 +155,10 @@ void Settings_SetOpened(const WCHAR *pszPath, UINT c);
  * The workspaces, see workspaces.h. What is asked about the state, the
  * place and the window of a group is about the one that is used.
  */
+/* The picture the user has chosen for a group, as groupicon.c has it; "" or NULL is PMShell's own choice. */
+void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut);
+void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon);
+
 UINT Settings_GetWorkspace(void);
 void Settings_SetWorkspace(UINT n);
 void Settings_UseWorkspace(UINT n);

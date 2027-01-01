@@ -102,6 +102,8 @@ typedef struct PICKGROUPDATA {
     BOOL    fNewOrder;      /* another one is shown */
 } PICKGROUPDATA;
 
+static LINEPICTURES s_pictures;     /* those of the groups, each on the line with its name */
+
 /* The line of a group in the list: its name, and if asked how it stands. */
 static void FormatGroupEntry(const PMGROUP *pg, const PICKGROUPDATA *pData, WCHAR *pszEntry, UINT cchEntry)
 {
@@ -131,6 +133,7 @@ static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGRO
     LINEFILL fill;
     UINT i;
 
+    LineList_ForgetPictures(&s_pictures);
     LineList_Begin(&fill, hwndList, FALSE);
     LineList_Want(&fill, (DWORD_PTR)pgSelect, iElse);
 
@@ -145,6 +148,7 @@ static void FillGroupList(HWND hwndList, const PICKGROUPDATA *pData, const PMGRO
 
         FormatGroupEntry(pg, pData, szEntry, ARRAYSIZE(szEntry));
         LineList_Add(&fill, (DWORD_PTR)pg, szEntry, NULL, NULL);
+        LineList_SetPicture(&fill, &s_pictures, (DWORD_PTR)pg, pg->hIcon);
     }
 
     LineList_End(&fill);
@@ -275,6 +279,7 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
     PMGROUP **ppBefore = g_model.ppGroups;
     KEPTORDER *pkoNew = NULL;
     WCHAR szRel[MAX_PATH];
+    WCHAR szTold[MAX_PATH + 64] = L"";
 
     if (pg == NULL)
         return;
@@ -293,7 +298,7 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
     else
     {
         /* Out of a workspace with a name it only goes; Shift+Delete is for the group itself. */
-        if (idCommand == IDM_FILE_DESTROY || !Workspaces_TakeOutGroup(hwndDlg, pg))
+        if (idCommand == IDM_FILE_DESTROY || !Workspaces_TakeOutGroup(hwndDlg, pg, szTold, ARRAYSIZE(szTold)))
             Groups_Delete(hwndDlg, pg, idCommand == IDM_FILE_DESTROY);
         pg = NULL;
     }
@@ -322,6 +327,12 @@ static void ChangeGroup(HWND hwndDlg, PICKGROUPDATA *pData, UINT idCommand)
     }
 
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+
+    if (szTold[0] != L'\0')
+    {
+        SetDlgItemTextW(hwndDlg, IDC_PLACE, szTold);
+        A11y_AnnounceStatus(GetDlgItem(hwndDlg, IDC_PLACE));
+    }
 }
 
 static WNDPROC s_pfnGroupList;
@@ -405,6 +416,7 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
         if (!pData->fShowState)
             HideGroupButtons(hwndDlg);
         LineList_Init(hwndList, c_acxGroups);
+        LineList_InitPictures(hwndList, &s_pictures);
         if (pData->fShowState)
             s_pfnGroupList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)GroupListProc);
         FillGroupList(hwndList, pData, pData->pgCurrent, 0);

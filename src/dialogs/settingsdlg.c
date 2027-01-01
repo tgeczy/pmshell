@@ -35,6 +35,7 @@ static const struct {
     { IDC_MINONRUN,   &g_settings.fMinOnRun },
     { IDC_SAVEONEXIT, &g_settings.fSaveOnExit },
     { IDC_APPS,       &g_settings.fApps },
+    { IDC_WORKSPACES, &g_settings.fWorkspaces },
     { IDC_NOTESOUND,  &g_settings.fNoteSound },
     { IDC_BACKGROUNDAPPS, &g_settings.fBackgroundApps },
     { IDC_OWNWINDOWS, &g_settings.fOwnWindows },
@@ -498,6 +499,7 @@ static BOOL Apply(HWND hwndDlg)
         Workspaces_PutIn(APPS_REL);
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
+    Workspaces_OnSetting();
     s_fNewApps = g_settings.fApps && !fHadApps;
 
     /* A new choice for the sign-in has given the folders back. */

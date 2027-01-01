@@ -16,13 +16,19 @@
 
 #include "model.h"
 
-/* They are numbered from 1, which is Default, and a number is free again when its workspace is deleted. */
+/* They are numbered from 1, which has every group and is Home unless the user calls it something else, and a number is free again when its workspace is deleted. */
 #define WORKSPACE_DEFAULT   1
 #define WORKSPACES_MAX      9
 #define WORKSPACE_CCH       64
 
 /* At start: the one the user was in last. */
 void Workspaces_Load(void);
+
+/* They have been turned on or off on F3. Off, there is the first one only, and nothing is said of any; the rest waits. */
+void Workspaces_OnSetting(void);
+
+/* TRUE if the user has made any, also while they are off. */
+BOOL Workspaces_HasOthers(void);
 
 UINT Workspaces_Current(void);
 
@@ -48,8 +54,11 @@ void Workspaces_Go(UINT n);
 /* What the place with the minimized groups is called: "Work workspace, visible groups". */
 void Workspaces_GetViewName(WCHAR *pszOut, UINT cchOut);
 
-/* Delete on a group: takes it out of a workspace with a name. FALSE in Default, where it is to be deleted. */
-BOOL Workspaces_TakeOutGroup(HWND hwndOwner, const PMGROUP *pg);
+/*
+ * Delete on a group: takes it out of the workspace. FALSE in the first one,
+ * where it is to be deleted. pszTold gets what to tell the user, or "".
+ */
+BOOL Workspaces_TakeOutGroup(HWND hwndOwner, const PMGROUP *pg, WCHAR *pszTold, UINT cchTold);
 
 /* Puts the names at the end of the Workspace menu, in place of those of the last time. */
 void Workspaces_FillMenu(HMENU hMenu);

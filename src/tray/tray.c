@@ -20,6 +20,7 @@
 
 /* Parts of the requests that some headers for old Windows do not have. */
 #define FLAG_MESSAGE    0x01
+#define FLAG_ICON       0x02
 #define FLAG_TIP        0x04
 #define FLAG_STATE      0x08
 #define FLAG_INFO       0x10
@@ -74,6 +75,8 @@ static DWORD     s_idLast;
 
 static void Remove(UINT iIcon)
 {
+    if (s_pIcons[iIcon].hIcon != NULL)
+        DestroyIcon(s_pIcons[iIcon].hIcon);
     s_cIcons--;
     MoveMemory(&s_pIcons[iIcon], &s_pIcons[iIcon + 1], (s_cIcons - iIcon) * sizeof(*s_pIcons));
 }
@@ -138,10 +141,22 @@ static TRAYICON *Add(const WIREICON *pwi)
 
 /* ---- What programs ask for ---- */
 
+/* A handle of another program is good here too, as long as it lives. The copy comes first, so that its handle is a new one. */
+static void TakePicture(TRAYICON *pti, HICON hTheirs)
+{
+    HICON hOld = pti->hIcon;
+
+    pti->hIcon = hTheirs != NULL ? CopyIcon(hTheirs) : NULL;
+    if (hOld != NULL)
+        DestroyIcon(hOld);
+}
+
 static void Update(TRAYICON *pti, const WIREICON *pwi)
 {
     if (pwi->uFlags & FLAG_MESSAGE)
         pti->uCallback = pwi->uCallbackMessage;
+    if (pwi->uFlags & FLAG_ICON)
+        TakePicture(pti, (HICON)(LONG_PTR)(LONG)pwi->hIcon);
     if (pwi->uFlags & FLAG_TIP)
         Str_Copy(pti->szTip, ARRAYSIZE(pti->szTip), pwi->szTip);
     if ((pwi->uFlags & FLAG_STATE) && (pwi->dwStateMask & STATE_HIDDEN))
@@ -270,6 +285,8 @@ void Tray_Stop(void)
         DestroyWindow(s_hwndTray);
 
     s_hwndTray = NULL;
+    while (s_cIcons > 0)
+        Remove(s_cIcons - 1);
     Mem_Free(s_pIcons);
     s_pIcons = NULL;
     s_cIcons = 0;

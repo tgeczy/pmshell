@@ -23,6 +23,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="finding programs"><param name="Local" value="find.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="folders"><param name="Local" value="filemanager.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="groups, arranging"><param name="Local" value="arrange_groups.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="group icon"><param name="Local" value="group_icon.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="groups, creating"><param name="Local" value="create_group.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="groups, deleting"><param name="Local" value="delete_group.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="groups, renaming"><param name="Local" value="rename_group.htm"></OBJECT>

@@ -36,6 +36,7 @@ static const WCHAR c_szNumbers[] = L"NumberKeys";
 static const WCHAR c_szItemOrder[] = L"ItemOrder";
 static const WCHAR c_szItems[]    = L"Items in %s";
 static const WCHAR c_szOpened[]   = L"Opened";
+static const WCHAR c_szIcons[]    = L"GroupIcons";
 static const WCHAR c_szWorkspaces[] = L"Workspaces";
 static const WCHAR c_szActive[]   = L"ActiveGroup";
 static const WCHAR c_szWindows[] = L"GroupWindows";
@@ -184,6 +185,7 @@ void Settings_Load(void)
         g_settings.nDeskKeys = DESKKEYS_NONE;
     g_settings.nDesksMost = max(1, min(ReadInt(c_szSettings, L"MostDesktops", DESKS_MAX), DESKS_MAX));
     g_settings.fNoteSound = ReadInt(c_szSettings, L"NotificationSound", TRUE);
+    g_settings.fWorkspaces = ReadInt(c_szSettings, L"UseWorkspaces", FALSE);
     g_settings.fApps = ReadInt(c_szSettings, L"WindowsApps", FALSE);
     g_settings.fBackgroundApps = ReadInt(c_szSettings, L"BackgroundApps", FALSE);
     g_settings.fOwnWindows = ReadInt(c_szSettings, L"OwnWindows", TRUE);
@@ -229,6 +231,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"AltTab", g_settings.nAltTab) &&
         WriteInt(c_szSettings, L"DesktopKeys", g_settings.nDeskKeys) &&
         WriteInt(c_szSettings, L"MostDesktops", g_settings.nDesksMost) &&
+        WriteInt(c_szSettings, L"UseWorkspaces", g_settings.fWorkspaces) &&
         WriteInt(c_szSettings, L"WindowsApps", g_settings.fApps) &&
         WriteInt(c_szSettings, L"BackgroundApps", g_settings.fBackgroundApps) &&
         WriteInt(c_szSettings, L"OwnWindows", g_settings.fOwnWindows) &&
@@ -586,6 +589,16 @@ static void GetWorkspaceSection(const WCHAR *pszPlain, UINT n, WCHAR *pszSection
         wnsprintfW(pszSection, SECTION_CCH, L"%s %u", pszPlain, n);
 }
 
+void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut)
+{
+    GetPrivateProfileStringW(c_szIcons, GroupKey(pszRel), L"", pszOut, cchOut, s_szIniFile);
+}
+
+void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon)
+{
+    WritePrivateProfileStringW(c_szIcons, GroupKey(pszRel), pszIcon, s_szIniFile);
+}
+
 UINT Settings_GetWorkspace(void)
 {
     return (UINT)ReadInt(c_szSettings, L"Workspace", WORKSPACE_DEFAULT);
@@ -713,6 +726,7 @@ void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
         MoveItemPlaces(pszRel, pszNewRel);
     MoveValue(c_szItemOrder, pszRel, pszNewRel);
     MoveValue(c_szVisits, pszRel, pszNewRel);
+    MoveValue(c_szIcons, pszRel, pszNewRel);
     MoveValue(c_szPlaces, pszRel, pszNewRel);
 
     for (n = WORKSPACE_DEFAULT + 1; n <= WORKSPACES_MAX; n++)

@@ -37,6 +37,7 @@ typedef struct PMGROUP {
     UINT    cVisits;        /* times the user has opened it, see grouporder.h */
     HWND    hwnd;           /* the group window, once it exists */
     HWND    hwndList;       /* its list of items */
+    HICON   hIcon;          /* its picture, while it has a window; see groupicon.h */
     BOOL    fPopulated;     /* the list holds the items */
     BOOL    fSaysEmpty;     /* the list is described as empty */
     BOOL    fHasPlace;      /* rcPlace holds where the window is when it is open */

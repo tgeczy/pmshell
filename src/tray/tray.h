@@ -23,6 +23,7 @@ typedef struct TRAYICON {
     UINT  uCallback;        /* the message it wants */
     UINT  uVersion;         /* NOTIFYICON_VERSION and so on; 0 is Windows 95's way */
     BOOL  fHidden;
+    HICON hIcon;            /* a copy: the program may destroy its own; or NULL */
     WCHAR szTip[128];
 } TRAYICON;
 

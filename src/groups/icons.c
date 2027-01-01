@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "icons.h"
+#include "dpi.h"
 #include "grouporder.h"
 #include "settings.h"
 #include "util.h"
@@ -29,8 +30,8 @@ static BOOL HasPlace(const PMGROUP *pg, int iPlace, const PMGROUP *pgCurrent)
 /* Counted from the bottom left to the right, then the row above, as Windows itself does it. */
 static void PlaceIcon(HWND hwnd, int iPlace, const RECT *prcClient)
 {
-    int cxStep = GetSystemMetrics(SM_CXMINSPACING);
-    int cyStep = GetSystemMetrics(SM_CYMINSPACING);
+    int cxStep = Dpi_Metric(SM_CXMINSPACING);
+    int cyStep = Dpi_Metric(SM_CYMINSPACING);
     int cInRow = max(1, prcClient->right / cxStep);
     POINT pt;
     RECT rc;

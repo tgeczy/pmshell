@@ -20,6 +20,22 @@
 #define IDI_TASKS               9
 #define IDI_PLUS                10
 
+/* Pictures of groups, see groupicon.c */
+#define IDI_WINDOW              11
+#define IDI_TOOLBOX             12
+#define IDI_STARTUP             13
+#define IDI_DICE                14
+#define IDI_CASSETTE            15
+#define IDI_BRIEFCASE           16
+#define IDI_EAR                 17
+#define IDI_GLASS               18
+#define IDI_NETWORK             19
+#define IDI_MIC                 20
+#define IDI_GLOBE               21
+#define IDI_LETTER              22
+#define IDI_PALETTE             23
+#define IDI_STAR                24
+
 /* Menus and accelerators */
 #define IDM_MAIN                100
 #define IDM_ITEMMENU            101
@@ -53,6 +69,7 @@
 #define IDM_FILE_NUMBER         130
 #define IDM_FILE_OPENMIN        136
 #define IDM_FILE_PASTE          137
+#define IDM_FILE_GROUPICON      138
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
@@ -130,6 +147,7 @@
 #define DLG_KEYS                212
 #define DLG_NUMBERS             213
 #define DLG_WSGROUPS            214
+#define DLG_GROUPICON           215
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -215,6 +233,8 @@
 #define IDC_WSGROUPS            1092
 #define IDC_WSALL               1093
 #define IDC_WSNONE              1094
+#define IDC_ICONLIST            1095
+#define IDC_WORKSPACES          1096
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -484,7 +504,7 @@
 #define IDS_VOLMENU_MIXER       278     /* and the two after it, in the same order */
 #define IDS_VOLMENU_SOUND       279
 #define IDS_VOLMENU_SETTINGS    280
-#define IDS_WS_DEFAULT          281
+#define IDS_WS_HOME             281
 #define IDS_WS_NOW              282
 #define IDS_WS_NONE             283
 #define IDS_WS_NEWTITLE         284
@@ -511,3 +531,26 @@
 #define IDS_START_SAVED         305
 #define IDS_START_MAIN          306
 #define IDS_TAKEOUT             307
+#define IDS_WS_TAKENOUT         308
+#define IDS_WS_OFF              309
+#define IDS_WS_MENU             310
+#define IDS_WS_ALSO             311
+#define IDS_PIC_TITLE           312
+#define IDS_PIC_OWN             313
+#define IDS_PIC_FILE            314
+#define IDS_PIC_GROUP           315
+#define IDS_PIC_WINDOW          316
+#define IDS_PIC_TOOLBOX         317
+#define IDS_PIC_STARTUP         318
+#define IDS_PIC_DICE            319
+#define IDS_PIC_CASSETTE        320
+#define IDS_PIC_BRIEFCASE       321
+#define IDS_PIC_EAR             322
+#define IDS_PIC_GLASS           323
+#define IDS_PIC_NETWORK         324
+#define IDS_PIC_MIC             325
+#define IDS_PIC_GLOBE           326
+#define IDS_PIC_LETTER          327
+#define IDS_PIC_PALETTE         328
+#define IDS_PIC_STAR            329
+#define IDS_PIC_DESKTOP         330

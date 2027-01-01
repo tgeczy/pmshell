@@ -20,6 +20,7 @@
 #include "a11y.h"
 #include "drag.h"
 #include "grouporder.h"
+#include "groupicon.h"
 #include "icons.h"
 #include "util.h"
 #include "workspace.h"
@@ -208,13 +209,65 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
     DestroyMenu(hMenu);
 }
 
+/*
+ * As Windows 3.1 had it: the chosen item has its name in the colours of a
+ * selection, and its picture stays as it is. A list view lays the colour
+ * over the picture as well, so that one is drawn here.
+ */
+static LRESULT DrawItem(const NMLVCUSTOMDRAW *pcd)
+{
+    HWND hwndList = pcd->nmcd.hdr.hwndFrom;
+    int iItem = (int)pcd->nmcd.dwItemSpec;
+    HDC hdc = pcd->nmcd.hdc;
+    WCHAR szName[MAX_PATH];
+    HFONT hFontOld;
+    LVITEMW lvi;
+    RECT rcIcon, rcText;
+    HIMAGELIST himl;
+    int cx, cy;
+
+    if (pcd->nmcd.dwDrawStage == CDDS_PREPAINT)
+        return CDRF_NOTIFYITEMDRAW;
+    if (pcd->nmcd.dwDrawStage != CDDS_ITEMPREPAINT || ListView_GetItemState(hwndList, iItem, LVIS_SELECTED) == 0 ||
+        !ListView_GetItemRect(hwndList, iItem, &rcIcon, LVIR_ICON) ||
+        !ListView_GetItemRect(hwndList, iItem, &rcText, LVIR_LABEL))
+        return CDRF_DODEFAULT;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.mask = LVIF_TEXT | LVIF_IMAGE;
+    lvi.iItem = iItem;
+    lvi.pszText = szName;
+    lvi.cchTextMax = ARRAYSIZE(szName);
+    if (!SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi))
+        return CDRF_DODEFAULT;
+
+    himl = ListView_GetImageList(hwndList, LVSIL_NORMAL);
+    ImageList_GetIconSize(himl, &cx, &cy);
+    ImageList_Draw(himl, lvi.iImage, hdc, (rcIcon.left + rcIcon.right - cx) / 2, (rcIcon.top + rcIcon.bottom - cy) / 2,
+        ILD_TRANSPARENT);
+
+    hFontOld = SelectObject(hdc, (HFONT)SendMessageW(hwndList, WM_GETFONT, 0, 0));
+    FillRect(hdc, &rcText, GetSysColorBrush(COLOR_HIGHLIGHT));
+    SetTextColor(hdc, GetSysColor(COLOR_HIGHLIGHTTEXT));
+    SetBkMode(hdc, TRANSPARENT);
+    DrawTextW(hdc, lvi.pszText, -1, &rcText, DT_CENTER | DT_NOPREFIX | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
+    if (GetFocus() == hwndList && !(SendMessageW(hwndList, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
+    {
+        SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
+        SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
+        DrawFocusRect(hdc, &rcText);
+    }
+    SelectObject(hdc, hFontOld);
+    return CDRF_SKIPDEFAULT;
+}
+
 /* On the empty list; whoever cannot see it is told by its description. */
 static LRESULT DrawEmpty(const NMCUSTOMDRAW *pnmcd)
 {
     RECT rc;
 
     if (ListView_GetItemCount(pnmcd->hdr.hwndFrom) > 0)
-        return CDRF_DODEFAULT;
+        return DrawItem((const NMLVCUSTOMDRAW *)pnmcd);
     if (pnmcd->dwDrawStage == CDDS_PREPAINT)
         return CDRF_NOTIFYPOSTPAINT;
 
@@ -342,6 +395,9 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             pg->hwnd = NULL;
             pg->hwndList = NULL;
             pg->fPopulated = FALSE;
+            if (pg->hIcon != NULL)
+                DestroyIcon(pg->hIcon);
+            pg->hIcon = NULL;
         }
         break;
     }
@@ -365,6 +421,19 @@ BOOL GroupWnd_Register(void)
     wc.lpszClassName = c_szGroupClass;
 
     return RegisterClassExW(&wc) != 0;
+}
+
+void GroupWnd_UpdateIcon(PMGROUP *pg)
+{
+    HICON hOld = pg->hIcon;
+
+    if (pg->hwnd == NULL)
+        return;
+
+    pg->hIcon = GroupIcon_Load(pg);
+    SendMessageW(pg->hwnd, WM_SETICON, ICON_SMALL, (LPARAM)pg->hIcon);
+    if (hOld != NULL)
+        DestroyIcon(hOld);
 }
 
 HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
@@ -393,10 +462,8 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
     if (hwnd != NULL && !pg->fApps && !pg->fResults)
         DragAcceptFiles(hwnd, TRUE);
 
-    /* The same picture as on its button. */
-    if (hwnd != NULL && pg->fDesktop)
-        SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_DESKTOP),
-            IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+    if (hwnd != NULL)
+        GroupWnd_UpdateIcon(pg);
     return hwnd;
 }
 

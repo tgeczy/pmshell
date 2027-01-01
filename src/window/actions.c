@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "actions.h"
+#include "dpi.h"
 #include "a11y.h"
 #include "desks.h"
 #include "desktop.h"
@@ -59,7 +60,7 @@ static LRESULT CALLBACK BarProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
 int Actions_GetPictureSize(void)
 {
-    return MulDiv(GetSystemMetrics(SM_CXSMICON), 3, 2);
+    return MulDiv(Dpi_Metric(SM_CXSMICON), 3, 2);
 }
 
 static HIMAGELIST LoadPictures(void)
@@ -198,6 +199,19 @@ void Actions_TellFocus(void)
 int Actions_GetWidthWithWords(void)
 {
     return s_cxWithWords;
+}
+
+void Actions_OnNewDpi(void)
+{
+    HIMAGELIST himlOld = (HIMAGELIST)SendMessageW(s_hwndBar, TB_SETIMAGELIST, 0, (LPARAM)LoadPictures());
+    BOOL fWords = s_fWords;
+
+    if (himlOld != NULL)
+        ImageList_Destroy(himlOld);
+
+    /* A button is measured again when it gets its text again. */
+    ShowWords(!fWords);
+    ShowWords(fWords);
 }
 
 int Actions_Layout(int x, int y, int cyRow, BOOL fWords)

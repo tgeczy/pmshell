@@ -36,6 +36,23 @@ void LineList_Add(LINEFILL *pf, DWORD_PTR id, const WCHAR *pszFirst, const WCHAR
 /* Where the user is to be at the end, if not where they were: on this line, or without it at this place. */
 void LineList_Want(LINEFILL *pf, DWORD_PTR id, int iElse);
 
+/* Small pictures beside the lines, kept by who has the list. A screen reader is not told of them. */
+#define LINE_PICTURES   512
+
+typedef struct LINEPICTURES {
+    HIMAGELIST himl;
+    UINT       cPictures;
+    DWORD_PTR  aid[LINE_PICTURES];
+    HICON      ahIcon[LINE_PICTURES];   /* only to see whether it is another one now */
+} LINEPICTURES;
+
+/* Makes room for them, once for a list; and forgets them all, before it is filled with something else. */
+void LineList_InitPictures(HWND hwndList, LINEPICTURES *pPictures);
+void LineList_ForgetPictures(LINEPICTURES *pPictures);
+
+/* For the line that was added last, of that id. The icon may be destroyed afterwards. NULL leaves the place empty. */
+void LineList_SetPicture(LINEFILL *pf, LINEPICTURES *pPictures, DWORD_PTR id, HICON hIcon);
+
 /* The line with this id stays as it is, if there is one. */
 void LineList_Keep(LINEFILL *pf, DWORD_PTR id);
 

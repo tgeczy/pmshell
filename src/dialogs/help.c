@@ -57,6 +57,7 @@ static const struct {
     { IDM_FILE_PROPS,         L"change_properties.htm" },
     { IDM_FILE_RENAMEGROUP,   L"rename_group.htm" },
     { IDM_FILE_DELETEGROUP,   L"delete_group.htm" },
+    { IDM_FILE_GROUPICON,     L"group_icon.htm" },
     { IDM_FILE_FIND,          L"find.htm" },
     { IDM_FILE_RUN,           L"start_run.htm" },
     { IDM_FILE_FILEMANAGER,   L"filemanager.htm" },

@@ -22,6 +22,7 @@
 
 #include "pmshell.h"
 #include "search.h"
+#include "dpi.h"
 #include "a11y.h"
 #include "frame.h"
 #include "group.h"
@@ -119,7 +120,7 @@ static void PlaceStatus(void)
 {
     WCHAR szText[STATUS_CCH];
     int cch = GetWindowTextW(s_hwndStatus, szText, ARRAYSIZE(szText));
-    int cxPicture = IsPictureShown() ? GetSystemMetrics(SM_CXSMICON) + GAP : 0;
+    int cxPicture = IsPictureShown() ? Dpi_Metric(SM_CXSMICON) + GAP : 0;
     int cxRoom = max(0, s_rcStatus.right - s_rcStatus.left - cxPicture);
     SIZE size = { 0, 0 };
     HDC hdc = GetDC(s_hwndStatus);
@@ -164,13 +165,13 @@ void Search_Tell(const WCHAR *pszText)
 
 void Search_TellLater(const WCHAR *pszText, UINT msLater)
 {
-    int cySmall = GetSystemMetrics(SM_CYSMICON);
+    int cySmall = Dpi_Metric(SM_CYSMICON);
 
     s_fMatch = FALSE;
     Str_Copy(s_szLater, ARRAYSIZE(s_szLater), pszText);
     SetWindowTextW(s_hwndStatus, s_szLater);
     MoveWindow(s_hwndPicture, s_rcStatus.left, (s_rcStatus.top + s_rcStatus.bottom - cySmall) / 2,
-        GetSystemMetrics(SM_CXSMICON), cySmall, TRUE);
+        Dpi_Metric(SM_CXSMICON), cySmall, TRUE);
     ShowWindow(s_hwndPicture, SW_SHOWNA);
     PlaceStatus();
     SetTimer(g_hwndFrame, IDT_FINDLATER, msLater, NULL);
@@ -329,8 +330,9 @@ BOOL Search_Create(HWND hwndFrame, HFONT hFont)
 
 void Search_Layout(int x, int y, int cx, int cy)
 {
-    int cxBox = min(BOX_WIDTH, max(0, cx - LABEL_WIDTH - GAP));
-    int xBox = x + LABEL_WIDTH + GAP;
+    int cxLabel = Dpi_Scale(LABEL_WIDTH);
+    int cxBox = min(Dpi_Scale(BOX_WIDTH), max(0, cx - cxLabel - GAP));
+    int xBox = x + cxLabel + GAP;
     int xStatus = xBox + cxBox + 2 * GAP;
 
     MoveWindow(s_hwndLabel, x, y, LABEL_WIDTH, cy, TRUE);

@@ -125,6 +125,56 @@ static BOOL BringUp(LINEFILL *pf, DWORD_PTR id)
     return iLine >= 0;
 }
 
+void LineList_InitPictures(HWND hwndList, LINEPICTURES *pPictures)
+{
+    pPictures->himl = ImageList_Create(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
+        ILC_COLOR32 | ILC_MASK, 16, 16);
+    pPictures->cPictures = 0;
+
+    /* The list destroys it in the end. */
+    ListView_SetImageList(hwndList, pPictures->himl, LVSIL_SMALL);
+}
+
+void LineList_ForgetPictures(LINEPICTURES *pPictures)
+{
+    ImageList_RemoveAll(pPictures->himl);
+    pPictures->cPictures = 0;
+}
+
+void LineList_SetPicture(LINEFILL *pf, LINEPICTURES *pPictures, DWORD_PTR id, HICON hIcon)
+{
+    int iLine = pf->iNext - 1;
+    LVITEMW lvi;
+    UINT i = 0;
+
+    while (i < pPictures->cPictures && pPictures->aid[i] != id)
+        i++;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.mask = LVIF_IMAGE;
+    lvi.iItem = iLine;
+    SendMessageW(pf->hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi);
+
+    if (hIcon == NULL || i == LINE_PICTURES)
+    {
+        i = (UINT)I_IMAGENONE;
+    }
+    else if (i == pPictures->cPictures || pPictures->ahIcon[i] != hIcon)
+    {
+        if (ImageList_ReplaceIcon(pPictures->himl, i == pPictures->cPictures ? -1 : (int)i, hIcon) < 0)
+            return;
+        pPictures->cPictures = max(pPictures->cPictures, i + 1);
+        pPictures->aid[i] = id;
+        pPictures->ahIcon[i] = hIcon;
+        ListView_RedrawItems(pf->hwndList, iLine, iLine);
+    }
+
+    if (lvi.iImage == (int)i)
+        return;
+    lvi.iImage = (int)i;
+    SendMessageW(pf->hwndList, LVM_SETITEMW, 0, (LPARAM)&lvi);
+}
+
 void LineList_Keep(LINEFILL *pf, DWORD_PTR id)
 {
     int iLine = FindId(pf->hwndList, pf->iNext, id);
