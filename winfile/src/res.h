@@ -666,6 +666,8 @@
 #define IDS_A11Y_NOTSELECTED  3315
 #define IDS_A11Y_MARKON       3316
 #define IDS_A11Y_MARKOFF      3317
+#define IDS_PAIR_LAST         3328   // ours, in the order of the list; see PairFillChoice
+#define IDS_PAIR_SAME         3329
 
 #if defined(JAPAN) && defined(i386)
 //

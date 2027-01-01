@@ -162,6 +162,12 @@ END
 /*              0....5....1....56...2....5....3.2..5....4....5....5....6....5....7....5....8....5....9....5....0....5....1....5....2....5..8 */
 STRINGTABLE
 BEGIN
+    IDS_PAIR_LAST,                "마지막으로 사용한 두 폴더"
+    IDS_PAIR_SAME,                "현재 폴더를 두 번"
+END
+
+STRINGTABLE
+BEGIN
 //    IDS_ENDSESSION          "Exit Windows"                  /* 32 */
 //    IDS_ENDSESSIONMSG       "This will end your Windows session."                                                                                      /* 128 */
 

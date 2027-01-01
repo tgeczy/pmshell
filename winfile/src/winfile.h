@@ -944,6 +944,7 @@ BOOL  RectTreeItem(HWND hwndLB, INT iItem, BOOL bFocusOn);
 #define GetSplit(hwnd)          ((int)GetWindowLongPtr(hwnd, GWL_SPLIT))
 
 #define szOldPictures L"OldPictures"
+#define szPairSame L"TwoFoldersSame"
 
 /* Indexes into the mondo bitmap */
 #define BM_IND_APP          0

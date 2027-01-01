@@ -160,6 +160,12 @@ END
 /*              0....5....1....56...2....5....3.2..5....4....5....5....6....5....7....5....8....5....9....5....0....5....1....5....2....5..8 */
 STRINGTABLE
 BEGIN
+    IDS_PAIR_LAST,                "Die zwei zuletzt benutzten Ordner"
+    IDS_PAIR_SAME,                "Den aktuellen Ordner zweimal"
+END
+
+STRINGTABLE
+BEGIN
 //    IDS_ENDSESSION          "Exit Windows"                                                          /* 32 */
 //    IDS_ENDSESSIONMSG       "This will end your Windows session."                                   /* 128 */
 

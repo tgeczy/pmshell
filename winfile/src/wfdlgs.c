@@ -14,6 +14,7 @@
 #include "wfa11y.h"
 #include "wfgotoset.h"
 #include "wfmark.h"
+#include "wfpair.h"
 #include <commdlg.h>
 #include <dlgs.h>
 #include "lfn.h"
@@ -789,6 +790,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
             CheckDlgButton(hDlg, IDC_PLACES, A11yTellsPlaces());
             CheckDlgButton(hDlg, IDC_SEVERAL, MarkIsOn());
             CheckDlgButton(hDlg, IDC_OLDPICTURES, GetPrivateProfileInt(szSettings, szOldPictures, FALSE, szTheINIFile));
+            PairFillChoice(GetDlgItem(hDlg, IDC_PAIRCHOICE));
 
             /* Only Hebrew shows it. Elsewhere it has no size, but the arrow keys would still go there. */
             GetClientRect(GetDlgItem(hDlg, IDC_MIRROR), &rcMirror);
@@ -832,6 +834,7 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
                     A11yTellPlaces(IsDlgButtonChecked(hDlg, IDC_PLACES));
                     MarkTurnOn(IsDlgButtonChecked(hDlg, IDC_SEVERAL));
                     WritePrivateProfileBool(szOldPictures, IsDlgButtonChecked(hDlg, IDC_OLDPICTURES));
+                    PairSaveChoice(GetDlgItem(hDlg, IDC_PAIRCHOICE));
 
                     EndDialog(hDlg, TRUE);
                     break;

@@ -1348,7 +1348,7 @@ static void CheckKeys(HWND hwndDialog)
     CHECK(StrStrW(pszAll, L"Ctrl+I: Sort by Size\r\n") != NULL);
     CHECK(StrStrW(pszAll, L"Ctrl+G: Goto Directory\r\n") != NULL);
     CHECK(StrStrW(pszAll, L"Shift+F1: Keyboard Shortcuts\r\n") != NULL);
-    CHECK(StrStrW(pszAll, L"Backspace: the folder above\r\n") != NULL);
+    CHECK(StrStrW(pszAll, L"Backspace or Alt+Left Arrow") != NULL);
     HeapFree(GetProcessHeap(), 0, pszAll);
     CloseDialog(hwndDialog, IDCANCEL);
 }
@@ -1716,7 +1716,7 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     CHECK(WaitForFocusOn(L"a, folder"));
     hwndLeft = (HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0);
 
-    /* Ctrl+2 opens the chosen folder beside this one, and a second time leaves all as it was. So does Ctrl+1. */
+    /* Ctrl+2 opens the same folder beside this one, and a second time leaves all as it was. So does Ctrl+1. */
     GetWindowRect(hwndLeft, &rcBefore);
     for (i = 0; i < 2; i++)
     {
@@ -1730,6 +1730,23 @@ static void two_folders_side_by_side_copy_into_each_other(void)
         for (dwStart = GetTickCount(); IsWindow(hwndRight) && GetTickCount() - dwStart < WAIT_MS;)
             Settle();
         CHECK(!IsWindow(hwndRight));
+    }
+
+    /* Twice so fast that the second window is still being made. */
+    for (i = 0; i < 5; i++)
+    {
+        PostMessageW(s_hwndFrame, WM_COMMAND, IDM_PAIR, 0);
+        PostMessageW(s_hwndFrame, WM_COMMAND, IDM_PAIR, 0);
+        Settle();
+        dwStart = GetTickCount();
+        do
+        {
+            Settle();
+            hwndRight = GetWindow(hwndLeft, GW_HWNDNEXT);
+        } while (hwndRight != NULL && GetTickCount() - dwStart < WAIT_MS);
+        CHECK(hwndRight == NULL && GetWindow(hwndLeft, GW_HWNDPREV) == NULL);
+        CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
+        CHECK(GetWindowRect(hwndLeft, &rcLeft) && EqualRect(&rcLeft, &rcBefore));
     }
 
     CtrlKey('2');
@@ -1748,6 +1765,9 @@ static void two_folders_side_by_side_copy_into_each_other(void)
         printf("    %ld,%ld to %ld,%ld and %ld,%ld to %ld,%ld\n", rcLeft.left, rcLeft.top, rcLeft.right, rcLeft.bottom,
             rcRight.left, rcRight.top, rcRight.right, rcRight.bottom);
     CHECK(fBeside);
+    CHECK(WaitForFocusOn(L"a, folder"));
+    TypeAddress(InRoot(L"pair\\a"));
+    Settle();
     SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndLeft, 0);
     CHECK((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndLeft);
 
@@ -1805,6 +1825,32 @@ static void two_folders_side_by_side_copy_into_each_other(void)
     CtrlKey('2');
     Settle();
     CHECK(IsWindow(hwndRight) && GetWindowRect(hwndRight, &rcBefore) && EqualRect(&rcBefore, &rcRight));
+
+    /* The one the user is in may fill the whole window; then it does so again. */
+    SendMessageW(hwndMDI, WM_MDIMAXIMIZE, (WPARAM)hwndLeft, 0);
+    Settle();
+    GetWindowRect(hwndLeft, &rcBefore);
+    CtrlKey('2');
+    CHECK(!IsZoomed(hwndLeft) && !IsZoomed(hwndRight));
+    CtrlKey('2');
+    Settle();
+    GetWindowRect(hwndLeft, &rcLeft);
+    CHECK(IsZoomed(hwndLeft) && EqualRect(&rcLeft, &rcBefore));
+    SendMessageW(hwndMDI, WM_MDIRESTORE, (WPARAM)hwndLeft, 0);
+
+    /* Or the same folder twice, whatever else is open, if that is chosen on the settings. */
+    for (i = 1; i >= 0; i--)
+    {
+        hwndDialog = OpenDialog(IDM_PREF);
+        SendDlgItemMessageW(hwndDialog, IDC_PAIRCHOICE, CB_SETCURSEL, (WPARAM)i, 0);
+        CloseDialog(hwndDialog, IDOK);
+        SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndLeft, 0);
+        CtrlKey('2');
+        CHECK(((HWND)SendMessageW(hwndMDI, WM_MDIGETACTIVE, 0, 0) == hwndRight) == (i == 0));
+        CtrlKey('2');
+        Settle();
+        CHECK(IsWindow(hwndRight));
+    }
     SendMessageW(hwndMDI, WM_MDIACTIVATE, (WPARAM)hwndRight, 0);
     dwStart = GetTickCount();
     while (IsWindow(hwndRight) && GetTickCount() - dwStart < WAIT_MS)

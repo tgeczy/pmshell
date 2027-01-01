@@ -23,6 +23,9 @@ static RECT s_arc[2];         /* where each was before */
 static BOOL s_bWasZoomed;     /* the first one filled the whole window */
 static BOOL s_bOpened;        /* the second one was opened for this */
 
+static BOOL s_bMaking;        /* while the second one reads its folder, the user can go on pressing keys */
+static BOOL s_bEndWhenMade;
+
 static HWND s_hwndClosing;    /* that one, when it is to go */
 static UINT_PTR s_idClosing;
 static INT s_cTries;
@@ -137,8 +140,38 @@ PutBack(INT i)
    SplitResize(s_ahwnd[i], s_arc[i].left, s_arc[i].top, s_arc[i].right - s_arc[i].left, s_arc[i].bottom - s_arc[i].top);
 }
 
+static BOOL
+IsSameChosen(VOID)
+{
+   return GetPrivateProfileInt(szSettings, szPairSame, FALSE, szTheINIFile) != 0;
+}
+
+/* Another window with the folder of this one, that looks the same. */
+static HWND
+OpenSame(HWND hwndFirst)
+{
+   WCHAR szFolder[2 * MAXPATHLEN];
+   HWND hwndTree = HasTreeWindow(hwndFirst);
+   HWND hwndNew;
+   INT dxSplit = !HasDirWindow(hwndFirst) ? 10000 : !hwndTree ? 0 : GetSplit(hwndFirst);
+
+   SendMessage(hwndFirst, FS_GETDIRECTORY, MAXPATHLEN, (LPARAM)szFolder);
+   AddBackslash(szFolder);
+   SendMessage(hwndFirst, FS_GETFILESPEC, MAXPATHLEN, (LPARAM)(szFolder + lstrlen(szFolder)));
+
+   dwNewSort = (DWORD)GetWindowLongPtr(hwndFirst, GWL_SORT);
+   dwNewView = (DWORD)GetWindowLongPtr(hwndFirst, GWL_VIEW);
+   dwNewAttribs = (DWORD)GetWindowLongPtr(hwndFirst, GWL_ATTRIBS);
+
+   hwndNew = CreateTreeWindow(szFolder, CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, dxSplit);
+   hwndTree = hwndNew ? HasTreeWindow(hwndNew) : NULL;
+   if (hwndTree)
+      SendMessage(hwndTree, TC_SETDRIVE, MAKELONG(MAKEWORD(FALSE, 0), TRUE), 0L);
+   return hwndNew;
+}
+
 static VOID
-Begin(HWND hwndActive)
+Make(HWND hwndActive)
 {
    HWND hwndFirst = NextFolderWindow(hwndActive);
    HWND hwndSecond;
@@ -150,13 +183,13 @@ Begin(HWND hwndActive)
 
    s_bWasZoomed = IsZoomed(hwndFirst);
    hwndSecond = NextFolderWindow(GetWindow(hwndFirst, GW_HWNDNEXT));
+   if (hwndSecond != s_hwndClosing && IsSameChosen())
+      hwndSecond = NULL;
    s_bOpened = !hwndSecond || hwndSecond == s_hwndClosing;
    StopClosing();
-   if (!hwndSecond) {
-      NewTree((INT)SendMessage(hwndFirst, FS_GETDRIVE, 0, 0L) - CHAR_A, hwndFirst);
-      hwndSecond = (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L);
-   }
-   if (hwndSecond == hwndFirst || !IsFolderWindow(hwndSecond))
+   if (!hwndSecond)
+      hwndSecond = OpenSame(hwndFirst);
+   if (hwndSecond == hwndFirst || !IsFolderWindow(hwndSecond) || !IsFolderWindow(hwndFirst))
       return;
 
    s_ahwnd[0] = hwndFirst;
@@ -171,11 +204,27 @@ Begin(HWND hwndActive)
    GoTo(hwndSecond);
 }
 
+static VOID
+Begin(HWND hwndActive)
+{
+   s_bEndWhenMade = FALSE;
+   s_bMaking = TRUE;
+   Make(hwndActive);
+   s_bMaking = FALSE;
+   if (s_bEndWhenMade)
+      PairEnd();
+}
+
 VOID
 PairEnd(VOID)
 {
    HWND hwndFirst = s_ahwnd[0];
    HWND hwndSecond = s_ahwnd[1];
+
+   if (s_bMaking) {
+      s_bEndWhenMade = TRUE;
+      return;
+   }
 
    /* There is one already. */
    if (!IsOn()) {
@@ -198,10 +247,31 @@ PairEnd(VOID)
 VOID
 PairToggle(HWND hwndActive)
 {
-   if (IsOn())
+   if (s_bMaking)
+      s_bEndWhenMade = !s_bEndWhenMade;
+   else if (IsOn())
       PairEnd();
    else
       Begin(hwndActive);
+}
+
+VOID
+PairFillChoice(HWND hwndCombo)
+{
+   WCHAR szChoice[128];
+   INT i;
+
+   for (i = 0; i < 2; i++) {
+      LoadString(hAppInstance, IDS_PAIR_LAST + i, szChoice, COUNTOF(szChoice));
+      SendMessage(hwndCombo, CB_ADDSTRING, 0, (LPARAM)szChoice);
+   }
+   SendMessage(hwndCombo, CB_SETCURSEL, IsSameChosen(), 0L);
+}
+
+VOID
+PairSaveChoice(HWND hwndCombo)
+{
+   WritePrivateProfileBool(szPairSame, SendMessage(hwndCombo, CB_GETCURSEL, 0, 0L) == 1);
 }
 
 /* The tree and the files of a window, as far as the keyboard can be on them. Returns how many it has written. */

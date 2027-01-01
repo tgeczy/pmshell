@@ -155,7 +155,7 @@ static void CheckOn(const WCHAR *pszButton)
     CHECK_STR(szName, pszButton);
 }
 
-/* Two rows of three. The arrows go to the next one and to the next row, and Enter presses the one that has the keyboard. */
+/* Two rows of three. The arrows go to the next one and to the next row; Enter presses the one with the keyboard. */
 static void EnterOnSignOut(HWND hwndDlg)
 {
     WCHAR szTitle[64] = L"";

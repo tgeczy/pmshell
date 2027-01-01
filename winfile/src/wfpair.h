@@ -24,6 +24,13 @@ VOID PairToggle(HWND hwndActive);
  */
 VOID PairEnd(VOID);
 
+/*
+ * What Ctrl+2 begins with, on the settings: the two windows used last, or the folder the user is in, twice.
+ * With only one window open it is always the second.
+ */
+VOID PairFillChoice(HWND hwndCombo);
+VOID PairSaveChoice(HWND hwndCombo);
+
 /* F6 and Shift+F6 go through the trees and the files of both. TRUE if the message was that, and has been dealt with. */
 BOOL PairOnMessage(PMSG pMsg);
 

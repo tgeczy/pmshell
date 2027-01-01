@@ -156,7 +156,7 @@ It has a help of its own on F1, and Shift+F1 lists its keys. [The most useful on
 ### Copy, move and delete
 
 - **F8** copies and **F7** moves: type where to. Ctrl+C, Ctrl+X and Ctrl+V work as well, also with other programs.
-- **Ctrl+2** puts two folders side by side, and F6 goes from one to the other. F8 and F7 then have the other folder
+- **Ctrl+2** puts the two folders you used last side by side, or the one you are in twice, and F6 goes from one to the other. F8 and F7 then have the other folder
   filled in, so Enter is enough. Ctrl+2 a second time, or Ctrl+1, goes back to one folder.
 - **Delete** puts files in the Recycle Bin; **Shift+Delete** deletes them for good, and the title of its dialog
   says so. It asks once, with the name of the file, and the keyboard is on OK.
@@ -860,6 +860,10 @@ code was lifted from any of them:
 - [wexplorer-rs](https://github.com/sha3shaboon/wexplorer-rs) and
   [u5shell](https://github.com/URAKOLOUY5/u5shell): Windows 11 24H2 and later
   with no Explorer at all.
+- [Open-Shell](https://github.com/Open-Shell/Open-Shell-Menu): the Start menu of
+  Windows 7 and older on today's Windows, and a good one with a screen reader: each
+  of its menus tells what it holds. It showed us that a shell has to offer Update and shut down,
+  and how a search finds the settings of Windows.
 - [Files](https://github.com/files-community/Files): how a program that wants to show a
   file in its folder is told that the folder is open.
 - [Arke](https://github.com/Koimsurai/Arke): a file manager for Windows 11; going through

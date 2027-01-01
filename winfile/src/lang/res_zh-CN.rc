@@ -162,6 +162,12 @@ END
 /*              0....5....1....56...2....5....3.2..5....4....5....5....6....5....7....5....8....5....9....5....0....5....1....5....2....5..8 */
 STRINGTABLE
 BEGIN
+    IDS_PAIR_LAST,                "最近使用的两个文件夹"
+    IDS_PAIR_SAME,                "当前文件夹显示两次"
+END
+
+STRINGTABLE
+BEGIN
 //    IDS_ENDSESSION          "Exit Windows"                  /* 32 */
 //    IDS_ENDSESSIONMSG       "This will end your Windows session."                                                                                      /* 128 */
 
