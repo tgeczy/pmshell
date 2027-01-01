@@ -27,6 +27,8 @@
 #include "wfnetsend.h"
 #include "wfnetprogress.h"
 #include "wfnetjobs.h"
+#include "wfnetmenu.h"
+#include "wfnetview.h"
 #include "wfnetwho.h"
 #include "wfshow.h"
 #include "wfa11y.h"
@@ -693,7 +695,9 @@ OnJobOver(const NETJOB *pJob)
    BOOL bHere = IsHere(), bStill;
 
    if (!pJob->bUpload) {
-      if (pJob->nState == JOB_DONE && IsWindowVisible(hwnd))
+      if (pJob->nState == JOB_DONE && pJob->nView && bHere)
+         NetViewOpen(hwnd, pJob->szFolder, (NETVIEW)pJob->nView);
+      else if (pJob->nState == JOB_DONE && IsWindowVisible(hwnd))
          SayAloud(IDS_NET_ISSAVED, pJob->szName);
       else if (pJob->nState == JOB_FAILED && bHere)
          NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, pJob->dwError, pJob->szName);
@@ -780,27 +784,32 @@ QueueIt(NETJOB *pJob, UINT ids)
       NetworkShowError(s_hwndNetwork, pJob->bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, ERROR_BUSY, szName);
 }
 
-/* A file or a folder of a web or FTP server, to this PC. */
+/* A file or a folder of a web or FTP server, to this PC. nView: a copy of a file, to be looked at. */
 static VOID
-SaveFile(HWND hwnd)
+SaveFile(HWND hwnd, NETVIEW nView)
 {
    const ITEM *pItem = ItemAt(Selected());
    NETJOB *pJob;
-   WCHAR szName[NETTITLE_CCH];
-   DWORD dwError;
+   WCHAR szName[NETTITLE_CCH], szFolder[MAX_PATH];
+   DWORD dwError = NO_ERROR;
 
    if (!IsOnServer(pItem)) {
       MessageBeep(MB_OK);
       return;
    }
    lstrcpyn(szName, pItem->szName, COUNTOF(szName));
-   pJob = NetQueueNew();
-   dwError = pJob ? NetSaveNew(hwnd, pItem->szPath, szName, NULL, &pJob->pWork) : ERROR_NOT_ENOUGH_MEMORY;
+   if (nView)
+      dwError = NetViewFolder(szFolder);
+   pJob = dwError ? NULL : NetQueueNew();
+   if (!dwError)
+      dwError = pJob ? NetSaveNew(hwnd, pItem->szPath, szName, nView ? szFolder : NULL, &pJob->pWork) :
+         ERROR_NOT_ENOUGH_MEMORY;
    if (dwError) {
       LocalFree(pJob);
       NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
       return;
    }
+   pJob->nView = nView;
    lstrcpyn(pJob->szName, szName, COUNTOF(pJob->szName));
    lstrcpyn(pJob->szFolder, NetSavePath(pJob->pWork), COUNTOF(pJob->szFolder));
    lstrcpyn(pJob->szWhere, pJob->szFolder, COUNTOF(pJob->szWhere));
@@ -933,7 +942,7 @@ Choose(HWND hwnd)
 
    case KIND_WEBFILE:
       if (NetWebOnlySaves(pItem->szPath))
-         SaveFile(hwnd);
+         SaveFile(hwnd, VIEW_NOT);
       else if (!NetWebOpen(hwnd, pItem->szPath))
          ShowError(hwnd, GetLastError(), pItem->szName);
       break;
@@ -1078,6 +1087,43 @@ OnInit(HWND hwnd)
    ShowButtons(hwnd);
 }
 
+static VOID
+ShowMenu(HWND hwnd, LPARAM lPoint)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   BOOL bFile = pItem && pItem->nKind == KIND_WEBFILE, bKept = bFile && NetWebOnlySaves(pItem->szPath);
+   UINT auFits[12], uId;
+   INT c = 0;
+
+   if (!pItem || pItem->nKind == KIND_WAIT)
+      return;
+   s_bTouched = TRUE;
+   /* What neither a player nor the browser gets is looked at in a copy. */
+   if (pItem->nKind != KIND_NONE)
+      auFits[c++] = bKept ? IDC_NET_VIEW : IDOK;
+   if (bFile)
+      auFits[c++] = IDC_NET_VIEWWITH;
+   if (IsOnServer(pItem))
+      auFits[c++] = IDC_NET_SAVE;
+   if (pItem->szPath[0])
+      auFits[c++] = IDC_NET_COPY;
+   if (CanUpload()) {
+      if (IsClipboardFormatAvailable(CF_HDROP))
+         auFits[c++] = IDC_NET_PASTE;
+      auFits[c++] = IDC_NET_UPLOAD;
+   }
+   if (pItem->nKind == KIND_PLACE) {
+      auFits[c++] = IDC_NET_RENAME;
+      auFits[c++] = IDC_NET_REMOVE;
+   }
+   if (IsFolder(pItem))
+      auFits[c++] = IDC_NET_DRIVE;
+   auFits[c++] = IDC_NET_REFRESH;
+   uId = NetMenuAsk(hwnd, s_hwndList, lPoint, auFits, c);
+   if (uId)
+      PostMessage(hwnd, WM_COMMAND, uId, 0);
+}
+
 static INT_PTR
 OnNotify(HWND hwnd, const NMHDR *pnm)
 {
@@ -1188,6 +1234,12 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
          SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)s_hwndList, TRUE);
       return TRUE;
 
+   case WM_CONTEXTMENU:
+      if ((HWND)wParam != s_hwndList)
+         return FALSE;
+      ShowMenu(hwnd, lParam);
+      return TRUE;
+
    case UM_PASTE:
       Paste(hwnd);
       return TRUE;
@@ -1231,11 +1283,23 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       case IDOK:
          Choose(hwnd);
          break;
+      case IDC_NET_VIEW:
+         SaveFile(hwnd, VIEW_OPEN);
+         break;
+      case IDC_NET_VIEWWITH:
+         SaveFile(hwnd, VIEW_ASKWITH);
+         break;
+      case IDC_NET_COPY:
+         Copy(hwnd);
+         break;
+      case IDC_NET_PASTE:
+         Paste(hwnd);
+         break;
       case IDC_NET_UP:
          GoUp(hwnd);
          break;
       case IDC_NET_SAVE:
-         SaveFile(hwnd);
+         SaveFile(hwnd, VIEW_NOT);
          break;
       case IDC_NET_UPLOAD:
          Upload(hwnd, NULL);
@@ -1324,6 +1388,11 @@ NetworkRun(VOID)
    if (!RegisterClass(&wc) || !CreateDialog(hAppInstance, L"NETWORKDLG", NULL, NetworkDlgProc))
       return;
    while (GetMessage(&msg, NULL, 0, 0) > 0) {
+      /* Not every keyboard and every Windows makes a WM_CONTEXTMENU of the Applications key. */
+      if (msg.message == WM_KEYUP && msg.wParam == VK_APPS && msg.hwnd == s_hwndList) {
+         ShowMenu(s_hwndNetwork, -1);
+         continue;
+      }
       if (IsKeyForJobs(&msg)) {
          NetJobsShow(&c_owner);
          continue;

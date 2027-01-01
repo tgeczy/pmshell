@@ -135,6 +135,27 @@ BEGIN
 
 END
 
+NETWORKMENU MENU
+BEGIN
+    POPUP " "
+    BEGIN
+    MENUITEM    "&Open\tEnter",         IDOK
+    MENUITEM    "&View",                IDC_NET_VIEW
+    MENUITEM    "Open &With...",        IDC_NET_VIEWWITH
+    MENUITEM    "&Save As...\tCtrl+S",  IDC_NET_SAVE
+    MENUITEM    SEPARATOR
+    MENUITEM    "&Copy\tCtrl+C",        IDC_NET_COPY
+    MENUITEM    "&Paste\tCtrl+V",       IDC_NET_PASTE
+    MENUITEM    "&Upload...\tCtrl+U",   IDC_NET_UPLOAD
+    MENUITEM    SEPARATOR
+    MENUITEM    "Re&name...\tF2",       IDC_NET_RENAME
+    MENUITEM    "R&emove\tDel",         IDC_NET_REMOVE
+    MENUITEM    "&Drive Letter...",     IDC_NET_DRIVE
+    MENUITEM    SEPARATOR
+    MENUITEM    "&Refresh\tF5",         IDC_NET_REFRESH
+    END
+END
+
 CTXMENU MENU
 BEGIN
     POPUP "Dummy Popup"

@@ -30,6 +30,7 @@ typedef struct {
    WCHAR szName[NETTITLE_CCH];
    WCHAR szWhere[NETTITLE_CCH];           /* the name of the folder it goes to, */
    WCHAR szFolder[NETPATH_CCH];           /* and its address; for a download the path of the file */
+   INT nView;                             /* a NETVIEW: what is to be done with a file then */
    WCHAR szFrom[NETPATH_CCH];             /* the line the user was on */
    WPARAM id;                             /* from here on the queue fills it in */
    JOBSTATE nState;

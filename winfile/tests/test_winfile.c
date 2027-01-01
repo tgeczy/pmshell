@@ -3615,6 +3615,36 @@ static void CheckUploads(void)
     DeleteFileW(szPath);
 }
 
+/* The Applications key, with what fits to a file that no other program can open by itself. */
+static void CheckMenuOfLine(void)
+{
+    static const UINT c_auThere[] = { IDC_NET_VIEW, IDC_NET_VIEWWITH, IDC_NET_SAVE, IDC_NET_COPY, IDC_NET_REFRESH };
+    static const UINT c_auNot[] = { IDOK, IDC_NET_RENAME, IDC_NET_REMOVE, IDC_NET_DRIVE };
+    HWND hwndList = GetDlgItem(s_hwndFrame, IDC_NET_LIST);
+    BOOL fLineBefore = TRUE;
+    HMENU hMenu;
+    int i;
+
+    PostMessageW(hwndList, WM_KEYDOWN, VK_APPS, 0x015D0001);
+    PostMessageW(hwndList, WM_KEYUP, VK_APPS, (LPARAM)0xC15D0001);
+    hMenu = MenuOf(FindMenu(NULL));
+    CHECK(hMenu != NULL);
+    for (i = 0; i < (int)ARRAYSIZE(c_auThere); i++)
+        CHECK(GetMenuState(hMenu, c_auThere[i], MF_BYCOMMAND) == 0);
+    for (i = 0; i < (int)ARRAYSIZE(c_auNot); i++)
+        CHECK(GetMenuState(hMenu, c_auNot[i], MF_BYCOMMAND) == (UINT)-1);
+    for (i = 0; i < GetMenuItemCount(hMenu); i++)
+    {
+        BOOL fLine = (GetMenuState(hMenu, (UINT)i, MF_BYPOSITION) & MF_SEPARATOR) != 0;
+
+        CHECK(!fLine || !fLineBefore);
+        fLineBefore = fLine;
+    }
+    CHECK(!fLineBefore);
+    CloseMenus();
+    CHECK_STR(NetworkLine(), L"a b.bin");
+}
+
 /* An FTP server is gone through like a folder, a file of it can be saved, and others put there. */
 static void an_ftp_server_opens_and_its_files_can_be_saved(void)
 {
@@ -3683,6 +3713,7 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     /* Enter saves a file: nothing else can open it from there. */
     Key(VK_END);
     CHECK_STR(NetworkLine(), L"a b.bin");
+    CheckMenuOfLine();
     Key(VK_RETURN);
     CheckSaved(L"a b.bin is saved.", FTP_FILE_CB);
     CHECK_STR(NetworkLine(), L"a b.bin");

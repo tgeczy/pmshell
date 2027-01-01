@@ -230,6 +230,10 @@
 #define IDC_JOB_OPEN        2120
 #define IDC_JOB_PAUSE       2121
 #define IDC_JOB_CANCEL      2122
+#define IDC_NET_VIEW        2123
+#define IDC_NET_VIEWWITH    2124
+#define IDC_NET_COPY        2125
+#define IDC_NET_PASTE       2126
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 

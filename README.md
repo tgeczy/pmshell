@@ -199,7 +199,8 @@ What you upload or save with Ctrl+S goes on while you do something else, one aft
 says how much is there, how fast it goes and about how long it will take. Enter on it, or Ctrl+J in the
 Network window, opens the list of transfers, with Pause and Cancel. You can close the Network window meanwhile.
 
-Ctrl+C and Ctrl+V copy files between a server and File Manager. If a server wants a password, Windows asks for it.
+Ctrl+C and Ctrl+V copy files and whole folders between a server and File Manager, and Ctrl+S saves them where
+you say. Shift+F10 has a menu, with Open With for files. If a server wants a password, Windows asks for it.
 The connection to an FTP server is encrypted (FTP over TLS) if the server can do that. If it
 cannot, the question for your password says so, and an address with ftps:// never goes
 there without. SFTP, which is FTP over SSH, is not there.
@@ -836,7 +837,10 @@ The Network window, and servers:
 | `wfnetftplist.c` | Reads their lists |
 | `wfnetline.c` | The connection to them, encrypted if they can |
 | `wfnettrust.c` | Looks at their certificates |
-| `wfnetsave.c` | Saves files from both |
+| `wfnetsave.c` | Saves files and folders from them |
+| `wfnetfetch.c` | Finds all that is in those folders |
+| `wfnetmenu.c` | The menu for a line |
+| `wfnetview.c` | Opens a copy of a file with a program |
 | `wfnetsend.c` | Uploads files and folders |
 | `wfnettree.c` | Finds all that is in those folders |
 | `wfnetdavput.c` | Puts them on a server by WebDAV |
