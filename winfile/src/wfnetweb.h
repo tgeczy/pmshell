@@ -35,6 +35,12 @@ BOOL NetWebIs(LPCWSTR pszPath);  /* "http://...", "https://..." or "ftp://..." *
 BOOL NetWebList(HWND hwnd, UINT uMsg, WPARAM nJob, LPCWSTR pszUrl);
 VOID NetWebFree(NETPAGE *pPage);
 
+/* The same for a thread that can wait. szUrl is filled in, the rest is zero; pEntries is for LocalFree. */
+VOID NetWebRead(const NETWAITER *pWaiter, NETPAGE *pPage);
+
+/* The server does not give this one thing out. It may well give the next. */
+BOOL NetWebIsRefused(DWORD dwError);
+
 /* Nobody waits for the page any more: no question is asked for it. */
 VOID NetWebForget(VOID);
 

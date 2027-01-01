@@ -387,6 +387,7 @@ NetIndexAbout(NETENTRY *pEntry, LONGLONG cb, const FILETIME *pft)
    WCHAR szDate[40] = L"";
    SYSTEMTIME st;
 
+   pEntry->cb = cb;
    if (!pEntry->bFolder && cb >= 0)
       StrFormatByteSizeW(cb, pEntry->szAbout, ARRAYSIZE(pEntry->szAbout));
    if (pft && (pft->dwLowDateTime || pft->dwHighDateTime) && FileTimeToSystemTime(pft, &st) &&
@@ -436,6 +437,7 @@ NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
          psz = pszTo;
          continue;
       }
+      pEntries[c].cb = -1;             /* "12K" is not exact */
       psz = StrChrA(pszEnd, '>');
       if (!psz)
          break;

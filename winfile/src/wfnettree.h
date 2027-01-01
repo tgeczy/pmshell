@@ -2,8 +2,8 @@
 
    wfnettree.h
 
-   What is to go to a server: the files and folders that were chosen, with
-   all that is in the folders.
+   Files and folders with all that is in them, before they go to a server or
+   come from one.
 
    Written for PMShell; not part of Microsoft's File Manager.
 
@@ -32,7 +32,11 @@ typedef struct {
 } NETTREE;
 
 #define NetTreePath(pTree, i)    ((LPCWSTR)(pTree)->pszText + (pTree)->pItems[i].ichPath)
-#define NetTreeName(pTree, i)    ((LPCWSTR)(pTree)->pszText + (pTree)->pItems[i].ichName)   /* "Songs/One/a.mp3" */
+#define NetTreeName(pTree, i)    ((LPCWSTR)(pTree)->pszText + (pTree)->pItems[i].ichName)   /* "Songs/One/a.mp3", or an
+                                                                                               address if it comes */
+
+/* One more at the end; begin with a tree that is all zero. pszPath and pszName may not be in the tree. 0 or an error. */
+DWORD NetTreeAdd(NETTREE *pTree, BOOL bFolder, BOOL bChosen, ULONGLONG cb, LPCWSTR pszPath, LPCWSTR pszName);
 
 /* pszPaths are paths, each with a zero at its end and one more at the end of all. Links to other folders are left out:
    they may go round in a circle. 0 or an error, ERROR_CANCELLED when *pbStop is set; *ppTree is for NetTreeFree. */

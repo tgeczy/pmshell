@@ -676,6 +676,10 @@
 #define IDS_PAIR_SAME         3329
 #define IDS_PAIR_ONE          3330
 #define IDS_NET_NOTDAV        3331
+#define IDS_NET_SAVINGOF      3332
+#define IDS_NET_READING       3333
+#define IDS_NET_WHERETO       3334
+#define IDS_NET_LEFT          3335
 #define IDS_JOB_WAITING       3340
 #define IDS_JOB_UPLOADING     3341
 #define IDS_JOB_SAVING        3342

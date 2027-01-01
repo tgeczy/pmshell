@@ -32,7 +32,7 @@ BOOL NetFtpIsSecure(LPCWSTR pszPath);  /* only the second one: never without enc
 DWORD NetFtpList(const NETWAITER *pWaiter, LPWSTR pszUrl, NETENTRY **ppEntries, INT *pc);
 DWORD NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink);
 
-/* Puts files into a folder, one after the other and on one line. Names are as "Songs/One/a.mp3", and the folders in them
+/* Puts files into a folder, or gets them, one after the other and on one line. Names are as "Songs/One/a.mp3", and the folders in them
    have to be there. */
 typedef struct NETFTPPUT NETFTPPUT;
 
@@ -45,6 +45,13 @@ DWORD NetFtpFolder(NETFTPPUT *pPut, LPCWSTR pszName);
 /* If it fails half way, what is there of the file is deleted. If there is one with this name, bReplace has to be TRUE,
    or it is ERROR_FILE_EXISTS. That one stays until the new one is there as a whole. */
 DWORD NetFtpFile(NETFTPPUT *pPut, LPCWSTR pszName, BOOL bReplace, HTTPSOURCE pfnSource, VOID *pvSource);
+
+/* The other way. pszUrl is the address of a folder, with its slash, or of a file below the one it began with. */
+DWORD NetFtpListNext(NETFTPPUT *pPut, LPCWSTR pszUrl, NETENTRY **ppEntries, INT *pc);
+DWORD NetFtpGetNext(NETFTPPUT *pPut, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink);
+
+/* The server does not give this one thing out, and the line is as good as before. */
+BOOL NetFtpIsRefused(DWORD dwError);
 
 /* Of WebDAV too. */
 #define NETERROR_NOTTAKEN   0x20040000

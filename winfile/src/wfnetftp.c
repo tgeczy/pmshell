@@ -609,44 +609,53 @@ NetFtpList(const NETWAITER *pWaiter, LPWSTR pszUrl, NETENTRY **ppEntries, INT *p
 
 /* ---- Files ---- */
 
-DWORD
-NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink)
+static DWORD
+GetFile(FTP *pFtp, LPCSTR pszPath, HTTPSINK pfnSink, VOID *pvSink)
 {
-   ADDRESS address;
-   FTP ftp;
    NETLINE *pData = NULL;
    BYTE *pb;
    LONGLONG cbAll = -1, cbDone = 0;
    DWORD dwError, cb;
    BOOL bOurs = FALSE;
 
-   if (!ReadAddress(pszUrl, &address))
-      return ERROR_BAD_PATHNAME;
    pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
    if (!pb)
       return ERROR_NOT_ENOUGH_MEMORY;
-   dwError = Connect(&ftp, pWaiter, pszUrl, &address);
+   dwError = SizeOf(pFtp, pszPath, &cbAll);
+   if (!dwError && !pFtp->bBinary)
+      dwError = E_ANSWER | 504;
+   if (!dwError)
+      dwError = OpenData(pFtp, "RETR", pszPath, &pData);
    if (!dwError) {
-      dwError = SizeOf(&ftp, address.szPath, &cbAll);
-      if (!dwError && !ftp.bBinary)
-         dwError = E_ANSWER | 504;
-      if (!dwError)
-         dwError = OpenData(&ftp, "RETR", address.szPath, &pData);
-      if (!dwError) {
-         while ((dwError = NetLineRead(pData, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
-            cbDone += cb;
-            if ((dwError = pfnSink(pvSink, pb, cb, max(cbAll, 0))) != NO_ERROR) {
-               bOurs = TRUE;
-               break;
-            }
+      while ((dwError = NetLineRead(pData, pb, CB_BLOCK, &cb)) == NO_ERROR && cb) {
+         cbDone += cb;
+         if ((dwError = pfnSink(pvSink, pb, cb, max(cbAll, 0))) != NO_ERROR) {
+            bOurs = TRUE;
+            break;
          }
-         dwError = CloseData(&ftp, pData, dwError, bOurs, FALSE);
-         if (!dwError && cbAll >= 0 && cbDone != cbAll)
-            dwError = ERROR_HANDLE_EOF;
       }
-      Leave(&ftp);
+      dwError = CloseData(pFtp, pData, dwError, bOurs, FALSE);
+      if (!dwError && cbAll >= 0 && cbDone != cbAll)
+         dwError = ERROR_HANDLE_EOF;
    }
    LocalFree(pb);
+   return dwError;
+}
+
+DWORD
+NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink)
+{
+   ADDRESS address;
+   FTP ftp;
+   DWORD dwError;
+
+   if (!ReadAddress(pszUrl, &address))
+      return ERROR_BAD_PATHNAME;
+   dwError = Connect(&ftp, pWaiter, pszUrl, &address);
+   if (dwError)
+      return dwError;
+   dwError = GetFile(&ftp, address.szPath, pfnSink, pvSink);
+   Leave(&ftp);
    return dwError;
 }
 
@@ -792,18 +801,70 @@ SetPath(NETFTPPUT *pPut, LPCWSTR pszName)
    return WideCharToMultiByte(CP_UTF8, 0, pszName, -1, pPut->szPath + cch, sizeof(pPut->szPath) - cch, NULL, NULL) != 0;
 }
 
-/* Goes there and back: the other paths begin where we are. */
+/* Where we are. pszHere has ANSWER_CB. FALSE if the server does not say it in a way that can be used. */
 static BOOL
-IsFolderThere(FTP *pFtp, LPCSTR pszPath)
+Where(FTP *pFtp, LPSTR pszHere)
 {
-   CHAR szHere[ANSWER_CB];
    LPSTR psz, pszEnd;
 
    if (Do(pFtp, "PWD", NULL) || (psz = StrChrA(pFtp->szAnswer, '"')) == NULL ||
       (pszEnd = StrChrA(psz + 1, '"')) == NULL || pszEnd[1] == '"')
       return FALSE;
-   lstrcpynA(szHere, psz + 1, (INT)(pszEnd - psz));
-   return !Do(pFtp, "CWD", pszPath) && !Do(pFtp, "CWD", szHere);
+   lstrcpynA(pszHere, psz + 1, (INT)(pszEnd - psz));
+   return pszHere[0] != '\0';
+}
+
+/* Goes there and back: the other paths begin where we are. */
+static BOOL
+IsFolderThere(FTP *pFtp, LPCSTR pszPath)
+{
+   CHAR szHere[ANSWER_CB];
+
+   return Where(pFtp, szHere) && !Do(pFtp, "CWD", pszPath) && !Do(pFtp, "CWD", szHere);
+}
+
+DWORD
+NetFtpListNext(NETFTPPUT *pPut, LPCWSTR pszUrl, NETENTRY **ppEntries, INT *pc)
+{
+   ADDRESS address;
+   CHAR szHere[ANSWER_CB];
+   DWORD dwError, dwBack;
+
+   *ppEntries = NULL;
+   *pc = 0;
+   if (!ReadAddress(pszUrl, &address))
+      return ERROR_BAD_PATHNAME;
+   if (!address.szPath[0])
+      return ReadFolder(&pPut->ftp, pszUrl, ppEntries, pc);
+   if (!Where(&pPut->ftp, szHere))
+      return E_ANSWER | 502;
+   dwError = Do(&pPut->ftp, "CWD", address.szPath);
+   if (dwError)
+      return dwError;
+   dwError = ReadFolder(&pPut->ftp, pszUrl, ppEntries, pc);
+   if (dwError && !NetFtpIsRefused(dwError))
+      return dwError;
+   dwBack = Do(&pPut->ftp, "CWD", szHere);
+   if (!dwBack)
+      return dwError;
+   LocalFree(*ppEntries);
+   *ppEntries = NULL;
+   *pc = 0;
+   return IsAnswer(dwBack) ? ERROR_PATH_NOT_FOUND : dwBack;        /* not where we think we are: no more on this line */
+}
+
+DWORD
+NetFtpGetNext(NETFTPPUT *pPut, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink)
+{
+   ADDRESS address;
+
+   return ReadAddress(pszUrl, &address) ? GetFile(&pPut->ftp, address.szPath, pfnSink, pvSink) : ERROR_BAD_PATHNAME;
+}
+
+BOOL
+NetFtpIsRefused(DWORD dwError)
+{
+   return dwError == E_NOTSHOWN || (IsAnswer(dwError) && (dwError & 0xFFFF) >= 500 && (dwError & 0xFFFF) != 530);
 }
 
 DWORD

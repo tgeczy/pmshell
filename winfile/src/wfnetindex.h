@@ -29,6 +29,7 @@ typedef struct {
    WCHAR szName[NETTITLE_CCH];
    WCHAR szUrl[NETPATH_CCH];
    WCHAR szAbout[NETABOUT_CCH];     /* size and date, in the words of the page; can be empty */
+   LONGLONG cb;                     /* -1 if the server has not said it exactly */
 } NETENTRY;
 
 /* The entries of the page that came from pszUrl, folders first and then by name, to be LocalFree'd. The number is in pc.
@@ -50,7 +51,7 @@ BOOL NetIndexBelow(LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszOut);
    there stays. */
 BOOL NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom);
 
-/* Writes szAbout. cb is -1 if nobody knows it; pft can be NULL or 0. */
+/* Writes szAbout and cb, which is -1 if nobody knows it; pft can be NULL or 0. */
 VOID NetIndexAbout(NETENTRY *pEntry, LONGLONG cb, const FILETIME *pft);
 
 /* Folders first, and then by name. */

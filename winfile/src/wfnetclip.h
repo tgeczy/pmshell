@@ -16,10 +16,10 @@
 
 #include <windows.h>
 
-/* An address, for every program as text. With a name it is a file on a server, which File Manager can paste. */
+/* An address, for every program as text. With a name it is a file or folder on a server, which File Manager can paste. */
 BOOL NetClipCopy(HWND hwnd, LPCWSTR pszAddress, LPCWSTR pszName);
 
-/* TRUE if a file on a server has been copied. */
+/* TRUE if a file or folder on a server has been copied. */
 BOOL NetClipIs(VOID);
 
 /* Gets it into this folder, and tells if that cannot be done. */

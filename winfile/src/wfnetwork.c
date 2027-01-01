@@ -130,6 +130,13 @@ NetworkErrorText(UINT ids, DWORD dwError, LPCWSTR pszName, LPCWSTR pszBetween, L
       Say(szWhy, COUNTOF(szWhy), IDS_NET_SMB1OFF, NULL);
    else if (dwError == ERROR_ACCESS_DENIED && ids == IDS_NET_CANNOTSAVE)
       Say(szWhy, COUNTOF(szWhy), IDS_NET_NOTTAKEN, NULL);
+   /* Not that it cannot be saved: most of it is there. */
+   else if ((dwError & 0xFFFF0000) == NETERROR_LEFT) {
+      if (!LoadString(hAppInstance, IDS_NET_LEFT, szWhy, COUNTOF(szWhy)))
+         szWhy[0] = CHAR_NULL;
+      wnsprintfW(pszText, cch, szWhy, pszName, dwError & 0xFFFF);
+      return;
+   }
    else if (NetWebError(dwError, szWhy, COUNTOF(szWhy)))
       ;
    else if (!FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError, 0, szWhy,
@@ -652,6 +659,12 @@ GoUp(HWND hwnd)
 /* ---- Uploads and downloads ---- */
 
 static BOOL
+IsOnServer(const ITEM *pItem)
+{
+   return pItem && (pItem->nKind == KIND_WEBFILE || pItem->nKind == KIND_WEBFOLDER);
+}
+
+static BOOL
 IsHere(VOID)
 {
    return GetActiveWindow() == s_hwndNetwork;
@@ -767,7 +780,7 @@ QueueIt(NETJOB *pJob, UINT ids)
       NetworkShowError(s_hwndNetwork, pJob->bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, ERROR_BUSY, szName);
 }
 
-/* A file of a web or FTP server, to this PC. */
+/* A file or a folder of a web or FTP server, to this PC. */
 static VOID
 SaveFile(HWND hwnd)
 {
@@ -776,7 +789,7 @@ SaveFile(HWND hwnd)
    WCHAR szName[NETTITLE_CCH];
    DWORD dwError;
 
-   if (!pItem || pItem->nKind != KIND_WEBFILE) {
+   if (!IsOnServer(pItem)) {
       MessageBeep(MB_OK);
       return;
    }
@@ -852,7 +865,7 @@ Copy(HWND hwnd)
    const ITEM *pItem = ItemAt(Selected());
 
    if (!pItem || !pItem->szPath[0] ||
-      !NetClipCopy(hwnd, pItem->szPath, pItem->nKind == KIND_WEBFILE ? pItem->szName : NULL))
+      !NetClipCopy(hwnd, pItem->szPath, IsOnServer(pItem) ? pItem->szName : NULL))
       MessageBeep(MB_OK);
 }
 
@@ -1033,7 +1046,7 @@ ShowButtons(HWND hwnd)
    const ITEM *pItem = ItemAt(Selected());
 
    EnableWindow(GetDlgItem(hwnd, IDC_NET_UP), s_szServer[0] != CHAR_NULL);
-   EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), pItem && pItem->nKind == KIND_WEBFILE);
+   EnableWindow(GetDlgItem(hwnd, IDC_NET_SAVE), IsOnServer(pItem));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_UPLOAD), CanUpload());
    EnableWindow(GetDlgItem(hwnd, IDC_NET_DRIVE), IsFolder(pItem));
    EnableWindow(GetDlgItem(hwnd, IDC_NET_RENAME), pItem && pItem->nKind == KIND_PLACE);

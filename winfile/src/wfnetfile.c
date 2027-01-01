@@ -13,8 +13,11 @@
 
 #include "winfile.h"
 #include "wfnetfile.h"
+#include "wfnetplace.h"
 
 #include <commdlg.h>
+#include <shlobj.h>
+#include <shlwapi.h>
 
 typedef BOOL (WINAPI *ASKPROC)(LPOPENFILENAMEW);
 typedef DWORD (WINAPI *WHYPROC)(VOID);
@@ -59,4 +62,26 @@ NetFileAskWhich(HWND hwnd, LPWSTR pszPaths, DWORD cchPaths)
 {
    pszPaths[0] = CHAR_NULL;
    return Ask(hwnd, "GetOpenFileNameW", OFN_FILEMUSTEXIST | OFN_ALLOWMULTISELECT, pszPaths, cchPaths);
+}
+
+DWORD
+NetFileAskFolder(HWND hwnd, LPCWSTR pszName, LPWSTR pszPath)
+{
+   WCHAR szFormat[128], szAsk[NETTITLE_CCH + 128];
+   LPITEMIDLIST pidl;
+   BROWSEINFOW bi;
+   BOOL bDone;
+
+   LoadString(hAppInstance, IDS_NET_WHERETO, szFormat, COUNTOF(szFormat));
+   wnsprintfW(szAsk, COUNTOF(szAsk), szFormat, pszName);
+   ZeroMemory(&bi, sizeof(bi));
+   bi.hwndOwner = hwnd;
+   bi.lpszTitle = szAsk;
+   bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+   pidl = SHBrowseForFolderW(&bi);
+   if (!pidl)
+      return ERROR_CANCELLED;
+   bDone = SHGetPathFromIDListW(pidl, pszPath);
+   CoTaskMemFree(pidl);
+   return bDone ? NO_ERROR : ERROR_PATH_NOT_FOUND;
 }

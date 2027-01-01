@@ -3699,6 +3699,50 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     closesocket(s_hFtp);
 }
 
+/* A whole folder comes as well. What a server calls its files never leads out of the folder, and what it does not give
+   out is told. */
+static void CheckFolderToFileManager(void)
+{
+    PROCESS_INFORMATION pi, piNetwork = s_pi;
+    HWND hwndFocus, hwndNetwork = s_hwndFrame;
+    WCHAR szFolder[MAX_PATH + 2], szNew[MAX_PATH], sz[MAX_PATH];
+    DWORD dwStart;
+
+    wnsprintfW(szFolder, ARRAYSIZE(szFolder), L"\"%s\"", InRoot(L"files\\Beta"));
+    CtrlKey('C');
+    s_hwndFrame = StartSecond(szFolder, &pi, &hwndFocus);
+    s_pi = pi;
+    CtrlKey('V');
+    /* Another program, which has not been told the password. */
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
+        StrStrW(TextOf(GetLastActivePopup(s_hwndFrame)), L"Sign in") == NULL; )
+        Sleep(50);
+    AnswerWho(L"bar");
+    for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
+        lstrcmpW(TextOf(GetLastActivePopup(s_hwndFrame)), L"Network") != 0; )
+        Sleep(50);
+    CHECK(AnswerBox(IDCANCEL));
+    Settle();
+    StopSecond(s_hwndFrame, &pi);
+    s_hwndFrame = hwndNetwork;
+    s_pi = piNetwork;
+
+    PathCombineW(szNew, InRoot(L"files\\Beta"), L"my songs");
+    PathCombineW(sz, szNew, L".._.._evil.txt");
+    CHECK(SizeOfFile(sz) == 3);
+    CHECK(DeleteFileW(sz));
+    PathCombineW(sz, szNew, L"_NUL");
+    CHECK(SizeOfFile(sz) == 4);
+    CHECK(DeleteFileW(sz));
+    PathCombineW(sz, szNew, L"one.txt");
+    CHECK(SizeOfFile(sz) == 10);
+    PathCombineW(sz, szNew, L"deep \x00e9\\two.txt");
+    CHECK(SizeOfFile(sz) == 20);
+    PathCombineW(sz, szNew, L"void");
+    CHECK(PathIsDirectoryW(sz));
+    DeleteSongs(szNew);         /* which fails if there is anything else in it */
+}
+
 /* ---- A WebDAV server that keeps what it is given, for foo with the password bar ---- */
 
 #define STORE_MAX       16
@@ -3730,7 +3774,13 @@ static const char *StoreDo(const char *pszAsk, const char *pszMethod, char *pszP
         pszPath[--cch] = '\0';
     ps = StoreFind(pszPath);
     if (strcmp(pszMethod, "GET") == 0)
-        return "404 Not Found";
+    {
+        if (ps == NULL || ps->fFolder || ps->cb < 0 || ps->cb >= cbBody)
+            return "404 Not Found";
+        memset(pszBody, 'x', ps->cb);
+        pszBody[ps->cb] = '\0';
+        return "200 OK";
+    }
     if (strcmp(pszMethod, "PROPFIND") == 0)
     {
         BOOL fRoot = strcmp(pszPath, "/store") == 0;
@@ -3879,6 +3929,10 @@ static void files_and_folders_go_to_a_webdav_server(void)
     CHECK(strcmp(s_szStoreLog, "MKCOL /store/my%20songs 0\nMKCOL /store/my%20songs/deep%20%C3%A9 0\n"
         "PUT /store/my%20songs/deep%20%C3%A9/two.txt 20\nPUT /store/my%20songs/one.txt 10\n"
         "MKCOL /store/my%20songs/void 0\n") == 0);
+    StoreDo("", "PUT", lstrcpyA(szPath, "/store/my%20songs/..%5C..%5Cevil.txt"), 3, NULL, 0);
+    StoreDo("", "PUT", lstrcpyA(szPath, "/store/my%20songs/NUL"), 4, NULL, 0);
+    StoreDo("", "PUT", lstrcpyA(szPath, "/store/my%20songs/gone.txt"), -1, NULL, 0);
+    CheckFolderToFileManager();
 
     /* A file, and another in its place: the old one goes only when the new one is there. */
     s_szStoreLog[0] = '\0';

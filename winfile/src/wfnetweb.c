@@ -178,6 +178,22 @@ ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
    }
 }
 
+VOID
+NetWebRead(const NETWAITER *pWaiter, NETPAGE *pPage)
+{
+   if (NetFtpIs(pPage->szUrl))
+      pPage->dwError = NetFtpList(pWaiter, pPage->szUrl, &pPage->pEntries, &pPage->cEntries);
+   else
+      ReadPage(pWaiter, pPage);
+}
+
+BOOL
+NetWebIsRefused(DWORD dwError)
+{
+   return dwError == E_NOTALIST || NetFtpIsRefused(dwError) ||
+      (dwError >= (NETWEB_STATUS | 400) && dwError <= (NETWEB_STATUS | 599) && dwError != (NETWEB_STATUS | 401));
+}
+
 static DWORD WINAPI
 JobThread(LPVOID pv)
 {
@@ -186,10 +202,7 @@ JobThread(LPVOID pv)
 
    if (pPage) {
       lstrcpynW(pPage->szUrl, pJob->szUrl, COUNTOF(pPage->szUrl));
-      if (NetFtpIs(pPage->szUrl))
-         pPage->dwError = NetFtpList(&pJob->waiter, pPage->szUrl, &pPage->pEntries, &pPage->cEntries);
-      else
-         ReadPage(&pJob->waiter, pPage);
+      NetWebRead(&pJob->waiter, pPage);
       if (!Parcel_Post(pJob->waiter.hwnd, pJob->uMsg, (WPARAM)pJob->waiter.nJob, pPage))
          NetWebFree(pPage);
    }

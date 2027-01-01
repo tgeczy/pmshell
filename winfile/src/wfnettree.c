@@ -2,7 +2,7 @@
 
    wfnettree.c
 
-   What is to go to a server: see wfnettree.h.
+   Files and folders with all that is in them: see wfnettree.h.
 
    Written for PMShell; not part of Microsoft's File Manager.
 
@@ -50,12 +50,10 @@ MakeRoom(VOID **ppv, DWORD *pcRoom, DWORD cNeed, DWORD cbOne)
    return TRUE;
 }
 
-/* What szPath and szName are now. */
-static DWORD
-Add(READER *pReader, BOOL bFolder, BOOL bChosen, ULONGLONG cb)
+DWORD
+NetTreeAdd(NETTREE *pTree, BOOL bFolder, BOOL bChosen, ULONGLONG cb, LPCWSTR pszPath, LPCWSTR pszName)
 {
-   NETTREE *pTree = pReader->pTree;
-   DWORD cchPath = lstrlenW(pReader->szPath) + 1, cchName = lstrlenW(pReader->szName) + 1;
+   DWORD cchPath = lstrlenW(pszPath) + 1, cchName = lstrlenW(pszName) + 1;
    NETTREEITEM *pItem;
 
    if (!MakeRoom((VOID **)&pTree->pItems, (DWORD *)&pTree->cRoom, pTree->c + 1, sizeof(*pItem)) ||
@@ -67,14 +65,21 @@ Add(READER *pReader, BOOL bFolder, BOOL bChosen, ULONGLONG cb)
    pItem->cb = bFolder ? 0 : cb;
    pItem->ichPath = pTree->cch;
    pItem->ichName = pTree->cch + cchPath;
-   CopyMemory(pTree->pszText + pItem->ichPath, pReader->szPath, cchPath * sizeof(WCHAR));
-   CopyMemory(pTree->pszText + pItem->ichName, pReader->szName, cchName * sizeof(WCHAR));
+   CopyMemory(pTree->pszText + pItem->ichPath, pszPath, cchPath * sizeof(WCHAR));
+   CopyMemory(pTree->pszText + pItem->ichName, pszName, cchName * sizeof(WCHAR));
    pTree->cch += cchPath + cchName;
    if (!bFolder) {
       pTree->cFiles++;
       pTree->cbAll += cb;
    }
    return NO_ERROR;
+}
+
+/* What szPath and szName are now. */
+static DWORD
+Add(const READER *pReader, BOOL bFolder, BOOL bChosen, ULONGLONG cb)
+{
+   return NetTreeAdd(pReader->pTree, bFolder, bChosen, cb, pReader->szPath, pReader->szName);
 }
 
 /* One step further down, and FALSE if it does not fit. */
