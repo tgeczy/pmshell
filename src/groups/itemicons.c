@@ -182,16 +182,16 @@ static HICON Load(const WCHAR *pszPath, int cx)
     return hIcon;
 }
 
-int ItemIcons_GetIndex(HIMAGELIST himl, BOOL fOwn, const WCHAR *pszPath)
+int ItemIcons_GetIndex(HIMAGELIST himlOwn, const WCHAR *pszPath)
 {
     HIMAGELIST himlFrom;
     HICON hIcon;
     int iAdded;
 
-    if (!fOwn)
+    if (himlOwn == NULL)
         return GetCommonIndex(pszPath);
 
-    hIcon = Load(pszPath, GetWidth(himl));
+    hIcon = Load(pszPath, GetWidth(himlOwn));
     if (hIcon == NULL)
     {
         /* Then the largest that Windows has of it, made to fit. */
@@ -203,7 +203,7 @@ int ItemIcons_GetIndex(HIMAGELIST himl, BOOL fOwn, const WCHAR *pszPath)
     if (hIcon == NULL)
         return I_IMAGENONE;
 
-    iAdded = ImageList_AddIcon(himl, hIcon);
+    iAdded = ImageList_AddIcon(himlOwn, hIcon);
     DestroyIcon(hIcon);
     return iAdded >= 0 ? iAdded : I_IMAGENONE;
 }

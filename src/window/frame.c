@@ -604,6 +604,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             g_sysint.UpdateEnvironment();
         Clock_Update();
         Icons_OnNewSizes();
+        if (wParam == SPI_SETHIGHCONTRAST)
+            Frame_UpdateLooks();
         break;
 
     case WM_SYSCOLORCHANGE:

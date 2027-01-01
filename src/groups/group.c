@@ -91,18 +91,23 @@ static void SetSpacing(const PMGROUP *pg)
 }
 
 /* Gives the empty list its pictures. */
-static HIMAGELIST TakeIcons(PMGROUP *pg, BOOL *pfOwn)
+static void TakeIcons(PMGROUP *pg)
 {
-    HIMAGELIST himl = ItemIcons_Open(pg->cItems, pfOwn);
+    BOOL fOwn;
+    HIMAGELIST himl = ItemIcons_Open(pg->cItems, &fOwn);
 
     pg->cxIcons = ItemIcons_GetSize();
     ListView_SetImageList(pg->hwndList, himl, LVSIL_NORMAL);
     SetSpacing(pg);
 
     DropIcons(pg);
-    if (*pfOwn)
+    if (fOwn)
         pg->himlOwn = himl;
-    return himl;
+}
+
+static int GetIconIndex(const PMGROUP *pg, const PMITEM *pItem)
+{
+    return ItemIcons_GetIndex(pg->himlOwn, pItem->pszPath);
 }
 
 /*
@@ -114,8 +119,6 @@ static HIMAGELIST TakeIcons(PMGROUP *pg, BOOL *pfOwn)
 static void Populate(PMGROUP *pg)
 {
     WCHAR szEmpty[256];
-    HIMAGELIST himl;
-    BOOL fOwn;
     UINT i;
 
     if (pg->fPopulated || pg->hwnd == NULL)
@@ -131,7 +134,7 @@ static void Populate(PMGROUP *pg)
 
     pg->fPopulated = TRUE;
     SendMessageW(pg->hwndList, WM_SETREDRAW, FALSE, 0);
-    himl = TakeIcons(pg, &fOwn);
+    TakeIcons(pg);
 
     for (i = 0; i < pg->cItems; i++)
     {
@@ -141,7 +144,7 @@ static void Populate(PMGROUP *pg)
         lvi.iItem = (int)i;
         lvi.iSubItem = 0;
         lvi.pszText = pg->pItems[i].pszName;
-        lvi.iImage = ItemIcons_GetIndex(himl, fOwn, pg->pItems[i].pszPath);
+        lvi.iImage = GetIconIndex(pg, &pg->pItems[i]);
         lvi.lParam = (LPARAM)i;
 
         /* The place in the list is the item's number: one left out would shift the rest. */
@@ -316,7 +319,7 @@ static void DrawLine(HDC hdc, UINT ids, RECT *prc)
 }
 
 /* On the empty list; whoever cannot see it is told by its description. */
-static LRESULT OnDraw(const PMGROUP *pg, const NMCUSTOMDRAW *pnmcd)
+static LRESULT DrawEmpty(const PMGROUP *pg, const NMCUSTOMDRAW *pnmcd)
 {
     int cx = Dpi_Metric(SM_CXICON);
     HGDIOBJ hFontOld;
@@ -374,7 +377,7 @@ static LRESULT OnNotify(const PMGROUP *pg, const NMHDR *pnmh)
         break;
 
     case NM_CUSTOMDRAW:
-        return OnDraw(pg, (const NMCUSTOMDRAW *)pnmh);
+        return DrawEmpty(pg, (const NMCUSTOMDRAW *)pnmh);
     }
     return 0;
 }

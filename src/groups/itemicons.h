@@ -23,5 +23,5 @@ int ItemIcons_GetSize(void);
  */
 HIMAGELIST ItemIcons_Open(UINT cItems, BOOL *pfOwn);
 
-/* The number of an item's picture in that list; in one of the caller's own it is added. */
-int ItemIcons_GetIndex(HIMAGELIST himl, BOOL fOwn, const WCHAR *pszPath);
+/* The number of an item's picture: it is added to the caller's own list, or with NULL is that in all lists of Windows. */
+int ItemIcons_GetIndex(HIMAGELIST himlOwn, const WCHAR *pszPath);
