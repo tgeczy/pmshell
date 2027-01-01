@@ -19,6 +19,7 @@
 #include "settings.h"
 #include "startmenu.h"
 #include "switcher.h"
+#include "minimized.h"
 #include "editkeys.h"
 #include "tabs.h"
 #include "toolbar.h"
@@ -90,7 +91,7 @@ void App_ProcessMessage(MSG *pmsg)
 {
     int nKey;
 
-    if (Switcher_PreTranslate(pmsg))
+    if (Switcher_PreTranslate(pmsg) || Minimized_PreTranslate(pmsg))
         return;
 
     nKey = Toolbar_PreTranslate(pmsg);

@@ -495,7 +495,6 @@ static void FillList(void)
     HIMAGELIST himl = ImageList_Create(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON),
         ILC_COLOR32 | ILC_MASK, (int)s_cTasks, 1);
     WCHAR szTitle[256];
-    WCHAR szMore[256];
     LVITEMW lvi;
     DWORD dwBegan = GetTickCount();
     UINT i;
@@ -513,13 +512,7 @@ static void FillList(void)
 
     for (i = 0; i < s_cTasks; i++)
     {
-        szTitle[0] = L'\0';
-        Tasks_GetName(s_ahwnd[i], szTitle, ARRAYSIZE(szTitle));
-        if (Attention_IsWantedBy(s_ahwnd[i]))
-        {
-            wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_ATTENTION), szTitle);
-            Str_Copy(szTitle, ARRAYSIZE(szTitle), szMore);
-        }
+        Attention_GetName(s_ahwnd[i], szTitle, ARRAYSIZE(szTitle));
         lvi.iItem = (int)i;
         lvi.iImage = ImageList_AddIcon(himl, GetWindowIcon(s_ahwnd[i], GetTickCount() - dwBegan < ICONS_MS));
 

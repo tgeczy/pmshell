@@ -8,6 +8,9 @@
 
 #include "pmshell.h"
 #include "attention.h"
+#include "resource.h"
+#include "tasks.h"
+#include "util.h"
 
 /* HSHELL_*, with the bit that says a window blinks, or fills the screen. */
 #define WINDOW_DESTROYED    2
@@ -42,6 +45,18 @@ BOOL Attention_IsWantedBy(HWND hwnd)
     }
 
     return FALSE;
+}
+
+void Attention_GetName(HWND hwnd, WCHAR *pszOut, UINT cchOut)
+{
+    WCHAR szName[256];
+
+    szName[0] = L'\0';
+    Tasks_GetName(hwnd, szName, ARRAYSIZE(szName));
+    if (Attention_IsWantedBy(hwnd))
+        wnsprintfW(pszOut, (int)cchOut, Str_Load(IDS_ATTENTION), szName);
+    else
+        Str_Copy(pszOut, cchOut, szName);
 }
 
 void Attention_OnShellHook(WPARAM nCode, HWND hwnd)

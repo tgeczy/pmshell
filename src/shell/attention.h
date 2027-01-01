@@ -13,3 +13,6 @@
 void Attention_OnShellHook(WPARAM nCode, HWND hwnd);
 
 BOOL Attention_IsWantedBy(HWND hwnd);
+
+/* The name of a window for a list, with the word right behind it that it wants attention. */
+void Attention_GetName(HWND hwnd, WCHAR *pszOut, UINT cchOut);

@@ -18,6 +18,7 @@
 #include "shell.h"
 #include "tasks.h"
 #include "tray.h"
+#include "volumebox.h"
 
 enum { ALPHA, ALPHA_DIALOG, BETA, ASLEEP, GAMMA, WINDOWS };
 
@@ -26,6 +27,7 @@ enum { ALPHA, ALPHA_DIALOG, BETA, ASLEEP, GAMMA, WINDOWS };
 static HWND   s_ahwnd[WINDOWS];
 static HWND   s_ahwndCrowd[CROWD];
 static BOOL   s_fCrowd;
+static BOOL   s_fCrowdMinimized;
 static HANDLE s_hReady, s_hThread;
 static DWORD  s_idThread;
 
@@ -53,7 +55,11 @@ static DWORD WINAPI ProgramThread(void *pv)
     s_ahwnd[ASLEEP] = OpenWindow(L"In the tray", NULL, FALSE);
     s_ahwnd[GAMMA] = OpenWindow(L"Gamma", NULL, FALSE);
     for (i = 0; s_fCrowd && i < CROWD; i++)
-        s_ahwndCrowd[i] = OpenWindow(L"One of many", NULL, TRUE);
+    {
+        /* None comes to the front for a moment: for so many that takes longer than the test waits. */
+        s_ahwndCrowd[i] = OpenWindow(L"One of many", NULL, FALSE);
+        ShowWindow(s_ahwndCrowd[i], s_fCrowdMinimized ? SW_SHOWMINNOACTIVE : SW_SHOWNA);
+    }
     PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);
     SetEvent(s_hReady);
 
@@ -67,6 +73,16 @@ static DWORD WINAPI ProgramThread(void *pv)
     return 0;
 }
 
+/* A window that comes to the front asks the one that was there, and that may be one of ours. */
+static void WaitAnswering(HANDLE hObject)
+{
+    DWORD dwBegan = GetTickCount();
+
+    while (GetTickCount() - dwBegan < 5000 &&
+        MsgWaitForMultipleObjects(1, &hObject, FALSE, 100, QS_ALLINPUT) != WAIT_OBJECT_0)
+        Pump();
+}
+
 static void Begin(void)
 {
     Fixture_Reset();
@@ -74,7 +90,7 @@ static void Begin(void)
     ZeroMemory(s_ahwnd, sizeof(s_ahwnd));
     s_hReady = CreateEventW(NULL, FALSE, FALSE, NULL);
     s_hThread = CreateThread(NULL, 0, ProgramThread, GetThreadDesktop(GetCurrentThreadId()), 0, &s_idThread);
-    WaitForSingleObject(s_hReady, 5000);
+    WaitAnswering(s_hReady);
     CHECK(s_ahwnd[ALPHA] != NULL);
     Desks_TakeKeys(TRUE);
 }
@@ -84,7 +100,7 @@ static void End(void)
     Desks_ShowAll();
     Desks_TakeKeys(FALSE);
     PostThreadMessageW(s_idThread, WM_QUIT, 0, 0);
-    WaitForSingleObject(s_hThread, 5000);
+    WaitAnswering(s_hThread);
     CloseHandle(s_hThread);
     CloseHandle(s_hReady);
     Pump();
@@ -531,20 +547,25 @@ static void settings_open_on_another_desktop_are_gone_to(void)
     End();
 }
 
-/* As wide as c icons, after a moment; 0 is nothing to be seen. */
+static HWND Strip(void)
+{
+    return FindWindowW(L"PMShellMinimized", NULL);
+}
+
+static HWND StripList(void)
+{
+    return GetDlgItem(Strip(), IDC_MINIMIZED);
+}
+
+/* c windows are in it, after a moment; with none there is nothing to be seen. */
 static BOOL HasIcons(int c)
 {
-    HWND hwnd = FindWindowW(L"PMShellMinimized", NULL);
-    RECT rc;
-    int cx = 0;
     int i;
 
     for (i = 0; i < 100; i++)
     {
         Pump();
-        GetClientRect(hwnd, &rc);
-        cx = IsWindowVisible(hwnd) ? rc.right : 0;
-        if (cx / max(GetSystemMetrics(SM_CXICONSPACING), 1) == c)
+        if (SendMessageW(StripList(), LB_GETCOUNT, 0, 0) == c && !IsWindowVisible(Strip()) == (c == 0))
             return TRUE;
         Sleep(20);
     }
@@ -552,22 +573,46 @@ static BOOL HasIcons(int c)
     return FALSE;
 }
 
-static void minimized_windows_stand_along_the_bottom(void)
+static void DoubleClick(HWND hwnd, int x, int y)
 {
-    HWND hwnd;
+    SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+    SendMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+    SendMessageW(hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(x, y));
+    SendMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+    Pump();
+}
+
+/* Found by a user with a touch screen: a finger on the icons had nothing read out, and between them it fell through. */
+static void a_finger_finds_each_minimized_window(void)
+{
+    RECT rc, rcStrip;
+    int i;
 
     Begin();
     Tray_Start();
-    hwnd = FindWindowW(L"PMShellMinimized", NULL);
-    CHECK(hwnd != NULL && HasIcons(0));
+    CHECK(Strip() != NULL && HasIcons(0));
     ShowWindowAsync(s_ahwnd[ALPHA], SW_SHOWMINNOACTIVE);
     CHECK(HasIcons(1));
     ShowWindowAsync(s_ahwnd[BETA], SW_SHOWMINNOACTIVE);
     CHECK(HasIcons(2));
 
-    /* Nobody gets there with the keyboard. A double click opens the one it is on: the first is the first minimized. */
-    CHECK(SendMessageW(hwnd, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
-    SendMessageW(hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(10, 10));
+    /* All of each place belongs to its window: the corners too, and what is between the picture and the name. */
+    for (i = 0; i < 2; i++)
+    {
+        const WCHAR *pszName = i == 0 ? L"Alpha, minimized, 1 of 2" : L"Beta, minimized, 2 of 2";
+
+        SendMessageW(StripList(), LB_GETITEMRECT, (WPARAM)i, (LPARAM)&rc);
+        CHECK(rc.right - rc.left >= GetSystemMetrics(SM_CXICONSPACING));
+        CHECK_STR(AccessibleNameAt(StripList(), rc.left + 1, rc.top + 1), pszName);
+        CHECK_STR(AccessibleNameAt(StripList(), rc.right - 2, rc.bottom - 2), pszName);
+        CHECK_STR(AccessibleNameAt(StripList(), (rc.left + rc.right) / 2, GetSystemMetrics(SM_CYICON) + 5), pszName);
+    }
+
+    /* Nothing of the window is beside them. */
+    GetClientRect(Strip(), &rcStrip);
+    CHECK_INT(rcStrip.right, rc.right);
+
+    DoubleClick(StripList(), 10, 10);
     CHECK(g_outside.hwndSwitchedTo == s_ahwnd[ALPHA]);
 
     /* Those of another desktop are there. */
@@ -578,36 +623,136 @@ static void minimized_windows_stand_along_the_bottom(void)
     ShowWindowAsync(s_ahwnd[ALPHA], SW_SHOWNOACTIVATE);
     CHECK(HasIcons(1));
     Tray_Stop();
-    CHECK(FindWindowW(L"PMShellMinimized", NULL) == NULL);
+    CHECK(Strip() == NULL);
     End();
 }
 
-static void more_minimized_windows_than_two_rows_are_in_the_task_list(void)
+static const WCHAR *ChosenInStrip(void)
 {
-    HWND hwnd;
-    RECT rc;
-    int i;
+    static WCHAR s_szText[200];
 
-    s_fCrowd = TRUE;
+    s_szText[0] = L'\0';
+    SendMessageW(StripList(), LB_GETTEXT, (WPARAM)SendMessageW(StripList(), LB_GETCURSEL, 0, 0), (LPARAM)s_szText);
+    return s_szText;
+}
+
+static void windows_t_goes_to_the_minimized_windows(void)
+{
     Begin();
-    for (i = 0; i < CROWD; i++)
-        ShowWindowAsync(s_ahwndCrowd[i], SW_SHOWMINNOACTIVE);
-    for (i = 0; i < 200 && !IsIconic(s_ahwndCrowd[CROWD - 1]); i++)
-        Sleep(10);
     Tray_Start();
+    CHECK(HasIcons(0));
 
-    hwnd = FindWindowW(L"PMShellMinimized", NULL);
-    CHECK(HasIcons(GetSystemMetrics(SM_CXSCREEN) / GetSystemMetrics(SM_CXICONSPACING)));
-    GetClientRect(hwnd, &rc);
-    CHECK(rc.bottom < 4 * GetSystemMetrics(SM_CYICONSPACING));
-    SendMessageW(hwnd, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(rc.right - 10, 10));
-    Pump();
-    CHECK(List() != NULL);
-    PressIn(List(), VK_ESCAPE);
+    /* With none there it says so, and nobody is sent anywhere. */
+    g_outside.hwndFront = s_ahwnd[GAMMA];
+    g_outside.hwndSwitchedTo = NULL;
+    Press(HOTKEY_MINIMIZED);
+    CHECK(g_outside.hwndSwitchedTo == NULL);
+    CHECK(FindWindowExW(FindWindowW(VOLUMEBOX_CLASS, L"Minimized windows"), NULL, L"STATIC", L"none") != NULL);
+
+    ShowWindowAsync(s_ahwnd[ALPHA], SW_SHOWMINNOACTIVE);
+    CHECK(HasIcons(1));
+    ShowWindowAsync(s_ahwnd[BETA], SW_SHOWMINNOACTIVE);
+    CHECK(HasIcons(2));
+    ShowWindowAsync(s_ahwnd[GAMMA], SW_SHOWNOACTIVATE);
+
+    Press(HOTKEY_MINIMIZED);
+    CHECK(g_outside.hwndSwitchedTo == Strip());
+    SendMessageW(Strip(), WM_ACTIVATE, WA_ACTIVE, 0);
+    CHECK_STR(ChosenInStrip(), L"Alpha, minimized, 1 of 2");
+    PressIn(StripList(), VK_RIGHT);
+    CHECK_STR(ChosenInStrip(), L"Beta, minimized, 2 of 2");
+    PressIn(StripList(), VK_UP);
+    CHECK_STR(ChosenInStrip(), L"Alpha, minimized, 1 of 2");
+    SendMessageW(StripList(), WM_CHAR, 'b', 0);
+    CHECK_STR(ChosenInStrip(), L"Beta, minimized, 2 of 2");
+
+    /* Escape and Alt+F4 go back, and the icons stay. */
+    PressIn(StripList(), VK_ESCAPE);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[GAMMA]);
+    g_outside.hwndSwitchedTo = NULL;
+    SendMessageW(Strip(), WM_CLOSE, 0, 0);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[GAMMA]);
+
+    PressIn(StripList(), VK_RETURN);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[BETA]);
+
+    /* The one it is on goes: to its neighbour. The last one goes: back to where the user was. */
+    ShowWindowAsync(s_ahwnd[BETA], SW_SHOWNOACTIVATE);
+    CHECK(HasIcons(1));
+    CHECK_STR(ChosenInStrip(), L"Alpha, minimized, 1 of 1");
+    g_outside.hwndSwitchedTo = NULL;
+    ShowWindowAsync(s_ahwnd[ALPHA], SW_SHOWNOACTIVATE);
+    CHECK(HasIcons(0));
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[GAMMA]);
 
     Tray_Stop();
     End();
-    s_fCrowd = FALSE;
+}
+
+static BOOL IsSeen(int iItem)
+{
+    RECT rcItem, rcList;
+
+    GetClientRect(StripList(), &rcList);
+    return SendMessageW(StripList(), LB_GETITEMRECT, (WPARAM)iItem, (LPARAM)&rcItem) != LB_ERR &&
+        rcItem.left >= 0 && rcItem.right <= rcList.right;
+}
+
+static void more_minimized_windows_than_fit_are_turned_to(void)
+{
+    HWND hwndNext, hwndPrevious;
+    WCHAR szText[64], szWant[64];
+    RECT rc;
+    int i, cAll, cShown;
+
+    s_fCrowd = TRUE;
+    s_fCrowdMinimized = TRUE;
+    Begin();
+    CHECK(IsIconic(s_ahwndCrowd[CROWD - 1]));
+    Tray_Start();
+
+    hwndNext = GetDlgItem(Strip(), IDC_MINIMIZEDNEXT);
+    hwndPrevious = GetDlgItem(Strip(), IDC_MINIMIZEDPREVIOUS);
+    cAll = (int)SendMessageW(StripList(), LB_GETCOUNT, 0, 0);
+    SendMessageW(StripList(), LB_GETITEMRECT, 0, (LPARAM)&rc);
+    i = rc.right;
+    GetClientRect(StripList(), &rc);
+    cShown = rc.right / i;
+    CHECK(cShown > 1 && cShown < cAll && rc.right % i == 0);
+    GetClientRect(Strip(), &rc);
+    CHECK(rc.right <= GetSystemMetrics(SM_CXSCREEN) && rc.bottom < 3 * GetSystemMetrics(SM_CYICONSPACING));
+
+    /* The buttons say how many are on their side, and turn to the next ones, with the keyboard on the first of them. */
+    CHECK(IsWindowEnabled(hwndNext) && !IsWindowEnabled(hwndPrevious));
+    wnsprintfW(szWant, ARRAYSIZE(szWant), L"Next, %d more", cAll - cShown);
+    CHECK_STR(AccessibleName(hwndNext), szWant);
+    SendMessageW(hwndNext, BM_CLICK, 0, 0);
+    Pump();
+    CHECK_INT(SendMessageW(StripList(), LB_GETCURSEL, 0, 0), cShown);
+    CHECK(IsSeen(cShown) && IsSeen(2 * cShown - 1) && !IsSeen(cShown - 1));
+    CHECK(IsWindowEnabled(hwndPrevious));
+    wnsprintfW(szWant, ARRAYSIZE(szWant), L"Previous, %d more", cShown);
+    GetWindowTextW(hwndPrevious, szText, ARRAYSIZE(szText));
+    CHECK_STR(szText, szWant);
+
+    /* The keyboard knows no sets: one step back is the one before, and the strip follows. So it does to the end. */
+    PressIn(StripList(), VK_LEFT);
+    CHECK_INT(SendMessageW(StripList(), LB_GETCURSEL, 0, 0), cShown - 1);
+    CHECK(IsSeen(cShown - 1));
+    PressIn(StripList(), VK_END);
+    CHECK_INT(SendMessageW(StripList(), LB_GETCURSEL, 0, 0), cAll - 1);
+    CHECK(IsSeen(cAll - 1) && !IsWindowEnabled(hwndNext) && IsWindowEnabled(hwndPrevious));
+    PressIn(StripList(), VK_HOME);
+    CHECK(IsSeen(0) && IsWindowEnabled(hwndNext) && !IsWindowEnabled(hwndPrevious));
+
+    /* The wheel turns too, and what is chosen stays. */
+    SendMessageW(StripList(), WM_MOUSEWHEEL, MAKEWPARAM(0, -WHEEL_DELTA), 0);
+    CHECK(!IsSeen(0) && IsSeen(cShown));
+    CHECK_INT(SendMessageW(StripList(), LB_GETCURSEL, 0, 0), 0);
+
+    Tray_Stop();
+    End();
+    s_fCrowd = s_fCrowdMinimized = FALSE;
 }
 
 /* One button more, only while there is a second desktop. */
@@ -724,8 +869,9 @@ void Tests_Desks(void)
     RUN(the_arrows_are_taken_only_with_a_second_desktop);
     RUN(the_arrows_are_taken_before_the_host_of_apps_starts);
     RUN(settings_open_on_another_desktop_are_gone_to);
-    RUN(minimized_windows_stand_along_the_bottom);
-    RUN(more_minimized_windows_than_two_rows_are_in_the_task_list);
+    RUN(a_finger_finds_each_minimized_window);
+    RUN(windows_t_goes_to_the_minimized_windows);
+    RUN(more_minimized_windows_than_fit_are_turned_to);
     RUN(there_is_a_button_with_a_second_desktop);
     RUN(fewer_desktops_allowed_puts_their_windows_on_the_last);
 }

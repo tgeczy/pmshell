@@ -2,12 +2,15 @@
  * MINIMIZED.C
  *   The minimized windows along the bottom of the screen.
  *
- *   All of them are in one window behind all others, which is only as
- *   large as they need and transparent between them. It never becomes the
- *   active one, so neither a click nor a screen reader ends up there.
+ *   They are the lines of a real list, only with the icons side by side:
+ *   so Windows itself tells a screen reader what is where, and all of a
+ *   place belongs to its window, not only the picture and the name.
  *
- *   They fill two rows at most. If there are more, the last icon says how
- *   many, and opens the Task List, which has them all.
+ *   They fill one row. If there are more, a button at each end turns to
+ *   those before and after. The keyboard goes through all of them, and the
+ *   row follows.
+ *
+ *   It lies behind all other windows, but for while the keyboard is in it.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -15,112 +18,223 @@
 
 #include "pmshell.h"
 #include "minimized.h"
+#include "attention.h"
 #include "desks.h"
+#include "dpi.h"
 #include "resource.h"
-#include "switcher.h"
+#include "sysint.h"
 #include "tasks.h"
 #include "util.h"
+#include "volumebox.h"
+
+#ifndef WM_MOUSEWHEEL
+#define WM_MOUSEWHEEL   0x020A
+#endif
 
 #define ITEMS_MAX       256
-#define ROWS_MAX        2
 #define TASKS_MAX       256
 #define NAME_LINES      2
 #define GAP             3
+#define CELL_CY_MAX     255         /* a list takes no higher line */
 #define LOOK_MS         250         /* a window takes a moment to hide or to show itself */
 #define ICON_MS         100
+#define ICONS_MS        500         /* for all of them together */
 #define IDT_LOOK        1
 
 typedef struct ITEM {
     HWND  hwnd;
     HICON hIcon;                    /* that window's own */
-    WCHAR szName[80];
+    WCHAR szName[100];
 } ITEM;
 
 static const WCHAR c_szClass[] = L"PMShellMinimized";
 
 static HWND          s_hwnd;
+static HWND          s_hwndList;
+static HWND          s_hwndPrevious;
+static HWND          s_hwndNext;
+static WNDPROC       s_pfnList;
 static HWINEVENTHOOK s_hHook;
 static HFONT         s_hFont;
-static ITEM          s_aItems[ITEMS_MAX];
-static UINT          s_cItems;
-static HWND          s_hwndChosen;  /* clicked once */
+static ITEM          s_aItems[ITEMS_MAX];   /* as the lines of the list */
+static int           s_cItems;
+static int           s_cShown = 1;  /* so many fit in the row */
 static SIZE          s_sizeItem;
-static UINT          s_cColumns = 1;
-static COLORREF      s_crClear;     /* what is painted in it is not there */
+static int           s_cxTurn;      /* one of the buttons at the ends */
+static int           s_nWheel;      /* of a turn of the wheel that is not whole yet */
+static BOOL          s_fFront;      /* the keyboard is in it */
+static BOOL          s_fOwed;       /* a name has changed meanwhile */
+static HWND          s_hwndBefore;  /* where the user was */
 
-static BOOL IsHere(HWND hwnd)
-{
-    UINT i;
-
-    for (i = 0; i < s_cItems; i++)
-    {
-        if (s_aItems[i].hwnd == hwnd)
-            return TRUE;
-    }
-
-    return FALSE;
-}
-
-/* A program that does not answer must not hold the others up. */
-static HICON GetLargeIcon(HWND hwnd)
+/* A program that does not answer must not hold the others up: then it is the icon of its class. */
+static HICON GetLargeIcon(HWND hwnd, BOOL fAsk)
 {
     DWORD_PTR dwIcon = 0;
 
-    if (!SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, ICON_MS, &dwIcon) ||
+    if (!fAsk || !SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, ICON_MS, &dwIcon) ||
         dwIcon == 0)
         dwIcon = GetClassLongPtrW(hwnd, GCLP_HICON);
 
     return dwIcon ? (HICON)dwIcon : LoadIconW(NULL, IDI_APPLICATION);
 }
 
-/* From left to right, and those that find no room in the row above. */
-static void GetItemRect(UINT iItem, UINT cRows, RECT *prc)
+/* ---- The row ---- */
+
+static int GetFirst(void)
 {
-    SetRect(prc, 0, 0, s_sizeItem.cx, s_sizeItem.cy);
-    OffsetRect(prc, (int)(iItem % s_cColumns) * s_sizeItem.cx, (int)(cRows - 1 - iItem / s_cColumns) * s_sizeItem.cy);
+    return (int)SendMessageW(s_hwndList, LB_GETTOPINDEX, 0, 0);
 }
 
-static UINT CountPlaces(void)
+static int GetChosen(void)
 {
-    return min(s_cItems, ROWS_MAX * s_cColumns);
+    return (int)SendMessageW(s_hwndList, LB_GETCURSEL, 0, 0);
 }
 
-static UINT CountRows(void)
+static void UpdateTurn(HWND hwndTurn, UINT idsNone, UINT idsMore, int cMore)
 {
-    return (CountPlaces() + s_cColumns - 1) / s_cColumns;
+    WCHAR szText[64], szBefore[64];
+
+    if (cMore > 0)
+        wnsprintfW(szText, ARRAYSIZE(szText), Str_Load(idsMore), (UINT)cMore);
+    else
+        Str_Copy(szText, ARRAYSIZE(szText), Str_Load(idsNone));
+
+    GetWindowTextW(hwndTurn, szBefore, ARRAYSIZE(szBefore));
+    if (lstrcmpW(szText, szBefore) != 0)
+    {
+        SetWindowTextW(hwndTurn, szText);
+        InvalidateRect(hwndTurn, NULL, TRUE);
+    }
+    EnableWindow(hwndTurn, cMore > 0);
 }
 
-/* Whether this place has the icon for all that find none. */
-static BOOL IsMore(UINT iPlace)
+static int GetMoreBefore(void)
 {
-    return s_cItems > CountPlaces() && iPlace == CountPlaces() - 1;
+    return GetFirst();
 }
 
-/* That icon stands for the window it is in. */
-static void GetMore(ITEM *pItem)
+static int GetMoreAfter(void)
 {
-    pItem->hwnd = s_hwnd;
-    pItem->hIcon = LoadIconW(g_hInst, MAKEINTRESOURCEW(IDI_TASKS));
-    wnsprintfW(pItem->szName, ARRAYSIZE(pItem->szName), Str_Load(IDS_MINIMIZEDMORE), s_cItems - CountPlaces() + 1);
+    return max(0, s_cItems - GetFirst() - s_cShown);
+}
+
+static void UpdateTurns(void)
+{
+    UpdateTurn(s_hwndPrevious, IDS_TURNPREVIOUS, IDS_TURNPREVIOUSMORE, GetMoreBefore());
+    UpdateTurn(s_hwndNext, IDS_TURNNEXT, IDS_TURNNEXTMORE, GetMoreAfter());
+}
+
+/* To the set before or after this one. */
+static void Turn(int nSets)
+{
+    int iFirst = GetFirst() + nSets * s_cShown;
+
+    SendMessageW(s_hwndList, LB_SETTOPINDEX, (WPARAM)max(0, min(iFirst, s_cItems - s_cShown)), 0);
+    UpdateTurns();
+}
+
+/* The button: the user is then on the first of those that have come, and the button itself keeps nobody. */
+static void OnTurn(int nSets)
+{
+    int iFirst = GetFirst();
+
+    Turn(nSets);
+
+    /* At the end fewer come than a whole set. */
+    iFirst = nSets > 0 ? iFirst + s_cShown : GetFirst();
+    SendMessageW(s_hwndList, LB_SETCURSEL, (WPARAM)min(iFirst, s_cItems - 1), 0);
+    SetFocus(s_hwndList);
+    UpdateTurns();
+}
+
+static void GoBack(void)
+{
+    HWND hwnd = s_hwndBefore;
+
+    if (hwnd == NULL || hwnd == s_hwnd || !IsWindow(hwnd) || !IsWindowVisible(hwnd) || IsIconic(hwnd))
+        hwnd = g_hwndFrame;
+    g_sysint.SwitchTo(hwnd);
+}
+
+static void NoteBefore(void)
+{
+    HWND hwnd = g_sysint.GetFront();
+
+    if (!s_fFront && hwnd != s_hwnd)
+        s_hwndBefore = hwnd;
 }
 
 static void Place(void)
 {
     RECT rcWork;
-    int cx, cy;
+    BOOL fTurns;
+    int cxTurn, cxList;
 
     if (s_cItems == 0)
     {
+        if (s_fFront)
+            GoBack();
         ShowWindow(s_hwnd, SW_HIDE);
         return;
     }
 
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
-    s_cColumns = (UINT)max((rcWork.right - rcWork.left) / s_sizeItem.cx, 1);
-    cx = (int)min(CountPlaces(), s_cColumns) * s_sizeItem.cx;
-    cy = (int)CountRows() * s_sizeItem.cy;
-    SetWindowPos(s_hwnd, HWND_BOTTOM, rcWork.left, rcWork.bottom - cy, cx, cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    InvalidateRect(s_hwnd, NULL, TRUE);
+    s_cShown = max(1, (rcWork.right - rcWork.left) / s_sizeItem.cx);
+    fTurns = s_cItems > s_cShown;
+    if (fTurns)
+        s_cShown = max(1, (rcWork.right - rcWork.left - 2 * s_cxTurn) / s_sizeItem.cx);
+    else
+        s_cShown = s_cItems;
+    cxTurn = fTurns ? s_cxTurn : 0;
+    cxList = s_cShown * s_sizeItem.cx;
+
+    MoveWindow(s_hwndPrevious, 0, 0, cxTurn, s_sizeItem.cy, TRUE);
+    MoveWindow(s_hwndList, cxTurn, 0, cxList, s_sizeItem.cy, TRUE);
+    MoveWindow(s_hwndNext, cxTurn + cxList, 0, cxTurn, s_sizeItem.cy, TRUE);
+    ShowWindow(s_hwndPrevious, fTurns ? SW_SHOWNA : SW_HIDE);
+    ShowWindow(s_hwndNext, fTurns ? SW_SHOWNA : SW_HIDE);
+
+    SetWindowPos(s_hwnd, s_fFront ? HWND_TOP : HWND_BOTTOM, rcWork.left, rcWork.bottom - s_sizeItem.cy,
+        cxList + 2 * cxTurn, s_sizeItem.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+    /* No room is left empty behind the last one. */
+    if (GetFirst() > s_cItems - s_cShown)
+        SendMessageW(s_hwndList, LB_SETTOPINDEX, (WPARAM)(s_cItems - s_cShown), 0);
+    UpdateTurns();
+    RedrawWindow(s_hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+/* ---- Which there are ---- */
+
+static int Find(HWND hwnd)
+{
+    int i;
+
+    for (i = s_cItems - 1; i >= 0 && s_aItems[i].hwnd != hwnd; i--)
+        ;
+
+    return i;
+}
+
+/* The lines as a screen reader has them, with the place: in a list like this it is not told by itself. */
+static void Fill(int iChosen)
+{
+    int iFirst = GetFirst();
+    WCHAR szLine[160];
+    int i;
+
+    SendMessageW(s_hwndList, WM_SETREDRAW, FALSE, 0);
+    SendMessageW(s_hwndList, LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < s_cItems; i++)
+    {
+        wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_MINIMIZEDITEM), s_aItems[i].szName, (UINT)(i + 1),
+            (UINT)s_cItems);
+        SendMessageW(s_hwndList, LB_ADDSTRING, 0, (LPARAM)szLine);
+    }
+    SendMessageW(s_hwndList, LB_SETTOPINDEX, (WPARAM)iFirst, 0);
+    if (s_cItems > 0)
+        SendMessageW(s_hwndList, LB_SETCURSEL, (WPARAM)max(0, min(iChosen, s_cItems - 1)), 0);
+    SendMessageW(s_hwndList, WM_SETREDRAW, TRUE, 0);
 }
 
 /* They keep their places: one that is gone leaves, and a new one comes last. */
@@ -128,42 +242,56 @@ static void Look(void)
 {
     HWND ahwnd[TASKS_MAX];
     WCHAR szName[ARRAYSIZE(s_aItems[0].szName)];
-    UINT cTasks = Tasks_List(ahwnd, ARRAYSIZE(ahwnd));
-    UINT c = 0;
-    UINT i;
+    int cTasks = (int)Tasks_List(ahwnd, ARRAYSIZE(ahwnd));
+    int iChosen = GetChosen();
+    int iNewChosen = iChosen;
     BOOL fChanged = FALSE;
+    BOOL fRenamed = FALSE;
+    DWORD dwBegan = GetTickCount();
+    int c = 0;
+    int i;
 
     for (i = 0; i < s_cItems; i++)
     {
         if (!IsIconic(s_aItems[i].hwnd) || !Tasks_IsTask(s_aItems[i].hwnd))
+        {
+            /* The user stays on their window, or comes to the one that takes its place. */
+            if (i < iChosen)
+                iNewChosen--;
             continue;
+        }
 
         s_aItems[c] = s_aItems[i];
-        Tasks_GetName(s_aItems[c].hwnd, szName, ARRAYSIZE(szName));
+        Attention_GetName(s_aItems[c].hwnd, szName, ARRAYSIZE(szName));
         if (lstrcmpW(szName, s_aItems[c].szName) != 0)
         {
             Str_Copy(s_aItems[c].szName, ARRAYSIZE(s_aItems[c].szName), szName);
-            fChanged = TRUE;
+            fRenamed = TRUE;
         }
         c++;
     }
-    fChanged |= c != s_cItems;
+    fChanged = c != s_cItems;
     s_cItems = c;
 
     for (i = 0; i < cTasks && s_cItems < ITEMS_MAX; i++)
     {
-        if (!IsIconic(ahwnd[i]) || IsHere(ahwnd[i]))
+        if (!IsIconic(ahwnd[i]) || Find(ahwnd[i]) >= 0)
             continue;
 
         s_aItems[s_cItems].hwnd = ahwnd[i];
-        s_aItems[s_cItems].hIcon = GetLargeIcon(ahwnd[i]);
-        Tasks_GetName(ahwnd[i], s_aItems[s_cItems].szName, ARRAYSIZE(s_aItems[0].szName));
+        s_aItems[s_cItems].hIcon = GetLargeIcon(ahwnd[i], GetTickCount() - dwBegan < ICONS_MS);
+        Attention_GetName(ahwnd[i], s_aItems[s_cItems].szName, ARRAYSIZE(s_aItems[0].szName));
         s_cItems++;
         fChanged = TRUE;
     }
 
-    if (fChanged)
+    /* A program that goes on changing its title must not be read out each time to who stands in the list. */
+    s_fOwed = fRenamed && !fChanged && s_fFront;
+    if (fChanged || (fRenamed && !s_fFront))
+    {
+        Fill(iNewChosen);
         Place();
+    }
 }
 
 void Minimized_LookSoon(void)
@@ -174,7 +302,7 @@ void Minimized_LookSoon(void)
 
 void Minimized_OnShellHook(WPARAM nCode, HWND hwnd)
 {
-    if (nCode == HSHELL_WINDOWCREATED ? IsIconic(hwnd) : IsHere(hwnd))
+    if (nCode == HSHELL_WINDOWCREATED ? IsIconic(hwnd) : Find(hwnd) >= 0)
         Minimized_LookSoon();
 }
 
@@ -191,45 +319,74 @@ static void CALLBACK OnMinimize(HWINEVENTHOOK hHook, DWORD dwEvent, HWND hwnd, L
     Minimized_LookSoon();
 }
 
-/* ---- The window ---- */
+/* ---- Painting ---- */
+
+static HGDIOBJ SelectNameFont(HDC hdc)
+{
+    return SelectObject(hdc, s_hFont != NULL ? (HGDIOBJ)s_hFont : GetStockObject(DEFAULT_GUI_FONT));
+}
 
 /* What the sizes and the colours of Windows are now. */
 static void TakeMetrics(void)
 {
+    WCHAR szMore[32];
     LOGFONTW lf;
-    HFONT hOld;
+    HGDIOBJ hOld;
     TEXTMETRICW tm;
+    SIZE sizeMore;
     HDC hdc;
 
     if (s_hFont != NULL)
         DeleteObject(s_hFont);
-    s_hFont = SystemParametersInfoW(SPI_GETICONTITLELOGFONT, sizeof(lf), &lf, 0) ? CreateFontIndirectW(&lf) : NULL;
+    s_hFont = NULL;
+    if (SystemParametersInfoW(SPI_GETICONTITLELOGFONT, sizeof(lf), &lf, 0))
+    {
+        lf.lfHeight = Dpi_Scale(lf.lfHeight);
+        s_hFont = CreateFontIndirectW(&lf);
+    }
 
+    wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_MINIMIZEDMORE), (UINT)ITEMS_MAX);
     hdc = GetDC(s_hwnd);
-    hOld = SelectObject(hdc, s_hFont != NULL ? (HGDIOBJ)s_hFont : GetStockObject(DEFAULT_GUI_FONT));
+    hOld = SelectNameFont(hdc);
     GetTextMetricsW(hdc, &tm);
+    GetTextExtentPoint32W(hdc, szMore, lstrlenW(szMore), &sizeMore);
     SelectObject(hdc, hOld);
     ReleaseDC(s_hwnd, hdc);
 
-    s_sizeItem.cx = max(GetSystemMetrics(SM_CXICONSPACING), GetSystemMetrics(SM_CXICON) + 2 * GAP);
-    s_sizeItem.cy = GetSystemMetrics(SM_CYICON) + NAME_LINES * tm.tmHeight + 4 * GAP;
+    s_sizeItem.cx = max(Dpi_Metric(SM_CXICONSPACING), Dpi_Metric(SM_CXICON) + 2 * GAP);
+    s_sizeItem.cy = min(Dpi_Metric(SM_CYICON) + NAME_LINES * tm.tmHeight + 4 * GAP, CELL_CY_MAX);
+    s_cxTurn = sizeMore.cx + 4 * GAP;
 
-    /* Nearly the colour behind it, for the soft edges of the icons, and none of those a name is painted in. */
-    s_crClear = GetSysColor(COLOR_BACKGROUND) ^ RGB(1, 1, 1);
-    SetLayeredWindowAttributes(s_hwnd, s_crClear, 0, LWA_COLORKEY);
+    SendMessageW(s_hwndList, LB_SETCOLUMNWIDTH, (WPARAM)s_sizeItem.cx, 0);
+    SendMessageW(s_hwndList, LB_SETITEMHEIGHT, 0, s_sizeItem.cy);
 }
 
-static void PaintItem(HDC hdc, const ITEM *pItem, const RECT *prcItem)
+/* The screen as it is behind it, with its picture if it has one. */
+static void PaintBehind(HDC hdc, const RECT *prc)
 {
-    BOOL fChosen = pItem->hwnd == s_hwndChosen;
-    int cxIcon = GetSystemMetrics(SM_CXICON);
-    int cyIcon = GetSystemMetrics(SM_CYICON);
+    int nSaved = SaveDC(hdc);
+
+    FillRect(hdc, prc, GetSysColorBrush(COLOR_BACKGROUND));
+    IntersectClipRect(hdc, prc->left, prc->top, prc->right, prc->bottom);
+    PaintDesktop(hdc);
+    RestoreDC(hdc, nSaved);
+}
+
+static void PaintItem(const DRAWITEMSTRUCT *pdis)
+{
+    const ITEM *pItem = &s_aItems[pdis->itemID];
+    const RECT *prcItem = &pdis->rcItem;
+    BOOL fChosen = (pdis->itemState & ODS_FOCUS) != 0;
+    int cxIcon = Dpi_Metric(SM_CXICON);
+    int cyIcon = Dpi_Metric(SM_CYICON);
     UINT uFormat = DT_CENTER | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS | DT_NOPREFIX;
+    HGDIOBJ hOld = SelectNameFont(pdis->hDC);
     RECT rcName, rcRoom;
     int cxName, cyName;
 
-    DrawIconEx(hdc, (prcItem->left + prcItem->right - cxIcon) / 2, prcItem->top + GAP, pItem->hIcon, cxIcon, cyIcon, 0,
-        NULL, DI_NORMAL);
+    PaintBehind(pdis->hDC, prcItem);
+    DrawIconEx(pdis->hDC, (prcItem->left + prcItem->right - cxIcon) / 2, prcItem->top + GAP, pItem->hIcon, cxIcon,
+        cyIcon, 0, NULL, DI_NORMAL);
 
     rcRoom = *prcItem;
     InflateRect(&rcRoom, -GAP, 0);
@@ -238,7 +395,7 @@ static void PaintItem(HDC hdc, const ITEM *pItem, const RECT *prcItem)
 
     /* The name is on a field of its own, only as large as it is. */
     rcName = rcRoom;
-    DrawTextW(hdc, pItem->szName, -1, &rcName, uFormat | DT_CALCRECT);
+    DrawTextW(pdis->hDC, pItem->szName, -1, &rcName, uFormat | DT_CALCRECT);
     cxName = min(rcName.right - rcName.left + 2 * GAP, rcRoom.right - rcRoom.left);
     cyName = min(rcName.bottom - rcName.top, rcRoom.bottom - rcRoom.top);
     rcName.left = (rcRoom.left + rcRoom.right - cxName) / 2;
@@ -246,100 +403,231 @@ static void PaintItem(HDC hdc, const ITEM *pItem, const RECT *prcItem)
     rcName.top = rcRoom.top;
     rcName.bottom = rcName.top + cyName;
 
-    FillRect(hdc, &rcName, GetSysColorBrush(fChosen ? COLOR_HIGHLIGHT : COLOR_WINDOW));
-    SetTextColor(hdc, GetSysColor(fChosen ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
-    DrawTextW(hdc, pItem->szName, -1, &rcName, uFormat);
+    FillRect(pdis->hDC, &rcName, GetSysColorBrush(fChosen ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+    SetBkMode(pdis->hDC, TRANSPARENT);
+    SetTextColor(pdis->hDC, GetSysColor(fChosen ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+    DrawTextW(pdis->hDC, pItem->szName, -1, &rcName, uFormat);
+    if (fChosen)
+        DrawFocusRect(pdis->hDC, prcItem);
+    SelectObject(pdis->hDC, hOld);
 }
 
-static void Paint(HWND hwnd)
+/* An arrow as on a scroll bar, and below it how many are there. */
+static void PaintTurn(const DRAWITEMSTRUCT *pdis)
 {
-    PAINTSTRUCT ps;
-    HBRUSH hbrClear;
-    HFONT hOld;
-    ITEM more;
-    RECT rc;
-    UINT i;
-    HDC hdc = BeginPaint(hwnd, &ps);
+    BOOL fBack = pdis->hwndItem == s_hwndPrevious;
+    int cMore = fBack ? GetMoreBefore() : GetMoreAfter();
+    int cxArrow = Dpi_Metric(SM_CXICON) / 2;
+    UINT uState = fBack ? DFCS_SCROLLLEFT : DFCS_SCROLLRIGHT;
+    HGDIOBJ hOld = SelectNameFont(pdis->hDC);
+    RECT rc = pdis->rcItem;
+    WCHAR szMore[32];
+    RECT rcArrow;
 
-    hbrClear = CreateSolidBrush(s_crClear);
-    FillRect(hdc, &ps.rcPaint, hbrClear);
-    DeleteObject(hbrClear);
+    DrawFrameControl(pdis->hDC, &rc, DFC_BUTTON, DFCS_BUTTONPUSH | (pdis->itemState & ODS_SELECTED ? DFCS_PUSHED : 0));
 
-    hOld = SelectObject(hdc, s_hFont != NULL ? (HGDIOBJ)s_hFont : GetStockObject(DEFAULT_GUI_FONT));
-    SetBkMode(hdc, TRANSPARENT);
-    GetMore(&more);
-    for (i = 0; i < CountPlaces(); i++)
+    SetRect(&rcArrow, 0, 0, cxArrow, cxArrow);
+    OffsetRect(&rcArrow, (rc.right - cxArrow) / 2, GAP + Dpi_Metric(SM_CYICON) / 4);
+    if (pdis->itemState & ODS_DISABLED)
+        uState |= DFCS_INACTIVE;
+    DrawFrameControl(pdis->hDC, &rcArrow, DFC_SCROLL, uState | DFCS_FLAT);
+
+    if (cMore > 0)
     {
-        GetItemRect(i, CountRows(), &rc);
-        PaintItem(hdc, IsMore(i) ? &more : &s_aItems[i], &rc);
+        rc.top = Dpi_Metric(SM_CYICON) + 2 * GAP;
+        wnsprintfW(szMore, ARRAYSIZE(szMore), Str_Load(IDS_MINIMIZEDMORE), (UINT)cMore);
+        SetBkMode(pdis->hDC, TRANSPARENT);
+        SetTextColor(pdis->hDC, GetSysColor(COLOR_BTNTEXT));
+        DrawTextW(pdis->hDC, szMore, -1, &rc, DT_CENTER | DT_SINGLELINE | DT_NOPREFIX);
     }
-    SelectObject(hdc, hOld);
-    EndPaint(hwnd, &ps);
+    SelectObject(pdis->hDC, hOld);
 }
 
-static HWND GetItemAt(LPARAM lParam)
-{
-    POINT pt;
-    RECT rc;
-    UINT i;
+/* ---- The keys, the mouse and the window ---- */
 
-    pt.x = (short)LOWORD(lParam);
-    pt.y = (short)HIWORD(lParam);
-    for (i = 0; i < CountPlaces(); i++)
+static void OpenChosen(void)
+{
+    int i = GetChosen();
+
+    if (i >= 0 && i < s_cItems)
+        Desks_SwitchTo(s_aItems[i].hwnd);
+}
+
+static void OnWheel(int nDelta)
+{
+    s_nWheel += nDelta;
+    if (s_nWheel < WHEEL_DELTA && s_nWheel > -WHEEL_DELTA)
+        return;
+
+    Turn(s_nWheel > 0 ? -1 : 1);
+    s_nWheel = 0;
+}
+
+static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    switch (uMsg)
     {
-        GetItemRect(i, CountRows(), &rc);
-        if (PtInRect(&rc, pt))
-            return IsMore(i) ? s_hwnd : s_aItems[i].hwnd;
+    case WM_KEYDOWN:
+        if (wParam == VK_RETURN)
+        {
+            OpenChosen();
+            return 0;
+        }
+        if (wParam == VK_ESCAPE)
+        {
+            GoBack();
+            return 0;
+        }
+        /* There is nowhere else to go: the buttons at the ends are for the mouse, and the arrow keys do without. */
+        if (wParam == VK_TAB)
+            wParam = GetKeyState(VK_SHIFT) < 0 ? VK_LEFT : VK_RIGHT;
+        break;
+
+    case WM_MOUSEWHEEL:
+        OnWheel(GET_WHEEL_DELTA_WPARAM(wParam));
+        return 0;
     }
 
-    return NULL;
+    return CallWindowProcW(s_pfnList, hwnd, uMsg, wParam, lParam);
+}
+
+static void OnActivate(BOOL fActive)
+{
+    s_fFront = fActive;
+    SetWindowPos(s_hwnd, fActive ? HWND_TOP : HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (fActive)
+        SetFocus(s_hwndList);
+    else if (s_fOwed)
+        Minimized_LookSoon();
+}
+
+static void OnCommand(WORD id, WORD nCode)
+{
+    switch (id)
+    {
+    case IDC_MINIMIZED:
+        if (nCode == LBN_DBLCLK)
+            OpenChosen();
+        else if (nCode == LBN_SELCHANGE)
+            UpdateTurns();
+        break;
+
+    case IDC_MINIMIZEDPREVIOUS:
+        if (nCode == BN_CLICKED)
+            OnTurn(-1);
+        break;
+
+    case IDC_MINIMIZEDNEXT:
+        if (nCode == BN_CLICKED)
+            OnTurn(1);
+        break;
+    }
 }
 
 static LRESULT CALLBACK MinimizedWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     switch (uMsg)
     {
-    case WM_PAINT:
-        Paint(hwnd);
-        return 0;
-
-    case WM_ERASEBKGND:
-        return 1;
-
     case WM_TIMER:
         KillTimer(hwnd, IDT_LOOK);
         Look();
         return 0;
 
-    case WM_MOUSEACTIVATE:
-        return MA_NOACTIVATE;
-
-    case WM_LBUTTONDOWN:
-        s_hwndChosen = GetItemAt(lParam);
-        InvalidateRect(hwnd, NULL, TRUE);
+    case WM_COMMAND:
+        OnCommand(LOWORD(wParam), HIWORD(wParam));
         return 0;
 
-    case WM_LBUTTONDBLCLK:
-        s_hwndChosen = NULL;
-        if (GetItemAt(lParam) == hwnd)
-            Switcher_Step(1, TRUE);
-        else if (GetItemAt(lParam) != NULL)
-            Desks_SwitchTo(GetItemAt(lParam));
+    case WM_DRAWITEM:
+        {
+            const DRAWITEMSTRUCT *pdis = (const DRAWITEMSTRUCT *)lParam;
+
+            if (pdis->CtlType == ODT_BUTTON)
+                PaintTurn(pdis);
+            else if (pdis->itemID < (UINT)s_cItems)
+                PaintItem(pdis);
+        }
+        return TRUE;
+
+    case WM_CTLCOLORLISTBOX:
+        return (LRESULT)GetSysColorBrush(COLOR_BACKGROUND);
+
+    case WM_MOUSEACTIVATE:
+        NoteBefore();
+        return MA_ACTIVATE;
+
+    case WM_ACTIVATE:
+        OnActivate(LOWORD(wParam) != WA_INACTIVE);
+        return 0;
+
+    case WM_SETFOCUS:
+        SetFocus(s_hwndList);
+        return 0;
+
+    /* Alt+F4: the icons stay as long as PMShell does. */
+    case WM_CLOSE:
+        GoBack();
         return 0;
 
     case WM_WINDOWPOSCHANGING:
-        ((WINDOWPOS *)lParam)->hwndInsertAfter = HWND_BOTTOM;
+        if (!s_fFront)
+            ((WINDOWPOS *)lParam)->hwndInsertAfter = HWND_BOTTOM;
         return 0;
 
     case WM_DISPLAYCHANGE:
     case WM_SETTINGCHANGE:
     case WM_SYSCOLORCHANGE:
-        TakeMetrics();
-        Place();
+    case WM_DPICHANGED:
+        if (s_hwndList != NULL)
+        {
+            TakeMetrics();
+            Place();
+        }
         break;
     }
 
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
+}
+
+BOOL Minimized_PreTranslate(const MSG *pmsg)
+{
+    if (s_hwnd == NULL || (pmsg->hwnd != s_hwnd && !IsChild(s_hwnd, pmsg->hwnd)))
+        return FALSE;
+
+    /* None of PMShell's own keys hold here. */
+    TranslateMessage(pmsg);
+    DispatchMessageW(pmsg);
+    return TRUE;
+}
+
+/* ---- From outside ---- */
+
+void Minimized_Show(void)
+{
+    if (s_hwnd == NULL)
+        return;
+
+    /* There already: to the next one, and from the last to the first. */
+    if (s_fFront)
+    {
+        SendMessageW(s_hwndList, LB_SETCURSEL, (WPARAM)((GetChosen() + 1) % max(1, s_cItems)), 0);
+        UpdateTurns();
+        return;
+    }
+
+    Look();
+    if (s_cItems == 0)
+    {
+        VolumeBox_ShowWords(Str_Load(IDS_MINIMIZEDWORD), Str_Load(IDS_MINIMIZEDNONE));
+        return;
+    }
+    NoteBefore();
+    g_sysint.SwitchTo(s_hwnd);
+}
+
+static HWND MakeTurn(UINT id)
+{
+    return CreateWindowExW(0, L"BUTTON", NULL, WS_CHILD | BS_OWNERDRAW, 0, 0, 0, 0, s_hwnd, (HMENU)(UINT_PTR)id,
+        g_hInst, NULL);
 }
 
 void Minimized_Start(void)
@@ -353,18 +641,26 @@ void Minimized_Start(void)
     if (!s_fRegistered)
     {
         ZeroMemory(&wc, sizeof(wc));
-        wc.style = CS_DBLCLKS;
         wc.lpfnWndProc = MinimizedWndProc;
         wc.hInstance = g_hInst;
         wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_BACKGROUND + 1);
         wc.lpszClassName = c_szClass;
         s_fRegistered = RegisterClassW(&wc) != 0;
     }
 
-    s_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED, c_szClass, NULL, WS_POPUP,
-        0, 0, 0, 0, NULL, NULL, g_hInst, NULL);
+    /* Windows itself never brings it to the front, for instance when the last other window closes. */
+    s_hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, c_szClass, Str_Load(IDS_MINIMIZEDWORD),
+        WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0, NULL, NULL, g_hInst, NULL);
     if (s_hwnd == NULL)
         return;
+
+    s_hwndPrevious = MakeTurn(IDC_MINIMIZEDPREVIOUS);
+    s_hwndList = CreateWindowExW(0, L"LISTBOX", NULL, WS_CHILD | WS_VISIBLE | LBS_NOTIFY | LBS_MULTICOLUMN |
+        LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT, 0, 0, 0, 0, s_hwnd, (HMENU)IDC_MINIMIZED,
+        g_hInst, NULL);
+    s_hwndNext = MakeTurn(IDC_MINIMIZEDNEXT);
+    s_pfnList = (WNDPROC)SetWindowLongPtrW(s_hwndList, GWLP_WNDPROC, (LONG_PTR)ListProc);
 
     TakeMetrics();
     s_hHook = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, NULL, OnMinimize, 0, 0,
@@ -381,7 +677,10 @@ void Minimized_Stop(void)
     if (s_hwnd != NULL)
         DestroyWindow(s_hwnd);
     s_hwnd = NULL;
+    s_hwndList = NULL;
     s_cItems = 0;
+    s_fFront = FALSE;
+    s_hwndBefore = NULL;
 
     if (s_hFont != NULL)
         DeleteObject(s_hFont);

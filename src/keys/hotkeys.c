@@ -22,6 +22,7 @@
 #include "switcher.h"
 #include "dictation.h"
 #include "inputpanel.h"
+#include "minimized.h"
 #include "sysint.h"
 #include "traydlg.h"
 #include "util.h"
@@ -47,6 +48,7 @@ static const struct {
     { HOTKEY_FILEMANAGER, ONCE_MODIFIERS,        'E',       IDS_KEY_FILEMANAGER },
     { HOTKEY_TRAYICONS,   MOD_WIN,               'B',       IDS_KEY_TRAYICONS },
     { HOTKEY_TRAYNOTES,   MOD_WIN,               'N',       IDS_KEY_TRAYNOTES },
+    { HOTKEY_MINIMIZED,   MOD_WIN,               'T',       IDS_KEY_MINIMIZED },
     { HOTKEY_PMSHELL,     MOD_WIN,               'M',       IDS_KEY_PMSHELL },
     { HOTKEY_SETTINGS,    MOD_WIN,               'I',       IDS_KEY_SETTINGS },
     { HOTKEY_WINX,        ONCE_MODIFIERS,        'X',       IDS_KEY_WINX },
@@ -280,6 +282,7 @@ void HotKeys_On(int idHotKey)
     case HOTKEY_DICTATION:    Dictation_OnKey();                   break;
     case HOTKEY_TRAYICONS:    TrayDlg_ShowIcons(NULL);             break;
     case HOTKEY_TRAYNOTES:    TrayDlg_ShowNotes(NULL);             break;
+    case HOTKEY_MINIMIZED:    Minimized_Show();                    break;
     case HOTKEY_PMSHELL:      WinKey_On();                         break;
     case HOTKEY_SETTINGS:     AppWatch_Open(APP_SETTINGS);      break;
     case HOTKEY_WINX:         WinX_Show();                         break;

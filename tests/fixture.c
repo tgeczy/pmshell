@@ -1323,6 +1323,33 @@ const WCHAR *AccessibleDescription(HWND hwnd)
     return AccessibleText(hwnd, TRUE);
 }
 
+const WCHAR *AccessibleNameAt(HWND hwnd, int x, int y)
+{
+    static WCHAR s_szName[TEXT_BUFFER_CCH];
+    IAccessible *pAccessible = NULL;
+    BSTR bstrName = NULL;
+    VARIANT varAt;
+    POINT pt;
+
+    s_szName[0] = L'\0';
+    pt.x = x;
+    pt.y = y;
+    ClientToScreen(hwnd, &pt);
+    if (FAILED(AccessibleObjectFromWindow(hwnd, (DWORD)OBJID_CLIENT, &IID_IAccessible, (void **)&pAccessible)))
+        return s_szName;
+
+    VariantInit(&varAt);
+    if (IAccessible_accHitTest(pAccessible, pt.x, pt.y, &varAt) == S_OK && varAt.vt == VT_I4)
+        IAccessible_get_accName(pAccessible, varAt, &bstrName);
+    if (bstrName != NULL)
+        Str_Copy(s_szName, ARRAYSIZE(s_szName), bstrName);
+
+    SysFreeString(bstrName);
+    VariantClear(&varAt);
+    IAccessible_Release(pAccessible);
+    return s_szName;
+}
+
 void StayOnIcon(void)
 {
     HWND hwnd = Workspace_GetActive()->hwnd;

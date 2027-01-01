@@ -235,6 +235,9 @@
 #define IDC_WSNONE              1094
 #define IDC_ICONLIST            1095
 #define IDC_WORKSPACES          1096
+#define IDC_MINIMIZED           1097
+#define IDC_MINIMIZEDPREVIOUS   1098
+#define IDC_MINIMIZEDNEXT       1099
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -554,3 +557,11 @@
 #define IDS_PIC_PALETTE         328
 #define IDS_PIC_STAR            329
 #define IDS_PIC_DESKTOP         330
+#define IDS_KEY_MINIMIZED       331
+#define IDS_MINIMIZEDWORD       332
+#define IDS_MINIMIZEDNONE       333
+#define IDS_MINIMIZEDITEM       334
+#define IDS_TURNPREVIOUS        335
+#define IDS_TURNNEXT            336
+#define IDS_TURNPREVIOUSMORE    337
+#define IDS_TURNNEXTMORE        338
