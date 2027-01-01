@@ -1,7 +1,7 @@
 /*
  * STATUSPIC.C
  *   Draws the pictures of the status lines, with the sixteen colours of
- *   the icons, on a field of 32 by 32.
+ *   the icons, on a field of 32 by 32. The one of the drives is Windows' own.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "statuspic.h"
 #include "status.h"
+#include "stockicon.h"
 #include "sysint.h"
 #include "util.h"
 #include "network.h"
@@ -156,6 +157,7 @@ static void DrawClock(DWORD dwState)
     Hand((int)LOWORD(dwState) * 12, 12);
 }
 
+/* For a Windows that has none of its own, see Make. */
 static void DrawDrive(DWORD dwState)
 {
     (void)dwState;
@@ -303,6 +305,14 @@ static HICON Draw(int nWhat, DWORD dwState)
     return hIcon;
 }
 
+/* The others show how things are, which no picture of Windows does. */
+static HICON Make(int nWhat, DWORD dwState)
+{
+    HICON hIcon = nWhat == STATUS_DRIVES ? StockIcon_Load(STOCK_DRIVE, GetSystemMetrics(SM_CXSMICON)) : NULL;
+
+    return hIcon != NULL ? hIcon : Draw(nWhat, dwState);
+}
+
 HICON StatusPic_Get(int nWhat)
 {
     static struct {
@@ -315,7 +325,7 @@ HICON StatusPic_Get(int nWhat)
     if (s_aPictures[nWhat].hIcon == NULL || s_aPictures[nWhat].dwState != dwState)
     {
         /* The new one before the old one goes: it cannot have the same handle then. */
-        hNew = Draw(nWhat, dwState);
+        hNew = Make(nWhat, dwState);
         if (s_aPictures[nWhat].hIcon != NULL)
             DestroyIcon(s_aPictures[nWhat].hIcon);
         s_aPictures[nWhat].hIcon = hNew;

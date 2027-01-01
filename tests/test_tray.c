@@ -14,6 +14,7 @@
 #include "hotkeys.h"
 #include "notify.h"
 #include "settings.h"
+#include "stockicon.h"
 #include "toast.h"
 #include "toastxml.h"
 #include "util.h"
@@ -323,7 +324,7 @@ static void a_balloon_is_shown_and_can_be_read_again(void)
     /* The newest first; Enter is a click on the balloon. */
     s_cTold = 0;
     Open(HOTKEY_TRAYNOTES, LookAndOpen);
-    CHECK_STR(s_szEntry, L"From Bela");
+    CHECK_STR(s_szEntry, L"Information; From Bela");
     CHECK(Told(WM_USER + 5));
     CHECK_STR(Notify_Get(1)->szTitle, L"New mail");
     CHECK_STR(Notify_Get(1)->szText, L"From Anna");
@@ -341,6 +342,69 @@ static void LookAtTitle(HWND hwndDlg)
 {
     GetWindowTextW(hwndDlg, s_szTitle, ARRAYSIZE(s_szTitle));
     Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* ---- What kind it is ---- */
+
+static BOOL HasPicture(HWND hwndList, int iLine)
+{
+    LVITEMW lvi;
+
+    ZeroMemory(&lvi, sizeof(lvi));
+    lvi.mask = LVIF_IMAGE;
+    lvi.iItem = iLine;
+    SendMessageW(hwndList, LVM_GETITEMW, 0, (LPARAM)&lvi);
+    return lvi.iImage >= 0;
+}
+
+static void LookAtKinds(HWND hwndDlg)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_TRAYLIST);
+
+    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_TRAYLIST, 0), L"Chat; Lunch?");
+    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_TRAYLIST, 1), L"Error loading; It says so itself");
+    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_TRAYLIST, 2), L"Warning; Without a title");
+    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_TRAYLIST, 3), L"Warning: Disk; Nearly full");
+    CHECK(!HasPicture(hwndList, 0));
+    CHECK(HasPicture(hwndList, 1));
+    CHECK(HasPicture(hwndList, 3));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* Not by the picture alone. One with a picture of its program's own (NIIF_USER) was shown as an error. */
+static void a_warning_says_so_in_words_and_in_its_picture(void)
+{
+    static const int c_anKinds[] = { STOCK_INFO, STOCK_WARNING, STOCK_ERROR };
+    ICONINFO ii;
+    BITMAP bm;
+    HICON hIcon;
+    UINT i;
+
+    Begin();
+    Notify_Show(0, L"Disk", L"Nearly full", NIIF_WARNING);
+    WaitForTip();
+    CHECK(StrStrW(AccessibleName(Tip()), L"Warning: Disk") != NULL);
+    Notify_Show(0, L"", L"Without a title", NIIF_WARNING);
+    Notify_Show(0, L"Error loading", L"It says so itself", NIIF_ERROR);
+    Notify_Show(0, L"Chat", L"Lunch?", NIIF_USER);
+    Notify_Stop();
+    Open(HOTKEY_TRAYNOTES, LookAtKinds);
+    End();
+
+    /* Windows has these in every version, in the size that is asked for. */
+    for (i = 0; i < ARRAYSIZE(c_anKinds); i++)
+    {
+        hIcon = StockIcon_Load(c_anKinds[i], 20);
+        ZeroMemory(&bm, sizeof(bm));
+        ZeroMemory(&ii, sizeof(ii));
+        CHECK(hIcon != NULL && GetIconInfo(hIcon, &ii));
+        GetObjectW(ii.hbmMask, sizeof(bm), &bm);
+        CHECK_INT(bm.bmWidth, 20);
+        DeleteObject(ii.hbmMask);
+        DeleteObject(ii.hbmColor);
+        DestroyIcon(hIcon);
+    }
+    CHECK(StockIcon_Load(-5, 20) == NULL);
 }
 
 /* ---- Toasts ---- */
@@ -930,7 +994,7 @@ static void WatchTheList(HWND hwndDlg)
 
     /* The new one is above. */
     SendMessageW(hwndList, WM_KEYDOWN, VK_UP, 0);
-    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), L"New; While it is open");
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), L"Information: New; While it is open");
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 
@@ -939,7 +1003,7 @@ static void a_notification_that_comes_while_the_list_is_open_is_in_it(void)
     Begin();
     Notify_Show(0, L"First", L"One", NIIF_INFO);
     Open(HOTKEY_TRAYNOTES, WatchTheList);
-    CHECK_STR(s_szEntry, L"First; One");
+    CHECK_STR(s_szEntry, L"Information: First; One");
     CHECK_INT(s_acLines[1], s_acLines[0] + 1);
     End();
 }
@@ -1030,6 +1094,7 @@ void Tests_Tray(void)
     RUN(windows_b_lists_the_icons_and_enter_clicks);
     RUN(the_applications_key_asks_for_the_icons_menu);
     RUN(a_balloon_is_shown_and_can_be_read_again);
+    RUN(a_warning_says_so_in_words_and_in_its_picture);
     RUN(a_notification_has_the_sound_windows_is_set_to);
     RUN(a_toast_is_shown_and_enter_opens_its_app);
     RUN(a_toast_from_somebody_else_is_left_alone);

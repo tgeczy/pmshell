@@ -611,3 +611,30 @@
 #define IDS_IMPORT_TITLE        365
 #define IDS_IMPORT_LETTERS      366
 /* 366 to 371 are the letters, in the order of importdlg.c */
+
+/* What helps to see and to know: the kinds of notifications, and About PMShell */
+#define DLG_ABOUT               225
+#define IDC_ABOUTPICTURE        1190
+#define IDC_UPDATEBAR           1191
+#define IDS_NOTEKIND            480
+#define IDS_NOTEKIND_INFO       481     /* these follow each other, as NIIF_* */
+#define IDS_NOTEKIND_WARNING    482
+#define IDS_NOTEKIND_ERROR      483
+#define IDS_ABOUT_VERSION       484
+#define IDS_ABOUT_WINDOWS       485
+#define IDS_ABOUT_MEMORY        486
+#define IDS_ABOUT_WEB           487
+#define IDS_ABOUT_LICENSE       488
+#define IDS_ABOUT_32BIT         489
+#define IDS_ABOUT_64BIT         490
+#define IDS_ABOUT_ARM           491
+#define IDS_WINDOWS_ANY         492
+#define IDS_WINDOWS_SERVER      493
+#define IDS_WINDOWS_2000        494
+#define IDS_WINDOWS_XP          495
+#define IDS_WINDOWS_VISTA       496
+#define IDS_WINDOWS_7           497
+#define IDS_WINDOWS_8           498
+#define IDS_WINDOWS_81          499
+#define IDS_WINDOWS_10          500
+#define IDS_WINDOWS_11          501

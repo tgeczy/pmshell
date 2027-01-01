@@ -59,6 +59,16 @@ BOOL Notify_Press(DWORD idNote, const struct TOAST *pt, const struct TOASTACTION
 /* Only opens the app; pszApp is Windows' name for it. */
 void Notify_OpenApp(const WCHAR *pszApp);
 
+/* What its sender says it is: NIIF_INFO, NIIF_WARNING or NIIF_ERROR; or NIIF_NONE. */
+DWORD Notify_GetKind(const NOTE *pn);
+
+/*
+ * Its title as it is shown: "Warning: Disk", so that nobody has to see the
+ * picture for it. Without a kind it is the title that was sent, or "".
+ */
+#define NOTE_TITLE  96
+void Notify_GetTitle(const NOTE *pn, WCHAR *pszOut, UINT cchOut);
+
 /* Takes the balloon away, and shows none of those that wait. */
 void Notify_Stop(void);
 

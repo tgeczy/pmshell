@@ -15,6 +15,7 @@
 #include "notify.h"
 #include "status.h"
 #include "statuspic.h"
+#include "stockicon.h"
 #include "tray.h"
 #include "util.h"
 
@@ -34,7 +35,8 @@ static BOOL s_fNextNotes;   /* which, */
 static HWND s_hwndNext;     /* and for whom */
 static BOOL s_fFilling;
 static WNDPROC s_pfnList;
-static LINEPICTURES s_pictures;    /* those of the tray icons, and of the status lines */
+static LINEPICTURES s_pictures;    /* those of the tray icons and of the status lines, or of the kinds of notifications */
+static HICON s_ahKinds[NIIF_ERROR + 1];     /* by NIIF_*, while the notifications are listed */
 
 /* The columns. Notifications: title, text, and how many buttons. */
 static const int c_acxIcons[LINE_COLUMNS] = { 100, 0, 0 };
@@ -99,8 +101,30 @@ static void MakeOneLine(WCHAR *pszOut, UINT cchOut, const WCHAR *pszText)
     pszOut[i] = L'\0';
 }
 
+static void LoadKinds(void)
+{
+    int cx = GetSystemMetrics(SM_CXSMICON);
+
+    s_ahKinds[NIIF_INFO] = StockIcon_Load(STOCK_INFO, cx);
+    s_ahKinds[NIIF_WARNING] = StockIcon_Load(STOCK_WARNING, cx);
+    s_ahKinds[NIIF_ERROR] = StockIcon_Load(STOCK_ERROR, cx);
+}
+
+static void ForgetKinds(void)
+{
+    UINT i;
+
+    for (i = 0; i < ARRAYSIZE(s_ahKinds); i++)
+    {
+        if (s_ahKinds[i] != NULL)
+            DestroyIcon(s_ahKinds[i]);
+        s_ahKinds[i] = NULL;
+    }
+}
+
 static void FillWithNotes(LINEFILL *pf)
 {
+    WCHAR szTitle[NOTE_TITLE];
     WCHAR szText[ENTRY_CCH];
     WCHAR szButtons[32];
     const NOTE *pn;
@@ -114,15 +138,22 @@ static void FillWithNotes(LINEFILL *pf)
             wnsprintfW(szButtons, ARRAYSIZE(szButtons),
                 Str_Load(pn->cButtons == 1 ? IDS_NOTE_BUTTON : IDS_NOTE_BUTTONS), pn->cButtons);
 
-        if (pn->szTitle[0] != L'\0')
-            LineList_Add(pf, pn->idNote, pn->szTitle, szText, szButtons);
+        Notify_GetTitle(pn, szTitle, ARRAYSIZE(szTitle));
+        if (szTitle[0] != L'\0')
+            LineList_Add(pf, pn->idNote, szTitle, szText, szButtons);
         else
             LineList_Add(pf, pn->idNote, szText, L"", szButtons);
+
+        /* One picture for all of a kind: they are kept by that, and not by the line. */
+        LineList_SetPicture(pf, &s_pictures, Notify_GetKind(pn), s_ahKinds[Notify_GetKind(pn)]);
     }
 
     /* An empty list reads as nothing at all. That of the icons has the clock. */
     if (i == 0)
+    {
         LineList_Add(pf, 0, Str_Load(IDS_NONOTES), L"", L"");
+        LineList_SetPicture(pf, &s_pictures, 0, NULL);
+    }
 }
 
 /* fQuiet: something may have changed while the list is open, and the user has not asked. */
@@ -174,10 +205,12 @@ static void OnInit(HWND hwndDlg)
     s_pfnList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)ListProc);
 
     LineList_Init(hwndList, s_fNotes ? c_acxNotes : c_acxIcons);
+    LineList_InitPictures(hwndList, &s_pictures);
     if (s_fNotes)
+    {
+        LoadKinds();
         NoteBox_Begin(hwndDlg);
-    else
-        LineList_InitPictures(hwndList, &s_pictures);
+    }
     Fill(hwndDlg, FALSE);
     SetTimer(hwndDlg, 1, LOOK_MS, NULL);
     s_hwndDlg = hwndDlg;
@@ -290,6 +323,7 @@ static INT_PTR CALLBACK TrayDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     case WM_DESTROY:
         s_hwndDlg = NULL;
         NoteBox_End();
+        ForgetKinds();
         break;
     }
 
