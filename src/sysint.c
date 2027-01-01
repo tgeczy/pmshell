@@ -42,6 +42,7 @@
 #include "places.h"
 #include "rundlg.h"
 #include "screens.h"
+#include "setfind.h"
 #include "shellplace.h"
 #include "startsound.h"
 #include "tasks.h"
@@ -84,6 +85,26 @@ static BOOL RealLaunch(HWND hwndOwner, const WCHAR *pszPath, UINT fHow)
 static BOOL RealTryLaunch(HWND hwndOwner, const WCHAR *pszPath, BOOL fAsAdministrator)
 {
     return Start(hwndOwner, pszPath, fAsAdministrator ? LAUNCH_ADMIN : LAUNCH_NORMAL, SEE_MASK_FLAG_NO_UI) || GetLastError() == ERROR_CANCELLED;
+}
+
+/*
+ * By its place, as the shell does for a double click: the command is known
+ * only to the folder the setting is in, and its name cannot be looked up.
+ */
+static BOOL RealOpenSetting(HWND hwndOwner, const WCHAR *pszPath, const void *pidl)
+{
+    SHELLEXECUTEINFOW sei;
+
+    (void)pszPath;
+    ZeroMemory(&sei, sizeof(sei));
+    sei.cbSize = sizeof(sei);
+    sei.fMask = SEE_MASK_INVOKEIDLIST;
+    sei.hwnd = hwndOwner;
+    sei.lpIDList = (void *)pidl;
+    sei.nShow = SW_SHOWNORMAL;
+
+    FrontPass_Give();
+    return ShellExecuteExW(&sei);
 }
 
 /* A path list for the shell's file operations ends in two zeros. */
@@ -644,4 +665,6 @@ SYSINT g_sysint = {
     RealPickGroupFiles,
     PasteItems_ReadClipboard,
     Arrange_Windows,
+    SetFind_Read,
+    RealOpenSetting,
 };

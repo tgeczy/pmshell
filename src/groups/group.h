@@ -40,6 +40,9 @@ void GroupWnd_Refresh(PMGROUP *pg);
 /* The same, and the user is on this item then. */
 void GroupWnd_RefreshOn(PMGROUP *pg, int iItem);
 
+/* So many items from iFirst on are new in the group. The user stays on the same one, and a screen reader hears nothing. */
+void GroupWnd_InsertItems(PMGROUP *pg, UINT iFirst, UINT cItems);
+
 /* The user has chosen another picture. */
 void GroupWnd_UpdateIcon(PMGROUP *pg);
 

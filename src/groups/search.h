@@ -3,7 +3,8 @@
  *   The search box on the bar under the menu, and the window of its
  *   results. Enter in the box starts the best match. The
  *   results are a group window like any other, so every item command
- *   works on a result as it does on an item in its own group.
+ *   works on a program as it does in its own group. Below the programs are
+ *   the settings of Windows that fit, unless the user wants programs only.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -42,6 +43,15 @@ void Search_Cancel(void);
 
 /* Brings the results up to date, if they are shown. */
 void Search_Update(void);
+
+/* Enter on a line that says what comes below it: shows all of that kind, or on the first line of those all kinds again. */
+void Search_OpenLine(const PMITEM *pi);
+
+/* The user has chosen in the settings what Find looks in. */
+void Search_OnLooksIn(void);
+
+/* WM_SETTINGSREAD, with what came as a parcel; see setfind.h. */
+void Search_OnSettingsRead(void *pvList);
 
 /* A notification from the search box; TRUE if it was one. */
 BOOL Search_OnCommand(UINT id, UINT uCode);

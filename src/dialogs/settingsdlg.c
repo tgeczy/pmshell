@@ -19,6 +19,7 @@
 #include "place.h"
 #include "placedlg.h"
 #include "places.h"
+#include "search.h"
 #include "settings.h"
 #include "sysint.h"
 #include "tabs.h"
@@ -69,6 +70,7 @@ static const struct {
     { IDC_DESKKEYS,      &g_settings.nDeskKeys,         IDS_DESKKEYS_NONE,  DESKKEYS_COUNT },
     { IDC_ALTTAB,        &g_settings.nAltTab,           IDS_ALTTAB_WINDOWS, ALTTAB_COUNT },
     { IDC_EXITLOOK,      &g_settings.nExitLook,         IDS_EXITLOOK_LIST,  EXITLOOK_COUNT },
+    { IDC_FINDIN,        &g_settings.nFindIn,           IDS_FINDIN_ALL,     FINDIN_COUNT },
     { IDC_FOLDERS,       &g_settings.fFoldersInExplorer, IDS_FOLDERS_FILEMANAGER, 2 },
     { IDC_EXPLORERSTART, &g_settings.nExplorerStart,    IDS_START_THISPC,   EXPLORER_FOLDER + 1 },
     { IDC_FILEMANSTART,  &g_settings.nFileManagerStart, IDS_FMSTART_DRIVES, FILEMAN_FOLDER + 1 },
@@ -458,6 +460,7 @@ static BOOL Apply(HWND hwndDlg)
     BOOL fHadExplorer = g_settings.fFoldersInExplorer;
     BOOL fWasAdmin = g_settings.fAdmin;
     int nHadAltTab = g_settings.nAltTab;
+    int nHadFindIn = g_settings.nFindIn;
     BOOL fReload = FALSE;
     WCHAR szStart[MAX_PATH];
     int nForAll;
@@ -510,6 +513,8 @@ static BOOL Apply(HWND hwndDlg)
         Logon_TakeFolders();
 
     HotKeys_UpdateWinKey();
+    if (g_settings.nFindIn != nHadFindIn)
+        Search_OnLooksIn();
     if (g_settings.nAltTab != nHadAltTab)
         HotKeys_UpdateSwitcher();
     Desks_LimitTo((UINT)g_settings.nDesksMost);

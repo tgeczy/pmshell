@@ -56,6 +56,7 @@ typedef struct WIFICALLS {
 
 struct TOAST;
 struct TOASTACTION;
+struct SETLIST;
 
 /* How a program is started; these go together. */
 #define LAUNCH_NORMAL       0
@@ -297,6 +298,12 @@ typedef struct SYSINT {
 
     /* Cascades or tiles the windows of programs; see arrange.h. */
     UINT (*ArrangeWindows)(const HWND *ahwnd, UINT cWindows, int nHow);
+
+    /* Adds the settings of Windows to the list, on a thread; see setfind.h. */
+    void (*ReadSettings)(struct SETLIST *psl, BOOL fModern);
+
+    /* Opens a setting of the Control Panel: its name for the shell, and its place there. */
+    BOOL (*OpenSetting)(HWND hwndOwner, const WCHAR *pszPath, const void *pidl);
 } SYSINT;
 
 /* The table in use. It starts out as the real thing. */

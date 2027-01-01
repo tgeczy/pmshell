@@ -28,6 +28,7 @@
 #include "workspace.h"
 #include "workspaces.h"
 #include "pasteitems.h"
+#include "resultlist.h"
 
 #define WAKE_MS     10      /* for a screen reader to wake up in; see GroupWnd_TakeFocus */
 #define EMPTY_TOP   16      /* pixels above the text of an empty group */
@@ -45,9 +46,14 @@ static HIMAGELIST GetSystemImageList(void)
         SHGFI_SYSICONINDEX | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES);
 }
 
-static int GetIconIndex(const WCHAR *pszPath)
+static int GetIconIndex(const PMITEM *pi)
 {
+    const WCHAR *pszPath = pi->pszPath;
+    int iIcon = ResultList_GetIcon(pi);
     SHFILEINFOW sfi;
+
+    if (iIcon >= 0)
+        return iIcon;
 
     /* What has a name of Windows' own in place of a path. */
     if (Apps_IsApp(pszPath) || pszPath[0] == L':')
@@ -65,6 +71,9 @@ static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
     RECT rc;
     HWND hwndList;
 
+    if (pg->fResults)
+        return ResultList_Create(hwndGroup, pszName);
+
     GetClientRect(hwndGroup, &rc);
 
     hwndList = CreateWindowExW(0, WC_LISTVIEWW, pszName,
@@ -80,6 +89,19 @@ static HWND CreateList(HWND hwndGroup, const PMGROUP *pg)
     A11y_SetName(hwndList, pszName);
 
     return hwndList;
+}
+
+/* FALSE if there is no memory for one more. */
+static BOOL InsertLine(const PMGROUP *pg, UINT i)
+{
+    LVITEMW lvi;
+
+    lvi.mask = LVIF_TEXT | LVIF_IMAGE;
+    lvi.iItem = (int)i;
+    lvi.iSubItem = 0;
+    lvi.pszText = pg->pItems[i].pszName;
+    lvi.iImage = GetIconIndex(&pg->pItems[i]);
+    return ListView_InsertItem(pg->hwndList, &lvi) >= 0;
 }
 
 /*
@@ -103,24 +125,14 @@ static void Populate(PMGROUP *pg)
     pg->fPopulated = TRUE;
     SendMessageW(pg->hwndList, WM_SETREDRAW, FALSE, 0);
 
-    for (i = 0; i < pg->cItems; i++)
-    {
-        LVITEMW lvi;
-
-        lvi.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
-        lvi.iItem = (int)i;
-        lvi.iSubItem = 0;
-        lvi.pszText = pg->pItems[i].pszName;
-        lvi.iImage = GetIconIndex(pg->pItems[i].pszPath);
-        lvi.lParam = (LPARAM)i;
-
-        /* The place in the list is the item's number: one left out would shift the rest. */
-        if (ListView_InsertItem(pg->hwndList, &lvi) < 0)
-            break;
-    }
+    /* The place in the list is the item's number: one left out would shift the rest. */
+    for (i = 0; i < pg->cItems && InsertLine(pg, i); i++)
+        ;
 
     SendMessageW(pg->hwndList, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(pg->hwndList, NULL, TRUE);
+    if (pg->fResults)
+        ResultList_Fit(pg->hwndList);
     A11y_SelectListItem(pg->hwndList, pg->iChosen);
 
     /* Else a screen reader says the name and falls silent. */
@@ -166,6 +178,8 @@ static void OnSize(PMGROUP *pg, UINT nType, int cx, int cy)
         return;
 
     MoveWindow(pg->hwndList, 0, 0, cx, cy, TRUE);
+    if (pg->fResults)
+        ResultList_Fit(pg->hwndList);
 
     /* Opened from its icon: the keyboard moves from the MDI client to the list. */
     if (GetFocus() == g_hwndMDI && Workspace_GetActive() == pg)
@@ -269,12 +283,13 @@ static LRESULT DrawItem(const NMLVCUSTOMDRAW *pcd)
 }
 
 /* On the empty list; whoever cannot see it is told by its description. */
-static LRESULT DrawEmpty(const NMCUSTOMDRAW *pnmcd)
+static LRESULT DrawEmpty(NMCUSTOMDRAW *pnmcd, const PMGROUP *pg)
 {
     RECT rc;
 
     if (ListView_GetItemCount(pnmcd->hdr.hwndFrom) > 0)
-        return DrawItem((const NMLVCUSTOMDRAW *)pnmcd);
+        return pg->fResults ? ResultList_Draw((NMLVCUSTOMDRAW *)pnmcd, pg) :
+            DrawItem((const NMLVCUSTOMDRAW *)pnmcd);
     if (pnmcd->dwDrawStage == CDDS_PREPAINT)
         return CDRF_NOTIFYPOSTPAINT;
 
@@ -290,9 +305,9 @@ static LRESULT DrawEmpty(const NMCUSTOMDRAW *pnmcd)
     return CDRF_DODEFAULT;
 }
 
-static LRESULT OnNotify(const NMHDR *pnmh)
+static LRESULT OnNotify(const PMGROUP *pg, const NMHDR *pnmh)
 {
-    if (pnmh->idFrom != IDC_GROUPLIST)
+    if (pg == NULL || pnmh->idFrom != IDC_GROUPLIST)
         return 0;
 
     switch (pnmh->code)
@@ -309,11 +324,14 @@ static LRESULT OnNotify(const NMHDR *pnmh)
     case LVN_KEYDOWN:
         if (((const NMLVKEYDOWN *)pnmh)->wVKey == VK_ESCAPE)
             Drag_Cancel();
-        A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
+        if (pg->fResults)
+            ResultList_OnKey(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
+        else
+            A11y_StepWhereGridEnds(pnmh->hwndFrom, ((const NMLVKEYDOWN *)pnmh)->wVKey);
         break;
 
     case NM_CUSTOMDRAW:
-        return DrawEmpty((const NMCUSTOMDRAW *)pnmh);
+        return DrawEmpty((NMCUSTOMDRAW *)pnmh, pg);
     }
     return 0;
 }
@@ -369,7 +387,7 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_NOTIFY:
-        return OnNotify((const NMHDR *)lParam);
+        return OnNotify(pg, (const NMHDR *)lParam);
 
     case WM_MOUSEMOVE:
     case WM_LBUTTONUP:
@@ -621,6 +639,22 @@ void GroupWnd_RefreshOn(PMGROUP *pg, int iItem)
 
     if (!IsIconic(pg->hwnd))
         Populate(pg);
+}
+
+void GroupWnd_InsertItems(PMGROUP *pg, UINT iFirst, UINT cItems)
+{
+    UINT i;
+
+    /* Else they come with all the others, when the list is filled. */
+    if (pg->hwndList == NULL || !pg->fPopulated)
+        return;
+
+    for (i = iFirst; i < iFirst + cItems && InsertLine(pg, i); i++)
+        ;
+
+    if (pg->fResults)
+        ResultList_Fit(pg->hwndList);
+    ListView_EnsureVisible(pg->hwndList, GroupWnd_GetChosen(pg), FALSE);
 }
 
 /*

@@ -23,6 +23,7 @@
 #include "numberkeys.h"
 #include "places.h"
 #include "search.h"
+#include "setfind.h"
 #include "settings.h"
 #include "shortcut.h"
 #include "shortcutkeys.h"
@@ -65,6 +66,18 @@ static BOOL GetSelection(HWND hwndOwner, SELECTION *psel)
     return TRUE;
 }
 
+/* For what is done to a program. A setting of Windows, or a line between, is only to be opened; then it says so. */
+static BOOL GetProgram(HWND hwndOwner, SELECTION *psel)
+{
+    if (!GetSelection(hwndOwner, psel))
+        return FALSE;
+    if (psel->pi->nKind == ITEM_PROGRAM)
+        return TRUE;
+
+    Msg_Show(hwndOwner, IDS_FIND_ONLYOPEN, psel->pi->pszName, NULL, MB_OK | MB_ICONINFORMATION);
+    return FALSE;
+}
+
 /*
  * For what is done to a file: an app is none, and the user is told. Nor is
  * a place such as the Recycle Bin or the user's whole folder, which must
@@ -72,7 +85,7 @@ static BOOL GetSelection(HWND hwndOwner, SELECTION *psel)
  */
 static BOOL GetFileSelection(HWND hwndOwner, SELECTION *psel)
 {
-    if (!GetSelection(hwndOwner, psel))
+    if (!GetProgram(hwndOwner, psel))
         return FALSE;
 
     if (psel->pi->fPlace)
@@ -163,6 +176,9 @@ static BOOL OpenFolder(const WCHAR *pszPath)
 
 BOOL Items_Start(HWND hwndOwner, const WCHAR *pszPath, UINT fHow)
 {
+    if (SetFind_IsSetting(pszPath))
+        return SetFind_Open(hwndOwner, pszPath);
+
     ItemOrder_CountOpened(pszPath);
     s_fOpened = TRUE;
 
@@ -189,8 +205,19 @@ void Items_Open(HWND hwndOwner, UINT fHow)
         return;
     }
 
-    if (GetSelection(hwndOwner, &sel))
-        Items_Launch(hwndOwner, sel.pi->pszPath, fHow);
+    if (!GetSelection(hwndOwner, &sel))
+        return;
+
+    if (sel.pi->nKind == ITEM_LINE)
+        Search_OpenLine(sel.pi);
+    else
+    {
+        WCHAR szPath[MAX_PATH];
+
+        /* A copy: the results may be collected afresh while it opens. */
+        Str_Copy(szPath, ARRAYSIZE(szPath), sel.pi->pszPath);
+        Items_Launch(hwndOwner, szPath, fHow);
+    }
 }
 
 BOOL Items_GetFileManager(WCHAR *pszOut, UINT cchOut)
@@ -459,7 +486,7 @@ void Items_ChooseNumber(HWND hwndOwner)
     SELECTION sel;
 
     /* Beside Explorer the keys are its own. */
-    if (!g_sysint.IsShell() || !GetSelection(hwndOwner, &sel))
+    if (!g_sysint.IsShell() || !GetProgram(hwndOwner, &sel))
         return;
 
     Str_Copy(szPath, ARRAYSIZE(szPath), sel.pi->pszPath);
@@ -508,7 +535,7 @@ void Items_Properties(HWND hwndOwner)
 {
     SELECTION sel;
 
-    if (!GetSelection(hwndOwner, &sel))
+    if (!GetProgram(hwndOwner, &sel))
         return;
 
     /* A place has them as well. */

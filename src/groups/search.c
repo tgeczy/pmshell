@@ -16,6 +16,11 @@
  *   highlighted, and so is the first result while the keyboard is in the
  *   box: that is the one Enter starts.
  *
+ *   The settings of Windows are read when the keyboard comes to the box,
+ *   see setfind.h, and may be there only after the programs. They are then
+ *   added below those, and nothing moves; only what has found nothing
+ *   until then waits for them.
+ *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
  */
@@ -27,6 +32,9 @@
 #include "frame.h"
 #include "group.h"
 #include "itemops.h"
+#include "results.h"
+#include "setfind.h"
+#include "settings.h"
 #include "sysint.h"
 #include "util.h"
 #include "workspace.h"
@@ -40,19 +48,33 @@
 /* How long the typing must rest before the status is told, in milliseconds. */
 #define STATUS_DELAY    400
 
+/* The settings are given back so long after the search was left. */
+#define KEEP_MS         (3 * 60 * 1000)
+
 static HWND    s_hwndLabel;
 static HWND    s_hwndBox;
 static HWND    s_hwndStatus;
 static HWND    s_hwndPicture;    /* left of it, see Search_TellLater */
 static PMGROUP s_results;       /* the group of the results; fResults is set */
 static HWND    s_hwndBefore;    /* the group that was current before them */
+static SHOWKIND s_nShow;        /* all of them, or the whole list of one kind */
+static FOUND   s_found;         /* how many there are of each */
 static BOOL    s_fBusy;         /* our own change of the box: do not react */
 static BOOL    s_fMatch;        /* the status is a match, not "No match" */
 static BOOL    s_fTellAgain;    /* the keyboard has come to the box: tell the match even if it is no news */
+static BOOL    s_fTyping;       /* the typing has not rested yet */
+static BOOL    s_fUntold;       /* nothing is found so far, and the settings are still to come */
+static void  (*s_pfnWaiting)(UINT); /* what Enter or the arrow is to do when they have come */
+static UINT    s_fHowWaiting;
 static WCHAR   s_szLater[TEXT_CCH]; /* what is to be read out, as long as it is the status */
 static RECT    s_rcStatus;      /* the room for the status; it takes what its text needs */
 
 /* ---- The results ---- */
+
+static BOOL LooksInSettings(void)
+{
+    return g_settings.nFindIn == FINDIN_ALL;
+}
 
 static void GetText(WCHAR *pszText, UINT cchText)
 {
@@ -60,53 +82,40 @@ static void GetText(WCHAR *pszText, UINT cchText)
     StrTrimW(pszText, L" \t");
 }
 
-/* Adds the items that match to the results, named "Item, Group". */
-static void AddMatches(const WCHAR *pszText, BOOL fAtStart)
+/* A whole list of one kind is called so. */
+static void PutTitle(void)
 {
-    int cchText = lstrlenW(pszText);
-    UINT iGroup, iItem;
+    WCHAR szTitle[128];
+    WCHAR szOld[128];
 
-    /* Also those the workspace does not show. */
-    for (iGroup = 0; iGroup < Model_CountAll(); iGroup++)
+    if (s_results.hwnd == NULL)
+        return;
+
+    Str_Copy(szTitle, ARRAYSIZE(szTitle), s_results.pszName);
+    if (s_nShow != SHOW_ALL)
     {
-        PMGROUP *pg = Model_GetAny(iGroup);
-
-        for (iItem = 0; iItem < pg->cItems; iItem++)
-        {
-            const PMITEM *pi = &pg->pItems[iItem];
-            BOOL fStarts = (StrCmpNIW(pi->pszName, pszText, cchText) == 0);
-            WCHAR szName[2 * MAX_PATH];
-
-            if (fStarts != fAtStart || StrStrIW(pi->pszName, pszText) == NULL)
-                continue;
-
-            /* A comma, not brackets: a screen reader reads brackets out. */
-            wnsprintfW(szName, ARRAYSIZE(szName), L"%s, %s", pi->pszName, pg->pszName);
-            if (Model_AddItem(&s_results, szName, pi->pszPath))
-            {
-                s_results.pItems[s_results.cItems - 1].pgHome = pg;
-                s_results.pItems[s_results.cItems - 1].fPlace = pi->fPlace;
-            }
-        }
+        Str_Cat(szTitle, ARRAYSIZE(szTitle), L": ");
+        wnsprintfW(szTitle + lstrlenW(szTitle), ARRAYSIZE(szTitle) - lstrlenW(szTitle),
+            Str_Load(s_nShow == SHOW_SETTINGS ? IDS_FIND_SETTINGS : IDS_FIND_PROGRAMS),
+            s_nShow == SHOW_SETTINGS ? s_found.cSettings : s_found.cPrograms);
     }
+
+    GetWindowTextW(s_results.hwnd, szOld, ARRAYSIZE(szOld));
+    if (lstrcmpW(szOld, szTitle) != 0)
+        SetWindowTextW(s_results.hwnd, szTitle);
 }
 
-/*
- * Collects every item whose name holds the text. The names that begin
- * with it come first, then the names that hold it further in.
- */
 static void BuildResults(const WCHAR *pszText)
 {
-    UINT cAtStart;
+    Results_Build(&s_results, pszText, s_nShow, &s_found);
 
-    Model_ClearItems(&s_results);
-
-    AddMatches(pszText, TRUE);
-    Model_SortItems(&s_results, 0);
-    cAtStart = s_results.cItems;
-
-    AddMatches(pszText, FALSE);
-    Model_SortItems(&s_results, cAtStart);
+    /* The last one of this kind has gone. */
+    if (s_results.cItems == 0 && s_nShow != SHOW_ALL)
+    {
+        s_nShow = SHOW_ALL;
+        Results_Build(&s_results, pszText, s_nShow, &s_found);
+    }
+    PutTitle();
 }
 
 /* The frame may be hidden: its children are asked what they would show. */
@@ -138,8 +147,8 @@ static void PlaceStatus(void)
         s_rcStatus.bottom - s_rcStatus.top, TRUE);
 }
 
-/* Shows a status text; if it is news, has a screen reader read it out. */
-static void SetStatus(const WCHAR *pszStatus, BOOL fMatch)
+/* Shows a status text; if it is news and to be told, has a screen reader read it out. */
+static void PutStatus(const WCHAR *pszStatus, BOOL fMatch, BOOL fTell)
 {
     WCHAR szOld[STATUS_CCH];
     BOOL fAgain = (fMatch && s_fTellAgain);
@@ -153,8 +162,13 @@ static void SetStatus(const WCHAR *pszStatus, BOOL fMatch)
     ShowWindow(s_hwndPicture, SW_HIDE);
     SetWindowTextW(s_hwndStatus, pszStatus);
     PlaceStatus();
-    if (pszStatus[0] != L'\0')
+    if (pszStatus[0] != L'\0' && fTell)
         A11y_AnnounceStatus(s_hwndStatus);
+}
+
+static void SetStatus(const WCHAR *pszStatus, BOOL fMatch)
+{
+    PutStatus(pszStatus, fMatch, TRUE);
 }
 
 void Search_Tell(const WCHAR *pszText)
@@ -186,11 +200,29 @@ static void TellNow(void)
         A11y_AnnounceStatus(s_hwndStatus);
 }
 
-/* The typing has rested: tell the best match, as "Item, Group, 1 of 7". */
-static void TellStatus(void)
+/* "Item, Group, 1 of 7, 12 settings"; where there are only settings, they are what is counted. */
+static void MakeStatus(WCHAR *pszOut, UINT cchOut)
+{
+    const PMITEM *pi = &s_results.pItems[Results_GetBest(&s_results)];
+    WCHAR szBest[STATUS_CCH];
+
+    wnsprintfW(szBest, ARRAYSIZE(szBest), Str_Load(IDS_FINDSTATUS), pi->pszName,
+        (int)(pi->nKind == ITEM_SETTING ? s_found.cSettings : s_found.cPrograms));
+
+    if (pi->nKind == ITEM_SETTING || s_found.cSettings == 0)
+        Str_Copy(pszOut, cchOut, szBest);
+    else
+        wnsprintfW(pszOut, (int)cchOut, Str_Load(s_found.cSettings == 1 ? IDS_FIND_ANDSETTING : IDS_FIND_ANDSETTINGS),
+            szBest, s_found.cSettings);
+}
+
+/* The typing has rested: tell the best match. */
+static void TellStatus(BOOL fTell)
 {
     WCHAR szText[TEXT_CCH];
     WCHAR szStatus[STATUS_CCH];
+
+    s_fUntold = FALSE;
 
     /* Only for someone who is still in the box. */
     if (GetFocus() != s_hwndBox)
@@ -209,13 +241,14 @@ static void TellStatus(void)
 
     if (s_results.cItems == 0)
     {
-        SetStatus(Str_Load(IDS_FINDNOMATCH), FALSE);
+        /* "No match" and a moment later a match would be confusing. */
+        s_fUntold = SetFind_IsReading();
+        SetStatus(s_fUntold ? L"" : Str_Load(IDS_FINDNOMATCH), FALSE);
         return;
     }
 
-    wnsprintfW(szStatus, ARRAYSIZE(szStatus), Str_Load(IDS_FINDSTATUS),
-        s_results.pItems[0].pszName, (int)s_results.cItems);
-    SetStatus(szStatus, TRUE);
+    MakeStatus(szStatus, ARRAYSIZE(szStatus));
+    PutStatus(szStatus, TRUE, fTell);
 }
 
 static void RemoveResults(void)
@@ -224,10 +257,20 @@ static void RemoveResults(void)
         SendMessageW(g_hwndMDI, WM_MDIDESTROY, (WPARAM)s_results.hwnd, 0);
 
     Model_ClearItems(&s_results);
+    s_nShow = SHOW_ALL;
 }
 
-/* Finds what is typed now; if that is nothing, says so and stays in the box. */
-static BOOL FindNow(void)
+/* Nobody is among the results or in the box: the settings go after a while, if it stays so. */
+static void LetSettingsGo(void)
+{
+    SetTimer(g_hwndFrame, IDT_FINDFREE, KEEP_MS, NULL);
+}
+
+/*
+ * Finds what is typed now; if that is nothing, says so and stays in the box.
+ * While the settings are still to come, pfnWaiting is called then instead.
+ */
+static BOOL FindNow(void (*pfnWaiting)(UINT), UINT fHow)
 {
     WCHAR szText[TEXT_CCH];
 
@@ -243,9 +286,17 @@ static BOOL FindNow(void)
     if (s_results.hwnd == NULL)
         BuildResults(szText);
 
+    if (s_results.cItems == 0 && SetFind_IsReading())
+    {
+        s_pfnWaiting = pfnWaiting;
+        s_fHowWaiting = fHow;
+        return FALSE;
+    }
+
     if (s_results.cItems == 0)
     {
-        Msg_Show(g_hwndFrame, IDS_FINDNONE, szText, NULL, MB_OK | MB_ICONINFORMATION);
+        Msg_Show(g_hwndFrame, LooksInSettings() ? IDS_FIND_NONEBOTH : IDS_FINDNONE, szText, NULL,
+            MB_OK | MB_ICONINFORMATION);
         SetFocus(s_hwndBox);
         return FALSE;
     }
@@ -258,31 +309,108 @@ static void StartBest(UINT fHow)
 {
     WCHAR szPath[MAX_PATH];
 
-    if (!FindNow())
+    if (!FindNow(StartBest, fHow))
         return;
 
     /* A copy: while the program starts, the results may be collected afresh. */
-    Str_Copy(szPath, ARRAYSIZE(szPath), s_results.pItems[0].pszPath);
+    Str_Copy(szPath, ARRAYSIZE(szPath), s_results.pItems[Results_GetBest(&s_results)].pszPath);
     Items_Launch(g_hwndFrame, szPath, fHow);
 }
 
 /* Tab or the down arrow in the box: show the results and go there. */
-static void GoToResults(void)
+static void GoToResults(UINT fHow)
 {
-    if (!FindNow())
+    if (!FindNow(GoToResults, fHow))
         return;
 
     /* The results may be there from a search before this one, and the user in another group since. */
     if (Workspace_GetActive() != &s_results)
         s_hwndBefore = (HWND)SendMessageW(g_hwndMDI, WM_MDIGETACTIVE, 0, 0);
 
+    /* Chosen before it is seen: the line above the best match is not what the user hears first. */
+    s_results.iChosen = Results_GetBest(&s_results);
     if (s_results.hwnd == NULL)
         GroupWnd_Create(&s_results, FALSE);
 
-    Workspace_OpenGroup(&s_results, 0);
+    Workspace_OpenGroup(&s_results, Results_GetBest(&s_results));
+}
+
+/* The whole list of one kind, or back to all. */
+static void ShowKind(SHOWKIND nShow)
+{
+    WCHAR szText[TEXT_CCH];
+    SHOWKIND nBefore = s_nShow;
+    int iLine;
+
+    GetText(szText, ARRAYSIZE(szText));
+    s_nShow = nShow;
+    BuildResults(szText);
+
+    /* Back on the line that Enter was pressed on, if it is there. */
+    iLine = s_nShow == SHOW_ALL ? Results_FindLine(&s_results, nBefore) : -1;
+    GroupWnd_RefreshOn(&s_results, iLine >= 0 ? iLine : Results_GetBest(&s_results));
+}
+
+/* ---- The settings have come ---- */
+
+/* Around the programs that are shown. The user may be on one of them, and stays there without a word. */
+static void AddLateSettings(void)
+{
+    WCHAR szText[TEXT_CCH];
+    UINT cBefore = s_results.cItems;
+
+    GetText(szText, ARRAYSIZE(szText));
+    if (s_results.hwnd == NULL || szText[0] == L'\0' || s_nShow != SHOW_ALL)
+        return;
+
+    BuildResults(szText);
+    if (s_results.cItems == cBefore)
+        return;
+
+    if (cBefore == 0)
+        GroupWnd_RefreshOn(&s_results, Results_GetBest(&s_results));
+    else
+    {
+        GroupWnd_InsertItems(&s_results, 0, 1);
+        GroupWnd_InsertItems(&s_results, cBefore + 1, s_results.cItems - cBefore - 1);
+    }
+}
+
+void Search_OnSettingsRead(void *pvList)
+{
+    void (*pfnWaiting)(UINT) = s_pfnWaiting;
+
+    if (!SetFind_OnRead(pvList))
+        return;
+
+    s_pfnWaiting = NULL;
+    LetSettingsGo();
+    AddLateSettings();
+
+    /* A match that has been told is not told again only because there are settings as well. */
+    if (!s_fTyping)
+        TellStatus(s_fUntold);
+
+    if (pfnWaiting != NULL && GetFocus() == s_hwndBox)
+        pfnWaiting(s_fHowWaiting);
 }
 
 /* ---- For the rest of the program ---- */
+
+static void NameBox(void)
+{
+    A11y_SetName(s_hwndBox, Str_Load(LooksInSettings() ? IDS_FIND_NAMEBOTH : IDS_FINDNAME));
+}
+
+void Search_OnLooksIn(void)
+{
+    NameBox();
+    s_pfnWaiting = NULL;
+    SetFind_Free();
+    Search_Update();
+    if (LooksInSettings() && (s_results.hwnd != NULL || GetFocus() == s_hwndBox))
+        SetFind_Begin();
+}
 
 BOOL Search_Create(HWND hwndFrame, HFONT hFont)
 {
@@ -319,7 +447,7 @@ BOOL Search_Create(HWND hwndFrame, HFONT hFont)
         Str_Copy(szCue, ARRAYSIZE(szCue), L" ");
     Str_Cat(szCue, ARRAYSIZE(szCue), Str_Load(IDS_FINDCUE));
     SendMessageW(s_hwndBox, EM_SETCUEBANNER, FALSE, (LPARAM)szCue);
-    A11y_SetName(s_hwndBox, Str_Load(IDS_FINDNAME));
+    NameBox();
 
     s_results.pszName = Str_Dup(Str_Load(IDS_RESULTSTITLE));
     s_results.pszRel = Str_Dup(L"");
@@ -392,9 +520,13 @@ void Search_Cancel(void)
     s_fBusy = FALSE;
 
     KillTimer(g_hwndFrame, IDT_FINDSTATUS);
+    s_fTyping = FALSE;
+    s_fUntold = FALSE;
+    s_pfnWaiting = NULL;
     SetStatus(L"", FALSE);
 
     RemoveResults();
+    LetSettingsGo();
 
     /* The user may have gone on to another group since. */
     if (fInResults && s_hwndBefore != NULL && IsWindow(s_hwndBefore))
@@ -403,6 +535,12 @@ void Search_Cancel(void)
 
     if (fHadFocus)
         Workspace_FocusActive();
+}
+
+void Search_OpenLine(const PMITEM *pi)
+{
+    if (s_results.hwnd != NULL && pi->nKind == ITEM_LINE)
+        ShowKind(Results_GetKind(pi));
 }
 
 BOOL Search_HasResults(void)
@@ -440,7 +578,7 @@ void Search_Update(void)
 
     /* Someone who is among the results stays on the same one, wherever it has gone;
        in the box the first is chosen, the one Enter starts. */
-    iItem = fInBox ? 0 : Model_FindItemByPath(&s_results, szChosen);
+    iItem = fInBox ? Results_GetBest(&s_results) : Model_FindItemByPath(&s_results, szChosen);
     if (iItem >= 0)
         GroupWnd_Select(&s_results, iItem);
 }
@@ -452,17 +590,33 @@ BOOL Search_OnCommand(UINT id, UINT uCode)
 
     if (uCode == EN_CHANGE && !s_fBusy)
     {
+        /* What Enter was to start was something else; and a new search is for all of them. */
+        s_pfnWaiting = NULL;
+        s_nShow = SHOW_ALL;
         Search_Update();
 
         /* Each letter starts the wait afresh, so fast typing is told once. */
+        s_fTyping = TRUE;
         SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
+    }
+    else if (uCode == EN_KILLFOCUS)
+    {
+        s_pfnWaiting = NULL;
+        LetSettingsGo();
     }
     else if (uCode == EN_SETFOCUS)
     {
-        GroupWnd_Select(&s_results, 0);
+        if (LooksInSettings())
+            SetFind_Begin();
+
+        /* What Enter starts is the best of all. */
+        if (s_nShow != SHOW_ALL)
+            ShowKind(SHOW_ALL);
+        GroupWnd_Select(&s_results, Results_GetBest(&s_results));
 
         /* The user may have left before the last text was told, or heard other results since. */
         s_fTellAgain = TRUE;
+        s_fTyping = TRUE;
         SetTimer(g_hwndFrame, IDT_FINDSTATUS, STATUS_DELAY, NULL);
     }
 
@@ -477,11 +631,22 @@ BOOL Search_OnTimer(UINT_PTR idTimer)
         TellNow();
         return TRUE;
     }
+    if (idTimer == IDT_FINDFREE)
+    {
+        /* As long as they are used, it looks again later. */
+        if (s_results.hwnd == NULL && GetFocus() != s_hwndBox)
+        {
+            KillTimer(g_hwndFrame, IDT_FINDFREE);
+            SetFind_Free();
+        }
+        return TRUE;
+    }
     if (idTimer != IDT_FINDSTATUS)
         return FALSE;
 
     KillTimer(g_hwndFrame, IDT_FINDSTATUS);
-    TellStatus();
+    s_fTyping = FALSE;
+    TellStatus(TRUE);
     return TRUE;
 }
 
@@ -507,7 +672,7 @@ int Search_PreTranslate(const MSG *pmsg)
             return KEY_CONSUMED;
 
         case VK_DOWN:
-            GoToResults();
+            GoToResults(0);
             return KEY_CONSUMED;
 
         case VK_TAB:
@@ -518,7 +683,7 @@ int Search_PreTranslate(const MSG *pmsg)
             if (GetWindowTextLengthW(s_hwndBox) == 0)
                 Workspace_FocusActive();
             else
-                GoToResults();
+                GoToResults(0);
             return KEY_CONSUMED;
 
         case VK_ESCAPE:
@@ -544,7 +709,10 @@ int Search_PreTranslate(const MSG *pmsg)
     else if (pmsg->wParam == VK_ESCAPE && s_results.hwnd != NULL &&
         (hwndFocus == s_results.hwndList || hwndFocus == s_results.hwnd))
     {
-        Search_Cancel();
+        if (s_nShow != SHOW_ALL)
+            ShowKind(SHOW_ALL);
+        else
+            Search_Cancel();
         return KEY_CONSUMED;
     }
 

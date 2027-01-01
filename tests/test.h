@@ -51,6 +51,7 @@ void Tests_Items(void);
 void Tests_Workspaces(void);
 void Tests_Exchange(void);
 void Tests_Search(void);
+void Tests_FindSettings(void);
 void Tests_Apps(void);
 void Tests_Toolbar(void);
 void Tests_Help(void);

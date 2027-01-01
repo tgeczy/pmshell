@@ -21,6 +21,7 @@
 #include "group.h"
 #include "grouporder.h"
 #include "search.h"
+#include "setfind.h"
 #include "settings.h"
 #include "startmenu.h"
 #include "shortcutkeys.h"
@@ -241,6 +242,31 @@ static UINT StandInArrangeWindows(const HWND *ahwnd, UINT cWindows, int nHow)
     g_outside.hwndArranged = cWindows > 0 ? ahwnd[0] : NULL;
     g_outside.nArranged = nHow;
     return cWindows;
+}
+
+/* On a thread: as many as the test wants, when it wants them. The first is of the Control Panel. */
+static void StandInReadSettings(SETLIST *psl, BOOL fModern)
+{
+    static const USHORT c_nEmptyPlace = 0;
+    WCHAR szName[32], szPath[64];
+    int i;
+
+    (void)fModern;
+    if (g_outside.hSettingsGate != NULL)
+        WaitForSingleObject(g_outside.hSettingsGate, 5000);
+
+    for (i = 1; i <= g_outside.cSettings; i++)
+    {
+        wnsprintfW(szName, ARRAYSIZE(szName), L"Note setting %02d", i);
+        wnsprintfW(szPath, ARRAYSIZE(szPath), i == 1 ? L"::{test}\\%d" : L"ms-settings:note-%d", i);
+        SetList_Add(psl, szName, L"bluetooth;wireless", szPath, i == 1 ? &c_nEmptyPlace : NULL,
+            i == 1 ? sizeof(c_nEmptyPlace) : 0);
+    }
+}
+
+static BOOL StandInOpenSetting(HWND hwndOwner, const WCHAR *pszPath, const void *pidl)
+{
+    return pidl != NULL && StandInLaunch(hwndOwner, pszPath, LAUNCH_NORMAL);
 }
 
 /* Does the operation plainly, with no Recycle Bin and no window. */
@@ -1525,6 +1551,8 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInPickGroupFiles,
         StandInGetCopiedFiles,
         StandInArrangeWindows,
+        StandInReadSettings,
+        StandInOpenSetting,
     };
 
     wnsprintfW(szName, ARRAYSIZE(szName), L"pmshell-tests-%u", GetCurrentProcessId());
@@ -1649,6 +1677,8 @@ void Fixture_Reset(void)
     g_settings.nDeskKeys = DESKKEYS_WINCTRL;
     g_settings.nAltTab = ALTTAB_WINDOWS;
     g_settings.nExitLook = EXITLOOK_LIST;
+    g_settings.nFindIn = FINDIN_PROGRAMS;
+    Search_OnLooksIn();
     g_settings.nDesksMost = DESKS_MAX;
     g_settings.fApps = FALSE;
     g_settings.fBackgroundApps = FALSE;
