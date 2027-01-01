@@ -177,6 +177,9 @@ void Settings_SetOpened(const WCHAR *pszPath, UINT c);
  * place and the window of a group is about the one that is used.
  */
 /* The picture the user has chosen for a group, as groupicon.c has it; "" or NULL is PMShell's own choice. */
+/* The folder with pmshell.ini; pszOut has MAX_PATH. FALSE if there is none, and nothing can be kept. */
+BOOL Settings_GetFolder(WCHAR *pszOut);
+
 void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut);
 void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon);
 

@@ -704,6 +704,119 @@ static void each_group_has_a_picture_and_the_user_can_choose_it(void)
     PressF6(PickOpenGames);
 }
 
+/* Four dots by two, and only the two columns in the middle are red. */
+static void MakePhoto(const WCHAR *pszName)
+{
+    static const BYTE c_ab[] = { 'B', 'M', 78, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 4, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0,
+        0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        255, 0, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 255, 255, 0, 0 };
+    HANDLE hFile = CreateFileW(Fixture_Path(pszName), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD cb;
+
+    CHECK(hFile != INVALID_HANDLE_VALUE && WriteFile(hFile, c_ab, sizeof(c_ab), &cb, NULL));
+    CloseHandle(hFile);
+}
+
+/* All of the icon is the red of the middle, to its edges. */
+static void CheckRed(HICON hIcon)
+{
+    HDC hdcScreen = GetDC(NULL);
+    HDC hdc = CreateCompatibleDC(hdcScreen);
+    HBITMAP hbm = CreateCompatibleBitmap(hdcScreen, 16, 16);
+    HGDIOBJ hOld = SelectObject(hdc, hbm);
+    int x;
+
+    CHECK(DrawIconEx(hdc, 0, 0, hIcon, 16, 16, 0, NULL, DI_NORMAL));
+    for (x = 0; x < 16; x += 5)
+    {
+        COLORREF cr = GetPixel(hdc, x, x);
+
+        CHECK(GetRValue(cr) > 240 && GetGValue(cr) < 16 && GetBValue(cr) < 16);
+    }
+    SelectObject(hdc, hOld);
+    DeleteObject(hbm);
+    DeleteDC(hdc);
+    ReleaseDC(NULL, hdcScreen);
+}
+
+static BOOL IsKept(const WCHAR *pszName)
+{
+    WCHAR szFile[MAX_PATH];
+
+    wnsprintfW(szFile, ARRAYSIZE(szFile), L"Pictures\\%s", pszName);
+    return PathFileExistsW(Fixture_Path(szFile));
+}
+
+static void TakePhotoAndCancel(HWND hwndDlg)
+{
+    g_outside.pszPicturePicked = Fixture_Path(L"pmshell.ini");
+    Dialog_Press(hwndDlg, IDC_BROWSEPHOTO);
+    CHECK(StrStrW(g_outside.szMessage, L"cannot read the picture") != NULL);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_ICONLIST), L"Chosen by PMShell");
+
+    g_outside.pszPicturePicked = Fixture_Path(L"Family.bmp");
+    Dialog_Press(hwndDlg, IDC_BROWSEPHOTO);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_ICONLIST), L"Your picture Family");
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_ICONLIST));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void TakePhoto(HWND hwndDlg)
+{
+    g_outside.pszPicturePicked = Fixture_Path(L"Family.bmp");
+    Dialog_Press(hwndDlg, IDC_BROWSEPHOTO);
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void LeaveAsItIs(HWND hwndDlg)
+{
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_ICONLIST), L"Your picture Family");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void TakeStar(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_ICONLIST, L"Star"));
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void a_photo_can_be_the_picture_of_a_group(void)
+{
+    WCHAR szIcon[MAX_PATH];
+
+    Fixture_Reset();
+    MakePhoto(L"Family.bmp");
+    Workspace_OpenGroup(Group(L"Games"), 0);
+
+    OnNextDialog(TakePhotoAndCancel);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_GROUPICON, 0);
+    CHECK(DialogCameUp());
+    CHECK(!IsKept(L"Family.ico"));
+
+    /* The photo may go, and the group keeps its picture. */
+    ChangeIcon(TakePhoto);
+    DeleteFileW(Fixture_Path(L"Family.bmp"));
+    Settings_GetGroupIcon(L"Games", szIcon, ARRAYSIZE(szIcon));
+    CHECK_STR(szIcon, L"photo:Family.ico");
+    ChangeIcon(LeaveAsItIs);
+    CHECK(IsKept(L"Family.ico"));
+    CheckRed(Workspace_GetActive()->hIcon);
+
+    /* A second one of that name has its own file; and when it has another picture, only that one goes. */
+    MakePhoto(L"Family.bmp");
+    Workspace_OpenGroup(Group(L"Accessories"), 0);
+    ChangeIcon(TakePhoto);
+    CHECK(IsKept(L"Family.ico") && IsKept(L"Family (2).ico"));
+    ChangeIcon(TakeStar);
+    CHECK(IsKept(L"Family.ico") && !IsKept(L"Family (2).ico"));
+
+    /* What the settings have never leads out of the folder. */
+    MakePhoto(L"out.ico");
+    Settings_SetGroupIcon(L"Accessories", L"photo:..\\out.ico");
+    ChangeIcon(TakeStar);
+    CHECK(PathFileExistsW(Fixture_Path(L"out.ico")));
+}
+
 void Tests_GroupOrder(void)
 {
     Test_Suite("The order of the groups");
@@ -729,5 +842,6 @@ void Tests_GroupOrder(void)
     RUN(the_icons_follow_the_settings_and_the_sort_button_at_once);
     RUN(picking_the_group_one_is_in_brings_the_icons_up_to_date);
     RUN(each_group_has_a_picture_and_the_user_can_choose_it);
+    RUN(a_photo_can_be_the_picture_of_a_group);
     RUN(after_a_deleted_group_comes_the_next_in_the_order);
 }

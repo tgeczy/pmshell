@@ -105,7 +105,8 @@ legacy long forgotten, and it is still a good one to build on.
   puts it in the Recycle Bin.
 - **Ctrl+Up and Ctrl+Down** put the items in an order of your own. Sort This Group on the
   Window menu has other orders, such as those you open most often first.
-- **Every group has a picture**, and Change Group Icon on the File menu has more of them.
+- **Every group has a picture**, and Change Group Icon on the File menu has more of them. It can also be a photo
+  of yours, BMP or JPEG: the middle of it becomes the icon.
 - **Every group can have a color** behind its items: Group Background Color on the File menu has a list of colors with
   names, and Other has all the rest. The names of the items are black or white, whichever reads better on it.
 - **The icons have four sizes**, from small to extra large: choose one on the tab Groups of F3. What is behind the groups is
@@ -673,6 +674,7 @@ thing:
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
 | `icons.c` | The minimized groups: which are shown in the row at the bottom, and the keys that go through them |
 | `groupicon.c` | The picture of a group, and choosing another |
+| `photoicon.c` | Makes an icon of a photo, and keeps it beside the settings |
 | `groupcolor.c` | The colour behind the items of a group |
 | `itemicons.c` | The pictures of the items, in the size chosen on F3 |
 | `itemops.c` | The commands that act on an item |

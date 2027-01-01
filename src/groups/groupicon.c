@@ -11,6 +11,7 @@
 #include "a11y.h"
 #include "dpi.h"
 #include "group.h"
+#include "photoicon.h"
 #include "settings.h"
 #include "sysint.h"
 #include "util.h"
@@ -90,7 +91,7 @@ static HICON LoadOwn(UINT idIcon, int cx)
     return LoadImageW(g_hInst, MAKEINTRESOURCEW(idIcon), IMAGE_ICON, cx, cx, 0);
 }
 
-/* What the settings have is a word of ours, or "file,number". */
+/* What the settings have is a word of ours, a photo, or "file,number". */
 static HICON LoadChosen(const WCHAR *pszChosen, int cx)
 {
     WCHAR szFile[MAX_PATH + 16];
@@ -104,6 +105,9 @@ static HICON LoadChosen(const WCHAR *pszChosen, int cx)
         if (lstrcmpiW(pszChosen, c_aPictures[i].pszWord) == 0)
             return LoadOwn(c_aPictures[i].idIcon, cx);
     }
+
+    if (PhotoIcon_IsOne(pszChosen))
+        return PhotoIcon_Load(pszChosen, cx);
 
     Str_Copy(szFile, ARRAYSIZE(szFile), pszChosen);
     iIcon = PathParseIconLocationW(szFile);
@@ -137,6 +141,8 @@ HICON GroupIcon_Load(const PMGROUP *pg, int cx)
 typedef struct ICONDATA {
     PMGROUP *pg;
     WCHAR    szFile[MAX_PATH + 16];     /* one out of a file, or "" */
+    BYTE    *pbPhoto;                   /* or not NULL: an icon made of the photo szFile, and not kept yet */
+    DWORD    cbPhoto;
 } ICONDATA;
 
 /* The lines: PMShell's own choice, the pictures, and then the one out of a file, if there is one. */
@@ -159,20 +165,30 @@ static void AddLine(HWND hwndList, int iLine, const WCHAR *pszName, HICON hIcon)
     SendMessageW(hwndList, LVM_INSERTITEMW, 0, (LPARAM)&lvi);
 }
 
-/* "Number 3 in shell32.dll" */
-static void ShowFile(HWND hwndList, const WCHAR *pszChosen)
+/* "Number 3 in shell32.dll", or "Your picture Family" */
+static void ShowFile(HWND hwndList, const ICONDATA *pData)
 {
     WCHAR szFile[MAX_PATH + 16];
     WCHAR szName[MAX_PATH + 64];
+    int cx = GetSystemMetrics(SM_CXICON);
     int iIcon;
 
-    Str_Copy(szFile, ARRAYSIZE(szFile), pszChosen);
-    iIcon = PathParseIconLocationW(szFile);
-    wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_PIC_FILE), iIcon >= 0 ? iIcon + 1 : -iIcon,
-        PathFindFileNameW(szFile));
+    if (pData->pbPhoto != NULL || PhotoIcon_IsOne(pData->szFile))
+    {
+        PhotoIcon_GetName(pData->szFile, szFile, ARRAYSIZE(szFile));
+        wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_PIC_PHOTO), szFile);
+    }
+    else
+    {
+        Str_Copy(szFile, ARRAYSIZE(szFile), pData->szFile);
+        iIcon = PathParseIconLocationW(szFile);
+        wnsprintfW(szName, ARRAYSIZE(szName), Str_Load(IDS_PIC_FILE), iIcon >= 0 ? iIcon + 1 : -iIcon,
+            PathFindFileNameW(szFile));
+    }
 
     ListView_DeleteItem(hwndList, LINE_FILE);
-    AddLine(hwndList, LINE_FILE, szName, LoadChosen(pszChosen, GetSystemMetrics(SM_CXICON)));
+    AddLine(hwndList, LINE_FILE, szName, pData->pbPhoto != NULL ?
+        PhotoIcon_Show(pData->pbPhoto, pData->cbPhoto, cx) : LoadChosen(pData->szFile, cx));
 }
 
 static void Fill(HWND hwndList, ICONDATA *pData)
@@ -196,20 +212,53 @@ static void Fill(HWND hwndList, ICONDATA *pData)
     if (iChosen == LINE_OWN && szChosen[0] != L'\0')
     {
         Str_Copy(pData->szFile, ARRAYSIZE(pData->szFile), szChosen);
-        ShowFile(hwndList, szChosen);
+        ShowFile(hwndList, pData);
         iChosen = LINE_FILE;
     }
     A11y_SelectListItem(hwndList, iChosen);
 }
 
 /* One out of a file comes at the end of the list, and is the chosen one. */
-static void Browse(HWND hwndDlg, ICONDATA *pData)
+static void TakeFile(HWND hwndDlg, ICONDATA *pData, const WCHAR *pszFile, BYTE *pbPhoto, DWORD cbPhoto)
 {
     HWND hwndList = GetDlgItem(hwndDlg, IDC_ICONLIST);
+
+    Mem_Free(pData->pbPhoto);
+    pData->pbPhoto = pbPhoto;
+    pData->cbPhoto = cbPhoto;
+    Str_Copy(pData->szFile, ARRAYSIZE(pData->szFile), pszFile);
+    ShowFile(hwndList, pData);
+    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
+    A11y_SelectListItem(hwndList, LINE_FILE);
+}
+
+/* A photo is not kept before OK. */
+static void BrowseForPhoto(HWND hwndDlg, ICONDATA *pData)
+{
+    WCHAR szFile[MAX_PATH] = L"";
+    HCURSOR hcurBefore;
+    DWORD cb = 0;
+    BYTE *pb;
+
+    if (!g_sysint.PickPicture(hwndDlg, szFile))
+        return;
+
+    hcurBefore = SetCursor(LoadCursorW(NULL, IDC_WAIT));
+    pb = PhotoIcon_Make(szFile, &cb);
+    SetCursor(hcurBefore);
+    if (pb == NULL)
+        Msg_Show(hwndDlg, IDS_PIC_NOPHOTO, szFile, NULL, MB_OK | MB_ICONEXCLAMATION);
+    else
+        TakeFile(hwndDlg, pData, szFile, pb, cb);
+}
+
+static void Browse(HWND hwndDlg, ICONDATA *pData)
+{
     WCHAR szFile[MAX_PATH] = L"%SystemRoot%\\system32\\shell32.dll";
+    WCHAR szPicked[MAX_PATH + 16];
     int iIcon = 0;
 
-    if (pData->szFile[0] != L'\0')
+    if (pData->szFile[0] != L'\0' && pData->pbPhoto == NULL && !PhotoIcon_IsOne(pData->szFile))
     {
         WCHAR szOld[MAX_PATH + 16];
 
@@ -220,18 +269,31 @@ static void Browse(HWND hwndDlg, ICONDATA *pData)
 
     if (!g_sysint.PickIcon(hwndDlg, szFile, &iIcon))
         return;
-    wnsprintfW(pData->szFile, ARRAYSIZE(pData->szFile), L"%s,%d", szFile, iIcon);
-    ShowFile(hwndList, pData->szFile);
-    SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
-    A11y_SelectListItem(hwndList, LINE_FILE);
+    wnsprintfW(szPicked, ARRAYSIZE(szPicked), L"%s,%d", szFile, iIcon);
+    TakeFile(hwndDlg, pData, szPicked, NULL, 0);
 }
 
-static void Keep(HWND hwndList, const ICONDATA *pData)
+/* FALSE if a photo could not be kept; then everything is as it was. */
+static BOOL Keep(HWND hwndList, const ICONDATA *pData)
 {
     int iLine = ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
+    WCHAR szBefore[MAX_PATH + 16];
+    WCHAR szPhoto[MAX_PATH];
+    const WCHAR *pszNew = iLine <= LINE_OWN ? NULL : iLine == LINE_FILE ? pData->szFile : c_aPictures[iLine - 1].pszWord;
 
-    Settings_SetGroupIcon(pData->pg->pszRel, iLine <= LINE_OWN ? NULL :
-        iLine == LINE_FILE ? pData->szFile : c_aPictures[iLine - 1].pszWord);
+    if (iLine == LINE_FILE && pData->pbPhoto != NULL)
+    {
+        if (!PhotoIcon_Save(pData->pbPhoto, pData->cbPhoto, pData->szFile, szPhoto, ARRAYSIZE(szPhoto)))
+            return FALSE;
+        pszNew = szPhoto;
+    }
+
+    /* Each group has a file of its own, so nobody else needs the one from before. */
+    Settings_GetGroupIcon(pData->pg->pszRel, szBefore, ARRAYSIZE(szBefore));
+    Settings_SetGroupIcon(pData->pg->pszRel, pszNew);
+    if (pszNew == NULL || lstrcmpiW(pszNew, szBefore) != 0)
+        PhotoIcon_Forget(szBefore);
+    return TRUE;
 }
 
 static INT_PTR CALLBACK IconDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -268,9 +330,15 @@ static INT_PTR CALLBACK IconDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
             Browse(hwndDlg, pData);
             return TRUE;
 
+        case IDC_BROWSEPHOTO:
+            BrowseForPhoto(hwndDlg, pData);
+            return TRUE;
+
         case IDOK:
-            Keep(hwndList, pData);
-            EndDialog(hwndDlg, TRUE);
+            if (Keep(hwndList, pData))
+                EndDialog(hwndDlg, TRUE);
+            else
+                Msg_Show(hwndDlg, IDS_PIC_NOTKEPT, NULL, NULL, MB_OK | MB_ICONERROR);
             return TRUE;
 
         case IDCANCEL:
@@ -297,4 +365,5 @@ void GroupIcon_Choose(HWND hwndOwner, PMGROUP *pg)
     data.pg = pg;
     if (DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_GROUPICON), hwndOwner, IconDlgProc, (LPARAM)&data) == TRUE)
         GroupWnd_UpdateIcon(pg);
+    Mem_Free(data.pbPhoto);
 }

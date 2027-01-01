@@ -667,6 +667,12 @@ static void GetWorkspaceSection(const WCHAR *pszPlain, UINT n, WCHAR *pszSection
         wnsprintfW(pszSection, SECTION_CCH, L"%s %u", pszPlain, n);
 }
 
+BOOL Settings_GetFolder(WCHAR *pszOut)
+{
+    Str_Copy(pszOut, MAX_PATH, s_szIniFile);
+    return pszOut[0] != L'\0' && PathRemoveFileSpecW(pszOut) && pszOut[0] != L'\0';
+}
+
 void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut)
 {
     GetPrivateProfileStringW(c_szIcons, GroupKey(pszRel), L"", pszOut, cchOut, s_szIniFile);

@@ -255,6 +255,7 @@
 #define IDC_WSALL               1093
 #define IDC_WSNONE              1094
 #define IDC_ICONLIST            1095
+#define IDC_BROWSEPHOTO         1230
 #define IDC_WORKSPACES          1096
 #define IDC_MINIMIZED           1097
 #define IDC_MINIMIZEDPREVIOUS   1098
@@ -719,6 +720,9 @@
 #define IDS_EXPORT_PLAIN        591     /* and the one after it: for one, and for many */
 #define IDS_IMPORT_MORE         593
 #define IDS_EXPORT_TITLES       594     /* and the one after it: for one, and for many */
+#define IDS_PIC_PHOTO           596
+#define IDS_PIC_NOPHOTO         597
+#define IDS_PIC_NOTKEPT         598
 
 /* What helps to see and to know: the kinds of notifications, and About PMShell */
 #define DLG_ABOUT               225
