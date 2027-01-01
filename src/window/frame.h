@@ -18,6 +18,9 @@ HWND Frame_Find(void);
 /* Closes PMShell and starts it again. */
 void Frame_Restart(void);
 
+/* Shows the groups and what is behind them as the settings, the colours of Windows and the screen call for now. */
+void Frame_UpdateLooks(void);
+
 /* On coming to the front the keyboard goes to the current group, not to where it was. */
 void Frame_ForgetFocus(void);
 

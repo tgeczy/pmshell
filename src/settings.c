@@ -37,6 +37,7 @@ static const WCHAR c_szItemOrder[] = L"ItemOrder";
 static const WCHAR c_szItems[]    = L"Items in %s";
 static const WCHAR c_szOpened[]   = L"Opened";
 static const WCHAR c_szIcons[]    = L"GroupIcons";
+static const WCHAR c_szColors[]   = L"GroupColors";
 static const WCHAR c_szKept[]     = L"SavedGroups";
 static const WCHAR c_szWorkspaces[] = L"Workspaces";
 static const WCHAR c_szActive[]   = L"ActiveGroup";
@@ -66,6 +67,40 @@ static BOOL WriteInt(const WCHAR *pszSection, const WCHAR *pszKey, int nValue)
 static int ReadInt(const WCHAR *pszSection, const WCHAR *pszKey, int nDefault)
 {
     return (int)GetPrivateProfileIntW(pszSection, pszKey, nDefault, s_szIniFile);
+}
+
+/* "FFE0B2": red, green, blue. Whatever else is written there is no colour. */
+static COLORREF ReadColor(const WCHAR *pszSection, const WCHAR *pszKey)
+{
+    WCHAR szValue[16];
+    DWORD dw = 0;
+    int i;
+
+    if (GetPrivateProfileStringW(pszSection, pszKey, L"", szValue, ARRAYSIZE(szValue), s_szIniFile) != 6)
+        return CLR_DEFAULT;
+
+    for (i = 0; i < 6; i++)
+    {
+        WCHAR ch = szValue[i];
+
+        if (ch >= L'0' && ch <= L'9')
+            dw = dw << 4 | (DWORD)(ch - L'0');
+        else if ((ch | 0x20) >= L'a' && (ch | 0x20) <= L'f')
+            dw = dw << 4 | (DWORD)((ch | 0x20) - L'a' + 10);
+        else
+            return CLR_DEFAULT;
+    }
+    return RGB((dw >> 16) & 0xFF, (dw >> 8) & 0xFF, dw & 0xFF);
+}
+
+/* CLR_DEFAULT is not written down. */
+static void WriteColor(const WCHAR *pszSection, const WCHAR *pszKey, COLORREF cr)
+{
+    WCHAR szValue[16];
+
+    wnsprintfW(szValue, ARRAYSIZE(szValue), L"%02X%02X%02X", GetRValue(cr), GetGValue(cr), GetBValue(cr));
+    if (s_szIniFile[0] != L'\0')
+        WritePrivateProfileStringW(pszSection, pszKey, cr != CLR_DEFAULT ? szValue : NULL, s_szIniFile);
 }
 
 static const WCHAR *GroupKey(const WCHAR *pszRel)
@@ -212,6 +247,16 @@ void Settings_Load(void)
         g_settings.nGroupOrder = GROUPS_BYNAME;
     g_settings.nMenuGroups = min(max(0, ReadInt(c_szSettings, L"GroupsOnMenu", MENUGROUPS_DEFAULT)), MENUGROUPS_MAX);
 
+    g_settings.nIconSize = ReadInt(c_szSettings, L"IconSize", ICONSIZE_NORMAL);
+    if (g_settings.nIconSize < ICONSIZE_SMALL || g_settings.nIconSize >= ICONSIZE_COUNT)
+        g_settings.nIconSize = ICONSIZE_NORMAL;
+    g_settings.nBackdrop = ReadInt(c_szSettings, L"Background", BACKDROP_PLAIN);
+    if (g_settings.nBackdrop < BACKDROP_PLAIN || g_settings.nBackdrop >= BACKDROP_COUNT)
+        g_settings.nBackdrop = BACKDROP_PLAIN;
+    g_settings.crBackdrop = ReadColor(c_szSettings, L"BackgroundColor");
+    GetPrivateProfileStringW(c_szSettings, L"BackgroundPicture", L"", g_settings.szBackPicture,
+        ARRAYSIZE(g_settings.szBackPicture), s_szIniFile);
+
     prc->left = ReadInt(c_szSettings, L"Left", 0);
     prc->top = ReadInt(c_szSettings, L"Top", 0);
     prc->right = ReadInt(c_szSettings, L"Right", 0);
@@ -225,6 +270,7 @@ void Settings_Load(void)
 /* A file that takes one line takes the rest. */
 BOOL Settings_SaveOptions(void)
 {
+    WriteColor(c_szSettings, L"BackgroundColor", g_settings.crBackdrop);
     return WriteInt(c_szSettings, L"MinimizeOnUse", g_settings.fMinOnRun) &&
         WriteInt(c_szSettings, L"SaveOnExit", g_settings.fSaveOnExit) &&
         WriteInt(c_szSettings, L"GroupsAtStart", g_settings.nStartGroups) &&
@@ -248,7 +294,10 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"UpdateHours", g_settings.nUpdateHours) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
-        WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups);
+        WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups) &&
+        WriteInt(c_szSettings, L"IconSize", g_settings.nIconSize) &&
+        WriteInt(c_szSettings, L"Background", g_settings.nBackdrop) &&
+        WritePrivateProfileStringW(c_szSettings, L"BackgroundPicture", g_settings.szBackPicture, s_szIniFile);
 }
 
 const WCHAR *Settings_GetFile(void)
@@ -604,6 +653,16 @@ void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon)
     WritePrivateProfileStringW(c_szIcons, GroupKey(pszRel), pszIcon, s_szIniFile);
 }
 
+COLORREF Settings_GetGroupColor(const WCHAR *pszRel)
+{
+    return ReadColor(c_szColors, GroupKey(pszRel));
+}
+
+void Settings_SetGroupColor(const WCHAR *pszRel, COLORREF cr)
+{
+    WriteColor(c_szColors, GroupKey(pszRel), cr);
+}
+
 UINT Settings_GetWorkspace(void)
 {
     return (UINT)ReadInt(c_szSettings, L"Workspace", WORKSPACE_DEFAULT);
@@ -812,6 +871,7 @@ void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
     MoveValue(c_szItemOrder, pszRel, pszNewRel);
     MoveValue(c_szVisits, pszRel, pszNewRel);
     MoveValue(c_szIcons, pszRel, pszNewRel);
+    MoveValue(c_szColors, pszRel, pszNewRel);
     MoveValue(c_szPlaces, pszRel, pszNewRel);
     MoveValue(c_szKept, pszRel, pszNewRel);
 

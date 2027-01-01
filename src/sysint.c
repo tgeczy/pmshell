@@ -512,7 +512,7 @@ static BOOL RealBrowseForFolder(HWND hwndOwner, const WCHAR *pszWords, WCHAR *ps
 }
 
 /* The library only comes when it is wanted. */
-static BOOL RealPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
+static BOOL AskForFile(HWND hwndOwner, UINT idsFilter, UINT idsTitle, DWORD fHow, WCHAR *pszFiles, DWORD cch)
 {
     typedef BOOL (WINAPI *OPENDLG)(OPENFILENAMEW *pofn);
     HMODULE hModule = LoadLibraryW(L"comdlg32.dll");
@@ -522,11 +522,11 @@ static BOOL RealPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
     BOOL fChosen;
 
     /* In the resources the parts are between bars: a zero cannot be in them. */
-    Str_Copy(szFilter, ARRAYSIZE(szFilter), Str_Load(IDS_IMPORT_FILTER));
+    Str_Copy(szFilter, ARRAYSIZE(szFilter), Str_Load(idsFilter));
     for (psz = szFilter; *psz != L'\0'; psz++)
         if (*psz == L'|')
             *psz = L'\0';
-    Str_Copy(szTitle, ARRAYSIZE(szTitle), Str_Load(IDS_IMPORT_TITLE));
+    Str_Copy(szTitle, ARRAYSIZE(szTitle), Str_Load(idsTitle));
 
     pszFiles[0] = L'\0';
     ZeroMemory(&ofn, sizeof(ofn));
@@ -536,9 +536,41 @@ static BOOL RealPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
     ofn.lpstrFile = pszFiles;
     ofn.nMaxFile = cch;
     ofn.lpstrTitle = szTitle;
-    ofn.Flags = OFN_EXPLORER | OFN_ALLOWMULTISELECT | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY |
-        OFN_NOCHANGEDIR;
+    ofn.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | fHow;
     fChosen = pfn != NULL && pfn(&ofn);
+    if (hModule != NULL)
+        FreeLibrary(hModule);
+    return fChosen;
+}
+
+static BOOL RealPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
+{
+    return AskForFile(hwndOwner, IDS_IMPORT_FILTER, IDS_IMPORT_TITLE, OFN_ALLOWMULTISELECT, pszFiles, cch);
+}
+
+static BOOL RealPickPicture(HWND hwndOwner, WCHAR *pszFile)
+{
+    return AskForFile(hwndOwner, IDS_BACK_FILTER, IDS_BACK_PICKTITLE, 0, pszFile, MAX_PATH);
+}
+
+static BOOL RealPickColor(HWND hwndOwner, COLORREF *pcr)
+{
+    typedef BOOL (WINAPI *CHOOSECOLORPROC)(CHOOSECOLORW *pcc);
+    static COLORREF s_acrCustom[16];    /* those the user has put aside there, until PMShell closes */
+    HMODULE hModule = LoadLibraryW(L"comdlg32.dll");
+    CHOOSECOLORPROC pfn = hModule != NULL ? (CHOOSECOLORPROC)(void *)GetProcAddress(hModule, "ChooseColorW") : NULL;
+    CHOOSECOLORW cc;
+    BOOL fChosen;
+
+    ZeroMemory(&cc, sizeof(cc));
+    cc.lStructSize = sizeof(cc);
+    cc.hwndOwner = hwndOwner;
+    cc.rgbResult = *pcr;
+    cc.lpCustColors = s_acrCustom;
+    cc.Flags = CC_RGBINIT | CC_ANYCOLOR;
+    fChosen = pfn != NULL && pfn(&cc);
+    if (fChosen)
+        *pcr = cc.rgbResult;
     if (hModule != NULL)
         FreeLibrary(hModule);
     return fChosen;
@@ -644,4 +676,6 @@ SYSINT g_sysint = {
     RealPickGroupFiles,
     PasteItems_ReadClipboard,
     Arrange_Windows,
+    RealPickColor,
+    RealPickPicture,
 };

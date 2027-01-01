@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "exitbuttons.h"
+#include "colors.h"
 #include "exitpic.h"
 #include "exitwin.h"
 #include "gradient.h"
@@ -49,14 +50,6 @@ typedef struct EXITBUTTONS {
 } EXITBUTTONS;
 
 static EXITBUTTONS s_eb;
-
-static BOOL IsHighContrast(void)
-{
-    HIGHCONTRASTW hc;
-
-    hc.cbSize = sizeof(hc);
-    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(hc), &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
-}
 
 static int UnitsX(HWND hwndDlg, int n)
 {
@@ -379,7 +372,7 @@ INT_PTR ExitButtons_Ask(HWND hwndOwner, const int *pnHow, UINT cHow)
     s_eb.pnHow = pnHow;
     s_eb.cHow = min(cHow, EXITBUTTONS_MAX);
     s_eb.cRow = s_eb.cHow > 2 * ROW_MOST ? ROW_MOST + 1 : min(s_eb.cHow, ROW_MOST);
-    s_eb.fContrast = IsHighContrast();
+    s_eb.fContrast = Colors_IsHighContrast();
     s_eb.hbrBand = CreateSolidBrush(CR_BAND);
 
     nHow = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_EXITBUTTONS), hwndOwner, ExitButtonsProc, 0);

@@ -56,6 +56,8 @@
 #include "workspace.h"
 #include "workspaces.h"
 #include "dpi.h"
+#include "backdrop.h"
+#include "groupcolor.h"
 #include "groupicon.h"
 #include "importdlg.h"
 #include "icons.h"
@@ -255,6 +257,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
 
     case IDM_FILE_NUMBER:       Items_ChooseNumber(hwnd);           break;
     case IDM_FILE_GROUPICON:    GroupIcon_Choose(hwnd, Workspace_GetActive());     break;
+    case IDM_FILE_GROUPCOLOR:   GroupColor_Choose(hwnd, Workspace_GetActive());    break;
     case IDM_FILE_IMPORT:       ImportDlg_Show(hwnd);               break;
     case IDM_FILE_RENAMEGROUP:  Groups_Rename(hwnd, Workspace_GetActive());        break;
     case IDM_FILE_DELETEGROUP:  Groups_Delete(hwnd, Workspace_GetActive(), FALSE); break;
@@ -380,6 +383,7 @@ static BOOL OnCreate(HWND hwnd)
     if (g_hwndMDI == NULL || !Icons_Create(hwnd) || !Toolbar_Create(hwnd))
         return FALSE;
 
+    Backdrop_Attach(g_hwndMDI);
     UpdateOptionChecks(hwnd);
     return TRUE;
 }
@@ -576,6 +580,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             GetClientRect(hwnd, &rc);
             OnSize(rc.right, rc.bottom);
             Icons_Update();
+            Frame_UpdateLooks();
         }
         return 0;
 
@@ -599,6 +604,11 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             g_sysint.UpdateEnvironment();
         Clock_Update();
         Icons_OnNewSizes();
+        break;
+
+    case WM_SYSCOLORCHANGE:
+        /* High contrast too: it goes on and off while PMShell runs. */
+        Frame_UpdateLooks();
         break;
 
     case WM_TIMECHANGE:
@@ -721,6 +731,13 @@ void Frame_Restart(void)
     SaveAtEnd(g_hwndFrame);
     Shell_WantRestart();
     DestroyWindow(g_hwndFrame);
+}
+
+void Frame_UpdateLooks(void)
+{
+    Backdrop_Update();
+    GroupWnd_UpdateLooks();
+    Icons_Repaint();
 }
 
 void Frame_ForgetFocus(void)

@@ -39,6 +39,7 @@ IDM_MAIN MENU
         MENUITEM "Rename Current Gro&up...\tCtrl+F2",       IDM_FILE_RENAMEGROUP
         MENUITEM "De&lete Current Group...",                IDM_FILE_DELETEGROUP
         MENUITEM "C&hange Group Icon...",                   IDM_FILE_GROUPICON
+        MENUITEM "Group Bac&kground Color...",              IDM_FILE_GROUPCOLOR
         POPUP "&Import and Export"
         {
             MENUITEM "&Import Program Groups...",           IDM_FILE_IMPORT
@@ -140,6 +141,7 @@ IDM_GROUPMENU MENU
         MENUITEM "&Rename...\tF2",                          IDM_FILE_RENAME
         MENUITEM "&Delete\tDel",                            IDM_FILE_DELETE
         MENUITEM "Change Group &Icon...",                   IDM_FILE_GROUPICON
+        MENUITEM "Group &Background Color...",              IDM_FILE_GROUPCOLOR
         POPUP "&Sort This Group"
         {
             MENUITEM "By &Name, A to Z",                    IDM_ITEMS_NAME
@@ -285,6 +287,20 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 223, 181, 50, 14
 }
 
+/* For a group and for what is behind the groups; the title says which. */
+DLG_COLOR DIALOGEX 0, 0, 190, 182
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Background Color"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&Color:", -1, 7, 7, 176, 8
+    CONTROL         "", IDC_COLORLIST, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 18, 176, 131
+    PUSHBUTTON      "&Other...", IDC_OTHERCOLOR, 7, 161, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 79, 161, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 133, 161, 50, 14
+}
+
 DLG_EXITWIN DIALOGEX 0, 0, 200, 110
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Exit Windows"
@@ -359,6 +375,14 @@ FONT 8, "MS Shell Dlg"
     AUTOCHECKBOX    "&Open each group in its own window", IDC_OWNWINDOWS, 14, 74, 240, 10
     AUTOCHECKBOX    "&Use workspaces: sets of groups, such as Home and Work", IDC_WORKSPACES, 14, 89, 240, 10
     AUTOCHECKBOX    "Show a Windows Apps group, for S&tore apps", IDC_APPS, 14, 104, 240, 10
+    LTEXT           "Size of the &icons in groups:", -1, 14, 127, 116, 8
+    COMBOBOX        IDC_ICONSIZE, 134, 124, 120, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "&Background behind the groups:", -1, 14, 147, 116, 8
+    COMBOBOX        IDC_BACKDROP, 134, 144, 120, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "&Color...", IDC_BACKCOLOR, 134, 163, 120, 14
+    LTEXT           "&Picture (BMP or JPEG):", IDC_BACKPICTURELABEL, 14, 167, 100, 8
+    EDITTEXT        IDC_BACKPICTURE, 14, 178, 186, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "B&rowse...", IDC_BACKBROWSE, 204, 178, 50, 14
 
     LTEXT           "Open &folders with (as the shell):", IDC_FILESFIRST, 14, 35, 140, 8
     COMBOBOX        IDC_FOLDERS, 158, 32, 96, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
@@ -804,6 +828,46 @@ STRINGTABLE
     IDS_PIC_PALETTE     "Paint palette"
     IDS_PIC_STAR        "Star"
     IDS_PIC_DESKTOP     "Desktop"
+
+    /* How the groups look */
+    IDS_ICONSIZE_SMALL      "Small"
+    IDS_ICONSIZE_SMALL + 1  "Normal"
+    IDS_ICONSIZE_SMALL + 2  "Large"
+    IDS_ICONSIZE_SMALL + 3  "Extra large"
+    IDS_BACKDROP_PLAIN      "Plain color"
+    IDS_BACKDROP_PLAIN + 1  "Dots"
+    IDS_BACKDROP_PLAIN + 2  "Weave"
+    IDS_BACKDROP_PLAIN + 3  "Diamonds"
+    IDS_BACKDROP_PLAIN + 4  "Bricks"
+    IDS_BACKDROP_PLAIN + 5  "Squares"
+    IDS_BACKDROP_PLAIN + 6  "Stripes"
+    IDS_BACKDROP_PLAIN + 7  "Waves"
+    IDS_BACKDROP_PLAIN + 8  "Checks"
+    IDS_BACKDROP_PLAIN + 9  "A picture of mine"
+    IDS_BACK_NOPICTURE      "PMShell cannot show the picture %s. It has to be a BMP or JPEG file on a drive of this computer. Type its whole path, or choose Browse to look for it."
+    IDS_BACK_FILTER         "Pictures (BMP, JPEG)|*.bmp;*.jpg;*.jpeg|All files|*.*|"
+    IDS_BACK_PICKTITLE      "Choose a Picture"
+    IDS_COLOR_DEFAULT       "Default"
+    IDS_COLOR_FIRST         "White"
+    IDS_COLOR_FIRST + 1     "Light yellow"
+    IDS_COLOR_FIRST + 2     "Peach"
+    IDS_COLOR_FIRST + 3     "Pink"
+    IDS_COLOR_FIRST + 4     "Lavender"
+    IDS_COLOR_FIRST + 5     "Light blue"
+    IDS_COLOR_FIRST + 6     "Mint green"
+    IDS_COLOR_FIRST + 7     "Light gray"
+    IDS_COLOR_FIRST + 8     "Slate blue"
+    IDS_COLOR_FIRST + 9     "Teal"
+    IDS_COLOR_FIRST + 10    "Navy"
+    IDS_COLOR_FIRST + 11    "Dark green"
+    IDS_COLOR_FIRST + 12    "Burgundy"
+    IDS_COLOR_FIRST + 13    "Dark gray"
+    IDS_COLOR_FIRST + 14    "Black"
+    IDS_COLOR_MIXED         "Red %u, green %u, blue %u"
+    IDS_COLOR_GROUPTITLE    "Background Color of %s"
+    IDS_COLOR_BACKTITLE     "Color Behind the Groups"
+    IDS_COLOR_BUTTON        "&Color: %s..."
+    IDS_EMPTYHINT           "Press Ctrl+N to make a program item, or Ctrl+V to make items of files you have copied."
     IDS_KEY_MINIMIZED   "Windows+T"
     IDS_MINIMIZEDWORD   "Minimized windows"
     IDS_MINIMIZEDNONE   "none"

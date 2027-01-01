@@ -263,11 +263,16 @@ void IconRow_TakeMetrics(ICONROW *pRow, UINT nDpi)
     SendMessageW(pRow->hwndList, LB_SETITEMHEIGHT, 0, pRow->sizeItem.cy);
 }
 
+static HBRUSH GetBackBrush(const ICONROW *pRow, HDC hdc)
+{
+    return pRow->pOwner->pfnGetBrush != NULL ? pRow->pOwner->pfnGetBrush(hdc) : GetSysColorBrush(pRow->pOwner->nBackColor);
+}
+
 static void PaintBehind(const ICONROW *pRow, HDC hdc, const RECT *prc)
 {
     int nSaved = SaveDC(hdc);
 
-    FillRect(hdc, prc, GetSysColorBrush(pRow->pOwner->nBackColor));
+    FillRect(hdc, prc, GetBackBrush(pRow, hdc));
     IntersectClipRect(hdc, prc->left, prc->top, prc->right, prc->bottom);
     if (pRow->pOwner->fDesktop)
         PaintDesktop(hdc);
@@ -530,7 +535,7 @@ BOOL IconRow_OnMessage(ICONROW *pRow, UINT uMsg, WPARAM wParam, LPARAM lParam, L
         return TRUE;
 
     case WM_CTLCOLORLISTBOX:
-        *plResult = (LRESULT)GetSysColorBrush(pRow->pOwner->nBackColor);
+        *plResult = (LRESULT)GetBackBrush(pRow, (HDC)wParam);
         return TRUE;
     }
     return FALSE;
