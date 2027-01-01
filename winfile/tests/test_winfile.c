@@ -3489,6 +3489,27 @@ static void PasteUpload(const WCHAR *pszPath)
     CtrlKey('V');
 }
 
+static BOOL HasServerFile(void)
+{
+    return IsClipboardFormatAvailable(RegisterClipboardFormatW(L"PMShell file on a server"));
+}
+
+/* Ctrl+C in the Network window. Another program, such as the one that shares the clipboard of a virtual machine with its
+   host, may have it open just then, or put something else there. */
+static void CopyOnServer(void)
+{
+    int i;
+
+    for (i = 0; i < 20; i++)
+    {
+        CtrlKey('C');
+        Sleep(100);
+        if (HasServerFile())
+            return;
+    }
+    CHECK(HasServerFile());
+}
+
 /* The file on the server that the keyboard is on comes over when it is pasted into a folder in File Manager. */
 static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
 {
@@ -3500,9 +3521,10 @@ static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
 
     PathCombineW(szPath, InRoot(L"files\\Beta"), pszName);
     wnsprintfW(szFolder, ARRAYSIZE(szFolder), L"\"%s\"", InRoot(L"files\\Beta"));
-    CtrlKey('C');
+    CopyOnServer();
     s_hwndFrame = StartSecond(szFolder, &pi, &hwndFocus);
     s_pi = pi;
+    CHECK(HasServerFile());
     CtrlKey('V');
     for (dwStart = GetTickCount(); SizeOfFile(szPath) != cb && GetTickCount() - dwStart < WAIT_MS; )
         Sleep(50);
@@ -3794,9 +3816,10 @@ static void CheckFolderToFileManager(void)
     DWORD dwStart;
 
     wnsprintfW(szFolder, ARRAYSIZE(szFolder), L"\"%s\"", InRoot(L"files\\Beta"));
-    CtrlKey('C');
+    CopyOnServer();
     s_hwndFrame = StartSecond(szFolder, &pi, &hwndFocus);
     s_pi = pi;
+    CHECK(HasServerFile());
     CtrlKey('V');
     /* Another program, which has not been told the password. */
     for (dwStart = GetTickCount(); GetTickCount() - dwStart < WAIT_MS &&
