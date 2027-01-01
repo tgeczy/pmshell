@@ -100,6 +100,11 @@ MarkKey(HWND hwndLB, UINT vkKey)
 
    s_idsTold = 0;
    s_iToggled = -1;
+
+   /* Who goes on choosing in the usual way has the usual Enter again. */
+   if (!s_bMode && (vkKey == VK_SPACE || (vkKey >= VK_PRIOR && vkKey <= VK_DOWN)))
+      s_hwndChosen = NULL;
+
    if (!(s_bMode || (s_bOn && GetKeyState(VK_CONTROL) < 0 && !bShift)) || GetKeyState(VK_MENU) < 0 ||
       iItem < 0 || iLast < 0)
       return FALSE;
@@ -204,7 +209,7 @@ MarkTellsState(HWND hwndLB, INT iItem)
 
 /* ---- Enter ---- */
 
-/* What was chosen one by one is opened as it was chosen. Any arrow key changes how many are chosen. */
+/* What was chosen one by one is opened as it was chosen, until an arrow key or the mouse chooses something else. */
 static BOOL
 IsChosenOneByOne(HWND hwndActive)
 {
