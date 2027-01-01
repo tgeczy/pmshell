@@ -499,7 +499,7 @@ that is not among the first is shown while it is open or you are on it.
 | Key | What it does |
 |---|---|
 | Alt+Tab, Alt+Shift+Tab | From Windows 11 24H2 on, or if you choose so on F3: the list of open windows, also without PMShell in it. The arrow keys, Home and End work in it too. Let Alt go to switch; Escape leaves you where you were |
-| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name. With more than one desktop it begins with a list of them: arrow keys go through it, Enter lists the windows of that one, and Tab goes between the two lists |
+| Windows+Tab, Ctrl+Esc, Ctrl+Alt+Tab | The list of open windows, in any version of Windows. It stays until Enter or Escape. Delete closes the window you are on. One that blinks on Explorer's taskbar has "wants attention" after its name. With more than one desktop it begins with a list of them: arrow keys go through it, Enter lists the windows of that one, and Tab goes on to the windows and to the button New desktop (Alt+W), which makes one more lists |
 | Windows+Ctrl+D | A new desktop, and you are on it. The windows that are open stay on the one before. Before Windows 10 it is Windows+Ctrl+Alt+F3 |
 | Windows+Ctrl+Left Arrow, Windows+Ctrl+Right Arrow | With more than one desktop: to the one before or after. It goes round. Before Windows 10 these are with Alt as well; F3 changes that, also to Shift instead of Alt, or turns the keys off |
 | Windows+Ctrl+F4 | Close this desktop. Its windows stay open and join those of the one before. Before Windows 10 it is with Alt as well |

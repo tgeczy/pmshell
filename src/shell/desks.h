@@ -37,6 +37,9 @@ UINT Desks_Current(void);
 /* One more, after the last, and there. */
 void Desks_New(void);
 
+/* The same, for a list that is in front itself; see Desks_GoFrom. */
+void Desks_NewFrom(HWND hwndFront);
+
 /* To the one before or after; it goes round. */
 void Desks_Step(int nStep);
 

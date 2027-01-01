@@ -332,8 +332,9 @@ static void the_list_that_stays_begins_with_the_desktops(void)
     CHECK_INT(FindLine(L"In the tray"), -1);
     CHECK_INT(Desks_Current(), 2);
 
-    /* Tab goes between the two. The list looks after a moment which windows have gone. */
+    /* Tab goes round them and the button. The list looks after a moment which windows have gone. */
     PressIn(List(), VK_TAB);
+    PressIn(GetFocus(), VK_TAB);
     CHECK(GetFocus() == DeskList());
     PressIn(DeskList(), VK_TAB);
     CHECK(GetFocus() == List());
@@ -375,6 +376,71 @@ static void the_list_that_stays_begins_with_the_desktops(void)
     Press(HOTKEY_TASKS);
     Press(HOTKEY_DESKCLOSE);
     CHECK(DeskList() == NULL);
+    End();
+}
+
+static HWND NewButton(void)
+{
+    HWND hwnd = FindWindowW(L"PMShellSwitcher", NULL);
+
+    return hwnd ? FindWindowExW(hwnd, NULL, L"BUTTON", NULL) : NULL;
+}
+
+static void a_new_desktop_is_made_from_the_list_that_stays(void)
+{
+    int nMost = g_settings.nDesksMost;
+
+    /* With one desktop there is none, and Alt+W does nothing. */
+    Begin();
+    Press(HOTKEY_TASKS);
+    CHECK(List() != NULL && NewButton() == NULL);
+    Key(VK_TAB, 0);
+    SendMessageW(List(), WM_SYSCHAR, L'w', 0);
+    CHECK_INT(Desks_Count(), 1);
+    PressIn(List(), VK_ESCAPE);
+
+    Press(HOTKEY_DESKNEW);
+    OpenGamma();
+
+    /* After the two lists, and Shift+Tab goes the other way round. */
+    Press(HOTKEY_TASKS);
+    CHECK_STR(AccessibleName(NewButton()), L"New desktop");
+    Key(VK_TAB, 0);
+    CHECK(GetFocus() == List());
+    Key(VK_TAB, 0);
+    CHECK(GetFocus() == NewButton());
+    Key(VK_TAB, 0);
+    CHECK(GetFocus() == DeskList());
+    Key(VK_TAB, WITH_SHIFT);
+    CHECK(GetFocus() == NewButton());
+    Key(VK_TAB, WITH_SHIFT);
+    CHECK(GetFocus() == List());
+
+    /* Enter on it makes one, and the way back leads to what was in front, not to the list. */
+    g_outside.hwndFront = s_ahwnd[GAMMA];
+    Press(HOTKEY_TASKS);
+    PressIn(List(), VK_ESCAPE);
+    Press(HOTKEY_TASKS);
+    g_outside.hwndFront = FindWindowW(L"PMShellSwitcher", NULL);
+    SetFocus(NewButton());
+    Key(VK_RETURN, 0);
+    CHECK(List() == NULL);
+    CHECK_INT(Desks_Count(), 3);
+    CHECK_INT(Desks_Current(), 3);
+    g_outside.hwndFront = g_hwndFrame;
+    Press(HOTKEY_DESKLEFT);
+    CHECK(g_outside.hwndSwitchedTo == s_ahwnd[GAMMA]);
+
+    /* So does Alt+W in a list. At the limit there is no button. */
+    g_settings.nDesksMost = 4;
+    Press(HOTKEY_TASKS);
+    SendMessageW(DeskList(), WM_SYSCHAR, L'w', 0);
+    Pump();
+    CHECK_INT(Desks_Current(), 4);
+    Press(HOTKEY_TASKS);
+    CHECK(DeskList() != NULL && NewButton() == NULL);
+    PressIn(DeskList(), VK_ESCAPE);
+    g_settings.nDesksMost = nMost;
     End();
 }
 
@@ -877,6 +943,7 @@ void Tests_Desks(void)
     RUN(going_back_leads_to_the_window_that_was_in_front);
     RUN(a_program_that_is_slow_to_hide_stays_on_its_desktop);
     RUN(the_list_that_stays_begins_with_the_desktops);
+    RUN(a_new_desktop_is_made_from_the_list_that_stays);
     RUN(the_windows_of_a_closed_desktop_stay_open);
     RUN(no_window_is_lost_when_pmshell_crashes_or_ends);
     RUN(a_hidden_window_that_comes_to_the_front_is_gone_to);

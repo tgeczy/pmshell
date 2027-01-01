@@ -304,6 +304,11 @@ void Desks_SwitchTo(HWND hwnd)
 
 void Desks_New(void)
 {
+    Desks_NewFrom(g_sysint.GetFront());
+}
+
+void Desks_NewFrom(HWND hwndFront)
+{
     if (s_cDesks >= (UINT)g_settings.nDesksMost)
     {
         TellHow(IDS_DESKFULL);
@@ -311,7 +316,7 @@ void Desks_New(void)
     }
 
     s_cDesks++;
-    Desks_GoTo(s_cDesks, NULL);
+    Desks_GoFrom(hwndFront, s_cDesks, NULL);
     Update();
 }
 

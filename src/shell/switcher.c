@@ -22,6 +22,8 @@
 #define ROWS_MAX        20
 #define LIST_CX         480
 #define DESKS_GAP       6
+#define NEW_MARGIN      6       /* around the button under the lists */
+#define NEW_PADDING     12      /* and around its words */
 #define WAKE_MS         10      /* for a screen reader to wake up in, as in group.c */
 #define IDT_ALTKEY      1
 #define ALTKEY_MS       15
@@ -43,6 +45,7 @@ static const WCHAR c_szListClass[] = L"TaskSwitcherWnd";
 static HWND    s_hwnd;              /* NULL while there is no list */
 static HWND    s_hwndList;
 static HWND    s_hwndDesks;         /* above it the desktops, in the list that stays, if there is more than one */
+static HWND    s_hwndNew;           /* and below it "New desktop", if one more is allowed */
 static UINT    s_nDesk;             /* whose windows are listed */
 static HWND    s_hwndNext;          /* the list that gets the keyboard from the window */
 static HWND    s_hwndBefore;        /* what was in front */
@@ -51,6 +54,7 @@ static DWORD   s_dwOpened;
 static BOOL    s_fStays;
 static WNDPROC s_pfnListView;
 static WNDPROC s_pfnDesks;
+static WNDPROC s_pfnNew;
 static HWND    s_ahwnd[TASKS_MAX];
 static UINT    s_cTasks;
 static BOOL    s_fFrontLeftOut;     /* PMShell is in front, and not in the list */
@@ -92,8 +96,35 @@ static void GoToList(HWND hwndList)
     s_hwndNext = NULL;
 }
 
+/* Round the desktops, the windows if there are any, and the button. */
+static void GoOn(int nStep)
+{
+    HWND ahwnd[3];
+    HWND hwndFocus = GetFocus();
+    int c = 0;
+    int i;
+
+    ahwnd[c++] = s_hwndDesks;
+    if (s_cTasks > 0)
+        ahwnd[c++] = s_hwndList;
+    if (s_hwndNew != NULL)
+        ahwnd[c++] = s_hwndNew;
+
+    for (i = 0; i < c - 1 && ahwnd[i] != hwndFocus; i++)
+        ;
+    i = (i + c + nStep) % c;
+    if (ahwnd[i] != hwndFocus)
+        GoToList(ahwnd[i]);
+}
+
+static void OnTabKey(void)
+{
+    GoOn(GetKeyState(VK_SHIFT) < 0 ? -1 : 1);
+}
+
 static void NameDesks(void);
 static void ShowDesk(UINT nDesk);
+static BOOL OnLetter(WPARAM wParam);
 
 /* ---- Closing ---- */
 
@@ -204,10 +235,12 @@ static void RemoveClosed(void)
 
     if (s_hwndDesks != NULL)
         NameDesks();
-    if (s_cTasks == 0 && s_hwndDesks != NULL)
+    if (s_cTasks == 0 && s_hwndDesks == NULL)
+        Switcher_Cancel();
+    else if (s_cTasks == 0 && GetFocus() == s_hwndList)
         GoToList(s_hwndDesks);
     else if (s_cTasks == 0)
-        Switcher_Cancel();
+        return;
     else if (Chosen() != min(iChosen, (int)s_cTasks - 1))
         ChooseItem((UINT)min(iChosen, (int)s_cTasks - 1));
 }
@@ -219,7 +252,7 @@ static BOOL OnKey(UINT vkKey)
     {
     case VK_TAB:
         if (s_hwndDesks != NULL)
-            GoToList(s_hwndDesks);
+            OnTabKey();
         else
             Move(GetKeyState(VK_SHIFT) < 0 ? -1 : 1);
         return TRUE;
@@ -338,7 +371,8 @@ static LRESULT CALLBACK ListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPa
         return 0;
 
     case WM_SYSCHAR:
-        /* The default answers a letter with Alt with a beep. */
+        /* The default answers any other letter with Alt with a beep. */
+        OnLetter(wParam);
         return 0;
     }
 
@@ -379,6 +413,13 @@ static void OnTimer(void)
         RemoveClosed();
 }
 
+/* As to a desktop with nothing on it: the list goes first, and what was in front before it is gone back to later. */
+static void MakeDesk(void)
+{
+    CloseAndGo(NULL);
+    Desks_NewFrom(s_hwndBefore);
+}
+
 static LRESULT CALLBACK SwitcherWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     switch (uMsg)
@@ -412,17 +453,27 @@ static LRESULT CALLBACK SwitcherWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPA
                 ShowDesk((UINT)GetFocused(s_hwndDesks) + 1);
             return 0;
         }
+        if (((const NMHDR *)lParam)->hwndFrom != s_hwndList)
+            return 0;
         if (((const NMHDR *)lParam)->code == NM_CUSTOMDRAW)
             return OnCustomDraw((NMLVCUSTOMDRAW *)lParam);
         if (((const NMHDR *)lParam)->code == NM_CLICK && hwnd == s_hwnd)
             Choose();
         return 0;
 
+    case WM_COMMAND:
+        if ((HWND)lParam == s_hwndNew && HIWORD(wParam) == BN_CLICKED && hwnd == s_hwnd)
+            MakeDesk();
+        return 0;
+
+    case WM_CTLCOLORBTN:
+        return (LRESULT)GetSysColorBrush(COLOR_WINDOW);
+
     case WM_DESTROY:
         A11y_ClearName(s_hwndList);
         if (s_hwndDesks != NULL)
             A11y_ClearName(s_hwndDesks);
-        s_hwndList = s_hwndDesks = NULL;
+        s_hwndList = s_hwndDesks = s_hwndNew = NULL;
         return 0;
     }
 
@@ -534,15 +585,42 @@ static int GetListHeight(HWND hwndList)
     return min(ListView_GetItemCount(hwndList), ROWS_MAX) * (rcRow.bottom - rcRow.top) + 4;
 }
 
-/* As high as the lists need, in the middle of the screen. */
+/* What the button needs for its words, in the font of the lists. */
+static SIZE GetNewSize(void)
+{
+    SIZE size = { 0, 0 };
+    WCHAR szText[64];
+    HFONT hFontOld;
+    HDC hdc = GetDC(s_hwndNew);
+
+    GetWindowTextW(s_hwndNew, szText, ARRAYSIZE(szText));
+    hFontOld = SelectObject(hdc, (HFONT)SendMessageW(s_hwndNew, WM_GETFONT, 0, 0));
+    GetTextExtentPoint32W(hdc, szText, lstrlenW(szText), &size);
+    SelectObject(hdc, hFontOld);
+    ReleaseDC(s_hwndNew, hdc);
+
+    size.cx += 2 * NEW_PADDING;
+    size.cy += NEW_PADDING;
+    return size;
+}
+
+/* As high as the lists and the button need, in the middle of the screen. */
 static void Place(HWND hwnd)
 {
     int cyDesks = s_hwndDesks != NULL ? GetListHeight(s_hwndDesks) + DESKS_GAP : 0;
+    int cyNew = 0;
+    SIZE sizeNew;
     int cyList = GetListHeight(s_hwndList);
     RECT rcWork, rc;
 
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &rcWork, 0);
-    SetRect(&rc, 0, 0, LIST_CX, cyDesks + cyList);
+    if (s_hwndNew != NULL)
+    {
+        sizeNew = GetNewSize();
+        cyNew = sizeNew.cy + 2 * NEW_MARGIN;
+        MoveWindow(s_hwndNew, NEW_MARGIN, cyDesks + cyList + NEW_MARGIN, sizeNew.cx, sizeNew.cy, TRUE);
+    }
+    SetRect(&rc, 0, 0, LIST_CX, cyDesks + cyList + cyNew);
     if (s_hwndDesks != NULL)
         MoveWindow(s_hwndDesks, 0, 0, LIST_CX, cyDesks - DESKS_GAP, TRUE);
     MoveWindow(s_hwndList, 0, cyDesks, LIST_CX, cyList, TRUE);
@@ -653,8 +731,7 @@ static BOOL OnDesksKey(UINT vkKey)
         return TRUE;
 
     case VK_TAB:
-        if (s_cTasks > 0)
-            GoToList(s_hwndList);
+        OnTabKey();
         return TRUE;
 
     case VK_ESCAPE:
@@ -669,10 +746,80 @@ static LRESULT CALLBACK DesksProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lP
 {
     if ((uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN) && OnDesksKey((UINT)wParam))
         return 0;
+    if (uMsg == WM_SYSCHAR)
+        OnLetter(wParam);
     if (uMsg == WM_SYSCHAR || ((uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP) && wParam == VK_MENU))
         return 0;
 
     return CallWindowProcW(s_pfnDesks, hwnd, uMsg, wParam, lParam);
+}
+
+/* ---- The button ---- */
+
+/* Alt with the letter that is underlined in the words of the button. */
+static BOOL OnLetter(WPARAM wParam)
+{
+    const WCHAR *pch = StrChrW(Str_Load(IDS_DESKNEW), L'&');
+
+    if (s_hwndNew == NULL || pch == NULL || CharUpperW((LPWSTR)(UINT_PTR)LOWORD(wParam)) != CharUpperW((LPWSTR)(UINT_PTR)pch[1]))
+        return FALSE;
+
+    MakeDesk();
+    return TRUE;
+}
+
+/* This is no dialog: but for Space, which the button knows itself, its keys are dealt with here. */
+static BOOL OnNewKey(UINT vkKey)
+{
+    switch (vkKey)
+    {
+    case VK_RETURN:
+        MakeDesk();
+        return TRUE;
+
+    case VK_TAB:
+        OnTabKey();
+        return TRUE;
+
+    case VK_DOWN:
+    case VK_RIGHT:
+        GoOn(1);
+        return TRUE;
+
+    case VK_UP:
+    case VK_LEFT:
+        GoOn(-1);
+        return TRUE;
+
+    case VK_ESCAPE:
+        Switcher_Cancel();
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static LRESULT CALLBACK NewProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    if ((uMsg == WM_KEYDOWN || uMsg == WM_SYSKEYDOWN) && OnNewKey((UINT)wParam))
+        return 0;
+    if (uMsg == WM_SYSCHAR)
+        OnLetter(wParam);
+    if (uMsg == WM_SYSCHAR || ((uMsg == WM_KEYUP || uMsg == WM_SYSKEYUP) && wParam == VK_MENU))
+        return 0;
+
+    return CallWindowProcW(s_pfnNew, hwnd, uMsg, wParam, lParam);
+}
+
+static void OpenNew(HWND hwnd)
+{
+    s_hwndNew = CreateWindowExW(0, L"BUTTON", Str_Load(IDS_DESKNEW), WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        0, 0, 0, 0, hwnd, NULL, g_hInst, NULL);
+    if (s_hwndNew == NULL)
+        return;
+
+    s_pfnNew = (WNDPROC)SetWindowLongPtrW(s_hwndNew, GWLP_WNDPROC, (LONG_PTR)NewProc);
+    SendMessageW(s_hwndNew, WM_SETFONT, (WPARAM)SendMessageW(s_hwndList, WM_GETFONT, 0, 0), FALSE);
 }
 
 static void OpenDesks(HWND hwnd)
@@ -727,6 +874,8 @@ static BOOL Open(UINT iTask)
     FillList();
     if (s_fStays && Desks_Count() > 1)
         OpenDesks(hwnd);
+    if (s_hwndDesks != NULL && Desks_Count() < (UINT)g_settings.nDesksMost)
+        OpenNew(hwnd);
     Place(hwnd);
     ChooseItem(iTask);
 
@@ -746,6 +895,12 @@ static BOOL Open(UINT iTask)
 void Switcher_Step(int nStep, BOOL fStays)
 {
     UINT iTask;
+
+    if (s_hwndNew != NULL && GetFocus() == s_hwndNew)
+    {
+        GoOn(nStep);
+        return;
+    }
 
     if (s_hwnd != NULL && s_hwndDesks != NULL && GetFocus() == s_hwndDesks)
     {
@@ -782,7 +937,8 @@ void Switcher_Step(int nStep, BOOL fStays)
 
 BOOL Switcher_PreTranslate(const MSG *pmsg)
 {
-    if (s_hwnd == NULL || (pmsg->hwnd != s_hwnd && pmsg->hwnd != s_hwndList && pmsg->hwnd != s_hwndDesks))
+    if (s_hwnd == NULL || (pmsg->hwnd != s_hwnd && pmsg->hwnd != s_hwndList &&
+        pmsg->hwnd != s_hwndDesks && pmsg->hwnd != s_hwndNew))
         return FALSE;
 
     /* None of PMShell's own keys hold here. */
