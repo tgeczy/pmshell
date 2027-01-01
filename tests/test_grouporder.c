@@ -217,15 +217,11 @@ static void both_are_in_the_settings_too(void)
     CHECK_STR(MenuGroups(), L"&1 Main, &2 Games, &3 Shared*");
 }
 
-/* TRUE if the icon of the first group comes before the other: in the same row, or in the row below. */
+/* TRUE if the icon of the first group comes before the other. */
 static BOOL IsBefore(const WCHAR *pszFirst, const WCHAR *pszSecond)
 {
-    RECT rcFirst, rcSecond;
-
     Pump();
-    GetWindowRect(Group(pszFirst)->hwnd, &rcFirst);
-    GetWindowRect(Group(pszSecond)->hwnd, &rcSecond);
-    return rcFirst.top > rcSecond.top || (rcFirst.top == rcSecond.top && rcFirst.left < rcSecond.left);
+    return GroupIcon(pszFirst) >= 0 && GroupIcon(pszFirst) < GroupIcon(pszSecond);
 }
 
 /* ---- An order of the user's own ---- */
@@ -471,7 +467,7 @@ static void moving_an_item_has_no_sort_button(void)
 static BOOL IsShown(const WCHAR *pszName)
 {
     Pump();
-    return IsWindowVisible(Group(pszName)->hwnd);
+    return GroupIcon(pszName) >= 0 || IsWindowVisible(Group(pszName)->hwnd);
 }
 
 static void ShowThree(int nOrder)

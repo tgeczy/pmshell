@@ -1,14 +1,18 @@
 /*
  * ICONS.H
- *   The minimized groups, which lie in the workspace as icons.
+ *   The minimized groups, which lie below the open ones as icons.
  *
  *   The workspace shows the same groups as the Window menu: the first ones
  *   in the order of the settings, as many as the settings say. The list on
  *   F6 has all of them. A group that is not among the first is shown while
  *   it is the current one, because the keyboard is on it.
  *
- *   The icons lie in that order from the bottom left, each group in a place
- *   of its own, and the keys go through them in the same order.
+ *   The icons lie in one row in that order, see iconrow.h, and the keys go
+ *   through them in the same order. Windows would show a minimized window
+ *   as a bar with a word or two of its name and lay open ones over it, and
+ *   it takes no other size for it. So the windows themselves are hidden and
+ *   stay what they are in all else: one of them can be the current group,
+ *   and the keyboard is on the MDI client then. The row only shows which.
  *
  * Copyright (c) 2026 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -16,8 +20,24 @@
 
 #pragma once
 
+#include "model.h"
+
 /* To the frame: do it now. */
 #define WM_UPDATEICONS  (WM_APP + 5)
+
+BOOL Icons_Create(HWND hwndFrame);
+
+/* The room for all groups in the frame: the open ones are in the upper part, the row below. */
+void Icons_Layout(const RECT *prc);
+
+/* The sizes of Windows are others now. */
+void Icons_OnNewSizes(void);
+
+/* The group at this point of the screen, or NULL. */
+PMGROUP *Icons_FromPoint(POINT pt);
+
+/* Where a menu of this group opens: in the middle of its icon, on the screen. */
+void Icons_GetPoint(const PMGROUP *pg, POINT *ppt);
 
 /*
  * Shows, hides and places the icons, after anything they depend on has

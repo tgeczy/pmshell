@@ -119,10 +119,9 @@ static HICON LoadChosen(const WCHAR *pszChosen, int cx)
     return hIcon;
 }
 
-HICON GroupIcon_Load(const PMGROUP *pg)
+HICON GroupIcon_Load(const PMGROUP *pg, int cx)
 {
     WCHAR szChosen[MAX_PATH + 16] = L"";
-    int cx = Dpi_Metric(SM_CXSMICON);
     HICON hIcon = NULL;
 
     if (!pg->fResults)

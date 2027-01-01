@@ -13,7 +13,7 @@
 #include "model.h"
 
 /* The small picture of the group; the caller destroys it. NULL if there is no memory. */
-HICON GroupIcon_Load(const PMGROUP *pg);
+HICON GroupIcon_Load(const PMGROUP *pg, int cx);
 
 /* The picture PMShell chooses, IDI_*. */
 UINT GroupIcon_GetOwn(const PMGROUP *pg);

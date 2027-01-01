@@ -738,6 +738,8 @@ STRINGTABLE
     IDS_MINIMIZEDWORD   "Minimized windows"
     IDS_MINIMIZEDNONE   "none"
     IDS_MINIMIZEDITEM   "%s, minimized, %u of %u"
+    IDS_ICONLINE        "%s, minimized group, %u of %u"
+    IDS_ICONSWORD       "Minimized groups"
     IDS_TURNPREVIOUS    "Previous"
     IDS_TURNNEXT        "Next"
     IDS_TURNPREVIOUSMORE "Previous, %u more"

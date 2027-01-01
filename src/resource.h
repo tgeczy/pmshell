@@ -238,6 +238,9 @@
 #define IDC_MINIMIZED           1097
 #define IDC_MINIMIZEDPREVIOUS   1098
 #define IDC_MINIMIZEDNEXT       1099
+#define IDC_ICONS               1100
+#define IDC_ICONSPREVIOUS       1101
+#define IDC_ICONSNEXT           1102
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -565,3 +568,5 @@
 #define IDS_TURNNEXT            336
 #define IDS_TURNPREVIOUSMORE    337
 #define IDS_TURNNEXTMORE        338
+#define IDS_ICONLINE            339
+#define IDS_ICONSWORD           340

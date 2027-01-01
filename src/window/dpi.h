@@ -16,6 +16,9 @@
 /* That message, from Windows 8.1 on, says which one it is now. */
 void Dpi_Set(UINT nDpi);
 
+/* The last of them, or 0 if Windows has said nothing. */
+UINT Dpi_Get(void);
+
 /* As GetSystemMetrics, for a size. */
 int Dpi_Metric(int nIndex);
 

@@ -569,10 +569,10 @@ static void a_group_window_stays_where_the_user_put_it(void)
     CHECK(!Settings_GetWindow(L"Accessories", &rc));
 }
 
-/* Takes the chosen item by the mouse and lets it go in the middle of the other window. */
+/* Takes the chosen item by the mouse and lets it go in the middle of the other window, or of this part of it. */
 static void (*s_pfnOnTheWay)(void);     /* what happens while the button is down */
 
-static void DragTo(HWND hwndTo)
+static void DragTo(HWND hwndTo, const RECT *prcTo)
 {
     PMGROUP *pg = Workspace_GetActive();
     NMLISTVIEW nm;
@@ -588,6 +588,11 @@ static void DragTo(HWND hwndTo)
     CHECK(Drag_IsOn());
 
     GetWindowRect(hwndTo, &rc);
+    if (prcTo != NULL)
+    {
+        rc = *prcTo;
+        MapWindowPoints(hwndTo, NULL, (POINT *)&rc, 2);
+    }
     pt.x = (rc.left + rc.right) / 2;
     pt.y = (rc.top + rc.bottom) / 2;
     CHECK(WindowFromPoint(pt) != NULL);
@@ -621,10 +626,10 @@ static void the_mouse_drags_an_item_to_another_group(void)
     CHECK_STR(SelectedItem(), L"Notepad");
 
     /* On its own window nothing happens. */
-    DragTo(Group(L"Main")->hwnd);
+    DragTo(Group(L"Main")->hwnd, NULL);
     CHECK(Fixture_Exists(L"user\\Notepad.lnk"));
 
-    DragTo(pgTo->hwnd);
+    DragTo(pgTo->hwnd, NULL);
     CHECK(!Fixture_Exists(L"user\\Notepad.lnk"));
     CHECK(Fixture_Exists(L"user\\Accessories\\Notepad.lnk"));
     CHECK_STR(ActiveGroup(), L"Main");
@@ -633,10 +638,78 @@ static void the_mouse_drags_an_item_to_another_group(void)
     CHECK_STR(ListItem(Group(L"Main"), 0), L"Calculator");
     GroupWnd_Select(Group(L"Main"), 0);
     s_pfnOnTheWay = ChooseTheLast;
-    DragTo(pgTo->hwnd);
+    DragTo(pgTo->hwnd, NULL);
     s_pfnOnTheWay = NULL;
     CHECK(Fixture_Exists(L"user\\Paint.lnk"));
     CHECK(Fixture_Exists(L"user\\Accessories\\Calculator.lnk"));
+}
+
+/*
+ * Windows itself shows a minimized window as a bar with "Acces..." on it, and
+ * open ones lie over it. Ours are a row below, and do all that the bars did.
+ */
+static void the_minimized_groups_are_a_row_of_icons(void)
+{
+    HWND hwndList, hwndRow;
+    RECT rc, rcRow, rcGroups, rcFrame;
+    int iAt;
+
+    Fixture_Reset();
+    hwndList = GroupIcons();
+    hwndRow = GetParent(hwndList);
+    iAt = GroupIcon(L"Accessories");
+    CHECK(iAt >= 0 && GroupIcon(L"Main") < 0);
+    CHECK(!IsWindowVisible(Group(L"Accessories")->hwnd));
+    CHECK_INT(SendMessageW(hwndList, LB_GETCURSEL, 0, 0), LB_ERR);
+
+    /* No open group can lie over it. */
+    GetWindowRect(hwndRow, &rcRow);
+    GetWindowRect(g_hwndMDI, &rcGroups);
+    CHECK(IsWindowVisible(hwndRow) && rcGroups.bottom == rcRow.top);
+
+    /* What a finger finds there, and a click; the keyboard stays where it is for minimized groups. */
+    SendMessageW(hwndList, LB_GETITEMRECT, (WPARAM)iAt, (LPARAM)&rc);
+    CHECK(StrStrIW(AccessibleNameAt(hwndList, rc.left + 1, rc.bottom - 2), L"Accessories, minimized group, ") != NULL);
+    SendMessageW(hwndList, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(rc.left + 5, rc.top + 5));
+    SendMessageW(hwndList, WM_LBUTTONUP, 0, MAKELPARAM(rc.left + 5, rc.top + 5));
+    Pump();
+    CHECK_STR(ActiveGroup(), L"Accessories");
+    CHECK_STR(Focus(), L"workspace");
+    CHECK_INT(SendMessageW(hwndList, LB_GETCURSEL, 0, 0), iAt);
+
+    /* An item dropped on it goes into the group. */
+    Workspace_OpenGroup(Group(L"Main"), -1);
+    Pump();
+    GroupWnd_Select(Group(L"Main"), Model_FindItemByPath(Group(L"Main"), Fixture_Path(L"user\\Notepad.lnk")));
+    DragTo(hwndList, &rc);
+    CHECK(Fixture_Exists(L"user\\Accessories\\Notepad.lnk"));
+
+    /* A double tap opens it. */
+    CHECK(AccessibleAct(hwndList, GroupIcon(L"Accessories") + 1));
+    Pump();
+    CHECK_STR(Focus(), L"list of Accessories");
+    CHECK(GroupIcon(L"Accessories") < 0);
+
+    /* In a narrow window the buttons at the ends turn to the others, and move nobody. */
+    GetWindowRect(g_hwndFrame, &rcFrame);
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, 300, rcFrame.bottom - rcFrame.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    Pump();
+    CHECK(IsWindowVisible(GetDlgItem(hwndRow, IDC_ICONSNEXT)));
+    CHECK_INT(SendMessageW(hwndList, LB_GETTOPINDEX, 0, 0), 0);
+    SendMessageW(GetDlgItem(hwndRow, IDC_ICONSNEXT), BM_CLICK, 0, 0);
+    Pump();
+    CHECK(SendMessageW(hwndList, LB_GETTOPINDEX, 0, 0) > 0);
+    CHECK_STR(Focus(), L"list of Accessories");
+    SetWindowPos(g_hwndFrame, NULL, 0, 0, rcFrame.right - rcFrame.left, rcFrame.bottom - rcFrame.top,
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    /* A group that fills the window has all of it. */
+    SendMessageW(g_hwndMDI, WM_MDIMAXIMIZE, (WPARAM)Group(L"Accessories")->hwnd, 0);
+    Pump();
+    CHECK(!IsWindowVisible(hwndRow));
+    SendMessageW(g_hwndMDI, WM_MDIRESTORE, (WPARAM)Group(L"Accessories")->hwnd, 0);
+    Pump();
+    CHECK(IsWindowVisible(hwndRow));
 }
 
 static void an_empty_group_says_so_until_it_has_something(void)
@@ -1201,6 +1274,7 @@ void Tests_Groups(void)
     RUN(delete_in_an_empty_group_is_about_the_group);
     RUN(a_group_window_stays_where_the_user_put_it);
     RUN(the_mouse_drags_an_item_to_another_group);
+    RUN(the_minimized_groups_are_a_row_of_icons);
     RUN(an_empty_group_says_so_until_it_has_something);
     RUN(f5_keeps_the_item_chosen_in_a_group_that_is_minimized);
     RUN(alt_enter_on_a_minimized_group_gives_it_another_name);

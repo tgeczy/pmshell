@@ -10,6 +10,7 @@
 #include "pmshell.h"
 #include "drag.h"
 #include "group.h"
+#include "icons.h"
 #include "itemops.h"
 #include "model.h"
 #include "search.h"
@@ -86,15 +87,13 @@ void Drag_Cancel(void)
 static PMGROUP *FindTarget(POINT pt)
 {
     HWND hwnd = WindowFromPoint(pt);
-    PMGROUP *pg;
+    PMGROUP *pg = Icons_FromPoint(pt);
 
     while (hwnd != NULL && GetParent(hwnd) != g_hwndMDI)
         hwnd = GetParent(hwnd);
 
-    if (hwnd == NULL || hwnd == s_hwndFrom)
-        return NULL;
-
-    pg = GroupWnd_FromWindow(hwnd);
+    if (pg == NULL && hwnd != NULL && hwnd != s_hwndFrom)
+        pg = GroupWnd_FromWindow(hwnd);
     return pg != NULL && !pg->fApps && !pg->fResults ? pg : NULL;
 }
 

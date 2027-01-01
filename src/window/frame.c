@@ -361,7 +361,7 @@ static BOOL OnCreate(HWND hwnd)
         WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL,
         0, 0, 0, 0, hwnd, (HMENU)(UINT_PTR)IDC_MDICLIENT, g_hInst, &ccs);
 
-    if (g_hwndMDI == NULL || !Toolbar_Create(hwnd))
+    if (g_hwndMDI == NULL || !Icons_Create(hwnd) || !Toolbar_Create(hwnd))
         return FALSE;
 
     UpdateOptionChecks(hwnd);
@@ -391,13 +391,15 @@ static void RestoreFocus(HWND hwnd)
         Workspace_FocusActive();
 }
 
-/* The bar lies across the top; the MDI client takes the rest. */
+/* The bar lies across the top; the groups take the rest, with the minimized ones below. */
 static void OnSize(int cx, int cy)
 {
     int cyBar = Toolbar_Layout(cx);
 
-    MoveWindow(g_hwndMDI, 0, cyBar, cx, max(0, cy - cyBar), TRUE);
-    Icons_Update();
+    RECT rc;
+
+    SetRect(&rc, 0, cyBar, cx, max(cyBar, cy));
+    Icons_Layout(&rc);
 }
 
 /* FALSE if the sender is to open the file itself. */
@@ -547,6 +549,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
             Dpi_Set(LOWORD(wParam));
             Toolbar_OnNewDpi(hwnd);
+            Icons_OnNewSizes();
             for (i = 0; i < g_model.cGroups; i++)
                 GroupWnd_UpdateIcon(g_model.ppGroups[i]);
             SetWindowPos(hwnd, NULL, prc->left, prc->top, prc->right - prc->left, prc->bottom - prc->top,
@@ -578,6 +581,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         if (lParam != 0 && lstrcmpiW((const WCHAR *)lParam, L"Environment") == 0)
             g_sysint.UpdateEnvironment();
         Clock_Update();
+        Icons_OnNewSizes();
         break;
 
     case WM_TIMECHANGE:

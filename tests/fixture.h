@@ -135,6 +135,10 @@ const WCHAR *FindBoxStatus(void);
 const WCHAR *AccessibleName(HWND hwnd);
 const WCHAR *AccessibleDescription(HWND hwnd);
 
+/* The row of minimized groups: its list, and the line of a group there, or -1. */
+HWND GroupIcons(void);
+int GroupIcon(const WCHAR *pszGroup);
+
 /* The name of what is at this place in the window: what a finger on the screen, or a mouse, has read out. */
 const WCHAR *AccessibleNameAt(HWND hwnd, int x, int y);
 

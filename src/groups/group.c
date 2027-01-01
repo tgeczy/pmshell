@@ -18,6 +18,7 @@
 #include "group.h"
 #include "apps.h"
 #include "a11y.h"
+#include "dpi.h"
 #include "drag.h"
 #include "grouporder.h"
 #include "groupicon.h"
@@ -188,12 +189,17 @@ void GroupWnd_ShowMenu(PMGROUP *pg, LPARAM lParam)
         int iItem = GroupWnd_GetSelection(pg);
 
         pt.x = pt.y = 0;
-        if (!fIcon && iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
+        if (fIcon)
+            Icons_GetPoint(pg, &pt);
+        else
         {
-            pt.x = (rc.left + rc.right) / 2;
-            pt.y = (rc.top + rc.bottom) / 2;
+            if (iItem >= 0 && ListView_GetItemRect(pg->hwndList, iItem, &rc, LVIR_ICON))
+            {
+                pt.x = (rc.left + rc.right) / 2;
+                pt.y = (rc.top + rc.bottom) / 2;
+            }
+            ClientToScreen(pg->hwndList, &pt);
         }
-        ClientToScreen(fIcon ? pg->hwnd : pg->hwndList, &pt);
     }
 
     hMenu = LoadMenuW(g_hInst, MAKEINTRESOURCEW(fIcon ? IDM_GROUPMENU : IDM_ITEMMENU));
@@ -327,8 +333,14 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             OnSize(pg, (UINT)wParam, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
         break;
 
+    /* A minimized group is not seen itself: the row at the bottom has it, see icons.h. */
+    case WM_WINDOWPOSCHANGING:
+        if (IsIconic(hwnd))
+            ((WINDOWPOS *)lParam)->flags = (((WINDOWPOS *)lParam)->flags & ~(UINT)SWP_SHOWWINDOW) | SWP_HIDEWINDOW;
+        break;
+
     case WM_SYSCOMMAND:
-        /* A double click on the icon, or Restore on its own menu. */
+        /* Restore, by a program or a screen reader. */
         if (pg != NULL && IsIconic(hwnd) && ((wParam & 0xFFF0) == SC_RESTORE || (wParam & 0xFFF0) == SC_MAXIMIZE))
             GroupOrder_CountVisit(pg);
 
@@ -398,6 +410,9 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
             if (pg->hIcon != NULL)
                 DestroyIcon(pg->hIcon);
             pg->hIcon = NULL;
+            if (pg->hIconLarge != NULL)
+                DestroyIcon(pg->hIconLarge);
+            pg->hIconLarge = NULL;
         }
         break;
     }
@@ -430,10 +445,22 @@ void GroupWnd_UpdateIcon(PMGROUP *pg)
     if (pg->hwnd == NULL)
         return;
 
-    pg->hIcon = GroupIcon_Load(pg);
+    pg->hIcon = GroupIcon_Load(pg, Dpi_Metric(SM_CXSMICON));
     SendMessageW(pg->hwnd, WM_SETICON, ICON_SMALL, (LPARAM)pg->hIcon);
     if (hOld != NULL)
         DestroyIcon(hOld);
+
+    if (pg->hIconLarge != NULL)
+        DestroyIcon(pg->hIconLarge);
+    pg->hIconLarge = NULL;
+    Icons_UpdateSoon();
+}
+
+HICON GroupWnd_GetLargeIcon(PMGROUP *pg)
+{
+    if (pg->hIconLarge == NULL && pg->hwnd != NULL)
+        pg->hIconLarge = GroupIcon_Load(pg, Dpi_Metric(SM_CXICON));
+    return pg->hIconLarge;
 }
 
 HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
@@ -461,6 +488,10 @@ HWND GroupWnd_Create(PMGROUP *pg, BOOL fMinimized)
     /* Files of other programs, see pasteitems.h. */
     if (hwnd != NULL && !pg->fApps && !pg->fResults)
         DragAcceptFiles(hwnd, TRUE);
+
+    /* Made so, it has not come by WM_WINDOWPOSCHANGING. */
+    if (hwnd != NULL && IsIconic(hwnd))
+        ShowWindow(hwnd, SW_HIDE);
 
     if (hwnd != NULL)
         GroupWnd_UpdateIcon(pg);

@@ -43,6 +43,9 @@ void GroupWnd_RefreshOn(PMGROUP *pg, int iItem);
 /* The user has chosen another picture. */
 void GroupWnd_UpdateIcon(PMGROUP *pg);
 
+/* The same picture in the size of a program; it belongs to the group. */
+HICON GroupWnd_GetLargeIcon(PMGROUP *pg);
+
 /* Two items beside each other have changed places in the group; the one that was on iFrom is the one the user is on. */
 void GroupWnd_SwapItems(PMGROUP *pg, int iFrom, int iTo);
 

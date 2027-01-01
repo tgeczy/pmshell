@@ -30,6 +30,11 @@ void Dpi_Set(UINT nDpi)
     s_nDpi = (int)nDpi;
 }
 
+UINT Dpi_Get(void)
+{
+    return (UINT)s_nDpi;
+}
+
 int Dpi_ScaleTo(int n, UINT nDpi)
 {
     return nDpi > 0 ? MulDiv(n, (int)nDpi, GetFirstDpi()) : n;

@@ -533,8 +533,9 @@ Shift+F1 in File Manager lists all of them.
 | Key | What it does |
 |---|---|
 | Tab, Shift+Tab | Between the tree, the files and the drives |
-| Enter; Backspace or Alt+Up Arrow | Open; the folder above |
-| Alt+Left Arrow, Alt+Right Arrow | The folder before, the folder after |
+| Enter | Open |
+| Alt+Up Arrow | The folder above |
+| Backspace or Alt+Left Arrow, Alt+Right Arrow | Back to the folder you were in before, and forward again; each window has its own |
 | F4, Alt+D, Ctrl+L | The address bar |
 | Ctrl+G | Go to a folder by a part of its name |
 | Ctrl+F | Search for files |
@@ -617,6 +618,7 @@ thing:
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
 | `dpi.c` | Sizes for the screen the window is on, if the screens are scaled differently |
+| `iconrow.c` | A row of icons with their names, for the minimized groups and the minimized windows |
 | `clock.c` | The clock at the end of the bar |
 
 `src\groups`: the groups and what is in them.
@@ -628,7 +630,7 @@ thing:
 | `group.c` | One group window and its list |
 | `groupops.c` | The commands that act on a group: new, another name, delete |
 | `grouporder.c` | Which groups come first: on F6, on the Window menu and in the workspace |
-| `icons.c` | The minimized groups in the workspace: which are shown, where they lie, and the keys that go through them |
+| `icons.c` | The minimized groups: which are shown in the row at the bottom, and the keys that go through them |
 | `groupicon.c` | The picture of a group, and choosing another |
 | `itemops.c` | The commands that act on an item |
 | `itemorder.c` | Which item comes first in a group |
@@ -787,6 +789,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfa11y.c` | The names a screen reader gets |
 | `wfaddress.c` | The address bar |
 | `wfapps.c` | Hands PMShell the files that a Store app opens |
+| `wfback.c` | The folders each window was in before |
 | `wfbook.c` | Shows the help and the keys |
 | `wfcolumns.c` | The columns of the details and their order |
 | `wfgotoset.c` | The drives for Go To |
@@ -803,7 +806,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfshow.c` | "Show in folder" of other programs |
 | `wfsort.c` | Remembers the order of each folder |
 | `wfsplit.c` | The slider for the width of the tree |
-| `wfup.c` | Alt+Up Arrow, to the folder above |
+| `wfup.c` | Alt+Up Arrow and Backspace |
 | `wfxp.c` | Lets it start on Windows XP |
 
 The Network window, and servers:

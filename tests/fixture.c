@@ -1340,6 +1340,19 @@ BOOL AccessibleAct(HWND hwnd, LONG lChild)
     return hr == S_OK;
 }
 
+HWND GroupIcons(void)
+{
+    return GetDlgItem(FindWindowExW(g_hwndFrame, NULL, L"PMShellGroupIcons", NULL), IDC_ICONS);
+}
+
+int GroupIcon(const WCHAR *pszGroup)
+{
+    WCHAR szLine[MAX_PATH];
+
+    wnsprintfW(szLine, ARRAYSIZE(szLine), L"%s, minimized group, ", pszGroup);
+    return (int)SendMessageW(GroupIcons(), LB_FINDSTRING, (WPARAM)-1, (LPARAM)szLine);
+}
+
 const WCHAR *AccessibleNameAt(HWND hwnd, int x, int y)
 {
     static WCHAR s_szName[TEXT_BUFFER_CCH];
