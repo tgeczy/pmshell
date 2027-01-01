@@ -1917,7 +1917,7 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
     while ((iLine = LineNamed(hwndFiles, pszLine) - 1) < 0 || !ChooseLine(hwndFiles, iLine)
         || LineNamed(hwndFiles, pszLine) - 1 != iLine)
     {
-        if (GetTickCount() - dwStart >= 3000)
+        if (GetTickCount() - dwStart >= WAIT_MS)
         {
             ShowAll("no such line", hwndFiles);
             return FALSE;
@@ -1934,7 +1934,7 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
         hwndFiles = FindList(IDC_FILELIST);
         if (lstrcmpW(Plain(NameOf(hwndFiles, (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0))), pszLast) == 0)
             return TRUE;
-    } while (GetTickCount() - dwStart < 3000);
+    } while (GetTickCount() - dwStart < WAIT_MS);
 
     ShowAll("not in this order", hwndFiles);
     return FALSE;
@@ -4811,17 +4811,26 @@ static void Stop(void)
         RemoveTree(s_szRoot);
 }
 
-static BOOL IsMine(const char *pszName)
+static BOOL IsMine(const char *pszName, BOOL fAfter)
 {
+    static int s_iPartOfLast;
     int iTest = s_iTest++;
 
-    if (s_cTests == 0 || iTest * s_cParts / s_cTests != s_iPart - 1)
+    if (s_cTests == 0)
+        return FALSE;
+    if (!fAfter)
+        s_iPartOfLast = iTest * s_cParts / s_cTests;
+    if (s_iPartOfLast != s_iPart - 1)
         return FALSE;
     return s_pszOnly == NULL || strstr(pszName, s_pszOnly) != NULL;
 }
 
-#define RUN(fn) do { int cBefore = s_cFailed; if (!IsMine(#fn)) break; fn(); \
+#define RUN_IF(fMine, fn) do { int cBefore = s_cFailed; if (!(fMine)) break; fn(); \
     printf("%s %s\n", s_cFailed == cBefore ? "ok  " : "FAIL", #fn); } while (0)
+#define RUN(fn)     RUN_IF(IsMine(#fn, FALSE), fn)
+
+/* It begins where the one before it has left the keyboard, and so is in the same part. */
+#define AFTER(fn)   RUN_IF(IsMine(#fn, TRUE), fn)
 
 static void RunAll(void)
 {
@@ -4836,8 +4845,8 @@ static void RunAll(void)
     RUN(a_folder_on_the_web_opens_in_the_network_window);
     RUN(every_line_of_the_tree_has_a_name_and_is_a_tree_item);
     RUN(right_arrow_opens_a_folder_and_left_arrow_closes_it);
-    RUN(a_closed_folder_says_that_it_can_be_opened);
-    RUN(opening_and_closing_a_folder_is_told_once);
+    AFTER(a_closed_folder_says_that_it_can_be_opened);
+    AFTER(opening_and_closing_a_folder_is_told_once);
     RUN(tab_goes_round_and_every_stop_has_a_name);
     RUN(the_line_come_to_in_the_list_of_files_is_told_and_chosen);
     RUN(an_upload_goes_on_when_the_window_is_closed);
