@@ -1905,11 +1905,23 @@ static BOOL ChooseLine(HWND hwndFiles, int iLine)
         && SendMessageW(hwndFiles, LB_GETCARETINDEX, 0, 0) == iLine;
 }
 
+/* The title of the folder window a list is in, which has the path. */
+static const WCHAR *FolderTitle(HWND hwndFiles)
+{
+    HWND hwnd = hwndFiles;
+
+    while (hwnd != NULL && !(GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_MDICHILD))
+        hwnd = GetParent(hwnd);
+    return hwnd != NULL ? TextOf(hwnd) : L"";
+}
+
 /* Enter on a line of the file list, and the wait until the list has this line at the end. */
 static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
 {
     HWND hwndFiles = FindList(IDC_FILELIST);
-    DWORD dwStart = GetTickCount();
+    DWORD dwStart = GetTickCount(), dwEnter;
+    WCHAR szFolder[TEXT_CCH];
+    BOOL fAgain = FALSE;
     int iLine;
 
     /* The folder may still be on its way from the disk, or be read again: then the
@@ -1926,6 +1938,8 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
         hwndFiles = FindList(IDC_FILELIST);
     }
 
+    lstrcpynW(szFolder, FolderTitle(hwndFiles), ARRAYSIZE(szFolder));
+    dwEnter = GetTickCount();
     Key(VK_RETURN);
 
     do
@@ -1934,6 +1948,16 @@ static BOOL EnterFolder(const WCHAR *pszLine, const WCHAR *pszLast)
         hwndFiles = FindList(IDC_FILELIST);
         if (lstrcmpW(Plain(NameOf(hwndFiles, (int)SendMessageW(hwndFiles, LB_GETCOUNT, 0, 0))), pszLast) == 0)
             return TRUE;
+
+        /* On a busy computer the list can be emptied to be read again just before the key comes: then it was for
+           nothing. Still in the same folder after a while, it is pressed once more, and that is told. */
+        if (!fAgain && GetTickCount() - dwEnter > 3000 && lstrcmpW(FolderTitle(hwndFiles), szFolder) == 0
+            && (iLine = LineNamed(hwndFiles, pszLine) - 1) >= 0 && ChooseLine(hwndFiles, iLine))
+        {
+            fAgain = TRUE;
+            printf("  Enter on \"%ls\" once more\n", pszLine);
+            Key(VK_RETURN);
+        }
     } while (GetTickCount() - dwStart < WAIT_MS);
 
     ShowAll("not in this order", hwndFiles);
@@ -3826,6 +3850,7 @@ static void CheckFolderToFileManager(void)
     PROCESS_INFORMATION pi, piNetwork = s_pi;
     HWND hwndFocus, hwndNetwork = s_hwndFrame;
     WCHAR szFolder[MAX_PATH + 2], szNew[MAX_PATH], sz[MAX_PATH];
+    HANDLE hMutex = TakeClipboard();
     DWORD dwStart;
 
     wnsprintfW(szFolder, ARRAYSIZE(szFolder), L"\"%s\"", InRoot(L"files\\Beta"));
@@ -3843,6 +3868,7 @@ static void CheckFolderToFileManager(void)
         lstrcmpW(TextOf(GetLastActivePopup(s_hwndFrame)), L"Network") != 0; )
         Sleep(50);
     CHECK(AnswerBox(IDCANCEL));
+    GiveClipboard(hMutex);
     Settle();
     StopSecond(s_hwndFrame, &pi);
     s_hwndFrame = hwndNetwork;
