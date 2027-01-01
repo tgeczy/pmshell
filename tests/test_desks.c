@@ -656,8 +656,7 @@ static void windows_t_goes_to_the_minimized_windows(void)
     ShowWindowAsync(s_ahwnd[GAMMA], SW_SHOWNOACTIVATE);
 
     Press(HOTKEY_MINIMIZED);
-    CHECK(g_outside.hwndSwitchedTo == Strip());
-    SendMessageW(Strip(), WM_ACTIVATE, WA_ACTIVE, 0);
+    CHECK(GetFocus() == StripList());
     CHECK_STR(ChosenInStrip(), L"Alpha, minimized, 1 of 2");
     PressIn(StripList(), VK_RIGHT);
     CHECK_STR(ChosenInStrip(), L"Beta, minimized, 2 of 2");

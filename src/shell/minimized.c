@@ -412,25 +412,37 @@ static void PaintItem(const DRAWITEMSTRUCT *pdis)
     SelectObject(pdis->hDC, hOld);
 }
 
-/* An arrow as on a scroll bar, and below it how many are there. */
+/* A triangle that points to the left or the right, as large as the icons beside it call for. */
+static void PaintArrow(HDC hdc, int x, int y, int cy, BOOL fLeft, int nColor)
+{
+    HGDIOBJ hOldBrush = SelectObject(hdc, GetSysColorBrush(nColor));
+    HGDIOBJ hOldPen = SelectObject(hdc, GetStockObject(NULL_PEN));
+    int cx = cy / 2;
+    POINT apt[3];
+
+    apt[0].x = apt[1].x = fLeft ? x + cx / 2 : x - cx / 2;
+    apt[2].x = fLeft ? x - cx / 2 : x + cx / 2;
+    apt[0].y = y - cy / 2;
+    apt[1].y = y + cy / 2;
+    apt[2].y = y;
+    Polygon(hdc, apt, ARRAYSIZE(apt));
+    SelectObject(hdc, hOldPen);
+    SelectObject(hdc, hOldBrush);
+}
+
+/* An arrow, and below it how many are there. */
 static void PaintTurn(const DRAWITEMSTRUCT *pdis)
 {
     BOOL fBack = pdis->hwndItem == s_hwndPrevious;
     int cMore = fBack ? GetMoreBefore() : GetMoreAfter();
-    int cxArrow = Dpi_Metric(SM_CXICON) / 2;
-    UINT uState = fBack ? DFCS_SCROLLLEFT : DFCS_SCROLLRIGHT;
     HGDIOBJ hOld = SelectNameFont(pdis->hDC);
     RECT rc = pdis->rcItem;
     WCHAR szMore[32];
-    RECT rcArrow;
 
     DrawFrameControl(pdis->hDC, &rc, DFC_BUTTON, DFCS_BUTTONPUSH | (pdis->itemState & ODS_SELECTED ? DFCS_PUSHED : 0));
 
-    SetRect(&rcArrow, 0, 0, cxArrow, cxArrow);
-    OffsetRect(&rcArrow, (rc.right - cxArrow) / 2, GAP + Dpi_Metric(SM_CYICON) / 4);
-    if (pdis->itemState & ODS_DISABLED)
-        uState |= DFCS_INACTIVE;
-    DrawFrameControl(pdis->hDC, &rcArrow, DFC_SCROLL, uState | DFCS_FLAT);
+    PaintArrow(pdis->hDC, rc.right / 2, GAP + Dpi_Metric(SM_CYICON) / 2, Dpi_Metric(SM_CYICON) * 3 / 4, fBack,
+        pdis->itemState & ODS_DISABLED ? COLOR_BTNSHADOW : COLOR_BTNTEXT);
 
     if (cMore > 0)
     {
@@ -621,7 +633,7 @@ void Minimized_Show(void)
         return;
     }
     NoteBefore();
-    g_sysint.SwitchTo(s_hwnd);
+    SetForegroundWindow(s_hwnd);
 }
 
 static HWND MakeTurn(UINT id)
