@@ -12,6 +12,9 @@
 #include "test.h"
 #include "logonreg.h"
 #include "openreg.h"
+#include "pathvar.h"
+#include "settings.h"
+#include "util.h"
 
 #define FOLDERS     L"Software\\Classes\\Directory\\shell"
 #define DRIVES      L"Software\\Classes\\Drive\\shell"
@@ -262,6 +265,97 @@ static void archives_open_in_a_window_of_explorer_and_are_given_back(void)
     End();
 }
 
+static const WCHAR *GetPathVar(DWORD *pdwType)
+{
+    static WCHAR szText[1024];
+    DWORD cb = sizeof(szText);
+    HKEY hKey;
+
+    lstrcpyW(szText, L"none");
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0, KEY_QUERY_VALUE, &hKey) == ERROR_SUCCESS)
+    {
+        RegQueryValueExW(hKey, L"Path", NULL, pdwType, (BYTE *)szText, &cb);
+        RegCloseKey(hKey);
+    }
+    return szText;
+}
+
+static void PutPathVar(DWORD dwType, const WCHAR *pszText, DWORD cch)
+{
+    CHECK(SHSetValueW(HKEY_CURRENT_USER, L"Environment", L"Path", dwType, pszText, cch * sizeof(WCHAR)) ==
+        ERROR_SUCCESS);
+}
+
+static void CheckChange(const WCHAR *pszPath, const WCHAR *pszOld, const WCHAR *pszNew, const WCHAR *pszWant,
+    BOOL fWant)
+{
+    BOOL fAdded;
+    WCHAR *pszGot = PathVar_Change(pszPath, pszOld, pszNew, &fAdded);
+
+    CHECK_STR(pszGot, pszWant);
+    CHECK_INT(fAdded, fWant);
+    Mem_Free(pszGot);
+}
+
+static void pmshells_folder_is_put_in_path_and_taken_out_again(void)
+{
+    static const WCHAR c_szTheirs[] = L"%USERPROFILE%\\bin;;\"C:\\a;b\";C:\\Tools\\";
+    WCHAR szWant[256];
+    DWORD dwType = 0;
+
+    /* Everything else stays as it was written. */
+    CheckChange(L"", NULL, L"C:\\PM", L"C:\\PM", TRUE);
+    CheckChange(L"C:\\x;", NULL, L"C:\\PM", L"C:\\x;C:\\PM", TRUE);
+    CheckChange(L"c:\\pm\\;C:\\x", NULL, L"C:\\PM", L"c:\\pm\\;C:\\x", FALSE);
+    CheckChange(L"C:\\x;C:\\PM;C:\\y", L"C:\\PM", L"D:\\New", L"C:\\x;C:\\y;D:\\New", TRUE);
+    CheckChange(L"C:\\PM;C:\\PM2", L"C:\\PM", NULL, L"C:\\PM2", FALSE);
+    CheckChange(L"C:\\PM", L"C:\\PM", NULL, L"", FALSE);
+
+    if (!Begin())
+    {
+        CHECK(!"a registry for the test");
+        return;
+    }
+    Settings_SetPathFolder(NULL);
+
+    /* There was none. */
+    CHECK(PathVar_SetFolder(L"C:\\PM"));
+    CHECK_STR(GetPathVar(&dwType), L"C:\\PM");
+    CHECK_INT(dwType, REG_EXPAND_SZ);
+    CHECK(PathVar_SetFolder(NULL));
+    CHECK_STR(GetPathVar(&dwType), L"none");
+
+    /* Theirs, without the zero at the end, and the folder of a PMShell that moves. */
+    PutPathVar(REG_EXPAND_SZ, c_szTheirs, (DWORD)lstrlenW(c_szTheirs));
+    CHECK(PathVar_SetFolder(L"C:\\PM"));
+    CHECK(PathVar_SetFolder(L"D:\\PM"));
+    wnsprintfW(szWant, ARRAYSIZE(szWant), L"%s;D:\\PM", c_szTheirs);
+    CHECK_STR(GetPathVar(&dwType), szWant);
+    CHECK_INT(dwType, REG_EXPAND_SZ);
+    CHECK(PathVar_SetFolder(NULL));
+    CHECK_STR(GetPathVar(&dwType), c_szTheirs);
+
+    /* What the user has put there is not ours to take; what they took out stays out. */
+    PutPathVar(REG_SZ, L"C:\\PM", 6);
+    CHECK(PathVar_SetFolder(L"C:\\PM"));
+    CHECK(PathVar_SetFolder(NULL));
+    CHECK_STR(GetPathVar(&dwType), L"C:\\PM");
+    CHECK(PathVar_SetFolder(L"D:\\PM"));
+    PutPathVar(REG_SZ, L"C:\\x", 5);
+    CHECK(PathVar_SetFolder(L"D:\\PM"));
+    CHECK_STR(GetPathVar(&dwType), L"C:\\x");
+    CHECK_INT(dwType, REG_SZ);
+
+    /* One that is no text is left alone. */
+    Settings_SetPathFolder(NULL);
+    PutPathVar(REG_BINARY, L"ab", 2);
+    CHECK(!PathVar_SetFolder(L"C:\\PM"));
+    GetPathVar(&dwType);
+    CHECK_INT(dwType, REG_BINARY);
+    Settings_SetPathFolder(NULL);
+    End();
+}
+
 void Tests_OpenReg(void)
 {
     Test_Suite("Which program opens folders");
@@ -274,4 +368,5 @@ void Tests_OpenReg(void)
     RUN(another_way_to_open_folders_is_left_alone);
     RUN(archives_open_in_a_window_of_explorer_and_are_given_back);
     RUN(explorers_windows_get_a_program_of_their_own_and_back);
+    RUN(pmshells_folder_is_put_in_path_and_taken_out_again);
 }

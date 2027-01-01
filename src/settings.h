@@ -98,6 +98,10 @@ void Settings_SetSeparateIsOurs(BOOL fOurs);
 int  Settings_GetLastLook(void);
 void Settings_SetLastLook(int nHour);
 
+/* The folder that PMShell has put in PATH, or ""; see pathvar.h. */
+void Settings_GetPathFolder(WCHAR *pszFolder, UINT cchFolder);
+void Settings_SetPathFolder(const WCHAR *pszFolder);
+
 /* The digest of the zip this version was installed from, or "" if it did not come by an update. */
 void Settings_GetInstalled(const WCHAR *pszVersion, WCHAR *pszDigest, UINT cchDigest);
 void Settings_SetInstalled(const WCHAR *pszVersion, const WCHAR *pszDigest);

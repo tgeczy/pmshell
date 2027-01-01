@@ -3062,12 +3062,21 @@ static void PasteUpload(const WCHAR *pszPath)
     SIZE_T cb = sizeof(DROPFILES) + (lstrlenW(pszPath) + 2) * sizeof(WCHAR);
     HGLOBAL hMem = GlobalAlloc(GHND, cb);
     DROPFILES *pdf = GlobalLock(hMem);
+    BOOL fOpen;
+    int i;
 
     pdf->pFiles = sizeof(DROPFILES);
     pdf->fWide = TRUE;
     lstrcpyW((WCHAR *)(pdf + 1), pszPath);
     GlobalUnlock(hMem);
-    CHECK(OpenClipboard(NULL));
+
+    /* Another program, such as one that watches the clipboard, may have it open for a moment. */
+    for (i = 0, fOpen = OpenClipboard(NULL); !fOpen && i < 50; i++)
+    {
+        Sleep(20);
+        fOpen = OpenClipboard(NULL);
+    }
+    CHECK(fOpen);
     EmptyClipboard();
     CHECK(SetClipboardData(CF_HDROP, hMem) != NULL);
     CloseClipboard();

@@ -122,7 +122,7 @@ legacy long forgotten, and it is still a good one to build on.
 - Settings are kept in a text file, `%APPDATA%\PMShell\pmshell.ini`. The
   registry is written to only for what Windows itself has to know, and only for
   your account unless you choose PMShell for all users: that PMShell is the shell, that folders open in File Manager
-  and archives such as .zip in a window of Explorer while it is, and what the name `pmshell` stands for in the Run dialog. All of
+  and archives such as .zip in a window of Explorer while it is, what the name `pmshell` stands for in the Run dialog, and PMShell's folder in your PATH, so that `pmshell` can be typed in a command prompt too. All of
   it goes when you choose Explorer again. In place of Explorer it also leaves
   the mark that Explorer leaves when the startup programs have been started, so
   that nothing starts them twice; Windows forgets it when you sign out.
@@ -577,6 +577,7 @@ thing:
 | `comcaller.c` | Which program is calling, when another one uses an object of ours |
 | `explorerwin.c` | A file that Explorer was told to show opens in File Manager |
 | `openreg.c` | What the registry holds about finding our programs: folders, archives such as .zip, and the name `pmshell`; and whether Explorer opens its windows in a program of their own |
+| `pathvar.c` | PMShell's folder in PATH, so that `pmshell` can be typed anywhere |
 | `foldertalk.c` | Windows XP: opens folders in Explorer when other programs ask the shell for it |
 | `environ.c` | PATH and the like, for the programs that are started after a change |
 | `crash.c` | A PMShell that crashes in place of Explorer starts the next one |

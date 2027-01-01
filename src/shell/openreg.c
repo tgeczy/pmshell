@@ -8,6 +8,7 @@
 
 #include "pmshell.h"
 #include "openreg.h"
+#include "pathvar.h"
 #include "util.h"
 
 /*
@@ -243,11 +244,18 @@ void OpenReg_SetArchives(BOOL fOpen)
 
 BOOL OpenReg_SetRunName(const WCHAR *pszProgram)
 {
+    WCHAR szFolder[MAX_PATH];
     LSTATUS lResult;
+    BOOL fPath;
 
     if (pszProgram != NULL)
-        return SetText(c_szRunName, pszProgram);
+    {
+        Str_Copy(szFolder, ARRAYSIZE(szFolder), pszProgram);
+        fPath = PathRemoveFileSpecW(szFolder) && PathVar_SetFolder(szFolder);
+        return SetText(c_szRunName, pszProgram) && fPath;
+    }
 
+    PathVar_SetFolder(NULL);
     lResult = SHDeleteKeyW(HKEY_CURRENT_USER, c_szRunName);
     return lResult == ERROR_SUCCESS || lResult == ERROR_FILE_NOT_FOUND;
 }

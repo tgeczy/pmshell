@@ -59,7 +59,7 @@ machine without a sound device.
   Windows has to know, for this user only: the `Shell` value, the marks that the
   startup programs have run, and what is taken out of the RunOnce keys as it runs (`src/shell/logonreg.c`), and what opens folders and archives, the name
   `pmshell` and, on Windows XP, whether Explorer opens its windows in a program
-  of their own (`src/shell/openreg.c`). If an administrator chooses PMShell for all users, the
+  of their own (`src/shell/openreg.c`), and PMShell's folder in the PATH of this user (`src/shell/pathvar.c`). If an administrator chooses PMShell for all users, the
   `Shell` value goes to every account, with a note of it in `HKLM\SOFTWARE\PMShell` (`src/shell/allusers.c`);
   the `Shell` value of the computer itself stays Explorer, or Explorer comes up without a taskbar for whoever goes back to it.
   No other file touches the registry. All of it is undone

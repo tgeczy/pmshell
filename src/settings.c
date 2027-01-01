@@ -29,6 +29,7 @@ static const WCHAR c_szVisits[]   = L"Visits";
 static const WCHAR c_szSeparateIsOurs[] = L"SeparateProcessIsOurs";
 static const WCHAR c_szLastLook[] = L"UpdateLastLook";
 static const WCHAR c_szInstalled[] = L"UpdateInstalled";
+static const WCHAR c_szPathFolder[] = L"PathFolder";
 static const WCHAR c_szStands[] = L"UpdateStands";
 static const WCHAR c_szPlaces[]   = L"Places";
 static const WCHAR c_szNumbers[] = L"NumberKeys";
@@ -400,6 +401,17 @@ BOOL Settings_GetSeparateIsOurs(void)
 void Settings_SetSeparateIsOurs(BOOL fOurs)
 {
     WriteInt(c_szSettings, c_szSeparateIsOurs, fOurs);
+}
+
+void Settings_GetPathFolder(WCHAR *pszFolder, UINT cchFolder)
+{
+    GetPrivateProfileStringW(c_szSettings, c_szPathFolder, L"", pszFolder, cchFolder, s_szIniFile);
+}
+
+void Settings_SetPathFolder(const WCHAR *pszFolder)
+{
+    if (s_szIniFile[0] != L'\0')
+        WritePrivateProfileStringW(c_szSettings, c_szPathFolder, pszFolder, s_szIniFile);
 }
 
 int Settings_GetLastLook(void)
