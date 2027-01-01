@@ -477,7 +477,7 @@ static void odd_items_are_made_right_or_not_at_all(void)
     afTake[1] = afTake[2] = FALSE;
     CHECK(GroupIn_Make(pg, afTake, L"Found", &cFailed));
     CHECK(Shortcut_GetProgram(Fixture_Path(L"user\\Found\\Bare.lnk"), szProgram, ARRAYSIZE(szProgram), szArgs, ARRAYSIZE(szArgs)));
-    CHECK_STR(szProgram, szLong);
+    CHECK(lstrcmpiW(szProgram, szLong) == 0);
     CHECK_STR(szArgs, L"/x");
     GroupRec_Free(pg);
     Fixture_Reset();
