@@ -112,6 +112,38 @@ static BOOL ReadProgram(const WCHAR *pszLinkFile, WCHAR *pszOut, int cchOut, WIN
     return pszOut[0] != L'\0';
 }
 
+BOOL Shortcut_Read(const WCHAR *pszLinkFile, SHORTCUTDATA *pData)
+{
+    IShellLinkW *pLink;
+    IPersistFile *pFile;
+    int nShow = SW_SHOWNORMAL;
+    BOOL fRead = FALSE;
+
+    ZeroMemory(pData, sizeof(*pData));
+    if (lstrcmpiW(PathFindExtensionW(pszLinkFile), L".lnk") != 0 ||
+        FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&pLink)))
+        return FALSE;
+
+    if (SUCCEEDED(IShellLinkW_QueryInterface(pLink, &IID_IPersistFile, (void **)&pFile)))
+    {
+        fRead = SUCCEEDED(IPersistFile_Load(pFile, pszLinkFile, STGM_READ));
+        if (fRead)
+        {
+            /* %windir% and the like stay as they are, if there are any. */
+            IShellLinkW_GetPath(pLink, pData->szProgram, ARRAYSIZE(pData->szProgram), NULL, SLGP_RAWPATH);
+            IShellLinkW_GetArguments(pLink, pData->szArgs, ARRAYSIZE(pData->szArgs));
+            IShellLinkW_GetWorkingDirectory(pLink, pData->szFolder, ARRAYSIZE(pData->szFolder));
+            IShellLinkW_GetIconLocation(pLink, pData->szIconFile, ARRAYSIZE(pData->szIconFile), &pData->iIcon);
+            IShellLinkW_GetHotkey(pLink, &pData->wKey);
+            IShellLinkW_GetShowCmd(pLink, &nShow);
+            pData->fMinimized = nShow == SW_SHOWMINNOACTIVE || nShow == SW_SHOWMINIMIZED || nShow == SW_MINIMIZE;
+        }
+        IPersistFile_Release(pFile);
+    }
+    IShellLinkW_Release(pLink);
+    return fRead;
+}
+
 BOOL Shortcut_GetProgram(const WCHAR *pszLinkFile, WCHAR *pszProgram, int cchProgram, WCHAR *pszArgs, int cchArgs)
 {
     WIN32_FIND_DATAW fd;

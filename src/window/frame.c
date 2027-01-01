@@ -57,6 +57,7 @@
 #include "workspaces.h"
 #include "dpi.h"
 #include "groupicon.h"
+#include "exportwiz.h"
 #include "importwiz.h"
 #include "icons.h"
 #include "parcel.h"
@@ -256,6 +257,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_FILE_NUMBER:       Items_ChooseNumber(hwnd);           break;
     case IDM_FILE_GROUPICON:    GroupIcon_Choose(hwnd, Workspace_GetActive());     break;
     case IDM_FILE_IMPORT:       ImportWiz_Show(hwnd);               break;
+    case IDM_FILE_EXPORT:       ExportWiz_Show(hwnd);               break;
     case IDM_FILE_RENAMEGROUP:  Groups_Rename(hwnd, Workspace_GetActive());        break;
     case IDM_FILE_DELETEGROUP:  Groups_Delete(hwnd, Workspace_GetActive(), FALSE); break;
 

@@ -668,6 +668,10 @@ thing:
 | `groupsource.c` | Finds the old groups in files, and in a PROGMAN.INI |
 | `groupreg.c` | Reads the groups of Windows NT out of the registry |
 | `regtext.c` | Takes them out of a .reg file |
+| `groupfolder.c` | Groups as folders of shortcuts, in and out |
+| `grpwrite.c` | Writes groups as the old Program Managers have them |
+| `exportplan.c` | What an export will do, and does |
+| `exportwiz.c` | The pages of the Program Group Export Wizard |
 | `importplan.c` | What an import will do, and does |
 | `importwiz.c` | The pages of the Program Group Import Wizard |
 | `groupin.c` | Makes a group of the Start Menu of one, and finds out which items would start |

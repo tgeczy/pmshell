@@ -10,6 +10,7 @@
 #include "importwiz.h"
 #include "a11y.h"
 #include "dialogs.h"
+#include "groupfolder.h"
 #include "groupreg.h"
 #include "importplan.h"
 #include "sysint.h"
@@ -71,6 +72,7 @@ static void SayUnread(HWND hwndOwner)
 /* FALSE if there is nothing to go on with; the user knows why then. */
 static BOOL ReadSource(HWND hwndPage)
 {
+    WCHAR szFolder[MAX_PATH] = L"";
     WCHAR *pszFiles;
     BOOL fAny;
 
@@ -84,6 +86,9 @@ static BOOL ReadSource(HWND hwndPage)
         if (!fAny)
             Msg_Show(hwndPage, IDS_IMPORT_NOREG, NULL, NULL, MB_OK | MB_ICONINFORMATION);
     }
+    else if (IsDlgButtonChecked(hwndPage, IDC_IMPORT_FROMFOLDER) == BST_CHECKED)
+        fAny = g_sysint.BrowseForFolder(hwndPage, Str_Load(IDS_IMPORT_BROWSE), szFolder) &&
+            GroupFolder_AddGroups(&s_source, szFolder);
     else
     {
         pszFiles = Mem_Alloc(FILES_CCH * sizeof(WCHAR));
@@ -389,7 +394,7 @@ static void OnInit(HWND hwndPage)
     switch (Wizard_IdOf(hwndPage))
     {
     case DLG_IMPORT_FROM:
-        CheckRadioButton(hwndPage, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMREG, IDC_IMPORT_FROMFILES);
+        CheckRadioButton(hwndPage, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMFOLDER, IDC_IMPORT_FROMFILES);
         break;
     case DLG_IMPORT_GROUPS:
         InitList(GetDlgItem(hwndPage, IDC_IMPORT_GROUPS), 29, 27);

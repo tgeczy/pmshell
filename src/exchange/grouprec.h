@@ -16,6 +16,7 @@ typedef struct GROUPITEM {
     WCHAR *pszCommand;      /* the program with its path, if there was one, and what it is told */
     WCHAR *pszFolder;       /* where it starts, or "" */
     WCHAR *pszIconFile;     /* or "" */
+    WCHAR *pszCopy;         /* NULL, or a shortcut or web address that is copied as it is, with all that is not said here */
     int    iIcon;
     WORD   wKey;            /* as Shortcut_ReadKey has it, or 0 */
     BOOL   fMinimized;
@@ -51,6 +52,9 @@ const WCHAR *GroupRec_SplitCommand(const WCHAR *pszCommand, WCHAR *pszProgram, U
 
 /* The other way round, with quotes if there is a space in the program. pszRest is what the function above returns. */
 BOOL       GroupRec_SetCommand(GROUPITEM *pi, const WCHAR *pszProgram, const WCHAR *pszRest);
+
+/* The one that was added last goes again. */
+void       GroupRec_DropLast(GROUPREC *pg);
 
 /* As one reads them: the rows from the top, and each from the left. Those in the same place stay as they are. */
 void       GroupRec_SortByPlace(GROUPREC *pg);

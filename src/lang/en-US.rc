@@ -42,6 +42,7 @@ IDM_MAIN MENU
         POPUP "&Import and Export"
         {
             MENUITEM "&Import Program Groups...",           IDM_FILE_IMPORT
+            MENUITEM "&Export Program Groups...",           IDM_FILE_EXPORT
         }
         MENUITEM SEPARATOR
         MENUITEM "&Find\tCtrl+F",                           IDM_FILE_FIND
@@ -236,11 +237,12 @@ FONT 8, "MS Shell Dlg"
 {
     CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
     LTEXT           "Welcome", IDC_WIZ_HEAD, 84, 8, 245, 10
-    LTEXT           "This wizard brings the program groups of Windows 3.1, Windows NT and Windows 2000 into PMShell. What you have here is neither changed nor replaced.", -1, 84, 24, 245, 28
-    GROUPBOX        "Where are the old groups?", -1, 84, 60, 245, 48
-    AUTORADIOBUTTON "In &files: .GRP, PROGMAN.INI or .reg", IDC_IMPORT_FROMFILES, 92, 73, 230, 12, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "In the &registry of this computer (Windows NT and 2000)", IDC_IMPORT_FROMREG, 92, 89, 230, 12
-    LTEXT           "Choose Next to go on. Nothing is written before you have seen what will happen.", -1, 84, 120, 245, 20
+    LTEXT           "This wizard brings the program groups of Windows 3.1, Windows NT, Windows 2000 and another PMShell in here. What you have here is neither changed nor replaced.", -1, 84, 24, 245, 28
+    GROUPBOX        "Where are the old groups?", -1, 84, 56, 245, 64
+    AUTORADIOBUTTON "In &files: .GRP, PROGMAN.INI or .reg", IDC_IMPORT_FROMFILES, 92, 69, 230, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "In the &registry of this computer (Windows NT and 2000)", IDC_IMPORT_FROMREG, 92, 85, 230, 12
+    AUTORADIOBUTTON "In a folder of &shortcuts, such as one exported by PMShell", IDC_IMPORT_FROMFOLDER, 92, 101, 230, 12
+    LTEXT           "Choose Next to go on. Nothing is written before you have seen what will happen.", -1, 84, 130, 245, 20
 }
 
 DLG_IMPORT_GROUPS DIALOGEX 0, 0, 336, 186
@@ -312,6 +314,72 @@ FONT 8, "MS Shell Dlg"
     LTEXT           "The import is done", IDC_WIZ_HEAD, 84, 8, 245, 10
     LTEXT           "&What was done:", -1, 84, 24, 245, 8
     EDITTEXT        IDC_WIZ_TEXT, 84, 34, 245, 144, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
+}
+
+DLG_EXPORT_WHAT DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Welcome", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "This wizard writes program groups into files, to keep them or to take them to another computer. Your groups stay as they are.", -1, 84, 24, 245, 28
+    GROUPBOX        "What are they for?", -1, 84, 56, 245, 64
+    AUTORADIOBUTTON "&PMShell, or the Start Menu of today: shortcuts in folders", IDC_EXPORT_FORPMSHELL, 92, 69, 230, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Program &Manager of Windows NT 4 and 2000: .reg", IDC_EXPORT_FORNT, 92, 85, 230, 12
+    AUTORADIOBUTTON "Program Manager of &Windows 3.1: .GRP", IDC_EXPORT_FOR31, 92, 101, 230, 12
+}
+
+DLG_EXPORT_GROUPS DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Which groups?", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&Groups (Space checks one):", -1, 84, 24, 245, 8
+    CONTROL         "", IDC_EXPORT_GROUPS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 84, 34, 245, 122
+    PUSHBUTTON      "Check &All", IDC_EXPORT_ALL, 84, 163, 56, 14
+    PUSHBUTTON      "&Uncheck All", IDC_EXPORT_NONE, 146, 163, 56, 14
+}
+
+DLG_EXPORT_WHERE DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Where to?", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "A new folder comes &into:", -1, 84, 24, 245, 8
+    EDITTEXT        IDC_EXPORT_FOLDER, 84, 34, 187, 12, ES_AUTOHSCROLL
+    PUSHBUTTON      "B&rowse...", IDC_EXPORT_BROWSE, 275, 33, 54, 14
+    GROUPBOX        "With .reg files", -1, 84, 62, 245, 48
+    AUTORADIOBUTTON "&One file for all groups", IDC_EXPORT_ONEFILE, 92, 75, 230, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "A file for &each group", IDC_EXPORT_MANYFILES, 92, 91, 230, 12
+}
+
+DLG_EXPORT_READY DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Ready to export", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&What will happen:", -1, 84, 24, 245, 8
+    EDITTEXT        IDC_WIZ_TEXT, 84, 34, 245, 144, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
+}
+
+DLG_EXPORT_DONE DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "The export is done", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&What was done:", -1, 84, 24, 245, 8
+    EDITTEXT        IDC_WIZ_TEXT, 84, 34, 245, 126, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "&Open the folder now", IDC_EXPORT_OPEN, 84, 167, 245, 12, WS_TABSTOP
 }
 
 DLG_PICKGROUP DIALOGEX 0, 0, 280, 202
@@ -707,6 +775,34 @@ STRINGTABLE
     IDS_IMPORT_DELETEOLD   "Delete the original import data?\n\nThese groups would be removed from the registry, where only the old Program Manager uses them: %s\n\nYour groups in PMShell stay."
     IDS_IMPORT_DELETEFAIL  "Windows did not remove these from the registry: %s"
     IDS_IMPORT_ISHERE      "a group by this name is here"
+    IDS_EXPORT_GROUPS      "1 group will be exported."
+    IDS_EXPORT_GROUPS + 1  "%u groups will be exported."
+    IDS_EXPORT_GROUPSDONE  "1 group was exported."
+    IDS_EXPORT_GROUPSDONE + 1 "%u groups were exported."
+    IDS_EXPORT_ITEMSDONE   "1 item is in it."
+    IDS_EXPORT_ITEMSDONE + 1 "%u items are in them."
+    IDS_EXPORT_NOPROGRAM   "1 item stays behind: it is no program, or an app or a web address."
+    IDS_EXPORT_NOPROGRAM + 1 "%u items stay behind: they are no programs, or apps and web addresses."
+    IDS_EXPORT_LETTERS     "1 item stays behind: it has letters that Windows 3.1 does not have."
+    IDS_EXPORT_LETTERS + 1 "%u items stay behind: they have letters that Windows 3.1 does not have."
+    IDS_EXPORT_LONG        "1 item stays behind: its name or its path is too long for the old Program Manager."
+    IDS_EXPORT_LONG + 1    "%u items stay behind: their names or paths are too long for the old Program Manager."
+    IDS_EXPORT_LONGNAMES   "1 program has a long name: Windows 3.1 shows it, but cannot start it."
+    IDS_EXPORT_LONGNAMES + 1 "%u programs have long names: Windows 3.1 shows them, but cannot start them."
+    IDS_EXPORT_HOW         "To bring them into PMShell on another computer, take the folder there and choose File, Import and Export, Import Program Groups, and there a folder of shortcuts."
+    IDS_EXPORT_HOW + 1     "On Windows NT 4 or 2000, open the .reg file, and Program Manager has the groups when it is started again. On the Windows of today do not open it: PMShell reads it with Import Program Groups."
+    IDS_EXPORT_HOW + 2     "On Windows 3.1, copy the .GRP files into the Windows folder. Then, for each, choose New on the File menu of Program Manager, Program Group, and type its name under Group File. Do not copy PROGMAN.INI over the one that is there."
+    IDS_EXPORT_INTO        "They go into a new folder in %s"
+    IDS_EXPORT_PARTS       "%s is too large for one old group and becomes %u."
+    IDS_EXPORT_CATALOG     "That is more than the 40 groups that Program Manager of Windows 3.1 can have at a time."
+    IDS_EXPORT_NOTYET      "Nothing has been written yet. Choose Next to export, or Back to change something."
+    IDS_EXPORT_FAILED      "Not everything could be written. The folder may be full, or Windows does not let PMShell write there."
+    IDS_EXPORT_WHERE       "They are in %s"
+    IDS_EXPORT_FOLDERNAME  "PMShell Groups"
+    IDS_EXPORT_BROWSE      "Choose where the new folder with the groups is to be:"
+    IDS_EXPORT_NOFOLDER    "There is no such folder. Type another one, or choose Browse."
+    IDS_EXPORT_WIZARD      "Program Group Export Wizard"
+    IDS_IMPORT_BROWSE      "Choose the folder that has the groups in it. Each folder below it with shortcuts is one:"
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"
     IDS_EXIT_UPDATERESTART "Update and restart"

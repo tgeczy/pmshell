@@ -86,6 +86,13 @@ UINT GroupIn_ReplaceFolder(GROUPREC *pg, const WCHAR *pszFrom, const WCHAR *pszT
         fChanged |= Replaced(pi->pszFolder, szFrom, szTo, pszNew) && GroupRec_Set(&pi->pszFolder, pszNew);
         fChanged |= Replaced(pi->pszIconFile, szFrom, szTo, pszNew) && GroupRec_Set(&pi->pszIconFile, pszNew);
         c += fChanged ? 1 : 0;
+
+        /* The file itself still has the old one. */
+        if (fChanged)
+        {
+            Mem_Free(pi->pszCopy);
+            pi->pszCopy = NULL;
+        }
     }
     Mem_Free(pszNew);
     Mem_Free(pszProgram);
@@ -142,7 +149,7 @@ BOOL GroupIn_LookAt(const GROUPITEM *pi, TAKEITEM *pt)
         szFull[0] = L'\0';
 
     if (szFull[0] == L'\0')
-        pt->nState = ITEM_BARE;
+        pt->nState = pi->pszCopy != NULL ? ITEM_READY : ITEM_BARE;
     else if (IsRemote(szFull) || IsRemote(pi->pszFolder) || IsRemote(pi->pszIconFile))
         pt->nState = ITEM_REMOTE;
     else if (!PathIsRelativeW(szFull))
@@ -156,7 +163,7 @@ BOOL GroupIn_LookAt(const GROUPITEM *pi, TAKEITEM *pt)
         pt->nState = ITEM_BARE;
 
     /* Windows would make "Desktop\\OLD.EXE" of a name that it does not know. */
-    if (PathIsRelativeW(pszProgram) && StrChrW(pszProgram, L'%') == NULL)
+    if (pi->pszCopy == NULL && PathIsRelativeW(pszProgram) && StrChrW(pszProgram, L'%') == NULL)
         pt->nState = ITEM_BARE;
     if (pt->nState != ITEM_BARE)
         pt->pszProgram = Str_Dup(pszProgram);
@@ -258,7 +265,7 @@ void GroupIn_FindTwins(const GROUPREC *pg, TAKEITEM *pTake, const PMGROUP *pgThe
 }
 
 /* "Notepad.lnk" in the folder, or "Notepad (2).lnk" if there is one. */
-static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, WCHAR *pszOut)
+static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, const WCHAR *pszExt, WCHAR *pszOut)
 {
     WCHAR szName[LABEL_CCH], szFull[2 * MAX_PATH];
     UINT n;
@@ -267,8 +274,8 @@ static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, WCHAR *pszO
 
     for (n = 1; n <= NAMES_MOST; n++)
     {
-        int cch = n == 1 ? wnsprintfW(szFull, ARRAYSIZE(szFull), L"%s\\%s.lnk", pszFolder, szName) :
-            wnsprintfW(szFull, ARRAYSIZE(szFull), L"%s\\%s (%u).lnk", pszFolder, szName, n);
+        int cch = n == 1 ? wnsprintfW(szFull, ARRAYSIZE(szFull), L"%s\\%s%s", pszFolder, szName, pszExt) :
+            wnsprintfW(szFull, ARRAYSIZE(szFull), L"%s\\%s (%u)%s", pszFolder, szName, n, pszExt);
 
         if (cch <= 0 || cch >= MAX_PATH)
             return FALSE;
@@ -286,9 +293,18 @@ static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFo
     WCHAR szFile[MAX_PATH];
     NEWSHORTCUT ns;
 
+    /* One whose key is taken is made anew, without it. */
+    if (pi->pszCopy != NULL && (!pi->fKeyTaken || pi->pszCommand[0] == L'\0'))
+    {
+        if (!GetLinkFile(pszFolder, pi, PathFindExtensionW(pi->pszCopy), szFile) || !CopyFileW(pi->pszCopy, szFile, TRUE))
+            return FALSE;
+        pOut->pszPath = Str_Dup(szFile);
+        return pOut->pszPath != NULL;
+    }
+
     /* A shortcut has room for so much, and one that is cut short leads to another place. */
     if (pt->pszProgram == NULL || lstrlenW(pt->pszProgram) >= MAX_PATH || lstrlenW(pi->pszFolder) >= MAX_PATH ||
-        lstrlenW(pi->pszIconFile) >= MAX_PATH || !GetLinkFile(pszFolder, pi, szFile))
+        lstrlenW(pi->pszIconFile) >= MAX_PATH || !GetLinkFile(pszFolder, pi, L".lnk", szFile))
         return FALSE;
 
     ZeroMemory(&ns, sizeof(ns));

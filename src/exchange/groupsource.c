@@ -73,6 +73,21 @@ BOOL GroupSource_AddBytes(GROUPSOURCE *ps, const WCHAR *pszName, BYTE *pb, UINT 
     return TRUE;
 }
 
+BOOL GroupSource_AddReady(GROUPSOURCE *ps, GROUPREC *pg)
+{
+    UINT cWas = ps->cFound;
+
+    if (!GroupSource_AddBytes(ps, pg->pszTitle, NULL, 0, FALSE) || ps->cFound == cWas)
+    {
+        GroupRec_Free(pg);
+        return ps->cFound >= FOUND_MOST;
+    }
+    ps->pFound[cWas].pg = pg;
+    ps->pFound[cWas].fReady = TRUE;
+    ps->pFound[cWas].nResult = GRP_READ;
+    return TRUE;
+}
+
 /* ---- PROGMAN.INI ---- */
 
 /* The line at *ppsz without the blanks around it, and *ppsz goes to the next. FALSE at the end. */
@@ -211,6 +226,11 @@ UINT GroupSource_Read(GROUPSOURCE *ps, UINT uCodePage)
     {
         GROUPFOUND *pf = &ps->pFound[i];
 
+        if (pf->fReady)
+        {
+            c++;
+            continue;
+        }
         GroupRec_Free(pf->pg);
         pf->pg = NULL;
         if (pf->pb != NULL)
@@ -228,7 +248,7 @@ BOOL GroupSource_HasCodePage(const GROUPSOURCE *ps)
     UINT i;
 
     for (i = 0; i < ps->cFound; i++)
-        if (ps->pFound[i].pg != NULL && !GrpRead_IsUnicode(ps->pFound[i].pb, ps->pFound[i].cb))
+        if (ps->pFound[i].pg != NULL && !ps->pFound[i].fReady && !GrpRead_IsUnicode(ps->pFound[i].pb, ps->pFound[i].cb))
             return TRUE;
     return FALSE;
 }

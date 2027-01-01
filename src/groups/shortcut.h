@@ -29,6 +29,22 @@ typedef struct NEWSHORTCUT {
 } NEWSHORTCUT;
 BOOL Shortcut_CreateFrom(const WCHAR *pszLinkFile, const NEWSHORTCUT *pns);
 
+/*
+ * All of it, as the file has it: nothing is looked for, and no disk is
+ * asked. szProgram is "" if it leads to something that is no file, such as
+ * an app of the Store. FALSE if it cannot be read.
+ */
+typedef struct SHORTCUTDATA {
+    WCHAR szProgram[MAX_PATH];
+    WCHAR szArgs[1024];
+    WCHAR szFolder[MAX_PATH];
+    WCHAR szIconFile[MAX_PATH];
+    int   iIcon;
+    WORD  wKey;
+    BOOL  fMinimized;
+} SHORTCUTDATA;
+BOOL Shortcut_Read(const WCHAR *pszLinkFile, SHORTCUTDATA *pData);
+
 /* The program of a command line as a shortcut would have it, with its folder if Windows finds it. Returns the arguments. */
 const WCHAR *Shortcut_FindProgram(const WCHAR *pszCommand, WCHAR *pszProgram, UINT cchProgram);
 

@@ -72,6 +72,7 @@
 #define IDM_FILE_PASTE          137
 #define IDM_FILE_GROUPICON      138
 #define IDM_FILE_IMPORT         139
+#define IDM_FILE_EXPORT         140
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
@@ -158,6 +159,11 @@
 #define DLG_IMPORT_ITEMS        234
 #define DLG_IMPORT_READY        235
 #define DLG_IMPORT_DONE         236
+#define DLG_EXPORT_WHAT         237
+#define DLG_EXPORT_GROUPS       238
+#define DLG_EXPORT_WHERE        239
+#define DLG_EXPORT_READY        240
+#define DLG_EXPORT_DONE         241
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -264,12 +270,24 @@
 #define IDC_IMPORT_STATUS       1128
 #define IDC_IMPORT_FROMFILES    1129
 #define IDC_IMPORT_FROMREG      1130
-#define IDC_WIZ_HEAD            1131
-#define IDC_WIZ_PICTURE         1132
-#define IDC_WIZ_TEXT            1133
-#define IDC_IMPORT_GROUP        1134
-#define IDC_IMPORT_MAKENEW      1135
-#define IDC_IMPORT_ADD          1136
+#define IDC_IMPORT_FROMFOLDER   1131
+#define IDC_WIZ_HEAD            1132
+#define IDC_WIZ_PICTURE         1133
+#define IDC_WIZ_TEXT            1134
+#define IDC_IMPORT_GROUP        1135
+#define IDC_IMPORT_MAKENEW      1136
+#define IDC_IMPORT_ADD          1137
+#define IDC_EXPORT_FORPMSHELL   1138
+#define IDC_EXPORT_FORNT        1139
+#define IDC_EXPORT_FOR31        1140
+#define IDC_EXPORT_GROUPS       1141
+#define IDC_EXPORT_ALL          1142
+#define IDC_EXPORT_NONE         1143
+#define IDC_EXPORT_FOLDER       1144
+#define IDC_EXPORT_BROWSE       1145
+#define IDC_EXPORT_ONEFILE      1146
+#define IDC_EXPORT_MANYFILES    1147
+#define IDC_EXPORT_OPEN         1148
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -654,3 +672,23 @@
 #define IDS_IMPORT_DELETEOLD    408
 #define IDS_IMPORT_DELETEFAIL   409
 #define IDS_IMPORT_ISHERE       410
+/* 440 to 559 belong to others. */
+#define IDS_EXPORT_GROUPS       560     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_GROUPSDONE   562     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_ITEMSDONE    564     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_NOPROGRAM    566     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_LETTERS      568     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_LONG         570     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_LONGNAMES    572     /* and the one after it: for one, and for many */
+#define IDS_EXPORT_HOW          574     /* and the two after it, in the order of EXPORT_* */
+#define IDS_EXPORT_INTO         577
+#define IDS_EXPORT_PARTS        578
+#define IDS_EXPORT_CATALOG      579
+#define IDS_EXPORT_NOTYET       580
+#define IDS_EXPORT_FAILED       581
+#define IDS_EXPORT_WHERE        582
+#define IDS_EXPORT_FOLDERNAME   583
+#define IDS_EXPORT_BROWSE       584
+#define IDS_EXPORT_NOFOLDER     585
+#define IDS_EXPORT_WIZARD       586
+#define IDS_IMPORT_BROWSE       587

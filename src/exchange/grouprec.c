@@ -33,6 +33,7 @@ static void FreeItem(GROUPITEM *pi)
     Mem_Free(pi->pszCommand);
     Mem_Free(pi->pszFolder);
     Mem_Free(pi->pszIconFile);
+    Mem_Free(pi->pszCopy);
 }
 
 void GroupRec_Free(GROUPREC *pg)
@@ -87,6 +88,12 @@ GROUPITEM *GroupRec_Add(GROUPREC *pg)
 
     pg->cItems++;
     return pi;
+}
+
+void GroupRec_DropLast(GROUPREC *pg)
+{
+    if (pg->cItems > 0)
+        FreeItem(&pg->pItems[--pg->cItems]);
 }
 
 static BOOL IsEnd(WCHAR ch)

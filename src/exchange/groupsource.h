@@ -19,6 +19,7 @@ typedef struct GROUPFOUND {
     BYTE     *pb;
     UINT      cb;
     int       nResult;      /* GRP_* */
+    BOOL      fReady;       /* pg was there from the beginning, and has no bytes */
     GROUPREC *pg;           /* NULL unless that is GRP_READ */
 } GROUPFOUND;
 
@@ -33,6 +34,9 @@ BOOL GroupSource_Add(GROUPSOURCE *ps, const WCHAR *pszFile);
 
 /* The bytes of one, which belong to the source from now on. pb may be NULL: a group that is named, but is not there. */
 BOOL GroupSource_AddBytes(GROUPSOURCE *ps, const WCHAR *pszName, BYTE *pb, UINT cb, BOOL fShared);
+
+/* A group that is in memory already, and belongs to the source from now on. */
+BOOL GroupSource_AddReady(GROUPSOURCE *ps, GROUPREC *pg);
 
 /* Reads them all, again if need be, with the text in this code page. Returns how many are groups. */
 UINT GroupSource_Read(GROUPSOURCE *ps, UINT uCodePage);

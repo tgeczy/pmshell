@@ -12,8 +12,11 @@
 #include "test.h"
 #include "fixture.h"
 #include "standin.h"
+#include "exportplan.h"
 #include "grpread.h"
+#include "grpwrite.h"
 #include "groupin.h"
+#include "groupfolder.h"
 #include "groupreg.h"
 #include "importplan.h"
 #include "regtext.h"
@@ -815,6 +818,221 @@ static void odd_items_are_made_right_or_not_at_all(void)
     Fixture_Reset();
 }
 
+/* ---- Writing ---- */
+
+/* A folder that an export has made. Nothing outside the folder of this run is ever touched. */
+static void DeleteOutput(const WCHAR *pszFolder)
+{
+    WCHAR szFolder[MAX_PATH], szFile[MAX_PATH];
+    WIN32_FIND_DATAW fd;
+    HANDLE hFind;
+
+    Str_Copy(szFolder, ARRAYSIZE(szFolder), pszFolder);
+    if (StrStrIW(szFolder, Fixture_Folder()) != szFolder || lstrlenW(szFolder) <= lstrlenW(Fixture_Folder()))
+        return;
+    PathCombineW(szFile, szFolder, L"*");
+    hFind = FindFirstFileW(szFile, &fd);
+    while (hFind != INVALID_HANDLE_VALUE)
+    {
+        PathCombineW(szFile, szFolder, fd.cFileName);
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+            DeleteFileW(szFile);
+        else if (lstrcmpW(fd.cFileName, L".") != 0 && lstrcmpW(fd.cFileName, L"..") != 0)
+            DeleteOutput(szFile);
+        if (!FindNextFileW(hFind, &fd))
+            break;
+    }
+    if (hFind != INVALID_HANDLE_VALUE)
+        FindClose(hFind);
+    RemoveDirectoryW(szFolder);
+}
+
+static UINT WordAt(const BYTE *pb, UINT at)
+{
+    return pb[at] | (UINT)pb[at + 1] << 8;
+}
+
+/* Byte by byte after Microsoft's description, not with our own reader. */
+static void a_group_is_written_as_windows_31_has_it(void)
+{
+    static const GRPFORMAT c_format = { FALSE, 1252, 0xFFF0 };
+    GROUPREC *pg = GroupRec_New();
+    GROUPITEM *pi = AddTo(pg, L"Say", L"C:\\PROGS\\SAY.EXE hello", L"C:\\PROGS\\SAY.EXE");
+    UINT cb = 0, cTaken = 0, at, i, u = 0;
+    BYTE *pb;
+
+    GroupRec_Set(&pi->pszFolder, L"D:\\WORK");
+    pi->wKey = 0x064B;
+    pi->fMinimized = TRUE;
+    pi->iIcon = 3;
+    pb = GrpWrite(pg, L"T\x00F6ne", 0, &c_format, &cb, &cTaken);
+    CHECK(pb != NULL && cb > 100);
+    if (pb == NULL || cb <= 100)
+        return;
+    CHECK_INT(cTaken, 1);
+    for (i = 0; i + 2 <= cb; i += 2)
+        u += WordAt(pb, i);
+    CHECK_INT(u & 0xFFFF, 0);
+    CHECK_INT(cb % 2, 0);
+    CHECK(StrCmpNA((const char *)pb, "PMCC", 4) == 0);
+    CHECK(lstrcmpA((const char *)pb + WordAt(pb, 22), "T\xF6ne") == 0);
+    CHECK_INT(WordAt(pb, 32), 1);
+    at = WordAt(pb, 34);
+    CHECK_INT(WordAt(pb, at), 21);
+    CHECK_INT(WordAt(pb, at + 4), 3);
+    CHECK_INT(WordAt(pb, at + 6), 12);
+    CHECK_INT(WordAt(pb, WordAt(pb, at + 12) + 4), 32);
+    CHECK_INT(WordAt(pb, at + 14), WordAt(pb, at + 12) + 12);
+    CHECK_INT(WordAt(pb, at + 16), WordAt(pb, at + 14) + WordAt(pb, at + 8));
+    CHECK(lstrcmpA((const char *)pb + WordAt(pb, at + 18), "Say") == 0);
+    CHECK(lstrcmpA((const char *)pb + WordAt(pb, at + 20), "D:\\WORK\\SAY.EXE hello") == 0);
+    CHECK(lstrcmpA((const char *)pb + WordAt(pb, at + 22), "C:\\PROGS\\SAY.EXE") == 0);
+
+    /* The tags: whose it is, the folder of the program, the key, minimized, and the end. */
+    at = WordAt(pb, 6);
+    CHECK(WordAt(pb, at) == 0x8000 && WordAt(pb, at + 2) == 0xFFFF && WordAt(pb, at + 4) == 10);
+    CHECK(StrCmpNA((const char *)pb + at + 6, "PMCC", 4) == 0);
+    at += 10;
+    CHECK(WordAt(pb, at) == 0x8101 && WordAt(pb, at + 2) == 0 && lstrcmpA((const char *)pb + at + 6, "C:\\PROGS\\") == 0);
+    at += WordAt(pb, at + 4);
+    CHECK(WordAt(pb, at) == 0x8102 && WordAt(pb, at + 4) == 8 && WordAt(pb, at + 6) == 0x064B);
+    at += 8;
+    CHECK(WordAt(pb, at) == 0x8103 && WordAt(pb, at + 4) == 6);
+    at += 6;
+    CHECK(WordAt(pb, at) == 0xFFFF && WordAt(pb, at + 4) == 0 && at + 6 == cb);
+    Mem_Free(pb);
+
+    /* A letter that is not there is not made into one that looks like it. */
+    GroupRec_Set(&pi->pszLabel, L"T\x0171z");
+    CHECK_INT(GrpWrite_CheckItem(pi, &c_format), GRPITEM_LETTERS);
+    GroupRec_Free(pg);
+}
+
+/* Out of the Start Menu into files and back, in all three ways; 60 items are two old groups, and the order stays. */
+static void what_is_exported_can_be_imported(void)
+{
+    int nFormat;
+    UINT i;
+
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"user\\Large"), NULL);
+    CreateDirectoryW(Fixture_Path(L"out"), NULL);
+    for (i = 0; i < 60; i++)
+    {
+        WCHAR szFile[64], szCommand[64];
+
+        wsprintfW(szFile, L"user\\Large\\Item %02u.lnk", 59 - i);
+        wsprintfW(szCommand, L"notepad.exe %u.txt", i);
+        CHECK(Shortcut_Create(Fixture_Path(szFile), szCommand));
+    }
+    CHECK(WritePrivateProfileStringW(L"InternetShortcut", L"URL", L"http://example.com/", Fixture_Path(L"user\\Large\\Web.url")));
+    Workspace_Reload(NULL, FALSE);
+
+    for (nFormat = EXPORT_FOLDER; nFormat <= EXPORT_GRP; nFormat++)
+    {
+        EXPORTPLAN plan;
+        EXPORTDONE done;
+        GROUPSOURCE source;
+        WCHAR sz[2048], szFile[MAX_PATH];
+        UINT cItems = 0;
+
+        ZeroMemory(&plan, sizeof(plan));
+        CHECK(Export_Begin(&plan, Model_FindAny(L"Large")));
+        CHECK_INT(Export_CountTaken(&plan), 1);
+        plan.nFormat = nFormat;
+        Str_Copy(plan.szFolder, ARRAYSIZE(plan.szFolder), Fixture_Path(L"out"));
+        CHECK(Export_Read(&plan));
+        CHECK_INT(plan.cItems, nFormat == EXPORT_FOLDER ? 61 : 60);
+        CHECK_INT(plan.cNoProgram, nFormat == EXPORT_FOLDER ? 0 : 1);
+        Export_Describe(&plan, sz, ARRAYSIZE(sz));
+        CHECK((StrStrW(sz, L"Large is too large for one old group and becomes ") != NULL) == (nFormat != EXPORT_FOLDER));
+        Export_Do(&plan, &done);
+        CHECK(done.fDone);
+        CHECK_INT(done.cItems, plan.cItems);
+
+        ZeroMemory(&source, sizeof(source));
+        if (nFormat == EXPORT_FOLDER)
+            CHECK(GroupFolder_AddGroups(&source, done.szFolder));
+        else
+        {
+            PathCombineW(szFile, done.szFolder, nFormat == EXPORT_REG ? L"PMShell Groups.reg" : L"PROGMAN.INI");
+            CHECK(GroupSource_Add(&source, szFile));
+        }
+        GroupSource_Read(&source, 1252);
+        CHECK(nFormat == EXPORT_FOLDER ? source.cFound == 1 : source.cFound >= 2);
+        for (i = 0; i < source.cFound; i++)
+        {
+            CHECK(source.pFound[i].pg != NULL && source.pFound[i].pg->cItems <= (nFormat == EXPORT_FOLDER ? 61u : 50u));
+            if (source.pFound[i].pg != NULL)
+                cItems += source.pFound[i].pg->cItems;
+        }
+        CHECK_INT(cItems, plan.cItems);
+        if (source.cFound > 0 && source.pFound[0].pg != NULL && source.pFound[0].pg->cItems > 2)
+        {
+            CHECK_STR(source.pFound[0].pg->pszTitle, L"Large");
+            CHECK_STR(source.pFound[0].pg->pItems[1].pszLabel, L"Item 01");
+            CHECK(StrStrW(source.pFound[0].pg->pItems[1].pszCommand, L" 58.txt") != NULL);
+        }
+
+        /* As a folder it all comes back, with what is no program. */
+        if (nFormat == EXPORT_FOLDER)
+        {
+            IMPORTPLAN back;
+            IMPORTDONE come;
+
+            ZeroMemory(&back, sizeof(back));
+            CHECK(Plan_Make(&back, &source));
+            Plan_TakeGroup(&back, 0, TRUE);
+            Plan_Do(&back, &come);
+            CHECK_INT(come.cItems, 61);
+            CHECK(Fixture_Exists(L"user\\Large (2)\\Web.url"));
+            CHECK(Fixture_Exists(L"user\\Large (2)\\Item 59.lnk"));
+            Plan_Free(&back);
+        }
+        GroupSource_Free(&source);
+        Export_Free(&plan);
+        DeleteOutput(done.szFolder);
+    }
+    RemoveDirectoryW(Fixture_Path(L"out"));
+    Fixture_Reset();
+}
+
+static void WalkExport(HWND hwndSheet)
+{
+    HWND hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_GROUPS);
+
+    CHECK(GetFocus() == GetDlgItem(hwndPage, IDC_EXPORT_GROUPS));
+    SendMessageW(hwndPage, WM_COMMAND, IDC_EXPORT_ALL, 0);
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_WHERE);
+    Dialog_SetText(hwndPage, IDC_EXPORT_FOLDER, L"no such folder");
+    Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_WHERE);
+    CHECK(StrStrW(g_outside.szMessage, L"There is no such folder") != NULL);
+    Dialog_SetText(hwndPage, IDC_EXPORT_FOLDER, Fixture_Path(L"out"));
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_READY);
+    CHECK(GetFocus() == GetDlgItem(hwndPage, IDC_WIZ_TEXT));
+    CHECK(StrStrW(PageText(hwndPage), L"Nothing has been written yet.") != NULL);
+    CHECK(!Fixture_Exists(L"out\\PMShell Groups"));
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_DONE);
+    CHECK(StrStrW(PageText(hwndPage), L"They are in ") != NULL);
+    CheckDlgButton(hwndPage, IDC_EXPORT_OPEN, BST_UNCHECKED);
+    Go(hwndSheet, WIZ_FINISH, 0);
+}
+
+static void the_export_wizard_goes_from_page_to_page(void)
+{
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"out"), NULL);
+    CreateDirectoryW(Fixture_Path(L"user\\Games"), NULL);
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Games\\Solitaire.lnk"), L"notepad.exe"));
+    Workspace_Reload(NULL, FALSE);
+    OnNextDialog(WalkExport);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_EXPORT, 0);
+    CHECK(DialogCameUp());
+    CHECK(Fixture_Exists(L"out\\PMShell Groups\\Games\\Solitaire.lnk"));
+    DeleteOutput(Fixture_Path(L"out"));
+    Fixture_Reset();
+}
+
 void Tests_Exchange(void)
 {
     Test_Suite("Groups of the old Program Managers");
@@ -834,4 +1052,7 @@ void Tests_Exchange(void)
     RUN(groups_come_out_of_the_registry);
     RUN(a_damaged_reg_file_harms_nobody);
     RUN(what_is_here_already_is_not_doubled);
+    RUN(a_group_is_written_as_windows_31_has_it);
+    RUN(what_is_exported_can_be_imported);
+    RUN(the_export_wizard_goes_from_page_to_page);
 }
