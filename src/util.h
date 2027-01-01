@@ -30,6 +30,9 @@ const WCHAR *Str_Load(UINT ids);
 void Str_Underline(WCHAR *pszOut, UINT cchOut, const WCHAR *pszName, WCHAR chKey);
 
 /* pszDir + '\' + pszName. Either part may be empty. FALSE if it did not fit and is cut short. */
+/* "%SystemRoot%" and the like. FALSE, and nothing in pszOut, if it does not fit. */
+BOOL   Path_Expand(const WCHAR *psz, WCHAR *pszOut, UINT cchOut);
+
 BOOL   Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName);
 
 /* TRUE if the name can be a file or folder name. Trims it in place. */

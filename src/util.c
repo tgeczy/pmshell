@@ -94,6 +94,16 @@ void Str_Underline(WCHAR *pszOut, UINT cchOut, const WCHAR *pszName, WCHAR chKey
     pszOut[cch] = L'\0';
 }
 
+BOOL Path_Expand(const WCHAR *psz, WCHAR *pszOut, UINT cchOut)
+{
+    DWORD cch = ExpandEnvironmentStringsW(psz, pszOut, cchOut);
+
+    if (cch > 0 && cch <= cchOut)
+        return TRUE;
+    pszOut[0] = L'\0';
+    return FALSE;
+}
+
 BOOL Path_Join(WCHAR *pszOut, UINT cchOut, const WCHAR *pszDir, const WCHAR *pszName)
 {
     UINT cchDir = (UINT)lstrlenW(pszDir);

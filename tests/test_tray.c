@@ -19,6 +19,9 @@
 #include "util.h"
 #include "tray.h"
 #include "traydlg.h"
+#include "parcel.h"
+#include "shortcutkeys.h"
+#include "toastact.h"
 
 #define WM_ICON     (WM_APP + 7)
 
@@ -350,8 +353,34 @@ static void Toast(const WCHAR *pszApp, const WCHAR *pszTitle, const WCHAR *pszTe
     lstrcpynW(pn->szApp, pszApp, ARRAYSIZE(pn->szApp));
     lstrcpynW(pn->szTitle, pszTitle, ARRAYSIZE(pn->szTitle));
     lstrcpynW(pn->szText, pszText, ARRAYSIZE(pn->szText));
-    PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn);
+    Parcel_Post(g_hwndFrame, WM_TOAST, 0, pn);
     Pump();
+}
+
+/* Any program can send any message. What did not come from a thread of ours is neither read nor freed, and nothing twice. */
+static void a_toast_from_somebody_else_is_left_alone(void)
+{
+    NOTE *pn;
+
+    Begin();
+    pn = Mem_Alloc(sizeof(*pn));
+    ZeroMemory(pn, sizeof(*pn));
+    lstrcpyW(pn->szText, L"Not yours");
+    PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn);
+    PostMessageW(g_hwndFrame, WM_TOASTFAILED, 0, (LPARAM)pn->szText);
+    PostMessageW(g_hwndFrame, WM_SHORTCUTKEYS, 0, (LPARAM)pn);
+    Pump();
+    CHECK(Notify_Get(0) == NULL || lstrcmpW(Notify_Get(0)->szText, L"Not yours") != 0);
+    CHECK_STR(pn->szText, L"Not yours");
+
+    /* Handed over for one message, it is not given out for another, and only once for its own. */
+    CHECK(Parcel_Post(g_hwndFrame, WM_NULL, 0, pn));
+    CHECK(Parcel_Take(g_hwndFrame, WM_TOAST, (LPARAM)pn) == NULL);
+    CHECK(Parcel_Take(g_hwndFrame, WM_NULL, (LPARAM)pn) == pn);
+    CHECK(Parcel_Take(g_hwndFrame, WM_NULL, (LPARAM)pn) == NULL);
+    Pump();
+    Mem_Free(pn);
+    End();
 }
 
 /* Explorer plays it, and nobody does in its place: up to 0.5.3 balloons and toasts were silent. */
@@ -977,6 +1006,7 @@ void Tests_Tray(void)
     RUN(a_balloon_is_shown_and_can_be_read_again);
     RUN(a_notification_has_the_sound_windows_is_set_to);
     RUN(a_toast_is_shown_and_enter_opens_its_app);
+    RUN(a_toast_from_somebody_else_is_left_alone);
     RUN(a_toast_goes_away_like_a_balloon);
     RUN(notifications_that_come_together_each_have_their_turn);
     RUN(one_that_waits_does_not_wait_long);

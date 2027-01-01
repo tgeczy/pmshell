@@ -705,6 +705,9 @@ static BOOL OnDesksKey(UINT vkKey)
     UINT cDesks = (UINT)ListView_GetItemCount(s_hwndDesks);
     UINT iDesk = (UINT)max(GetFocused(s_hwndDesks), 0);
 
+    if (cDesks == 0)
+        return FALSE;
+
     switch (vkKey)
     {
     case VK_DOWN:

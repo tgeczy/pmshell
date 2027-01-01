@@ -126,12 +126,15 @@ void A11y_AnnounceStatus(HWND hwndStatus)
 void A11y_ClearName(HWND hwnd)
 {
     IAccPropServices *pServices = GetAnnotationService();
-    MSAAPROPID propid = PROPID_ACC_NAME;
+    MSAAPROPID apropid[2];
 
+    /* A group has a description as well. */
+    apropid[0] = PROPID_ACC_NAME;
+    apropid[1] = PROPID_ACC_DESCRIPTION;
     if (pServices != NULL)
     {
         IAccPropServices_ClearHwndProps(pServices, hwnd, (DWORD)OBJID_CLIENT,
-            CHILDID_SELF, &propid, 1);
+            CHILDID_SELF, apropid, ARRAYSIZE(apropid));
     }
 }
 

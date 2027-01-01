@@ -328,6 +328,8 @@ static INT_PTR CALLBACK WaitDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        if (pw != NULL)
+            return TRUE;        /* not from Windows */
         pw = (const WAITING *)lParam;
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
         wnsprintfW(szText, ARRAYSIZE(szText), Str_Load(pw->pr != NULL ? IDS_UPDATE_GETTING : IDS_UPDATE_LOOKING),

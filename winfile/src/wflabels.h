@@ -26,7 +26,7 @@
 VOID LabelsRead(HWND hwndDrives);
 
 /* What FS_LABELREAD brought. TRUE if the label of the drive *pDrive is another one now. */
-BOOL LabelsStore(LPARAM lParam, DRIVE *pDrive);
+BOOL LabelsStore(HWND hwndDrives, LPARAM lParam, DRIVE *pDrive);
 
 /*
  * FALSE if nothing is known: not read yet, no disc in it, no connection.

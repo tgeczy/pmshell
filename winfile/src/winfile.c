@@ -577,6 +577,9 @@ FrameWndProc(HWND hwnd, UINT wMsg, WPARAM wParam, LPARAM lParam)
       // we don't need to refresh.
       //
 
+      if (wParam > MAX_DRIVES)
+         break;
+
       bRedoDriveBar = TRUE;
 
       if (cDrives == (INT)wParam) {

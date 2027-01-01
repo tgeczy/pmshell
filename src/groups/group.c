@@ -16,6 +16,7 @@
 
 #include "pmshell.h"
 #include "group.h"
+#include "frame.h"
 #include "apps.h"
 #include "a11y.h"
 #include "dpi.h"
@@ -378,8 +379,15 @@ static LRESULT CALLBACK GroupWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_DROPFILES:
-        if (pg != NULL)
-            PasteItems_Drop(g_hwndFrame, pg, (HDROP)wParam);
+        /* Not under an open box, which may be about these very items. */
+        if (pg == NULL || !IsWindowEnabled(g_hwndFrame))
+        {
+            DragFinish((HDROP)wParam);
+            return 0;
+        }
+        Frame_Hold(TRUE);
+        PasteItems_Drop(g_hwndFrame, pg, (HDROP)wParam);
+        Frame_Hold(FALSE);
         return 0;
 
     case WM_CONTEXTMENU:

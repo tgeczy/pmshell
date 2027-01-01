@@ -322,7 +322,7 @@ LabelRead(HWND hWnd, LPARAM lParam)
    HDC hdc;
    HANDLE hOld;
 
-   if (lParam && !LabelsStore(lParam, &drive))
+   if (lParam && !LabelsStore(hWnd, lParam, &drive))
       return;
 
    hdc = GetDC(hWnd);

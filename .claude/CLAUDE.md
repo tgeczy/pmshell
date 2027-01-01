@@ -55,6 +55,9 @@ machine without a sound device.
   tests can stand in for it.
 - **Every message** goes through `App_ProcessMessage`, in the program and in
   the tests alike.
+- **Nothing another program sends is believed.** What a message brings is never used as an address: a thread hands
+  memory to a window through `src/parcel.c`. Counts, sizes and text from messages, files, the registry and servers
+  are checked before they are used, and a value that makes no sense is refused.
 - **Settings** go in `pmshell.ini`, never in the registry. The exceptions are what
   Windows has to know, for this user only: the `Shell` value, the marks that the
   startup programs have run, and what is taken out of the RunOnce keys as it runs (`src/shell/logonreg.c`), and what opens folders and archives, the name

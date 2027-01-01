@@ -8,6 +8,7 @@
  */
 
 #include "test.h"
+#include "exitwin.h"
 #include "fixture.h"
 #include "sysint.h"
 #include "settings.h"
@@ -181,8 +182,10 @@ static void LetterH(HWND hwndDlg)
 
 static int s_cButtons;
 
+/* To ask once more while it is open changes nothing. */
 static void CountAndEscape(HWND hwndDlg)
 {
+    ExitWin_Ask(g_hwndFrame);
     for (s_cButtons = 0; GetDlgItem(hwndDlg, IDC_EXITBUTTON + s_cButtons) != NULL; s_cButtons++)
         ;
     KeyIn(hwndDlg, WM_KEYDOWN, VK_ESCAPE);

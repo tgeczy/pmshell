@@ -242,23 +242,29 @@ static VOID AppendKeys(HMENU hmenu, LPCWSTR pszFormat, LPCWSTR pszWhat)
    RegCloseKey(hkey);
 }
 
+/* FALSE if it is anything but text. Only text has an end for certain. */
+static BOOL ReadText(HKEY hkey, LPCWSTR pszKey, LPCWSTR pszValue, LPWSTR pszOut, DWORD cchOut)
+{
+   DWORD dwType, cb = (cchOut - 1) * sizeof(WCHAR);
+
+   ZeroMemory(pszOut, cchOut * sizeof(WCHAR));
+   return SHGetValue(hkey, pszKey, pszValue, &dwType, pszOut, &cb) == ERROR_SUCCESS && dwType == REG_SZ;
+}
+
 /* What the user chose before: one letter for each, and MRUList has the letters, the last one first. */
 static VOID AppendChosen(HMENU hmenu, LPCWSTR pszExt)
 {
    WCHAR szKey[MAX_PATH], szOrder[PROGRAMS_MAX], szExe[MAX_PATH], szValue[2] = L"";
-   DWORD cb = sizeof(szOrder);
    INT i;
 
    wnsprintf(szKey, COUNTOF(szKey),
       L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\%s\\OpenWithList", pszExt);
-   if (SHGetValue(HKEY_CURRENT_USER, szKey, L"MRUList", NULL, szOrder, &cb) != ERROR_SUCCESS)
+   if (!ReadText(HKEY_CURRENT_USER, szKey, L"MRUList", szOrder, COUNTOF(szOrder)))
       return;
 
-   szOrder[COUNTOF(szOrder) - 1] = CHAR_NULL;
    for (i = 0; szOrder[i]; i++) {
       szValue[0] = szOrder[i];
-      cb = sizeof(szExe);
-      if (SHGetValue(HKEY_CURRENT_USER, szKey, szValue, NULL, szExe, &cb) == ERROR_SUCCESS)
+      if (ReadText(HKEY_CURRENT_USER, szKey, szValue, szExe, COUNTOF(szExe)))
          AppendExe(hmenu, szExe);
    }
 }
@@ -266,7 +272,7 @@ static VOID AppendChosen(HMENU hmenu, LPCWSTR pszExt)
 static VOID AppendNoted(HMENU hmenu, LPCWSTR pszExt)
 {
    WCHAR szText[MAX_PATH];
-   DWORD cch = COUNTOF(szText), cb;
+   DWORD cch = COUNTOF(szText);
 
    if (SUCCEEDED(AssocQueryString(ASSOCF_VERIFY, ASSOCSTR_EXECUTABLE, pszExt, NULL, szText, &cch)))
       AppendExe(hmenu, PathFindFileName(szText));
@@ -274,8 +280,7 @@ static VOID AppendNoted(HMENU hmenu, LPCWSTR pszExt)
    AppendKeys(hmenu, L"%s\\OpenWithList", pszExt);
 
    /* "text" or "image", since Windows XP. */
-   cb = sizeof(szText);
-   if (SHGetValue(HKEY_CLASSES_ROOT, pszExt, L"PerceivedType", NULL, szText, &cb) == ERROR_SUCCESS)
+   if (ReadText(HKEY_CLASSES_ROOT, pszExt, L"PerceivedType", szText, COUNTOF(szText)))
       AppendKeys(hmenu, L"SystemFileAssociations\\%s\\OpenWithList", szText);
 }
 

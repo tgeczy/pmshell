@@ -109,9 +109,8 @@ static HICON LoadChosen(const WCHAR *pszChosen, int cx)
     iIcon = PathParseIconLocationW(szFile);
 
     /* A computer that is off would hold the start up. */
-    if (szFile[0] == L'\0' || PathIsNetworkPathW(szFile))
+    if (szFile[0] == L'\0' || PathIsNetworkPathW(szFile) || !Path_Expand(szFile, szFull, ARRAYSIZE(szFull)))
         return NULL;
-    ExpandEnvironmentStringsW(szFile, szFull, ARRAYSIZE(szFull));
     if (cx > GetSystemMetrics(SM_CXSMICON))
         ExtractIconExW(szFull, iIcon, &hIcon, NULL, 1);
     else
@@ -244,6 +243,8 @@ static INT_PTR CALLBACK IconDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        if (pData != NULL)
+            return TRUE;        /* not from Windows */
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
         pData = (ICONDATA *)lParam;
         wnsprintfW(szTitle, ARRAYSIZE(szTitle), Str_Load(IDS_PIC_TITLE), pData->pg->pszName);

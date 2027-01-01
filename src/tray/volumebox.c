@@ -164,6 +164,11 @@ static BOOL Make(const WCHAR *pszTitle)
     s_hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, VOLUMEBOX_CLASS, pszTitle,
         WS_POPUP | WS_DLGFRAME, (mi.rcWork.left + mi.rcWork.right - cx) / 2, mi.rcWork.bottom - cy - FROM_EDGE, cx, cy,
         NULL, NULL, g_hInst, NULL);
+    if (s_hwnd == NULL && s_hfont != NULL)
+    {
+        DeleteObject(s_hfont);
+        s_hfont = NULL;
+    }
     return s_hwnd != NULL;
 }
 

@@ -1144,6 +1144,7 @@ static BOOL WaitForFocusOn(const WCHAR *pszName)
 
 static void alt_d_goes_to_an_address_bar_that_is_there_when_it_is_wanted(void)
 {
+    static WCHAR szLong[1000];
     HWND hwndCombo, hwndEdit, hwndBox = NULL;
     HWND hwndBefore;
     DWORD dwStart, dwFrom = 1, dwTo = 0;
@@ -1181,18 +1182,26 @@ static void alt_d_goes_to_an_address_bar_that_is_there_when_it_is_wanted(void)
     CHECK(WaitForFocusOn(L"second.txt"));
     CHECK(WaitForText(s_hwndFrame, L"\\files\\"));
 
-    /* What is not there is told, and can be put right. */
-    SendMessageW(GoToAddress(), WM_SETTEXT, 0, (LPARAM)L"not there");
-    PostMessageW(hwndEdit, WM_KEYDOWN, VK_RETURN, 1);
-    for (dwStart = GetTickCount(); hwndBox == NULL && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
-        hwndBox = FindBoxOf(s_pi.dwProcessId);
-    CHECK(hwndBox != NULL);
-    if (hwndBox != NULL)
-        PostMessageW(hwndBox, WM_CLOSE, 0, 0);
-    Settle();
-    CHECK(FocusWindow() == hwndEdit);
-    CHECK_STR(TextOf(hwndEdit), L"not there");
-    Key(VK_ESCAPE);
+    /* What is not there is told, and can be put right; so is what has no end once its names are put in. */
+    for (i = 0; i < 100; i++)
+        lstrcpyW(szLong + 9 * i, L"%PATHEXT%");
+    for (i = 0; i < 2; i++)
+    {
+        const WCHAR *pszWrong = i == 0 ? L"not there" : szLong;
+
+        SendMessageW(GoToAddress(), WM_SETTEXT, 0, (LPARAM)pszWrong);
+        PostMessageW(hwndEdit, WM_KEYDOWN, VK_RETURN, 1);
+        hwndBox = NULL;
+        for (dwStart = GetTickCount(); hwndBox == NULL && GetTickCount() - dwStart < WAIT_MS; Sleep(50))
+            hwndBox = FindBoxOf(s_pi.dwProcessId);
+        CHECK(hwndBox != NULL);
+        if (hwndBox != NULL)
+            PostMessageW(hwndBox, WM_CLOSE, 0, 0);
+        Settle();
+        CHECK(FocusWindow() == hwndEdit);
+        CHECK(StrCmpNW(TextOf(hwndEdit), pszWrong, 200) == 0);
+        Key(VK_ESCAPE);
+    }
 
     /* The last ones that were typed, the newest first. */
     GoToAddress();
@@ -3022,6 +3031,112 @@ static void a_folder_on_the_web_opens_in_the_network_window(void)
     closesocket(s_hWeb);
 }
 
+/* ---- A server that takes its time ---- */
+
+static SOCKET s_hSlow = INVALID_SOCKET;
+static HANDLE s_hAsked, s_hGoOn;
+static volatile LONG s_fSlow, s_fOtherPassword;
+
+/* It wants foo and never, and with s_fSlow says so only after s_hGoOn. */
+static DWORD WINAPI SlowThread(void *pv)
+{
+    static const char szPage[] = "<title>Index of /slow</title><a href=\"d.txt\">d.txt</a>\n";
+    char szAsk[4096], szAnswer[1024];
+    SOCKET h;
+    int cb, cbMore;
+    BOOL fMay;
+
+    (void)pv;
+    while ((h = accept(s_hSlow, NULL, NULL)) != INVALID_SOCKET)
+    {
+        for (cb = 0, szAsk[0] = '\0'; cb < (int)sizeof(szAsk) - 1 && strstr(szAsk, "\r\n\r\n") == NULL; cb += cbMore)
+        {
+            cbMore = recv(h, szAsk + cb, sizeof(szAsk) - 1 - cb, 0);
+            if (cbMore <= 0)
+                break;
+            szAsk[cb + cbMore] = '\0';
+        }
+        fMay = strstr(szAsk, "Basic Zm9vOm5ldmVy") != NULL;
+        if (strstr(szAsk, "Basic Zm9vOmJhcg==") != NULL)
+            InterlockedExchange(&s_fOtherPassword, TRUE);
+        if (s_fSlow && !fMay)
+        {
+            SetEvent(s_hAsked);
+            WaitForSingleObject(s_hGoOn, 2 * WAIT_MS);
+        }
+        snprintf(szAnswer, sizeof(szAnswer), "HTTP/1.1 %s\r\nContent-Type: text/html\r\nContent-Length: %d\r\n"
+            "Connection: close\r\n\r\n%s", fMay ? "200 OK" : "401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"Slow\"",
+            fMay ? (int)strlen(szPage) : 0, fMay ? szPage : "");
+        send(h, szAnswer, (int)strlen(szAnswer), 0);
+        shutdown(h, SD_SEND);
+        while (recv(h, szAsk, sizeof(szAsk), 0) > 0)
+            ;
+        closesocket(h);
+    }
+    return 0;
+}
+
+/* The user has gone on to another server and signed in there. What the first one says now must not get that password. */
+static void a_password_goes_only_to_its_own_server(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFirst = s_hwndFrame;
+    WCHAR szPlace[128];
+    int nSlow = Listen(&s_hSlow, SlowThread);
+    int nPort = Listen(&s_hWeb, WebThread);
+
+    CHECK(nSlow != 0 && nPort != 0);
+    s_hAsked = CreateEventW(NULL, FALSE, FALSE, NULL);
+    s_hGoOn = CreateEventW(NULL, TRUE, FALSE, NULL);
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/slow/|First", nSlow);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/music/secret/|Second", nPort);
+    WritePrivateProfileStringW(L"Network", L"2", szPlace, IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+
+    Key(VK_END);
+    Key(VK_UP);
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"First");
+    Key(VK_RETURN);
+    AnswerWho(L"never");
+    CHECK(WaitForNetworkLine(L"d.txt"));
+
+    InterlockedExchange(&s_fSlow, TRUE);
+    Key(VK_F5);
+    CHECK(WaitForSingleObject(s_hAsked, WAIT_MS) == WAIT_OBJECT_0);
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"First"));
+    Key(VK_DOWN);
+    CHECK_STR(NetworkLine(), L"Second");
+    Key(VK_RETURN);
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"c.txt"));
+
+    SetEvent(s_hGoOn);
+    Sleep(1500);
+    CHECK(!s_fOtherPassword);
+    CHECK_STR(NetworkLine(), L"c.txt");
+
+    /* And a message from nobody frees nothing. */
+    PostMessageW(s_hwndFrame, WM_APP + 4, 1, 0x1234560);
+    PostMessageW(s_hwndFrame, WM_APP + 1, 1, 0x1234560);
+    Sleep(200);
+    CHECK_STR(NetworkLine(), L"c.txt");
+
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
+    closesocket(s_hWeb);
+    closesocket(s_hSlow);
+}
+
 /* WebDAV: a server without a page for its folder tells it all the same. Behind a password, Enter saves a file. */
 static void a_webdav_folder_opens_in_the_network_window(void)
 {
@@ -4038,6 +4153,7 @@ static void RunAll(void)
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
     RUN(a_folder_on_the_web_opens_in_the_network_window);
+    RUN(a_password_goes_only_to_its_own_server);
     RUN(a_webdav_folder_opens_in_the_network_window);
     RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);

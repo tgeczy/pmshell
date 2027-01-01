@@ -274,10 +274,12 @@ ReadAbout(LPCSTR pszBehind, LPWSTR pszAbout)
 static BOOL
 FindHref(LPCSTR pszTag, LPCSTR pszEnd, LPCSTR *ppszFrom, LPCSTR *ppszTo)
 {
-   LPCSTR psz = StrStrIA(pszTag, "href");
+   LPCSTR psz = pszTag;
    CHAR ch;
 
-   if (!psz || psz >= pszEnd)
+   while (psz < pszEnd && StrCmpNIA(psz, "href", 4) != 0)
+      psz++;
+   if (psz >= pszEnd)
       return FALSE;
    for (psz += 4; IsBlank(*psz); psz++)
       ;
@@ -362,7 +364,7 @@ NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
    CHAR szBehind[TEXT_CB];
    NETENTRY *pEntries = NULL;
    INT i, c = 0, cRoom = 0, cKept = 0;
-   LPCSTR psz, pszTag, pszFrom, pszTo, pszEnd;
+   LPCSTR psz, pszTag, pszClose, pszFrom, pszTo, pszEnd = NULL;
 
    GetBase(pszUrl, szBase, ARRAYSIZE(szBase));
    for (psz = pszPage; (psz = StrStrIA(psz, "<a")) != NULL;) {
@@ -370,16 +372,23 @@ NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList)
       psz += 2;
       if (!IsBlank(*psz))
          continue;
-      pszEnd = StrStrIA(psz, "</a");
-      if (!pszEnd)
+      /* Nothing is gone through twice: a page may have a million of these, and no end to any. */
+      if (!pszEnd || pszEnd < psz)
+         pszEnd = StrStrIA(psz, "</a");
+      pszClose = StrChrA(psz, '>');
+      if (!pszEnd || !pszClose)
          break;
-      if (!FindHref(psz, pszEnd, &pszFrom, &pszTo) || pszTo - pszFrom >= NETPATH_CCH)
+      if (!FindHref(psz, pszClose, &pszFrom, &pszTo) || pszTo - pszFrom >= NETPATH_CCH) {
+         psz = pszClose;
          continue;
+      }
       NetIndexLink(pszFrom, pszTo, szLink, ARRAYSIZE(szLink));
       if (!NetIndexRoom(&pEntries, c, &cRoom))
          break;
-      if (!ReadLink(szBase, szLink, &pEntries[c]))
+      if (!ReadLink(szBase, szLink, &pEntries[c])) {
+         psz = pszTo;
          continue;
+      }
       psz = StrChrA(pszEnd, '>');
       if (!psz)
          break;

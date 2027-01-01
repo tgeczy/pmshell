@@ -23,6 +23,7 @@
 #include <shlwapi.h>
 
 #include "wfnetfind.h"
+#include "../../src/parcel.h"
 
 #define PORT_DISCOVERY  3702
 #define ASK_AGAIN_MS    700      /* a packet may get lost */
@@ -297,7 +298,7 @@ NameThread(LPVOID pv)
          if (!pComputer->szName[0])
             lstrcpynW(pComputer->szName, pComputer->szAddress, NETNAME_CCH);
       }
-      if (!PostMessage(pAnswer->pSearch->hwnd, pAnswer->pSearch->uMsg, pAnswer->pSearch->nSearch, (LPARAM)pComputer))
+      if (!Parcel_Post(pAnswer->pSearch->hwnd, pAnswer->pSearch->uMsg, pAnswer->pSearch->nSearch, pComputer))
          LocalFree(pComputer);
    }
 

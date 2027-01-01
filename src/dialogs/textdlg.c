@@ -54,6 +54,9 @@ static INT_PTR CALLBACK TextDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPAR
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        if (GetWindowLongPtrW(hwndDlg, DWLP_USER) != 0)
+            return TRUE;        /* not from Windows */
+        SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
         if (ptd->pszTitle != NULL)
             SetWindowTextW(hwndDlg, ptd->pszTitle);
         if (ptd->pszName != NULL)

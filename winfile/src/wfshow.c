@@ -331,7 +331,9 @@ ShowOnMessage(UINT uMsg)
       LocalFree(pszAll);
    else {
       /* It may be new, in a folder that has been open for a while: read afresh, and then select it. */
-      InterlockedExchangePointer((PVOID *)&pszNames, pszAll);
+      pszAll = (LPWSTR)InterlockedExchangePointer((PVOID *)&pszNames, pszAll);
+      if (pszAll)
+         LocalFree(pszAll);
       SendMessage(hwndFrame, WM_COMMAND, GET_WM_COMMAND_MPS(IDM_REFRESH, 0, 0));
    }
    return TRUE;

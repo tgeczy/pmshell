@@ -14,6 +14,7 @@
 #include "shortcut.h"
 #include "sysint.h"
 #include "util.h"
+#include "parcel.h"
 
 typedef struct KEYITEM {
     UINT  fModifiers;
@@ -62,7 +63,7 @@ static DWORD WINAPI ReadThread(void *pv)
 
     /* Only a thread of the same desktop may write to a window. */
     SetThreadDesktop(pkl->hDesk);
-    if (!PostMessageW(g_hwndFrame, WM_SHORTCUTKEYS, 0, (LPARAM)pkl))
+    if (!Parcel_Post(g_hwndFrame, WM_SHORTCUTKEYS, 0, pkl))
         Mem_Free(pkl);
     return 0;
 }
@@ -136,9 +137,12 @@ void ShortcutKeys_Update(void)
         CloseHandle(hThread);
 }
 
-void ShortcutKeys_OnRead(LPARAM lParam)
+void ShortcutKeys_OnRead(void *pvList)
 {
-    KEYLIST *pkl = (KEYLIST *)lParam;
+    KEYLIST *pkl = (KEYLIST *)pvList;
+
+    if (pkl == NULL)
+        return;
 
     if (!s_fTaken || pkl->dwTurn != s_dwTurn)
     {

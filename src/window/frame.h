@@ -24,6 +24,9 @@ void Frame_ForgetFocus(void);
 /* Or to this control of the frame. */
 void Frame_SetFocusFor(HWND hwndControl);
 
+/* Something is under way that holds on to groups and items, so they stay where they are until it is over. */
+void Frame_Hold(BOOL fHold);
+
 /* Makes the frame, hidden, with its bar and MDI client. */
 BOOL Frame_Create(void);
 

@@ -42,6 +42,9 @@ struct STANDIN {
 void StandIn_Init(STANDIN *ps, HWND hwnd, void (*pfnSelected)(STANDIN *, LPCITEMIDLIST));
 
 /* A folder or a file as these calls hand it over, in an array of bytes; NULL if it is not that. For ILFree. */
+/* Whether the ID list at pv ends within cb bytes. Without that nobody may walk it. */
+BOOL StandIn_IsWhole(const void *pv, SIZE_T cb);
+
 LPITEMIDLIST StandIn_ReadIdList(const VARIANT *pv);
 
 /* What the list of the folder windows takes. */

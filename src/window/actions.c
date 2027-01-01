@@ -243,6 +243,9 @@ BOOL Actions_OnKey(UINT vkKey)
     int cButtons = CountButtons();
     TBBUTTON tb;
 
+    if (cButtons == 0)
+        return FALSE;
+
     switch (vkKey)
     {
     case VK_LEFT:

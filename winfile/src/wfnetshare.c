@@ -14,6 +14,7 @@
 #include <shlwapi.h>
 
 #include "wfnetshare.h"
+#include "../../src/parcel.h"
 
 typedef struct {
    HWND hwnd;
@@ -22,6 +23,8 @@ typedef struct {
    BOOL bList;
    WCHAR szPath[NETPATH_CCH];
 } JOB;
+
+#define SHARES_MAX   10000       /* no more are shown, whatever a server says */
 
 /* Where this window has gone in as a guest: that has to end before the same computer takes a name. */
 static WCHAR s_szGuest[NETPATH_CCH];
@@ -46,6 +49,7 @@ TryList(LPWSTR pszServer)
 
    if (dwError != NERR_Success || !pInfo)
       cRead = 0;
+   cRead = min(cRead, SHARES_MAX);
    pAnswer = MakeAnswer(dwError, (INT)cRead);
    for (i = 0; pAnswer && i < cRead; i++) {
       NETSHARE *pShare = &pAnswer->aShares[pAnswer->cShares];
@@ -169,7 +173,7 @@ JobThread(LPVOID pv)
       }
    }
 
-   if (!pAnswer || !PostMessage(pJob->hwnd, pJob->uMsg, pJob->nJob, (LPARAM)pAnswer))
+   if (!pAnswer || !Parcel_Post(pJob->hwnd, pJob->uMsg, pJob->nJob, pAnswer))
       LocalFree(pAnswer);
    LocalFree(pJob);
    return 0;

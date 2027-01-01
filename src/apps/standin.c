@@ -292,6 +292,24 @@ static IShellViewVtbl vtblView = {
     View_SelectItem, View_GetItemObject
 };
 
+BOOL StandIn_IsWhole(const void *pv, SIZE_T cb)
+{
+    const BYTE *pb = (const BYTE *)pv;
+    USHORT cbItem;
+
+    while (cb >= sizeof(USHORT))
+    {
+        cbItem = *(const UNALIGNED USHORT *)pb;
+        if (cbItem == 0)
+            return TRUE;
+        if (cbItem < sizeof(USHORT) || cbItem > cb)
+            return FALSE;
+        pb += cbItem;
+        cb -= cbItem;
+    }
+    return FALSE;
+}
+
 LPITEMIDLIST StandIn_ReadIdList(const VARIANT *pv)
 {
     SAFEARRAY *psa;
@@ -300,7 +318,8 @@ LPITEMIDLIST StandIn_ReadIdList(const VARIANT *pv)
         return NULL;
 
     psa = (V_VT(pv) & VT_BYREF) ? *V_ARRAYREF(pv) : V_ARRAY(pv);
-    if (psa == NULL || psa->cDims != 1 || psa->rgsabound[0].cElements < sizeof(USHORT))
+    if (psa == NULL || psa->cDims != 1 || psa->cbElements != 1 ||
+        !StandIn_IsWhole(psa->pvData, psa->rgsabound[0].cElements))
         return NULL;
     return ILClone((LPCITEMIDLIST)psa->pvData);
 }

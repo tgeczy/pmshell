@@ -23,8 +23,8 @@ void ShortcutKeys_Take(BOOL fTake);
 /* The groups have changed: their files are read again, on a thread, for there may be hundreds. */
 void ShortcutKeys_Update(void);
 
-/* WM_SHORTCUTKEYS has come. */
-void ShortcutKeys_OnRead(LPARAM lParam);
+/* WM_SHORTCUTKEYS has come, with this list; NULL if it was from somebody else. */
+void ShortcutKeys_OnRead(void *pvList);
 
 /* Starts the shortcut the key is of. */
 void ShortcutKeys_On(int idHotKey);

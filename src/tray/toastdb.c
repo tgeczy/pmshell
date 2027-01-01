@@ -87,9 +87,8 @@ static SQLDB *Open(void)
     if (!Load())
         return NULL;
 
-    ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Microsoft\\Windows\\Notifications\\wpndatabase.db",
-        szPath, ARRAYSIZE(szPath));
-    if (WideCharToMultiByte(CP_UTF8, 0, szPath, -1, szFile, sizeof(szFile), NULL, NULL) == 0)
+    if (!Path_Expand(L"%LOCALAPPDATA%\\Microsoft\\Windows\\Notifications\\wpndatabase.db", szPath, ARRAYSIZE(szPath)) ||
+        WideCharToMultiByte(CP_UTF8, 0, szPath, -1, szFile, sizeof(szFile), NULL, NULL) == 0)
         return NULL;
 
     if (s_sql.fn.Open(szFile, &pdb, SQL_READONLY, NULL) != SQL_OK)

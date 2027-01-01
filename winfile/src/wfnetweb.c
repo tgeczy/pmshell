@@ -16,6 +16,7 @@
 #include "../../src/version.h"
 #include "../../src/update/http.h"
 #include "../../src/apps/frontpass.h"
+#include "../../src/parcel.h"
 
 #include <shlwapi.h>
 
@@ -49,20 +50,21 @@ static DWORD
 GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
 {
    WCHAR szEnd[NETPATH_CCH], szOrigin[NETORIGIN_CCH], szConfirm[NETORIGIN_CCH] = L"";
-   LPCWSTR pszUser, pszPassword;
+   NETWHO who;
    DWORD dwError = ERROR_CANCELLED;
    BOOL bKnown;
    INT i;
 
+   ZeroMemory(&who, sizeof(who));
    pGet->pszUrl = pszUrl;
    pGet->pszAgent = L"PMShell/" TEXT(VER_STRING);
    pGet->pszEnd = szEnd;
    pGet->cchEnd = COUNTOF(szEnd);
    for (i = 0; i < STEPS_MAX && NetWaits(pWaiter); i++) {
       NetWhoOrigin(pszUrl, szOrigin);
-      bKnown = NetWhoKnown(szOrigin, &pszUser, &pszPassword);
-      pGet->pszUser = bKnown ? pszUser : NULL;
-      pGet->pszPassword = bKnown ? pszPassword : NULL;
+      bKnown = NetWhoKnown(szOrigin, &who);
+      pGet->pszUser = bKnown ? who.szUser : NULL;
+      pGet->pszPassword = bKnown ? who.szPassword : NULL;
       szEnd[0] = CHAR_NULL;
       dwError = Http_Get(pGet);
 
@@ -70,8 +72,8 @@ GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
          lstrcpynW(pszUrl, szEnd, NETPATH_CCH);
       if (dwError >= 300 && dwError < 400 && szEnd[0] && NetWebIs(szEnd) && !NetFtpIs(szEnd))
          continue;
-      if (szConfirm[0]) {
-         NetWhoConfirm(szConfirm, dwError != 401);
+      if (szConfirm[0] && bKnown) {
+         NetWhoConfirm(szConfirm, &who, dwError != 401);
          szConfirm[0] = CHAR_NULL;
       }
       if (dwError != 401 || !NetWaits(pWaiter))
@@ -79,13 +81,15 @@ GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
 
       /* Sent on to a server that already knows us. */
       NetWhoOrigin(pszUrl, szOrigin);
-      if (!bKnown && NetWhoKnown(szOrigin, &pszUser, &pszPassword))
+      if (!bKnown && NetWhoKnown(szOrigin, &who))
          continue;
       dwError = NetWhoAsk(pWaiter->hwnd, szOrigin, bKnown, StrCmpNIW(szOrigin, L"https://", 8) == 0);
       if (dwError != NO_ERROR)
          break;
       lstrcpynW(szConfirm, szOrigin, COUNTOF(szConfirm));
    }
+   pGet->pszUser = pGet->pszPassword = NULL;
+   NetWhoWipe(&who);
    return dwError >= 300 && dwError < 600 ? E_STATUS | dwError : dwError;
 }
 
@@ -173,7 +177,7 @@ JobThread(LPVOID pv)
          pPage->dwError = NetFtpList(&pJob->waiter, pPage->szUrl, &pPage->pEntries, &pPage->cEntries);
       else
          ReadPage(&pJob->waiter, pPage);
-      if (!PostMessage(pJob->waiter.hwnd, pJob->uMsg, (WPARAM)pJob->waiter.nJob, (LPARAM)pPage))
+      if (!Parcel_Post(pJob->waiter.hwnd, pJob->uMsg, (WPARAM)pJob->waiter.nJob, pPage))
          NetWebFree(pPage);
    }
    LocalFree(pJob);
@@ -249,10 +253,13 @@ BOOL
 NetWebOnlySaves(LPCWSTR pszUrl)
 {
    WCHAR szOrigin[NETORIGIN_CCH];
-   LPCWSTR pszUser, pszPassword;
+   NETWHO who;
+   BOOL bKnown;
 
    NetWhoOrigin(pszUrl, szOrigin);
-   return NetFtpIs(pszUrl) || NetWhoKnown(szOrigin, &pszUser, &pszPassword);
+   bKnown = NetWhoKnown(szOrigin, &who);
+   NetWhoWipe(&who);
+   return bKnown || NetFtpIs(pszUrl);
 }
 
 static BOOL
@@ -278,7 +285,7 @@ PlayIt(LPCWSTR pszUrl)
    STARTUPINFO si;
    PROCESS_INFORMATION pi;
 
-   if (FAILED(AssocQueryStringW(0, ASSOCSTR_EXECUTABLE, StrRChrW(pszUrl, NULL, L'.'), L"open", szExe, &cch)) ||
+   if (StrChrW(pszUrl, L'"') || FAILED(AssocQueryStringW(0, ASSOCSTR_EXECUTABLE, StrRChrW(pszUrl, NULL, L'.'), L"open", szExe, &cch)) ||
       !PathFileExistsW(szExe) || lstrcmpiW(PathFindFileNameW(szExe), L"OpenWith.exe") == 0 ||
       lstrcmpiW(PathFindFileNameW(szExe), L"rundll32.exe") == 0)
       return FALSE;

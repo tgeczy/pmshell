@@ -10,6 +10,7 @@
 #include <ddeml.h>
 #include "foldertalk.h"
 #include "sysint.h"
+#include "standin.h"
 #include "util.h"
 
 #define LINE_MAX    1024
@@ -46,6 +47,7 @@ BOOL FolderTalk_NameShared(const WCHAR *pszShared, WCHAR *pszOut, UINT cchOut)
     LPCITEMIDLIST pidlChild;
     IShellFolder *pFolder;
     STRRET strret;
+    MEMORY_BASIC_INFORMATION mbi;
     void *pvData;
     BOOL fDone = FALSE;
 
@@ -59,7 +61,9 @@ BOOL FolderTalk_NameShared(const WCHAR *pszShared, WCHAR *pszOut, UINT cchOut)
     pvData = pfnLock((HANDLE)(INT_PTR)StrToIntW(pszShared + 1), (DWORD)StrToIntW(pszProcess + 1));
     if (pvData == NULL)
         return FALSE;
-    pidl = ILClone((LPCITEMIDLIST)pvData);
+    if (VirtualQuery(pvData, &mbi, sizeof(mbi)) == sizeof(mbi) &&
+        StandIn_IsWhole(pvData, (SIZE_T)((BYTE *)mbi.BaseAddress + mbi.RegionSize - (BYTE *)pvData)))
+        pidl = ILClone((LPCITEMIDLIST)pvData);
     pfnUnlock(pvData);
     if (pidl == NULL)
         return FALSE;

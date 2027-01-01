@@ -20,8 +20,11 @@
 /* A window has come up in some program. */
 void ExplorerWin_OnNewWindow(HWND hwnd);
 
+/* From the thread that reads Explorer's window: shows this file in File Manager. */
+BOOL ExplorerWin_GiveFile(const WCHAR *pszPath);
+
 /* WM_EXPLORERFILE. */
-BOOL ExplorerWin_OnFile(const WCHAR *pszPath);
+BOOL ExplorerWin_OnFile(void);
 
 /*
  * The part that reaches out, through g_sysint: waits, on a thread, until

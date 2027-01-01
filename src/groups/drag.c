@@ -9,6 +9,7 @@
 
 #include "pmshell.h"
 #include "drag.h"
+#include "frame.h"
 #include "group.h"
 #include "icons.h"
 #include "itemops.h"
@@ -135,6 +136,10 @@ BOOL Drag_OnMessage(HWND hwndGroup, UINT uMsg, LPARAM lParam)
     if (iItem != GroupWnd_GetSelection(pg))
         GroupWnd_Select(pg, iItem);
     if (pg == Workspace_GetActive())
+    {
+        Frame_Hold(TRUE);
         Items_MoveOrCopyTo(g_hwndFrame, pgTarget, GetKeyState(VK_CONTROL) >= 0);
+        Frame_Hold(FALSE);
+    }
     return TRUE;
 }

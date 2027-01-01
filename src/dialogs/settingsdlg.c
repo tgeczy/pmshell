@@ -493,7 +493,8 @@ static BOOL Apply(HWND hwndDlg)
     g_settings.nDesksMost = (int)ReadMostDesks(hwndDlg);
 
     for (i = 0; i < ARRAYSIZE(c_aLists); i++)
-        *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
+        if (GetChoice(hwndDlg, c_aLists[i].idControl) >= 0)
+            *c_aLists[i].pnSetting = GetChoice(hwndDlg, c_aLists[i].idControl);
     Str_Copy(g_settings.szStartFolder, ARRAYSIZE(g_settings.szStartFolder), szStart);
 
     /* First, so that the new group does not come into a workspace that is left here. */

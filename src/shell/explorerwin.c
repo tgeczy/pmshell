@@ -31,6 +31,9 @@
 
 static const WCHAR c_szFileManager[] = L"WFS_Frame";
 
+/* Between ExplorerWin_GiveFile and the main thread. Nothing another program sends gets in here. */
+static WCHAR s_szFile[MAX_PATH];
+
 void ExplorerWin_OnNewWindow(HWND hwnd)
 {
     WCHAR szClass[32];
@@ -42,10 +45,20 @@ void ExplorerWin_OnNewWindow(HWND hwnd)
         g_sysint.ReadExplorer(hwnd);
 }
 
-BOOL ExplorerWin_OnFile(const WCHAR *pszPath)
+BOOL ExplorerWin_GiveFile(const WCHAR *pszPath)
+{
+    BOOL fShown;
+
+    Str_Copy(s_szFile, ARRAYSIZE(s_szFile), pszPath);
+    fShown = SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, 0) != 0;
+    s_szFile[0] = L'\0';
+    return fShown;
+}
+
+BOOL ExplorerWin_OnFile(void)
 {
     /* Never back to Explorer: its window would come here again. */
-    return Items_IsFileManagerChosen(NULL, 0) && Items_ShowInFolder(pszPath);
+    return s_szFile[0] != L'\0' && Items_IsFileManagerChosen(NULL, 0) && Items_ShowInFolder(s_szFile);
 }
 
 /* The window as the list of folder windows has it. */
@@ -160,7 +173,7 @@ static void Replace(IWebBrowserApp *pApp, HWND hwnd, HWND hwndBefore, const WCHA
     while (cOld < OLD_MAX && (hwndNew = FindWindowExW(NULL, hwndNew, c_szFileManager, NULL)) != NULL)
         ahwndOld[cOld++] = hwndNew;
 
-    if (!SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)pszPath))
+    if (!ExplorerWin_GiveFile(pszPath))
         return;
 
     do

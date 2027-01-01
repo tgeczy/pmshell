@@ -219,7 +219,7 @@ static BOOL WriteList(const FILELIST *pfl)
 static void ReadList(FILELIST *pfl)
 {
     WCHAR szPath[MAX_PATH];
-    WCHAR *pszList = Mem_Alloc((FILES_MAX * NAME_CCH + 1) * sizeof(WCHAR));
+    WCHAR *pszList = Mem_Alloc((FILES_MAX * NAME_CCH + 2) * sizeof(WCHAR));    /* so that it ends, whatever it holds */
     const WCHAR *psz = pszList;
     HANDLE hFile = INVALID_HANDLE_VALUE;
     DWORD cb = 0;

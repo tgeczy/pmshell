@@ -105,7 +105,8 @@ void Drives_OnChange(WPARAM wParam, LPARAM lParam)
     /* Explorer tells of it where it is there. */
     if ((wParam != DBT_DEVICEARRIVAL && wParam != DBT_DEVICEREMOVECOMPLETE) || pdbv == NULL || !g_sysint.IsShell())
         return;
-    if (pdbv->dbcv_devicetype != DBT_DEVTYP_VOLUME || (pdbv->dbcv_flags & DBTF_NET) || pdbv->dbcv_unitmask == 0)
+    if (pdbv->dbcv_size < FIELD_OFFSET(DEV_BROADCAST_VOLUME, dbcv_flags) + sizeof(pdbv->dbcv_flags) ||
+        pdbv->dbcv_devicetype != DBT_DEVTYP_VOLUME || (pdbv->dbcv_flags & DBTF_NET) || pdbv->dbcv_unitmask == 0)
         return;
 
     Drives_GetNames(pdbv->dbcv_unitmask, szNames, ARRAYSIZE(szNames));

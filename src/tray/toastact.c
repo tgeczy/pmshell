@@ -13,6 +13,7 @@
 #include "frontpass.h"
 #include "toastdb.h"
 #include "util.h"
+#include "parcel.h"
 
 #include <objbase.h>
 
@@ -77,7 +78,7 @@ static DWORD WINAPI TellThread(void *pv)
     }
 
     pszApp = fTold ? NULL : Str_Dup(pt->szApp);
-    if (pszApp != NULL && !PostMessageW(g_hwndFrame, WM_TOASTFAILED, 0, (LPARAM)pszApp))
+    if (pszApp != NULL && !Parcel_Post(g_hwndFrame, WM_TOASTFAILED, 0, pszApp))
         Mem_Free(pszApp);
     Mem_Free(pt);
     return 0;

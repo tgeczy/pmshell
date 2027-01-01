@@ -602,6 +602,7 @@ thing:
 | `settings.c` | The settings file |
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
 | `a11y.c` | What a screen reader needs from a plain list |
+| `parcel.c` | Hands memory from a thread to a window without trusting what a message says |
 | `util.c` | Memory, strings, paths, windows, message boxes |
 | `xml.c` | Reads XML with the reader of Windows |
 | `win2000.c` | What Windows 2000 does not have; in the 32-bit version, and File Manager uses it too |

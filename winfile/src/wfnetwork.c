@@ -28,6 +28,7 @@
 #include "wfnetprogress.h"
 #include "wfnetftp.h"
 #include "../../src/apps/frontpass.h"
+#include "../../src/parcel.h"
 
 #include <commctrl.h>
 #include <shlwapi.h>
@@ -514,6 +515,8 @@ OnEntered(HWND hwnd, const NETANSWER *pAnswer)
    SetCursor(LoadCursor(NULL, IDC_ARROW));
    if (pAnswer->dwError)
       ShowError(hwnd, pAnswer->dwError, s_entering.szName);
+   else if (StrChrW(s_entering.szPath, L'"'))
+      ShowError(hwnd, ERROR_INVALID_NAME, s_entering.szName);
    else {
       /* A drive opens as the drive it is. */
       szRoot[0] = s_entering.szName[0];
@@ -555,6 +558,8 @@ PlaceDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
    switch (uMsg) {
    case WM_INITDIALOG:
+      if (pBox)
+         return TRUE;            /* not from Windows */
       pBox = (PLACEBOX *)lParam;
       SetWindowLongPtr(hwnd, DWLP_USER, lParam);
       SendDlgItemMessage(hwnd, IDC_NET_PATH, EM_LIMITTEXT, NETPATH_CCH - 4, 0);
@@ -745,9 +750,13 @@ static VOID
 Choose(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
+   ITEM item;
 
    if (!pItem)
       return;
+   /* A new list may come while a program is started. */
+   item = *pItem;
+   pItem = &item;
    s_bTouched = TRUE;
    switch (pItem->nKind) {
    case KIND_PLACE:
@@ -975,6 +984,8 @@ OnNotify(HWND hwnd, const NMHDR *pnm)
 static INT_PTR CALLBACK
 NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+   VOID *pv;
+
    switch (uMsg) {
    case WM_INITDIALOG:
       OnInit(hwnd);
@@ -1000,26 +1011,31 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       return TRUE;
 
    case UM_FOUND:
-      if (wParam == s_nSearch)
-         OnFound(hwnd, (NETCOMPUTER *)lParam);
-      LocalFree((HLOCAL)lParam);
+      pv = Parcel_Take(hwnd, uMsg, lParam);
+      if (wParam == s_nSearch && (pv || !lParam))         /* 0: that was all */
+         OnFound(hwnd, (NETCOMPUTER *)pv);
+      LocalFree(pv);
       return TRUE;
 
    case UM_LISTED:
    case UM_ENTERED:
-      if (wParam == s_nJob) {
+      pv = Parcel_Take(hwnd, uMsg, lParam);
+      if (wParam == s_nJob && pv) {
          if (uMsg == UM_LISTED)
-            OnListed(hwnd, (const NETANSWER *)lParam);
+            OnListed(hwnd, (const NETANSWER *)pv);
          else
-            OnEntered(hwnd, (const NETANSWER *)lParam);
+            OnEntered(hwnd, (const NETANSWER *)pv);
       }
-      LocalFree((HLOCAL)lParam);
+      LocalFree(pv);
       return TRUE;
 
    case UM_PAGED:
+      pv = Parcel_Take(hwnd, uMsg, lParam);
+      if (!pv)
+         return TRUE;
       if (wParam == s_nJob)
-         OnPaged(hwnd, (const NETPAGE *)lParam);
-      NetWebFree((NETPAGE *)lParam);
+         OnPaged(hwnd, (const NETPAGE *)pv);
+      NetWebFree((NETPAGE *)pv);
       return TRUE;
 
    case WM_COMMAND:

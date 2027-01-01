@@ -28,6 +28,7 @@
 #include "toastdb.h"
 #include "util.h"
 #include "winrt.h"
+#include "parcel.h"
 
 #define LOOK_EVERY          500     /* milliseconds */
 #define READ_EVERY          5000    /* where the counter cannot be read */
@@ -145,7 +146,7 @@ static BOOL Post(NOTE *pn)
 {
     BOOL fNothing = pn->szText[0] == L'\0';
 
-    if (!fNothing && PostMessageW(g_hwndFrame, WM_TOAST, 0, (LPARAM)pn))
+    if (!fNothing && Parcel_Post(g_hwndFrame, WM_TOAST, 0, pn))
         return TRUE;
 
     Mem_Free(pn);
@@ -316,8 +317,8 @@ static BOOL GetCounter(DWORD *pdwCounter)
     DWORD cbRead = 0;
     BOOL fRead;
 
-    ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\Microsoft\\Windows\\Notifications\\wpndatabase.db-shm",
-        szFile, ARRAYSIZE(szFile));
+    if (!Path_Expand(L"%LOCALAPPDATA%\\Microsoft\\Windows\\Notifications\\wpndatabase.db-shm", szFile, ARRAYSIZE(szFile)))
+        return FALSE;
     hFile = CreateFileW(szFile, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         NULL, OPEN_EXISTING, 0, NULL);
     if (hFile == INVALID_HANDLE_VALUE)

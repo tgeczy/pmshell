@@ -126,8 +126,20 @@ static INT_PTR AskWithButtons(HWND hwndOwner)
 
 void ExitWin_Ask(HWND hwndOwner)
 {
-    INT_PTR nHow = g_settings.nExitLook == EXITLOOK_BUTTONS ? AskWithButtons(hwndOwner) :
+    static BOOL s_fOpen;
+    INT_PTR nHow;
+
+    /* Asked for once more while the question stands. */
+    if (s_fOpen)
+    {
+        SetForegroundWindow(GetLastActivePopup(hwndOwner));
+        return;
+    }
+
+    s_fOpen = TRUE;
+    nHow = g_settings.nExitLook == EXITLOOK_BUTTONS ? AskWithButtons(hwndOwner) :
         DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_EXITWIN), hwndOwner, ExitWinDlgProc, 0);
+    s_fOpen = FALSE;
 
     /* 0 and -1 are how a dialog says that it could not be shown at all. */
     if (nHow > EXITWIN_NOTHING)

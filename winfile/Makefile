@@ -15,9 +15,9 @@ OBJ = $(OUT)/winfile
 EXE = $(OUT)/winfile.exe
 
 SOURCES = $(wildcard $(SRC)/*.c)
-OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/editkeys.o $(OBJ)/frontpass.o $(OBJ)/http.o $(OBJ)/standin.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
+OBJECTS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SOURCES)) $(OBJ)/viewer.o $(OBJ)/textdlg.o $(OBJ)/editkeys.o $(OBJ)/frontpass.o $(OBJ)/http.o $(OBJ)/standin.o $(OBJ)/parcel.o $(OBJ)/win2000.o $(OBJ)/names2000.o $(OBJ)/wfgoto.o $(OBJ)/res.o
 HEADERS = $(wildcard $(SRC)/*.h) $(SHARED)/dialogs/viewer.h $(SHARED)/dialogs/textdlg.h $(SHARED)/dialogs/editkeys.h $(SHARED)/apps/frontpass.h \
-          $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/version.h
+          $(SHARED)/apps/standin.h $(SHARED)/update/http.h $(SHARED)/parcel.h $(SHARED)/spin.h $(SHARED)/version.h
 
 # What is ours and not Microsoft's, and what is shared with PMShell.
 OUR_FILES = wfa11y wfaddress wfapps wfbook wfcolumns wfgotoset wfheads wflabels wflink wfmark wfmenu wfnetclip wfnetdav wfnetdrive wfnetfile wfnetfind wfnetftp wfnetftplist wfnetindex wfnetline wfnetplace wfnetprogress wfnetsave wfnetsend wfnetshare wfnettrust wfnetvault wfnetweb wfnetwho wfnetwork wfonce wfopenwith wfrecycle wfshow wfsort wfsplit wfxp
@@ -60,6 +60,9 @@ $(OBJ)/http.o: $(SHARED)/update/http.c $(SHARED)/update/http.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/standin.o: $(SHARED)/apps/standin.c $(SHARED)/apps/standin.h | $(OBJ)
+	$(CC) $(OURS) -c -o $@ $<
+
+$(OBJ)/parcel.o: $(SHARED)/parcel.c $(SHARED)/parcel.h $(SHARED)/spin.h | $(OBJ)
 	$(CC) $(OURS) -c -o $@ $<
 
 $(OBJ)/win2000.o: $(SHARED)/win2000.c | $(OBJ)

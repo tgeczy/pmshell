@@ -58,6 +58,7 @@
 #include "dpi.h"
 #include "groupicon.h"
 #include "icons.h"
+#include "parcel.h"
 #include "itemorder.h"
 #include "pasteitems.h"
 
@@ -340,10 +341,22 @@ static BOOL OnCommand(HWND hwnd, UINT id)
 {
     BOOL fOurs;
 
-    s_cCommands++;
+    /* While the box of one command is open another would take its items away from under it. */
+    if (s_cCommands != 0 && !IsWindowEnabled(hwnd))
+    {
+        SetForegroundWindow(GetLastActivePopup(hwnd));
+        return TRUE;
+    }
+
+    Frame_Hold(TRUE);
     fOurs = DoCommand(hwnd, id);
-    s_cCommands--;
+    Frame_Hold(FALSE);
     return fOurs;
+}
+
+void Frame_Hold(BOOL fHold)
+{
+    s_cCommands += fHold ? 1 : -1;
 }
 
 /* ---- Messages ---- */
@@ -409,7 +422,7 @@ static BOOL OnCopyData(const COPYDATASTRUCT *pcds)
     const WCHAR *pszFile = (const WCHAR *)pcds->lpData;
     DWORD cch = pcds->cbData / sizeof(WCHAR);
 
-    return pcds->dwData == COPYDATA_OPENAPP && cch > 0 && cch <= MAX_PATH && pszFile[cch - 1] == L'\0' &&
+    return pcds->dwData == COPYDATA_OPENAPP && pszFile != NULL && cch > 0 && cch <= MAX_PATH && pszFile[cch - 1] == L'\0' &&
         Apps_OpenIfApp(pszFile);
 }
 
@@ -425,6 +438,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 {
     WCHAR szNumber[16];
     LRESULT lResult;
+    void *pvParcel;
 
     if (MediaKeys_OnMessage(uMsg, wParam, lParam))
         return 0;
@@ -591,7 +605,8 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
 
     case WM_DRAWITEM:
         /* The Groups button is the only thing in this window that is drawn here. */
-        if (((const DRAWITEMSTRUCT *)lParam)->CtlID != IDM_WINDOW_GROUPS)
+        if (((const DRAWITEMSTRUCT *)lParam)->CtlID != IDM_WINDOW_GROUPS ||
+            ((const DRAWITEMSTRUCT *)lParam)->hwndItem != GetDlgItem(hwnd, IDM_WINDOW_GROUPS))
             break;
         FlatButton_Draw((const DRAWITEMSTRUCT *)lParam);
         return TRUE;
@@ -624,20 +639,24 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         break;
 
     case WM_TOAST:
-        Notify_ShowToast((const NOTE *)lParam);
-        Mem_Free((void *)lParam);
+        pvParcel = Parcel_Take(hwnd, uMsg, lParam);
+        if (pvParcel != NULL)
+            Notify_ShowToast((const NOTE *)pvParcel);
+        Mem_Free(pvParcel);
         return 0;
 
     case WM_EXPLORERFILE:
-        return ExplorerWin_OnFile((const WCHAR *)lParam);
+        return ExplorerWin_OnFile();
 
     case WM_OPENWIFI:
         WifiDlg_Show();
         return 0;
 
     case WM_TOASTFAILED:
-        Notify_OpenApp((const WCHAR *)lParam);
-        Mem_Free((void *)lParam);
+        pvParcel = Parcel_Take(hwnd, uMsg, lParam);
+        if (pvParcel != NULL)
+            Notify_OpenApp((const WCHAR *)pvParcel);
+        Mem_Free(pvParcel);
         return 0;
 
     case WM_UPDATEICONS:
@@ -666,7 +685,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_SHORTCUTKEYS:
-        ShortcutKeys_OnRead(lParam);
+        ShortcutKeys_OnRead(Parcel_Take(hwnd, uMsg, lParam));
         return 0;
 
     case WM_HOTKEY:

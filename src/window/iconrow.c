@@ -146,6 +146,7 @@ static void MakeLine(const ICONROW *pRow, int i, int cItems, WCHAR *pszOut, UINT
 static BOOL IsFilledSo(const ICONROW *pRow, int cItems)
 {
     WCHAR szLine[NAME_MAX + 64], szBefore[NAME_MAX + 64];
+    LRESULT cch;
     int i;
 
     if (cItems != pRow->cItems)
@@ -154,7 +155,8 @@ static BOOL IsFilledSo(const ICONROW *pRow, int cItems)
     for (i = 0; i < cItems; i++)
     {
         MakeLine(pRow, i, cItems, szLine, ARRAYSIZE(szLine));
-        if (SendMessageW(pRow->hwndList, LB_GETTEXTLEN, (WPARAM)i, 0) >= (LRESULT)ARRAYSIZE(szBefore))
+        cch = SendMessageW(pRow->hwndList, LB_GETTEXTLEN, (WPARAM)i, 0);
+        if (cch < 0 || cch >= (LRESULT)ARRAYSIZE(szBefore))
             return FALSE;
         SendMessageW(pRow->hwndList, LB_GETTEXT, (WPARAM)i, (LPARAM)szBefore);
         if (lstrcmpW(szLine, szBefore) != 0)

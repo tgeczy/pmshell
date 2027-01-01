@@ -87,8 +87,8 @@ static void ShowIcon(HWND hwndDlg)
     s_hIcon = NULL;
     if (s_pNew->szIconFile[0] != L'\0')
     {
-        ExpandEnvironmentStringsW(s_pNew->szIconFile, szFile, ARRAYSIZE(szFile));
-        ExtractIconExW(szFile, s_pNew->iIcon, &s_hIcon, NULL, 1);
+        if (Path_Expand(s_pNew->szIconFile, szFile, ARRAYSIZE(szFile)))
+            ExtractIconExW(szFile, s_pNew->iIcon, &s_hIcon, NULL, 1);
     }
     else
     {

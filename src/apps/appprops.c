@@ -91,9 +91,9 @@ void AppProps_GetName(const WCHAR *pszApp, WCHAR *pszOut, UINT cchOut)
     pszOut[0] = L'\0';
     if (GetProperty(pszApp, &c_keyName, &pv))
     {
-        if (pv.vt == VT_LPWSTR)
+        if (pv.vt == VT_LPWSTR && pv.pwszVal != NULL)
             Str_Copy(pszOut, cchOut, pv.pwszVal);
-        else if (pv.vt == VT_BSTR)
+        else if (pv.vt == VT_BSTR && pv.bstrVal != NULL)
             Str_Copy(pszOut, cchOut, pv.bstrVal);
         PropVariantClear(&pv);
     }

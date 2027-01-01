@@ -240,13 +240,15 @@ GetTyped(LPWSTR pszPath)
 {
    WCHAR szTyped[MAXPATHLEN], szWhole[MAXPATHLEN], szFolder[MAXPATHLEN];
    LPWSTR psz;
+   DWORD cch;
 
    GetWindowText(s_hwndEdit, szTyped, COUNTOF(szTyped));
    StrTrim(szTyped, L" \t\"");
    if (!szTyped[0])
       return FALSE;
 
-   if (!ExpandEnvironmentStrings(szTyped, szWhole, COUNTOF(szWhole)))
+   cch = ExpandEnvironmentStrings(szTyped, szWhole, COUNTOF(szWhole));
+   if (!cch || cch > COUNTOF(szWhole))
       lstrcpy(szWhole, szTyped);
 
    if (szWhole[1] != L':' && StrChr(szWhole, L':') && FindByName(szWhole, pszPath))

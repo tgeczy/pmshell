@@ -13,6 +13,7 @@
 
 #include "winfile.h"
 #include "wflabels.h"
+#include "../../src/parcel.h"
 
 #define LABEL_CCH    (MAX_PATH + 1)
 #define SHOWN_CCH    14          /* a longer label is cut on the drive bar, never in what is spoken */
@@ -43,7 +44,7 @@ ReadThread(LPVOID pv)
    if (!pJob->bRead)
       pJob->szLabel[0] = CHAR_NULL;
 
-   if (!PostMessage(pJob->hwndDrives, FS_LABELREAD, 0, (LPARAM)pJob))
+   if (!Parcel_Post(pJob->hwndDrives, FS_LABELREAD, 0, pJob))
       LocalFree(pJob);
    return 0;
 }
@@ -92,12 +93,16 @@ LabelsRead(HWND hwndDrives)
 }
 
 BOOL
-LabelsStore(LPARAM lParam, DRIVE *pDrive)
+LabelsStore(HWND hwndDrives, LPARAM lParam, DRIVE *pDrive)
 {
-   LABELJOB *pJob = (LABELJOB *)lParam;
-   DRIVE drive = pJob->drive;
-   BOOL bOther = s_aLabels[drive].bKnown != pJob->bRead ||
-      lstrcmp(s_aLabels[drive].szLabel, pJob->szLabel) != 0;
+   LABELJOB *pJob = (LABELJOB *)Parcel_Take(hwndDrives, FS_LABELREAD, lParam);
+   DRIVE drive;
+   BOOL bOther;
+
+   if (!pJob)
+      return FALSE;
+   drive = pJob->drive;
+   bOther = s_aLabels[drive].bKnown != pJob->bRead || lstrcmp(s_aLabels[drive].szLabel, pJob->szLabel) != 0;
 
    s_aLabels[drive].bBusy = FALSE;
    s_aLabels[drive].bKnown = pJob->bRead;

@@ -8,6 +8,7 @@
 
 #include "test.h"
 #include "fixture.h"
+#include "standin.h"
 #include "util.h"
 
 static void a_copy_that_does_not_fit_is_cut_short_and_still_ends(void)
@@ -88,6 +89,28 @@ static void a_command_line_splits_into_program_and_arguments(void)
     CHECK_STR(pszArgs, L"/a file.txt");
 }
 
+/* Text from a settings file and ID lists from other programs: no claim of theirs is believed. */
+static void what_does_not_fit_or_has_no_end_is_refused(void)
+{
+    static const BYTE abGood[] = { 4, 0, 'a', 'b', 3, 0, 'c', 0, 0 };
+    static const BYTE abNoEnd[] = { 4, 0, 'a', 'b', 3, 0, 'c' };
+    static const BYTE abTooFar[] = { 200, 0, 'a', 'b', 0, 0 };
+    static const BYTE abStill[] = { 1, 0, 0, 0 };
+    WCHAR szOut[12];
+
+    CHECK(Path_Expand(L"abc", szOut, ARRAYSIZE(szOut)));
+    CHECK_STR(szOut, L"abc");
+    CHECK(!Path_Expand(L"abcdefghijklmnop", szOut, ARRAYSIZE(szOut)));
+    CHECK_STR(szOut, L"");
+
+    CHECK(StandIn_IsWhole(abGood, sizeof(abGood)));
+    CHECK(!StandIn_IsWhole(abGood, sizeof(abGood) - 1));
+    CHECK(!StandIn_IsWhole(abNoEnd, sizeof(abNoEnd)));
+    CHECK(!StandIn_IsWhole(abTooFar, sizeof(abTooFar)));
+    CHECK(!StandIn_IsWhole(abStill, sizeof(abStill)));
+    CHECK(!StandIn_IsWhole(abGood, 0));
+}
+
 static void quotes_around_the_program_are_taken_off(void)
 {
     WCHAR szProgram[MAX_PATH];
@@ -132,6 +155,7 @@ void Tests_Util(void)
     RUN(a_name_is_trimmed_and_then_accepted);
     RUN(a_name_that_cannot_be_a_folder_is_refused);
     RUN(a_command_line_splits_into_program_and_arguments);
+    RUN(what_does_not_fit_or_has_no_end_is_refused);
     RUN(quotes_around_the_program_are_taken_off);
     RUN(a_command_line_with_no_arguments_has_none);
     RUN(an_existing_file_with_spaces_is_all_program_without_quotes);

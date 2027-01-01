@@ -622,12 +622,13 @@ static void a_file_explorer_was_told_to_show_opens_in_file_manager(void)
     TellOfNewWindow(hwnd);
     CHECK_INT(g_outside.cExplorersRead, 1);
 
-    CHECK(SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)c_szFile));
+    CHECK(!SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)c_szFile));        /* from anybody */
+    CHECK(ExplorerWin_GiveFile(c_szFile));
     CHECK(StrStrW(g_outside.szStarted, L"\\winfile.exe\" /select \"C:\\Down loads\\a, b.zip\"") != NULL);
 
     g_settings.fFoldersInExplorer = TRUE;
     TellOfNewWindow(hwnd);
-    CHECK(!SendMessageW(g_hwndFrame, WM_EXPLORERFILE, 0, (LPARAM)c_szFile));
+    CHECK(!ExplorerWin_GiveFile(c_szFile));
     g_settings.fFoldersInExplorer = FALSE;
     g_outside.fIsShell = FALSE;
     TellOfNewWindow(hwnd);

@@ -144,6 +144,8 @@ WhoDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
    switch (uMsg) {
    case WM_INITDIALOG:
+      if (pBox)
+         return TRUE;            /* not from Windows */
       pBox = (WHOBOX *)lParam;
       SetWindowLongPtr(hwnd, DWLP_USER, lParam);
       SetWindowText(hwnd, pBox->pszCaption);

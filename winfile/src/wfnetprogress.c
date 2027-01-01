@@ -89,6 +89,8 @@ WorkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
    switch (uMsg) {
    case WM_INITDIALOG:
+      if (pWork)
+         return TRUE;            /* not from Windows */
       pWork = (NETPROGRESS *)lParam;
       SetWindowLongPtr(hwnd, DWLP_USER, lParam);
       ShowHowFar(hwnd, pWork);

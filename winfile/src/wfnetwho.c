@@ -12,13 +12,15 @@
 #include "winfile.h"
 #include "wfnetwho.h"
 #include "wfnetvault.h"
+#include "../../src/spin.h"
 
 #include <shlwapi.h>
 #include <wincred.h>
 
 /* For the server that asked last, until the window closes: every folder would ask again. */
 static WCHAR s_szOrigin[NETORIGIN_CCH];
-static WCHAR s_szUser[CREDUI_MAX_USERNAME_LENGTH + 1], s_szPassword[CREDUI_MAX_PASSWORD_LENGTH + 1];
+static NETWHO s_who;
+static volatile LONG s_nLock;
 
 typedef DWORD (WINAPI *PROMPTPROC)(PCREDUI_INFOW, PCWSTR, PCtxtHandle, DWORD, PWSTR, ULONG, PWSTR, ULONG, BOOL *, DWORD);
 typedef DWORD (WINAPI *CONFIRMPROC)(PCWSTR, BOOL);
@@ -36,13 +38,43 @@ NetWhoOrigin(LPCWSTR pszUrl, LPWSTR pszOrigin)
 }
 
 BOOL
-NetWhoKnown(LPCWSTR pszOrigin, LPCWSTR *ppszUser, LPCWSTR *ppszPassword)
+NetWhoKnown(LPCWSTR pszOrigin, NETWHO *pWho)
 {
-   if (!s_szOrigin[0] || lstrcmpiW(pszOrigin, s_szOrigin) != 0)
-      return FALSE;
-   *ppszUser = s_szUser;
-   *ppszPassword = s_szPassword;
-   return TRUE;
+   BOOL bKnown;
+
+   Spin_Take(&s_nLock);
+   bKnown = s_szOrigin[0] && lstrcmpiW(pszOrigin, s_szOrigin) == 0;
+   if (bKnown)
+      *pWho = s_who;
+   Spin_Give(&s_nLock);
+   return bKnown;
+}
+
+VOID
+NetWhoWipe(NETWHO *pWho)
+{
+   SecureZeroMemory(pWho, sizeof(*pWho));
+}
+
+static VOID
+Learn(LPCWSTR pszOrigin, const NETWHO *pWho)
+{
+   Spin_Take(&s_nLock);
+   s_who = *pWho;
+   lstrcpynW(s_szOrigin, pszOrigin, COUNTOF(s_szOrigin));
+   Spin_Give(&s_nLock);
+}
+
+/* They were wrong. What another server was given meanwhile stays. */
+static VOID
+Unlearn(LPCWSTR pszOrigin)
+{
+   Spin_Take(&s_nLock);
+   if (lstrcmpiW(pszOrigin, s_szOrigin) == 0) {
+      s_szOrigin[0] = CHAR_NULL;
+      NetWhoWipe(&s_who);
+   }
+   Spin_Give(&s_nLock);
 }
 
 /* Not there on Windows 2000: then wfnetvault.c does it. */
@@ -61,7 +93,7 @@ Target(LPWSTR pszTarget, INT cch, LPCWSTR pszOrigin)
 }
 
 VOID
-NetWhoConfirm(LPCWSTR pszOrigin, BOOL bRight)
+NetWhoConfirm(LPCWSTR pszOrigin, const NETWHO *pWho, BOOL bRight)
 {
    CONFIRMPROC pfnConfirm = (CONFIRMPROC)CredUI("CredUIConfirmCredentialsW");
    WCHAR szTarget[NETORIGIN_CCH + 16];
@@ -70,7 +102,7 @@ NetWhoConfirm(LPCWSTR pszOrigin, BOOL bRight)
    if (pfnConfirm)
       pfnConfirm(szTarget, bRight);
    else
-      NetVaultConfirm(pszOrigin, s_szUser, s_szPassword, bRight);
+      NetVaultConfirm(pszOrigin, pWho->szUser, pWho->szPassword, bRight);
 }
 
 DWORD
@@ -82,13 +114,18 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
       CREDUI_FLAGS_SHOW_SAVE_CHECK_BOX;
    LPCWSTR pszHost = StrStrW(pszOrigin, L"//") + 2, pszAt = StrRChrW(pszHost, NULL, L'@');
    CREDUI_INFOW ui;
+   NETWHO who;
    DWORD dwError;
    BOOL bSave = FALSE;
 
+   ZeroMemory(&who, sizeof(who));
    if (bAgain)
       dwFlags |= CREDUI_FLAGS_INCORRECT_PASSWORD | CREDUI_FLAGS_ALWAYS_SHOW_UI;
-   else
-      lstrcpynW(s_szUser, pszAt ? pszHost : L"", pszAt ? (INT)min(pszAt - pszHost + 1, COUNTOF(s_szUser)) : 1);
+   /* The name from before comes up again, or the one in the address. */
+   if ((!bAgain || !NetWhoKnown(pszOrigin, &who)) && pszAt)
+      lstrcpynW(who.szUser, pszHost, (INT)min(pszAt - pszHost + 1, COUNTOF(who.szUser)));
+   SecureZeroMemory(who.szPassword, sizeof(who.szPassword));
+   Unlearn(pszOrigin);
 
    LoadString(hAppInstance, IDS_NET_ASKWHO, szFormat, COUNTOF(szFormat));
    wnsprintfW(szAsk, COUNTOF(szAsk), szFormat, pszOrigin);
@@ -104,16 +141,14 @@ NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure)
    ui.pszMessageText = szAsk;
    ui.pszCaptionText = szCaption;
    Target(szTarget, COUNTOF(szTarget), pszOrigin);
-   s_szOrigin[0] = s_szPassword[0] = CHAR_NULL;
    if (pfnPrompt)
-      dwError = pfnPrompt(&ui, szTarget, NULL, 0, s_szUser, COUNTOF(s_szUser), s_szPassword, COUNTOF(s_szPassword),
-         &bSave, dwFlags);
+      dwError = pfnPrompt(&ui, szTarget, NULL, 0, who.szUser, COUNTOF(who.szUser), who.szPassword,
+         COUNTOF(who.szPassword), &bSave, dwFlags);
    else
-      dwError = NetVaultAsk(hwnd, pszOrigin, szAsk, szCaption, bAgain, s_szUser, COUNTOF(s_szUser), s_szPassword,
-         COUNTOF(s_szPassword));
+      dwError = NetVaultAsk(hwnd, pszOrigin, szAsk, szCaption, bAgain, who.szUser, COUNTOF(who.szUser), who.szPassword,
+         COUNTOF(who.szPassword));
    if (dwError == NO_ERROR)
-      lstrcpynW(s_szOrigin, pszOrigin, COUNTOF(s_szOrigin));
-   else
-      SecureZeroMemory(s_szPassword, sizeof(s_szPassword));
+      Learn(pszOrigin, &who);
+   NetWhoWipe(&who);
    return dwError;
 }

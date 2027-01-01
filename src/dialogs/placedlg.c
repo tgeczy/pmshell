@@ -45,6 +45,8 @@ static INT_PTR CALLBACK PlaceDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        if (GetWindowLongPtrW(hwndDlg, DWLP_USER) != 0)
+            return TRUE;        /* not from Windows */
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
         Place_GetOffer(szOffer, ARRAYSIZE(szOffer));
         SendDlgItemMessageW(hwndDlg, IDC_PLACEFOLDER, EM_LIMITTEXT, MAX_PATH - 32, 0);

@@ -192,7 +192,7 @@ OnceOnMessage(UINT uMsg, LPARAM lParam, LRESULT *plResult)
    cch = pcds->cbData / sizeof(WCHAR);
 
    /* With a dialog open, or not up yet, it is not where one could go. */
-   if (cch < 2 || cch > MAXPATHLEN + 1 || psz[cch - 1] || !IsWindowVisible(hwndFrame) || !IsWindowEnabled(hwndFrame))
+   if (!psz || cch < 2 || cch > MAXPATHLEN + 1 || psz[cch - 1] || !IsWindowVisible(hwndFrame) || !IsWindowEnabled(hwndFrame))
       return TRUE;
 
    bHere = psz[1] ? GoToFolder(psz[0], psz + 1) : GoToBeginning(psz[0]);

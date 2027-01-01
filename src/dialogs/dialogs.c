@@ -48,6 +48,8 @@ static INT_PTR CALLBACK AskNameDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, L
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        if (pData != NULL)
+            return TRUE;        /* not from Windows */
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
         pData = (ASKNAMEDATA *)lParam;
         SetWindowTextW(hwndDlg, Str_Load(pData->idsTitle));
@@ -408,6 +410,8 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
     switch (uMsg)
     {
     case WM_INITDIALOG:
+        if (pData != NULL)
+            return TRUE;        /* not from Windows */
         SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
         pData = (PICKGROUPDATA *)lParam;
         SetWindowTextW(hwndDlg, Str_Load(pData->idsTitle));

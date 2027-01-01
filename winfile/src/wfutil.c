@@ -985,6 +985,7 @@ LPTSTR
 GetNextFile(LPTSTR pFrom, LPTSTR pTo, INT cchMax)
 {
    INT i;
+   LPTSTR pBegin = pTo;
 
 // Originally, this code tested if the first char was a double quote,
 // then either (1) scanned for the next space or (2) scanned for the next
@@ -1042,11 +1043,11 @@ GetNextFile(LPTSTR pFrom, LPTSTR pTo, INT cchMax)
 #else
    // Kill off trailing spaces
 
-   while ( CHAR_SPACE == *(--pTo) )
-      ;
+   while ( pTo > pBegin && CHAR_SPACE == *(pTo - 1) )
+      pTo--;
 #endif
 
-   *(++pTo) = CHAR_NULL;
+   *pTo = CHAR_NULL;
 
    return(pFrom);
 }

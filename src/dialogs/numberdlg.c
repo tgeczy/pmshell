@@ -84,6 +84,8 @@ static void OnInit(HWND hwndDlg, const CHOICE *pc)
     HWND hwndList = GetDlgItem(hwndDlg, IDC_NUMBERS);
     int cx = GetSystemMetrics(SM_CXSMICON);
 
+    if (GetWindowLongPtrW(hwndDlg, DWLP_USER) != 0)
+        return;                 /* not from Windows */
     SetWindowLongPtrW(hwndDlg, DWLP_USER, (LONG_PTR)pc);
     ShowLabel(hwndDlg, pc);
     ButtonPic_Set(GetDlgItem(hwndDlg, IDOK), IDI_PLUS, cx, cx / 4);

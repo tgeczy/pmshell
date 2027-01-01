@@ -326,7 +326,7 @@ static DWORD
 Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAddress)
 {
    WCHAR szOrigin[NETORIGIN_CCH];
-   LPCWSTR pszUser, pszPassword;
+   NETWHO who;
    DWORD dwError = ERROR_CANCELLED;
    BOOL bKnown, bName, bSecure, bAsked = FALSE, bAskedTrust;
    INT i;
@@ -340,7 +340,7 @@ Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAdd
       dwError = Open(pFtp);
       if (dwError)
          break;
-      bKnown = NetWhoKnown(szOrigin, &pszUser, &pszPassword);
+      bKnown = NetWhoKnown(szOrigin, &who);
       bName |= bKnown;
       if (bName) {
          dwError = NetTrustCheck(pWaiter, pAddress->szName, pFtp->nPort, pFtp->bSecure ? pFtp->pLine : NULL,
@@ -353,9 +353,9 @@ Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAdd
          }
       }
       if (!bName || bKnown) {
-         dwError = SignIn(pFtp, bKnown ? pszUser : NULL, pszPassword);
+         dwError = SignIn(pFtp, bKnown ? who.szUser : NULL, who.szPassword);
          if (bAsked && (!dwError || dwError == (E_ANSWER | 530))) {
-            NetWhoConfirm(szOrigin, !dwError);
+            NetWhoConfirm(szOrigin, &who, !dwError);
             bAsked = FALSE;
          }
          if (dwError != (E_ANSWER | 530))
@@ -375,6 +375,7 @@ Connect(FTP *pFtp, const NETWAITER *pWaiter, LPCWSTR pszUrl, const ADDRESS *pAdd
          break;
       bAsked = TRUE;
    }
+   NetWhoWipe(&who);
    if (!dwError && !pFtp->pLine)
       dwError = ERROR_CANCELLED;
    if (!dwError) {
