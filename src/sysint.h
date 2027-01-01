@@ -294,6 +294,7 @@ typedef struct SYSINT {
 
     /* The groups of an old Program Manager in the registry; see groupreg.h. */
     HKEY (*OpenOldGroups)(BOOL fShared);
+    BOOL (*DeleteOldGroup)(const WCHAR *pszGroup, const BYTE *pb, UINT cb);
 
     /* The files that have been copied; see pasteitems.h. */
     WCHAR *(*GetCopiedFiles)(HWND hwnd);

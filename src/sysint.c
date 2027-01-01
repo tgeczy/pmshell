@@ -644,6 +644,7 @@ SYSINT g_sysint = {
     RealPickIcon,
     RealPickGroupFiles,
     GroupReg_Open,
+    GroupReg_Delete,
     PasteItems_ReadClipboard,
     Arrange_Windows,
 };

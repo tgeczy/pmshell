@@ -668,7 +668,8 @@ thing:
 | `groupsource.c` | Finds the old groups in files, and in a PROGMAN.INI |
 | `groupreg.c` | Reads the groups of Windows NT out of the registry |
 | `regtext.c` | Takes them out of a .reg file |
-| `importdlg.c` | The dialog for importing them |
+| `importplan.c` | What an import will do, and does |
+| `importwiz.c` | The pages of the Program Group Import Wizard |
 | `groupin.c` | Makes a group of the Start Menu of one, and finds out which items would start |
 
 `src\dialogs`: dialogs, and the help.
@@ -684,6 +685,7 @@ thing:
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `editkeys.c` | Ctrl+A in every edit field; File Manager uses it too |
 | `textdlg.c` | A longer text to read line by line: the list of keys, what is new in a version; File Manager uses it too |
+| `wizard.c` | What the pages of a wizard share |
 | `linelist.c` | The list in them: lines that come and go while it is open |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |

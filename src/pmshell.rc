@@ -38,6 +38,7 @@ IDI_GLOBE     ICON   "icons\\globe.ico"
 IDI_LETTER    ICON   "icons\\letter.ico"
 IDI_PALETTE   ICON   "icons\\palette.ico"
 IDI_STAR      ICON   "icons\\star.ico"
+IDI_WIZARD    ICON   "icons\\wizard.ico"
 
 /* Version 6 of the common controls, and DPI awareness. */
 CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "pmshell.exe.manifest"

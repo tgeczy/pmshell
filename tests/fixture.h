@@ -201,6 +201,8 @@ typedef struct OUTSIDE {
     const WCHAR *pszIconPicked;     /* the icon the user picks, or NULL if they give up */
     const WCHAR *pszGroupsPicked;   /* the file of old groups the user chooses; NULL for none */
     const WCHAR *pszOldGroups;      /* a key of the test in HKEY_CURRENT_USER, in place of the groups of Windows NT */
+    int     cOldGroupsDeleted;      /* groups that would be gone from the registry now */
+    WCHAR   szOldGroup[MAX_PATH];   /* the last of them */
     int   iIconPicked;
     int   cArranged;                /* windows cascaded or tiled, the first of them, and ARRANGE_* */
     HWND  hwndArranged;

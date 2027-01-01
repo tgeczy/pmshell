@@ -35,6 +35,7 @@
 #define IDI_LETTER              22
 #define IDI_PALETTE             23
 #define IDI_STAR                24
+#define IDI_WIZARD              25
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
@@ -150,8 +151,13 @@
 #define DLG_WSGROUPS            214
 #define DLG_GROUPICON           215
 #define DLG_EXITBUTTONS         216
-#define DLG_IMPORT              217
-#define DLG_IMPORTFROM          218
+/* The pages of the wizards. 219 to 230 belong to others. */
+#define DLG_IMPORT_FROM         231
+#define DLG_IMPORT_GROUPS       232
+#define DLG_IMPORT_HERE         233
+#define DLG_IMPORT_ITEMS        234
+#define DLG_IMPORT_READY        235
+#define DLG_IMPORT_DONE         236
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -258,6 +264,12 @@
 #define IDC_IMPORT_STATUS       1128
 #define IDC_IMPORT_FROMFILES    1129
 #define IDC_IMPORT_FROMREG      1130
+#define IDC_WIZ_HEAD            1131
+#define IDC_WIZ_PICTURE         1132
+#define IDC_WIZ_TEXT            1133
+#define IDC_IMPORT_GROUP        1134
+#define IDC_IMPORT_MAKENEW      1135
+#define IDC_IMPORT_ADD          1136
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -620,3 +632,25 @@
 #define IDS_IMPORT_SHARED       375
 #define IDS_IMPORT_UNREAD       376
 #define IDS_IMPORT_NOREG        377
+#define IDS_PLAN_GROUPS         378     /* and the one after it: for one, and for many */
+#define IDS_PLAN_ALLITEMS       380     /* and the one after it: for one, and for many */
+#define IDS_PLAN_ITEMS          382     /* and the one after it: for one, and for many */
+#define IDS_PLAN_ADDED          384
+#define IDS_PLAN_NEW            385
+#define IDS_PLAN_SAME           386     /* and the one after it: for one, and for many */
+#define IDS_PLAN_NUMBER         388     /* and the one after it: for one, and for many */
+#define IDS_PLAN_BARE           390     /* and the one after it: for one, and for many */
+#define IDS_PLAN_NOTYET         392
+#define IDS_DONE_NEW            393     /* and the one after it: for one, and for many */
+#define IDS_DONE_ADDED          395     /* and the one after it: for one, and for many */
+#define IDS_DONE_ITEMS          397     /* and the one after it: for one, and for many */
+#define IDS_DONE_SAME           399     /* and the one after it: for one, and for many */
+#define IDS_DONE_FAILED         401     /* and the one after it: for one, and for many */
+#define IDS_DONE_WHICH          403
+#define IDS_DONE_NOTHING        404
+#define IDS_IMPORT_TWINSAME     405
+#define IDS_IMPORT_TWINNAME     406
+#define IDS_IMPORT_WIZARD       407
+#define IDS_IMPORT_DELETEOLD    408
+#define IDS_IMPORT_DELETEFAIL   409
+#define IDS_IMPORT_ISHERE       410

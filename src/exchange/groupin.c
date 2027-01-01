@@ -13,11 +13,11 @@
 #include "settings.h"
 #include "shortcut.h"
 #include "startmenu.h"
-#include "twins.h"
 #include "util.h"
 
 #define PROGRAM_CCH     1024
 #define NAMES_MOST      999
+#define LABEL_CCH       128
 #define GROUPNAME_CCH   (MAX_PATH / 2)      /* as in groupops.c */
 
 /* ---- Where the programs are ---- */
@@ -45,23 +45,6 @@ BOOL GroupIn_Complete(GROUPREC *pg)
     }
     Mem_Free(pszProgram);
     return fDone;
-}
-
-void GroupIn_CheckKeys(GROUPREC *pg)
-{
-    TWIN twin;
-    UINT i;
-
-    for (i = 0; i < pg->cItems; i++)
-    {
-        GROUPITEM *pi = &pg->pItems[i];
-
-        if (pi->wKey != 0 && Twins_FindKey(pi->wKey, &twin))
-        {
-            pi->wKey = 0;
-            pi->fKeyTaken = TRUE;
-        }
-    }
 }
 
 /* TRUE if the path is this folder or below it, and then it is another one. pszOut has PROGRAM_CCH. */
@@ -122,54 +105,63 @@ static BOOL IsRemote(const WCHAR *psz)
     return GetDriveTypeW(szRoot) == DRIVE_REMOTE;
 }
 
-BOOL GroupIn_FindBare(const GROUPITEM *pi, WCHAR *pszOut)
+/* A name alone: the program that Windows knows by it. pszOut has MAX_PATH. */
+static BOOL FindBare(const WCHAR *pszProgram, WCHAR *pszOut)
 {
-    WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
-    BOOL fFound = FALSE;
-
-    if (pszProgram != NULL)
-    {
-        GroupRec_SplitCommand(pi->pszCommand, pszProgram, PROGRAM_CCH);
-        if (pszProgram[0] != L'\0' && lstrlenW(pszProgram) < MAX_PATH && IsBare(pszProgram))
-        {
-            Shortcut_FindProgram(pszProgram, pszOut, MAX_PATH);
-            fFound = !PathIsRelativeW(pszOut);
-        }
-    }
-    Mem_Free(pszProgram);
-    return fFound;
+    if (pszProgram[0] == L'\0' || lstrlenW(pszProgram) >= MAX_PATH)
+        return FALSE;
+    Shortcut_FindProgram(pszProgram, pszOut, MAX_PATH);
+    return !PathIsRelativeW(pszOut);
 }
 
-int GroupIn_StateOf(const GROUPITEM *pi)
+static BOOL IsThere(const WCHAR *pszFile)
 {
-    WCHAR szFull[PROGRAM_CCH];
-    WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
     DWORD dwAttributes;
-    UINT uErrorMode;
-    int nState = ITEM_MISSING;
+    UINT uErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 
+    /* A drive with nothing in it would bring up a question of Windows. */
+    SetErrorMode(uErrorMode | SEM_FAILCRITICALERRORS);
+    dwAttributes = GetFileAttributesW(pszFile);
+    SetErrorMode(uErrorMode);
+    return dwAttributes != INVALID_FILE_ATTRIBUTES && !(dwAttributes & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+BOOL GroupIn_LookAt(const GROUPITEM *pi, TAKEITEM *pt)
+{
+    WCHAR szFull[PROGRAM_CCH], szFound[MAX_PATH];
+    WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
+
+    Mem_Free(pt->pszProgram);
+    pt->pszProgram = NULL;
+    pt->nState = ITEM_MISSING;
     if (pszProgram == NULL)
-        return nState;
+        return FALSE;
+
     GroupRec_SplitCommand(pi->pszCommand, pszProgram, PROGRAM_CCH);
     if (!Path_Expand(pszProgram, szFull, ARRAYSIZE(szFull)))
         szFull[0] = L'\0';
 
-    if (IsRemote(szFull) || IsRemote(pi->pszFolder) || IsRemote(pi->pszIconFile))
-        nState = ITEM_REMOTE;
-    else if (szFull[0] != L'\0' && IsBare(pszProgram))
-        nState = GroupIn_FindBare(pi, szFull) ? ITEM_FOUND : ITEM_BARE;
-    else if (szFull[0] != L'\0' && !PathIsRelativeW(szFull))
+    if (szFull[0] == L'\0')
+        pt->nState = ITEM_BARE;
+    else if (IsRemote(szFull) || IsRemote(pi->pszFolder) || IsRemote(pi->pszIconFile))
+        pt->nState = ITEM_REMOTE;
+    else if (!PathIsRelativeW(szFull))
+        pt->nState = IsThere(szFull) ? ITEM_READY : ITEM_MISSING;
+    else if (IsBare(pszProgram) && FindBare(pszProgram, szFound))
     {
-        /* A drive with nothing in it would bring up a question of Windows. */
-        uErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
-        SetErrorMode(uErrorMode | SEM_FAILCRITICALERRORS);
-        dwAttributes = GetFileAttributesW(szFull);
-        SetErrorMode(uErrorMode);
-        if (dwAttributes != INVALID_FILE_ATTRIBUTES && !(dwAttributes & FILE_ATTRIBUTE_DIRECTORY))
-            nState = ITEM_READY;
+        pt->nState = ITEM_FOUND;
+        Str_Copy(pszProgram, PROGRAM_CCH, szFound);
     }
+    else
+        pt->nState = ITEM_BARE;
+
+    /* Windows would make "Desktop\\OLD.EXE" of a name that it does not know. */
+    if (PathIsRelativeW(pszProgram) && StrChrW(pszProgram, L'%') == NULL)
+        pt->nState = ITEM_BARE;
+    if (pt->nState != ITEM_BARE)
+        pt->pszProgram = Str_Dup(pszProgram);
     Mem_Free(pszProgram);
-    return nState;
+    return pt->nState == ITEM_BARE || pt->pszProgram != NULL;
 }
 
 /* ---- The new group ---- */
@@ -208,17 +200,70 @@ BOOL GroupIn_GetName(const WCHAR *pszTitle, WCHAR *pszOut, UINT cchOut)
     return !IsTaken(pszOut);
 }
 
-/* "Notepad.lnk" in the folder, or "Notepad (2).lnk" if there is one. */
-static BOOL GetLinkFile(const WCHAR *pszFolder, const WCHAR *pszLabel, WCHAR *pszOut)
+/* The label of an item as the name of its file, without the end. */
+static void GetFileLabel(const GROUPITEM *pi, WCHAR *pszOut)
 {
-    WCHAR szName[128], szFull[2 * MAX_PATH];
+    Str_Copy(pszOut, LABEL_CCH, pi->pszLabel);
+    StrTrimW(pszOut, L" \t");
+    if (pszOut[0] == L'\0')
+        Str_Copy(pszOut, LABEL_CCH, Str_Load(IDS_IMPORT_NONAME));
+    SafeName_Make(pszOut, LABEL_CCH);
+}
+
+static const WCHAR *ArgsOf(const GROUPITEM *pi)
+{
+    static WCHAR s_szProgram[PROGRAM_CCH];
+    const WCHAR *psz = GroupRec_SplitCommand(pi->pszCommand, s_szProgram, ARRAYSIZE(s_szProgram));
+
+    while (*psz == L' ')
+        psz++;
+    return psz;
+}
+
+static BOOL IsSameStart(const TAKEITEM *pt, const WCHAR *pszArgs, const WCHAR *pszProgram, const WCHAR *pszOtherArgs)
+{
+    return pt->pszProgram != NULL && pszProgram != NULL && lstrcmpiW(pt->pszProgram, pszProgram) == 0 &&
+        lstrcmpW(pszArgs, pszOtherArgs) == 0;
+}
+
+void GroupIn_FindTwins(const GROUPREC *pg, TAKEITEM *pTake, const PMGROUP *pgThere)
+{
+    static WCHAR s_szArgs[PROGRAM_CCH];
+    WCHAR szLabel[LABEL_CCH], szOther[LABEL_CCH], szProgram[MAX_PATH];
+    UINT i, j;
+
+    for (i = 0; i < pg->cItems; i++)
+    {
+        const GROUPITEM *pi = &pg->pItems[i];
+        int nTwin = TWIN_NONE;
+
+        GetFileLabel(pi, szLabel);
+        for (j = 0; pgThere != NULL && nTwin != TWIN_SAME && j < pgThere->cItems; j++)
+        {
+            if (lstrcmpiW(pgThere->pItems[j].pszName, szLabel) != 0)
+                continue;
+            nTwin = Shortcut_GetProgram(pgThere->pItems[j].pszPath, szProgram, ARRAYSIZE(szProgram), s_szArgs,
+                ARRAYSIZE(s_szArgs)) && IsSameStart(&pTake[i], ArgsOf(pi), szProgram, s_szArgs) ? TWIN_SAME : TWIN_NAME;
+        }
+        for (j = 0; nTwin != TWIN_SAME && j < i; j++)
+        {
+            GetFileLabel(&pg->pItems[j], szOther);
+            if (lstrcmpiW(szOther, szLabel) != 0)
+                continue;
+            Str_Copy(s_szArgs, ARRAYSIZE(s_szArgs), ArgsOf(&pg->pItems[j]));
+            nTwin = IsSameStart(&pTake[i], ArgsOf(pi), pTake[j].pszProgram, s_szArgs) ? TWIN_SAME : TWIN_NAME;
+        }
+        pTake[i].nTwin = nTwin;
+    }
+}
+
+/* "Notepad.lnk" in the folder, or "Notepad (2).lnk" if there is one. */
+static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, WCHAR *pszOut)
+{
+    WCHAR szName[LABEL_CCH], szFull[2 * MAX_PATH];
     UINT n;
 
-    Str_Copy(szName, ARRAYSIZE(szName), pszLabel);
-    StrTrimW(szName, L" \t");
-    if (szName[0] == L'\0')
-        Str_Copy(szName, ARRAYSIZE(szName), Str_Load(IDS_IMPORT_NONAME));
-    SafeName_Make(szName, ARRAYSIZE(szName));
+    GetFileLabel(pi, szName);
 
     for (n = 1; n <= NAMES_MOST; n++)
     {
@@ -236,81 +281,125 @@ static BOOL GetLinkFile(const WCHAR *pszFolder, const WCHAR *pszLabel, WCHAR *ps
     return FALSE;
 }
 
-static BOOL MakeItem(const GROUPITEM *pi, const WCHAR *pszFolder, PMITEM *pOut)
+static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFolder, PMITEM *pOut)
 {
-    WCHAR szFile[MAX_PATH], szFound[MAX_PATH];
-    WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
+    WCHAR szFile[MAX_PATH];
     NEWSHORTCUT ns;
-    BOOL fDone = FALSE;
+
+    /* A shortcut has room for so much, and one that is cut short leads to another place. */
+    if (pt->pszProgram == NULL || lstrlenW(pt->pszProgram) >= MAX_PATH || lstrlenW(pi->pszFolder) >= MAX_PATH ||
+        lstrlenW(pi->pszIconFile) >= MAX_PATH || !GetLinkFile(pszFolder, pi, szFile))
+        return FALSE;
 
     ZeroMemory(&ns, sizeof(ns));
-    if (pszProgram != NULL && GetLinkFile(pszFolder, pi->pszLabel, szFile))
-    {
-        ns.pszArgs = GroupRec_SplitCommand(pi->pszCommand, pszProgram, PROGRAM_CCH);
-        while (*ns.pszArgs == L' ')
-            ns.pszArgs++;
-        ns.pszProgram = GroupIn_FindBare(pi, szFound) ? szFound : pszProgram;     /* as it was shown */
-
-        /* A shortcut has room for so much, and one that is cut short leads to another place. */
-        if (lstrlenW(pszProgram) < MAX_PATH && lstrlenW(pi->pszFolder) < MAX_PATH && lstrlenW(pi->pszIconFile) < MAX_PATH)
-            fDone = TRUE;
-
-        /* Windows would make "Desktop\\OLD.EXE" of a name that it does not know. */
-        if (ns.pszProgram == pszProgram && IsBare(pszProgram))
-            fDone = FALSE;
-        ns.pszFolder = pi->pszFolder;
-        ns.wKey = pi->wKey;
-        ns.fMinimized = pi->fMinimized;
-        ns.pszIconFile = pi->pszIconFile;
-        ns.iIcon = pi->iIcon;
-        fDone = fDone && Shortcut_CreateFrom(szFile, &ns);
-        if (fDone)
-            fDone = (pOut->pszPath = Str_Dup(szFile)) != NULL;
-    }
-    Mem_Free(pszProgram);
-    return fDone;
+    ns.pszProgram = pt->pszProgram;
+    ns.pszArgs = ArgsOf(pi);
+    ns.pszFolder = pi->pszFolder;
+    ns.wKey = pi->wKey;
+    ns.fMinimized = pi->fMinimized;
+    ns.pszIconFile = pi->pszIconFile;
+    ns.iIcon = pi->iIcon;
+    if (!Shortcut_CreateFrom(szFile, &ns))
+        return FALSE;
+    pOut->pszPath = Str_Dup(szFile);
+    return pOut->pszPath != NULL;
 }
 
-BOOL GroupIn_Make(const GROUPREC *pg, const BOOL *pfTake, const WCHAR *pszName, UINT *pcFailed)
+/* Makes them in this folder. pMade has room for all, and gets the paths of those that are there then. */
+static UINT MakeItems(const GROUPREC *pg, const TAKEITEM *pTake, const WCHAR *pszFolder, PMITEM *pMade, UINT *pcFailed)
 {
-    WCHAR szFolder[MAX_PATH];
-    PMITEM *pItems = Mem_Alloc((pg->cItems + 1) * sizeof(*pItems));
-    PMGROUP group;
     UINT i, c = 0, uErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
-    BOOL fDone;
 
     SetErrorMode(uErrorMode | SEM_FAILCRITICALERRORS);
-    *pcFailed = 0;
-    /* Once more: the preview may have been open for a while. */
-    fDone = pItems != NULL && !IsTaken(pszName) && !IsSpecial(pszName) && StartMenu_CreateGroupFolder(pszName) &&
-        StartMenu_FindFolder(pszName, FALSE, szFolder, ARRAYSIZE(szFolder));
-
-    for (i = 0; fDone && i < pg->cItems; i++)
+    for (i = 0; i < pg->cItems; i++)
     {
-        if (!pfTake[i])
+        if (!pTake[i].fTake)
             continue;
-        if (MakeItem(&pg->pItems[i], szFolder, &pItems[c]))
+        if (MakeItem(&pg->pItems[i], &pTake[i], pszFolder, &pMade[c]))
             c++;
         else
             (*pcFailed)++;
     }
+    SetErrorMode(uErrorMode);
+    return c;
+}
 
-    /* The folder is ours, and so is all that is in it. */
-    if (fDone && c == 0 && *pcFailed > 0)
+static void FreeMade(PMITEM *pMade, UINT c)
+{
+    UINT i;
+
+    for (i = 0; pMade != NULL && i < c; i++)
+        Mem_Free(pMade[i].pszPath);
+    Mem_Free(pMade);
+}
+
+BOOL GroupIn_Make(const GROUPREC *pg, const TAKEITEM *pTake, const WCHAR *pszName, UINT *pcMade, UINT *pcFailed)
+{
+    WCHAR szFolder[MAX_PATH];
+    PMITEM *pMade = Mem_Alloc((pg->cItems + 1) * sizeof(*pMade));
+    PMGROUP group;
+    BOOL fDone;
+
+    *pcMade = *pcFailed = 0;
+    /* Once more: the wizard may have been open for a while. */
+    fDone = pMade != NULL && !IsTaken(pszName) && !IsSpecial(pszName) && StartMenu_CreateGroupFolder(pszName) &&
+        StartMenu_FindFolder(pszName, FALSE, szFolder, ARRAYSIZE(szFolder));
+    if (fDone)
+        *pcMade = MakeItems(pg, pTake, szFolder, pMade, pcFailed);
+
+    /* The folder is ours. If anything is in it all the same, Windows does not take it away. */
+    if (fDone && *pcMade == 0 && *pcFailed > 0)
     {
         RemoveDirectoryW(szFolder);
         fDone = FALSE;
     }
-    if (fDone && c > 0)
+    if (fDone && *pcMade > 0)
     {
         ZeroMemory(&group, sizeof(group));
         group.pszRel = (WCHAR *)pszName;
         ItemOrder_Set(&group, ITEMS_BYHAND);
-        Settings_SaveItemPlaces(pszName, pItems, c);
+        Settings_SaveItemPlaces(pszName, pMade, *pcMade);
     }
-    for (i = 0; pItems != NULL && i < c; i++)
-        Mem_Free(pItems[i].pszPath);
-    Mem_Free(pItems);
-    SetErrorMode(uErrorMode);
+    FreeMade(pMade, *pcMade);
+    return fDone;
+}
+
+PMGROUP *GroupIn_FindHere(const WCHAR *pszTitle)
+{
+    WCHAR szName[GROUPNAME_CCH - 8];
+    PMGROUP *pg;
+
+    Str_Copy(szName, ARRAYSIZE(szName) - 16, pszTitle);
+    StrTrimW(szName, L" \t");
+    if (szName[0] == L'\0')
+        return NULL;
+    SafeName_Make(szName, ARRAYSIZE(szName));
+    if (IsSpecial(szName))
+        return NULL;
+    pg = Model_FindAny(szName);
+    return pg != NULL && !pg->fDesktop && !pg->fApps && !pg->fResults ? pg : NULL;
+}
+
+BOOL GroupIn_AddTo(const GROUPREC *pg, const TAKEITEM *pTake, PMGROUP *pgThere, UINT *pcMade, UINT *pcFailed)
+{
+    WCHAR szFolder[MAX_PATH];
+    PMITEM *pAll = Mem_Alloc((pgThere->cItems + pg->cItems + 1) * sizeof(*pAll));
+    PMITEM *pMade = Mem_Alloc((pg->cItems + 1) * sizeof(*pMade));
+    BOOL fDone = pAll != NULL && pMade != NULL && StartMenu_GetUserFolder(pgThere, szFolder, ARRAYSIZE(szFolder));
+
+    *pcMade = *pcFailed = 0;
+    if (fDone)
+        *pcMade = MakeItems(pg, pTake, szFolder, pMade, pcFailed);
+
+    /* These pointers are only lent: the paths belong to the model, and to pMade. */
+    if (fDone && *pcMade > 0 && ItemOrder_Get(pgThere) == ITEMS_BYHAND)
+    {
+        ItemOrder_Sort(pgThere);
+        CopyMemory(pAll, pgThere->pItems, pgThere->cItems * sizeof(*pAll));
+        CopyMemory(pAll + pgThere->cItems, pMade, *pcMade * sizeof(*pAll));
+        Settings_SaveItemPlaces(pgThere->pszRel, pAll, pgThere->cItems + *pcMade);
+    }
+    Mem_Free(pAll);
+    FreeMade(pMade, *pcMade);
     return fDone;
 }

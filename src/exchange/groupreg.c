@@ -49,6 +49,61 @@ static BYTE *ReadValue(HKEY hKey, const WCHAR *pszGroup, UINT *pcb)
     return pb;
 }
 
+/* "Group3"="Games": without its group Program Manager would complain of it at every start. */
+static void DeleteLine(const WCHAR *pszGroup)
+{
+    WCHAR szName[64], szValue[MAX_PATH];
+    HKEY hKey;
+    DWORD i;
+
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\Program Manager\\UNICODE Groups",
+        0, KEY_QUERY_VALUE | KEY_SET_VALUE, &hKey) != ERROR_SUCCESS)
+        return;
+    for (i = 0; ; i++)
+    {
+        DWORD cchName = ARRAYSIZE(szName), dwType, cb = sizeof(szValue) - sizeof(WCHAR);
+        LONG lResult;
+
+        ZeroMemory(szValue, sizeof(szValue));       /* it need not end with a zero */
+        lResult = RegEnumValueW(hKey, i, szName, &cchName, NULL, &dwType, (BYTE *)szValue, &cb);
+        if (lResult == ERROR_MORE_DATA)
+            continue;
+        if (lResult != ERROR_SUCCESS)
+            break;
+        if (dwType == REG_SZ && lstrcmpiW(szValue, pszGroup) == 0)
+        {
+            RegDeleteValueW(hKey, szName);
+            break;
+        }
+    }
+    RegCloseKey(hKey);
+}
+
+BOOL GroupReg_Delete(const WCHAR *pszGroup, const BYTE *pb, UINT cb)
+{
+    HKEY hKey;
+    BYTE *pbNow;
+    UINT cbNow;
+    BOOL fDone;
+
+    if (pszGroup[0] == L'\0' || StrChrW(pszGroup, L'\\') != NULL ||
+        RegOpenKeyExW(HKEY_CURRENT_USER, L"UNICODE Program Groups", 0, KEY_READ | KEY_WRITE, &hKey) != ERROR_SUCCESS)
+        return FALSE;
+
+    pbNow = ReadValue(hKey, pszGroup, &cbNow);
+    fDone = pbNow != NULL && cbNow == cb && StrCmpNA((const char *)pb, (const char *)pbNow, 4) == 0;
+    while (fDone && cbNow-- > 0)
+        fDone = pbNow[cbNow] == pb[cbNow];
+
+    /* One with keys below it is not one of Program Manager, and Windows refuses. */
+    fDone = fDone && RegDeleteKeyW(hKey, pszGroup) == ERROR_SUCCESS;
+    Mem_Free(pbNow);
+    RegCloseKey(hKey);
+    if (fDone)
+        DeleteLine(pszGroup);
+    return fDone;
+}
+
 BOOL GroupReg_AddGroups(GROUPSOURCE *ps)
 {
     WCHAR szGroup[MAX_PATH];

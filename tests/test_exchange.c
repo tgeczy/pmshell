@@ -15,10 +15,14 @@
 #include "grpread.h"
 #include "groupin.h"
 #include "groupreg.h"
+#include "importplan.h"
+#include "regtext.h"
 #include "itemorder.h"
 #include "shortcut.h"
+#include "settings.h"
 #include "startmenu.h"
 #include "util.h"
+#include "wizard.h"
 #include "workspace.h"
 
 static BYTE s_ab[2048];
@@ -274,6 +278,34 @@ static GROUPITEM *AddTo(GROUPREC *pg, const WCHAR *pszLabel, const WCHAR *pszCom
     return pi;
 }
 
+static int StateOf(const GROUPITEM *pi)
+{
+    TAKEITEM take;
+
+    ZeroMemory(&take, sizeof(take));
+    CHECK(GroupIn_LookAt(pi, &take));
+    Mem_Free(take.pszProgram);
+    return take.nState;
+}
+
+static BOOL MakeThem(const GROUPREC *pg, const BOOL *pfTake, const WCHAR *pszName, UINT *pcFailed)
+{
+    TAKEITEM aTake[8];
+    UINT i, cMade;
+    BOOL fDone;
+
+    ZeroMemory(aTake, sizeof(aTake));
+    for (i = 0; i < pg->cItems; i++)
+    {
+        GroupIn_LookAt(&pg->pItems[i], &aTake[i]);
+        aTake[i].fTake = pfTake[i];
+    }
+    fDone = GroupIn_Make(pg, aTake, pszName, &cMade, pcFailed);
+    for (i = 0; i < pg->cItems; i++)
+        Mem_Free(aTake[i].pszProgram);
+    return fDone;
+}
+
 static void only_whole_folders_are_replaced(void)
 {
     GROUPREC *pg = GroupRec_New();
@@ -287,9 +319,9 @@ static void only_whole_folders_are_replaced(void)
     CHECK_STR(pg->pItems[0].pszCommand, L"\"D:\\Old Voice\\SAY.EXE\" C:\\VOICE\\A.TXT");
     CHECK_STR(pg->pItems[0].pszIconFile, L"D:\\Old Voice\\say.ico");
     CHECK_STR(pg->pItems[1].pszCommand, L"C:\\VOICE2\\SAY.EXE");
-    CHECK_INT(GroupIn_StateOf(&pg->pItems[1]), ITEM_MISSING);
+    CHECK_INT(StateOf(&pg->pItems[1]), ITEM_MISSING);
     GroupRec_Set(&pg->pItems[1].pszIconFile, L"\\\\SERVER\\x.ico");
-    CHECK_INT(GroupIn_StateOf(&pg->pItems[1]), ITEM_REMOTE);
+    CHECK_INT(StateOf(&pg->pItems[1]), ITEM_REMOTE);
     GroupRec_Free(pg);
 }
 
@@ -313,7 +345,7 @@ static void an_old_group_becomes_a_new_one(void)
 
     CHECK(GroupIn_GetName(pg->pszTitle, szName, ARRAYSIZE(szName)));
     CHECK_STR(szName, L"StartUp (Imported)");
-    CHECK(GroupIn_Make(pg, afTake, szName, &cFailed));
+    CHECK(MakeThem(pg, afTake, szName, &cFailed));
     CHECK_INT(cFailed, 0);
     CHECK(StartMenu_FindFolder(szName, FALSE, szFolder, ARRAYSIZE(szFolder)));
     PathCombineW(szFile, szFolder, L".._Zoo.lnk");
@@ -421,107 +453,274 @@ static void groups_come_out_of_a_reg_file(void)
     CheckRegText(s_szWide, cch * sizeof(WCHAR));
 }
 
-/* ---- The dialog ---- */
+/* A byte changed at each place, and an end at each place: the copy lies at the end of a page. */
+static void a_damaged_reg_file_harms_nobody(void)
+{
+    static WCHAR s_szWide[16384];
+    BYTE *pbPage = VirtualAlloc(NULL, 17 * 4096, MEM_RESERVE, PAGE_NOACCESS);
+    GROUPSOURCE source;
+    UINT cb, i;
+    int iForm;
+
+    CHECK(pbPage != NULL && VirtualAlloc(pbPage, 16 * 4096, MEM_COMMIT, PAGE_READWRITE) != NULL);
+    BeginGroup(TRUE, "G", 1);
+    AddItem(0, 21, 0, "I", "I.EXE", "", 0);
+    PutOffset(4, s_cb);
+    lstrcpyA(s_szReg, "REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\UNICODE Program Groups\\G]\r\n");
+    AddRegValue();
+    for (iForm = 0; iForm < 2; iForm++)
+    {
+        const BYTE *pbAll = iForm == 0 ? (const BYTE *)s_szReg : (const BYTE *)s_szWide;
+
+        if (iForm == 1)
+        {
+            lstrcpyW(s_szWide, L"\xFEFFWindows Registry Editor Version 5.00\r\n");
+            i = lstrlenW(s_szWide);
+            MultiByteToWideChar(CP_ACP, 0, s_szReg + 8, -1, s_szWide + i, ARRAYSIZE(s_szWide) - i);
+        }
+        cb = iForm == 0 ? (UINT)lstrlenA(s_szReg) : (UINT)(lstrlenW(s_szWide) * sizeof(WCHAR));
+        for (i = 0; i < 2 * cb; i++)
+        {
+            UINT cbNow = i < cb ? i : cb;
+            BYTE *pb = pbPage + 16 * 4096 - cbNow;
+
+            CopyMemory(pb, pbAll, cbNow);
+            if (i >= cb)
+                pb[i - cb] = i % 3 == 0 ? 0xFF : i % 3 == 1 ? 0 : ',';
+            ZeroMemory(&source, sizeof(source));
+            if (RegText_IsOne(pb, cbNow))
+                RegText_AddGroups(&source, pb, cbNow);
+            GroupSource_Read(&source, 1252);
+            GroupSource_Free(&source);
+        }
+    }
+    VirtualFree(pbPage, 0, MEM_RELEASE);
+}
+
+/* ---- What is here already ---- */
+
+static BYTE *CopyOfGroup(void)
+{
+    BYTE *pb = Mem_Alloc(s_cb);
+
+    CopyMemory(pb, s_ab, s_cb);
+    return pb;
+}
+
+/*
+ * The group is here with two items. Added to it, what is the same is left
+ * out, what has only the name gets a number and is told, and the order that
+ * the user has given the group goes on. As a new group nothing is left out.
+ */
+static void what_is_here_already_is_not_doubled(void)
+{
+    GROUPSOURCE source;
+    IMPORTPLAN plan;
+    IMPORTDONE done;
+    WCHAR sz[2048];
+    PMGROUP *pg;
+
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"user\\Tools"), NULL);
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Tools\\Same.lnk"), L"notepad.exe a.txt"));
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Tools\\Name.lnk"), L"notepad.exe mine.txt"));
+    Workspace_Reload(NULL, FALSE);
+    pg = Model_FindAny(L"Tools");
+    CHECK(pg != NULL);
+    if (pg == NULL)
+        return;
+    ItemOrder_Set(pg, ITEMS_BYHAND);
+    ItemOrder_Sort(pg);
+    Settings_SaveItemPlaces(pg->pszRel, pg->pItems, pg->cItems);
+
+    BeginGroup(TRUE, "TOOLS", 4);
+    AddItem(0, 21, 0, "same", "NOTEPAD.EXE a.txt", "", 0);
+    AddItem(1, 96, 0, "Name", "NOTEPAD.EXE theirs.txt", "", 0);
+    AddItem(2, 171, 0, "A new one", "NOTEPAD.EXE new.txt", "", 0);
+    AddItem(3, 246, 0, "A new one", "NOTEPAD.EXE new.txt", "", 0);
+    PutOffset(4, s_cb);
+    ZeroMemory(&source, sizeof(source));
+    ZeroMemory(&plan, sizeof(plan));
+    CHECK(GroupSource_AddBytes(&source, L"TOOLS", CopyOfGroup(), s_cb, FALSE));
+    GroupSource_Read(&source, 1252);
+    CHECK(Plan_Make(&plan, &source));
+    CHECK_INT(plan.cGroups, 1);
+    CHECK_STR(plan.pGroups[0].szName, L"TOOLS (2)");
+    CHECK(plan.pGroups[0].fHere);
+    CHECK_INT(plan.pGroups[0].pItems[0].nTwin, TWIN_NONE);
+    CHECK_INT(plan.pGroups[0].pItems[3].nTwin, TWIN_SAME);
+
+    Plan_SetAdd(&plan, TRUE);
+    CHECK_INT(plan.pGroups[0].pItems[0].nTwin, TWIN_SAME);
+    CHECK_INT(plan.pGroups[0].pItems[1].nTwin, TWIN_NAME);
+    Plan_TakeGroup(&plan, 0, TRUE);
+    CHECK(!plan.pGroups[0].pItems[0].fTake);
+    CHECK(plan.pGroups[0].pItems[1].fTake);
+    Plan_Describe(&plan, sz, ARRAYSIZE(sz));
+    CHECK(StrStrW(sz, L"TOOLS: 2 items, added to the group that is here.") != NULL);
+    CHECK(StrStrW(sz, L"2 items are here already and are left out.") != NULL);
+    CHECK(StrStrW(sz, L"1 item has the name of another one and gets a number.") != NULL);
+
+    Plan_Do(&plan, &done);
+    CHECK_INT(done.cAdded, 1);
+    CHECK_INT(done.cItems, 2);
+    CHECK_INT(done.cSame, 2);
+    CHECK(Fixture_Exists(L"user\\Tools\\Name (2).lnk"));
+    CHECK(!Fixture_Exists(L"user\\Tools\\same (2).lnk"));
+    Plan_Free(&plan);
+    GroupSource_Free(&source);
+
+    Workspace_Reload(NULL, FALSE);
+    pg = Model_FindAny(L"Tools");
+    CHECK(pg != NULL && pg->cItems == 4 && lstrcmpW(pg->pItems[3].pszName, L"A new one") == 0);
+    Fixture_Reset();
+}
+
+/* ---- The wizard ---- */
 
 static BOOL IsChecked(HWND hwndDlg, int idList, int i)
 {
     return ListView_GetCheckState(GetDlgItem(hwndDlg, idList), i) != 0;
 }
 
-/* The program lies in another folder today. When that is said, it is ready, and checked by itself. */
-static void ReplaceAndImport(HWND hwndDlg)
+/* Presses a button of the wizard, and returns the page that is there then. */
+#define WIZ_BACK    0x3023
+#define WIZ_NEXT    0x3024
+#define WIZ_FINISH  0x3025
+static HWND Go(HWND hwndSheet, int idButton, UINT idExpected)
 {
-    HWND hwndGroups = GetDlgItem(hwndDlg, IDC_IMPORT_GROUPS);
+    HWND hwndPage;
+
+    SendMessageW(hwndSheet, WM_COMMAND, MAKEWPARAM(idButton, BN_CLICKED), (LPARAM)GetDlgItem(hwndSheet, idButton));
+    hwndPage = (HWND)SendMessageW(hwndSheet, PSM_GETCURRENTPAGEHWND, 0, 0);
+    if (idExpected != 0)
+        CHECK_INT(Wizard_IdOf(hwndPage), idExpected);
+    return hwndPage;
+}
+
+static const WCHAR *PageText(HWND hwndPage)
+{
+    static WCHAR s_sz[4096];
+
+    GetDlgItemTextW(hwndPage, IDC_WIZ_TEXT, s_sz, ARRAYSIZE(s_sz));
+    return s_sz;
+}
+
+/* The program lies in another folder today. When that is said, it is ready, and checked by itself. */
+static void ReplaceAndImport(HWND hwndSheet)
+{
+    HWND hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_GROUPS);
+    HWND hwndGroups = GetDlgItem(hwndPage, IDC_IMPORT_GROUPS);
 
     CHECK(GetFocus() == hwndGroups);
-    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_IMPORT_GROUPS), 1);
-    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_IMPORT_GROUPS, 0), L"Voices; 2 items, 0 ready");
-    CHECK(!IsChecked(hwndDlg, IDC_IMPORT_GROUPS, 0));
-    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_IMPORT_ITEMS), 2);
-    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_IMPORT_ITEMS, 0), L"Say; program not found; C:\\VOICE\\SAY.EXE hello");
-    CHECK(!IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 0));
+    CHECK_INT(Dialog_EntryCount(hwndPage, IDC_IMPORT_GROUPS), 1);
+    CHECK_STR(Dialog_GetEntry(hwndPage, IDC_IMPORT_GROUPS, 0), L"Voices; 2 items, 0 ready");
+    CHECK(!IsChecked(hwndPage, IDC_IMPORT_GROUPS, 0));
 
-    /* A group that is checked all the same does not come empty. */
+    /* With nothing checked it stays here and says so; a group that is checked does not come empty. */
+    Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_GROUPS);
+    CHECK(StrStrW(g_outside.szMessage, L"No group is checked") != NULL);
     ListView_SetCheckState(hwndGroups, 0, TRUE);
-    CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_ITEMS);
+    CHECK_INT(Dialog_EntryCount(hwndPage, IDC_IMPORT_ITEMS), 2);
+    CHECK_STR(Dialog_GetEntry(hwndPage, IDC_IMPORT_ITEMS, 0), L"Say; program not found; C:\\VOICE\\SAY.EXE hello");
+    CHECK(IsChecked(hwndPage, IDC_IMPORT_ITEMS, 0));
+    CHECK(IsChecked(hwndPage, IDC_IMPORT_ITEMS, 1));
 
     /* What is checked by hand stays so when a folder is replaced, and so does what is not. */
-    Dialog_SetText(hwndDlg, IDC_IMPORT_FROM, L"C:\\VOICE");
-    Dialog_SetText(hwndDlg, IDC_IMPORT_TO, L"C:\\VOICE");
-    SendMessageW(hwndDlg, WM_COMMAND, IDC_IMPORT_REPLACE, 0);
-    CHECK(IsChecked(hwndDlg, IDC_IMPORT_GROUPS, 0));
-    CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
-    ListView_SetCheckState(GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS), 0, FALSE);
-    ListView_SetCheckState(GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS), 1, FALSE);
-    ListView_SetCheckState(hwndGroups, 0, FALSE);
+    ListView_SetCheckState(GetDlgItem(hwndPage, IDC_IMPORT_ITEMS), 0, FALSE);
+    ListView_SetCheckState(GetDlgItem(hwndPage, IDC_IMPORT_ITEMS), 1, FALSE);
+    Dialog_SetText(hwndPage, IDC_IMPORT_FROM, L"C:\\VOICE");
+    Dialog_SetText(hwndPage, IDC_IMPORT_TO, Fixture_Path(L"now"));
+    SendMessageW(hwndPage, WM_COMMAND, IDC_IMPORT_REPLACE, 0);
+    CHECK(IsChecked(hwndPage, IDC_IMPORT_ITEMS, 0));
+    CHECK(!IsChecked(hwndPage, IDC_IMPORT_ITEMS, 1));
 
-    Dialog_SetText(hwndDlg, IDC_IMPORT_FROM, L"C:\\VOICE");
-    Dialog_SetText(hwndDlg, IDC_IMPORT_TO, Fixture_Path(L"now"));
-    SendMessageW(hwndDlg, WM_COMMAND, IDC_IMPORT_REPLACE, 0);
-    CHECK(IsChecked(hwndDlg, IDC_IMPORT_GROUPS, 0));
-    CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 0));
-    CHECK(!IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_READY);
+    CHECK(GetFocus() == GetDlgItem(hwndPage, IDC_WIZ_TEXT));
+    CHECK(StrStrW(PageText(hwndPage), L"Voices: 1 item, a new group.") != NULL);
     CHECK(!Fixture_Exists(L"user\\Voices"));
-    Dialog_Press(hwndDlg, IDOK);
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_DONE);
+    CHECK(StrStrW(PageText(hwndPage), L"1 new group was made.\r\n1 item was imported.") != NULL);
+    Go(hwndSheet, WIZ_FINISH, 0);
 }
 
-static void GiveUp(HWND hwndDlg)
+static void GiveUp(HWND hwndSheet)
 {
-    Dialog_Press(hwndDlg, IDCANCEL);
+    Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_GROUPS);
+    Dialog_Press(hwndSheet, IDCANCEL);
 }
 
-static void (*s_pfnPreview)(HWND hwndDlg);
-
-static void FromFiles(HWND hwndDlg)
+static void NothingThere(HWND hwndSheet)
 {
-    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_IMPORT_FROMFILES));
-    CHECK(IsDlgButtonChecked(hwndDlg, IDC_IMPORT_FROMFILES) == BST_CHECKED);
-    OnNextDialog(s_pfnPreview);
-    Dialog_Press(hwndDlg, IDOK);
+    HWND hwndPage = (HWND)SendMessageW(hwndSheet, PSM_GETCURRENTPAGEHWND, 0, 0);
+
+    CHECK(GetFocus() == GetDlgItem(hwndPage, IDC_IMPORT_FROMFILES));
+    CheckRadioButton(hwndPage, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMREG, IDC_IMPORT_FROMREG);
+    Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_FROM);
+    Dialog_Press(hwndSheet, IDCANCEL);
 }
 
-static void FromRegistry(HWND hwndDlg)
+/* From the registry the old ones may be deleted, if all of a group has come along: No is the answer unless one says Yes. */
+static void FromRegistry(HWND hwndSheet)
 {
-    CheckRadioButton(hwndDlg, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMREG, IDC_IMPORT_FROMREG);
-    if (s_pfnPreview != NULL)
-        OnNextDialog(s_pfnPreview);
-    Dialog_Press(hwndDlg, IDOK);
-}
+    HWND hwndPage = (HWND)SendMessageW(hwndSheet, PSM_GETCURRENTPAGEHWND, 0, 0);
 
-static void SeeRegistry(HWND hwndDlg)
-{
-    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_IMPORT_GROUPS), 1);
-    CHECK(StrStrW(Dialog_GetEntry(hwndDlg, IDC_IMPORT_GROUPS, 0), L"Speech T\x00F6\x00F6ls; 2 items") != NULL);
-    Dialog_Press(hwndDlg, IDCANCEL);
+    CheckRadioButton(hwndPage, IDC_IMPORT_FROMFILES, IDC_IMPORT_FROMREG, IDC_IMPORT_FROMREG);
+    hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_GROUPS);
+    CHECK_INT(Dialog_EntryCount(hwndPage, IDC_IMPORT_GROUPS), 1);
+    CHECK(StrStrW(Dialog_GetEntry(hwndPage, IDC_IMPORT_GROUPS, 0), L"Mail; 1 item") != NULL);
+    ListView_SetCheckState(GetDlgItem(hwndPage, IDC_IMPORT_GROUPS), 0, TRUE);
+
+    /* The second time the group is here already, and there is a page more. */
+    if (Fixture_Exists(L"user\\Mail"))
+        Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_HERE);
+    Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_ITEMS);
+    Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_READY);
+    Go(hwndSheet, WIZ_NEXT, DLG_IMPORT_DONE);
+    Go(hwndSheet, WIZ_FINISH, 0);
 }
 
 static void groups_come_out_of_the_registry(void)
 {
     WCHAR szKey[64], szGroup[96];
     HKEY hKey = NULL;
+    int i;
 
     Fixture_Reset();
     Workspace_Reload(NULL, FALSE);
     wsprintfW(szKey, L"Software\\PMShell-tests-%lu", GetCurrentProcessId());
-    wsprintfW(szGroup, L"%s\\Speech", szKey);
+    wsprintfW(szGroup, L"%s\\Mail", szKey);
 
     /* On most computers there are none. */
-    s_pfnPreview = NULL;
-    OnNextDialog(FromRegistry);
+    OnNextDialog(NothingThere);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
     CHECK_INT(g_outside.cMessages, 1);
     CHECK(StrStrW(g_outside.szMessage, L"no old program groups in the registry") != NULL);
 
-    MakeGroup(TRUE);
+    BeginGroup(TRUE, "Mail", 1);
+    AddItem(0, 21, 0, "Mail", "Z:\\no\\MAIL.EXE", "", 0);
+    PutOffset(4, s_cb);
     CHECK(RegCreateKeyExW(HKEY_CURRENT_USER, szGroup, 0, NULL, REG_OPTION_VOLATILE, KEY_ALL_ACCESS, NULL, &hKey, NULL) ==
         ERROR_SUCCESS);
     CHECK(RegSetValueExW(hKey, NULL, 0, REG_BINARY, s_ab, s_cb) == ERROR_SUCCESS);
     RegCloseKey(hKey);
     g_outside.pszOldGroups = szKey;
-    s_pfnPreview = SeeRegistry;
-    OnNextDialog(FromRegistry);
-    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
-    CHECK(DialogCameUp());
+    for (i = 0; i < 2; i++)
+    {
+        g_outside.nAnswer = i == 0 ? IDNO : IDYES;
+        OnNextDialog(FromRegistry);
+        SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
+        CHECK(DialogCameUp());
+        CHECK(StrStrW(g_outside.szMessage, L"Delete the original import data?") != NULL);
+        CHECK(StrStrW(g_outside.szMessage, L": Mail") != NULL);
+        CHECK_INT(g_outside.cOldGroupsDeleted, i);
+        CHECK(Fixture_Exists(i == 0 ? L"user\\Mail\\Mail.lnk" : L"user\\Mail (2)\\Mail.lnk"));
+        if (i == 1)
+            CHECK_STR(g_outside.szOldGroup, L"Mail");
+        if (i == 0)
+            g_outside.pszOldGroups = szKey;
+    }
 
     g_outside.pszOldGroups = NULL;
     RegDeleteKeyW(HKEY_CURRENT_USER, szGroup);
@@ -552,14 +751,12 @@ static void an_old_program_manager_is_imported(void)
     g_outside.pszGroupsPicked = szFile;
 
     /* Who gives up has changed nothing. */
-    s_pfnPreview = GiveUp;
-    OnNextDialog(FromFiles);
+    OnNextDialog(GiveUp);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
     CHECK(DialogCameUp());
     CHECK(!Fixture_Exists(L"user\\Voices"));
 
-    s_pfnPreview = ReplaceAndImport;
-    OnNextDialog(FromFiles);
+    OnNextDialog(ReplaceAndImport);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
     CHECK(DialogCameUp());
     CHECK(Fixture_Exists(L"user\\Voices\\Say.lnk"));
@@ -596,10 +793,10 @@ static void odd_items_are_made_right_or_not_at_all(void)
     szLong[i] = L'\0';
     GroupRec_Set(&pi->pszFolder, szLong);
     AddTo(pg, L"Empty drive", L"A:\\SETUP.EXE", L"");
-    CHECK_INT(GroupIn_StateOf(&pg->pItems[0]), ITEM_BARE);
-    CHECK_INT(GroupIn_StateOf(&pg->pItems[2]), ITEM_MISSING);
+    CHECK_INT(StateOf(&pg->pItems[0]), ITEM_BARE);
+    CHECK_INT(StateOf(&pg->pItems[2]), ITEM_MISSING);
 
-    CHECK(GroupIn_Make(pg, afTake, L"Odd", &cFailed));
+    CHECK(MakeThem(pg, afTake, L"Odd", &cFailed));
     CHECK_INT(cFailed, 2);
     CHECK(!Fixture_Exists(L"user\\Odd\\Long.lnk"));
     CHECK(!Fixture_Exists(L"user\\Odd\\Bare.lnk"));
@@ -607,10 +804,10 @@ static void odd_items_are_made_right_or_not_at_all(void)
 
     /* One that Windows knows is told to be found, and is that one. */
     GroupRec_Set(&pg->pItems[0].pszCommand, L"NOTEPAD.EXE /x");
-    CHECK_INT(GroupIn_StateOf(&pg->pItems[0]), ITEM_FOUND);
-    CHECK(GroupIn_FindBare(&pg->pItems[0], szLong));
+    CHECK_INT(StateOf(&pg->pItems[0]), ITEM_FOUND);
+    Shortcut_FindProgram(L"NOTEPAD.EXE", szLong, ARRAYSIZE(szLong));
     afTake[1] = afTake[2] = FALSE;
-    CHECK(GroupIn_Make(pg, afTake, L"Found", &cFailed));
+    CHECK(MakeThem(pg, afTake, L"Found", &cFailed));
     CHECK(Shortcut_GetProgram(Fixture_Path(L"user\\Found\\Bare.lnk"), szProgram, ARRAYSIZE(szProgram), szArgs, ARRAYSIZE(szArgs)));
     CHECK(lstrcmpiW(szProgram, szLong) == 0);
     CHECK_STR(szArgs, L"/x");
@@ -635,4 +832,6 @@ void Tests_Exchange(void)
     RUN(a_command_in_quotes_keeps_its_own_path);
     RUN(groups_come_out_of_a_reg_file);
     RUN(groups_come_out_of_the_registry);
+    RUN(a_damaged_reg_file_harms_nobody);
+    RUN(what_is_here_already_is_not_doubled);
 }

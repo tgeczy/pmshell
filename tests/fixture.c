@@ -213,6 +213,15 @@ static HKEY StandInOpenOldGroups(BOOL fShared)
     return hKey;
 }
 
+static BOOL StandInDeleteOldGroup(const WCHAR *pszGroup, const BYTE *pb, UINT cb)
+{
+    (void)pb;
+    (void)cb;
+    g_outside.cOldGroupsDeleted++;
+    Str_Copy(g_outside.szOldGroup, ARRAYSIZE(g_outside.szOldGroup), pszGroup);
+    return TRUE;
+}
+
 static BOOL StandInPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
 {
     (void)hwndOwner;
@@ -1534,6 +1543,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInPickIcon,
         StandInPickGroupFiles,
         StandInOpenOldGroups,
+        StandInDeleteOldGroup,
         StandInGetCopiedFiles,
         StandInArrangeWindows,
     };

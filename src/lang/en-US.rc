@@ -229,40 +229,89 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 183, 181, 50, 14
 }
 
-DLG_IMPORTFROM DIALOGEX 0, 0, 250, 82
-STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Import Program Groups"
+DLG_IMPORT_FROM DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
 FONT 8, "MS Shell Dlg"
 {
-    GROUPBOX        "Where are the old groups?", -1, 7, 4, 236, 48
-    AUTORADIOBUTTON "In &files: .GRP, PROGMAN.INI or .reg", IDC_IMPORT_FROMFILES, 14, 17, 222, 12, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "In the &registry of this computer (Windows NT and 2000)", IDC_IMPORT_FROMREG, 14, 33, 222, 12
-    DEFPUSHBUTTON   "OK", IDOK, 137, 61, 50, 14, WS_GROUP
-    PUSHBUTTON      "Cancel", IDCANCEL, 193, 61, 50, 14
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Welcome", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "This wizard brings the program groups of Windows 3.1, Windows NT and Windows 2000 into PMShell. What you have here is neither changed nor replaced.", -1, 84, 24, 245, 28
+    GROUPBOX        "Where are the old groups?", -1, 84, 60, 245, 48
+    AUTORADIOBUTTON "In &files: .GRP, PROGMAN.INI or .reg", IDC_IMPORT_FROMFILES, 92, 73, 230, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "In the &registry of this computer (Windows NT and 2000)", IDC_IMPORT_FROMREG, 92, 89, 230, 12
+    LTEXT           "Choose Next to go on. Nothing is written before you have seen what will happen.", -1, 84, 120, 245, 20
 }
 
-DLG_IMPORT DIALOGEX 0, 0, 380, 268
-STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Import Program Groups"
+DLG_IMPORT_GROUPS DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
 FONT 8, "MS Shell Dlg"
 {
-    LTEXT           "&Groups found (Space checks one):", -1, 7, 7, 366, 8
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Which groups?", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&Groups found (Space checks one):", -1, 84, 24, 245, 8
     CONTROL         "", IDC_IMPORT_GROUPS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
-                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 17, 366, 74
-    LTEXT           "I&tems of this group (Space checks one):", -1, 7, 97, 366, 8
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 84, 34, 245, 122
+    LTEXT           "&Letters in the names:", IDC_IMPORT_LETTERSLABEL, 84, 166, 90, 8
+    COMBOBOX        IDC_IMPORT_LETTERS, 178, 164, 151, 90, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+}
+
+DLG_IMPORT_HERE DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Some groups are here already", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "At least one of the groups has the name of a group that you have already. What should be done with these?", -1, 84, 24, 245, 20
+    GROUPBOX        "Groups with the same name", -1, 84, 50, 245, 48
+    AUTORADIOBUTTON "&Make new groups, with a number behind the name", IDC_IMPORT_MAKENEW, 92, 63, 230, 12, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "&Add the items to the groups that are here", IDC_IMPORT_ADD, 92, 79, 230, 12
+    LTEXT           "If they are added, items that are here already are left out.", -1, 84, 108, 245, 20
+}
+
+DLG_IMPORT_ITEMS DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Which items?", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&Group:", -1, 84, 26, 30, 8
+    COMBOBOX        IDC_IMPORT_GROUP, 116, 24, 213, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "I&tems (Space checks one):", -1, 84, 42, 245, 8
     CONTROL         "", IDC_IMPORT_ITEMS, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL |
-                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 7, 107, 366, 82
-    PUSHBUTTON      "Check &All Items", IDC_IMPORT_ALL, 7, 193, 66, 14
-    LTEXT           "&Letters in the names:", IDC_IMPORT_LETTERSLABEL, 178, 196, 82, 8
-    COMBOBOX        IDC_IMPORT_LETTERS, 263, 194, 110, 90, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Folder &before:", -1, 7, 217, 48, 8
-    EDITTEXT        IDC_IMPORT_FROM, 57, 215, 110, 12, ES_AUTOHSCROLL
-    LTEXT           "Folder &now:", -1, 174, 217, 42, 8
-    EDITTEXT        IDC_IMPORT_TO, 218, 215, 96, 12, ES_AUTOHSCROLL
-    PUSHBUTTON      "&Replace", IDC_IMPORT_REPLACE, 321, 214, 52, 14
-    LTEXT           "", IDC_IMPORT_STATUS, 7, 234, 366, 8, SS_NOPREFIX
-    DEFPUSHBUTTON   "&Import", IDOK, 267, 247, 50, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 323, 247, 50, 14
+                    LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 84, 52, 245, 78
+    PUSHBUTTON      "Check &All Items", IDC_IMPORT_ALL, 84, 134, 66, 14
+    LTEXT           "&Old folder:", -1, 84, 156, 38, 8
+    EDITTEXT        IDC_IMPORT_FROM, 123, 154, 62, 12, ES_AUTOHSCROLL
+    LTEXT           "Fol&der now:", -1, 190, 156, 42, 8
+    EDITTEXT        IDC_IMPORT_TO, 233, 154, 46, 12, ES_AUTOHSCROLL
+    PUSHBUTTON      "&Replace", IDC_IMPORT_REPLACE, 283, 153, 46, 14
+    LTEXT           "", IDC_IMPORT_STATUS, 84, 173, 245, 8, SS_NOPREFIX
+}
+
+DLG_IMPORT_READY DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "Ready to import", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&What will happen:", -1, 84, 24, 245, 8
+    EDITTEXT        IDC_WIZ_TEXT, 84, 34, 245, 144, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
+}
+
+DLG_IMPORT_DONE DIALOGEX 0, 0, 336, 186
+STYLE WS_CHILD | WS_CAPTION | DS_SHELLFONT
+CAPTION ""
+FONT 8, "MS Shell Dlg"
+{
+    CONTROL         "", IDC_WIZ_PICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 8, 64, 62
+    LTEXT           "The import is done", IDC_WIZ_HEAD, 84, 8, 245, 10
+    LTEXT           "&What was done:", -1, 84, 24, 245, 8
+    EDITTEXT        IDC_WIZ_TEXT, 84, 34, 245, 144, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
 }
 
 DLG_PICKGROUP DIALOGEX 0, 0, 280, 202
@@ -610,7 +659,6 @@ STRINGTABLE
     IDS_IMPORT_NOITEMS     "No items"
     IDS_IMPORT_CHANGED     "%u items changed."
     IDS_IMPORT_CHANGEDONE  "1 item changed."
-    IDS_IMPORT_FAILED      "Not all of %s could be imported. An item cannot become a shortcut if nothing says where its program is, or if a path has more than 259 characters."
     IDS_IMPORT_NONE        "No group is checked. Press Space on a group to check it."
     IDS_IMPORT_NOGROUP     "There is no program group in there that can be read. Choose files that end in .GRP, PROGMAN.INI from an old Windows folder, or a .reg file with groups of Windows NT."
     IDS_IMPORT_FILTER      "Program groups (*.grp, progman.ini, *.reg)|*.grp;progman.ini;*.reg|All files|*.*|"
@@ -626,6 +674,39 @@ STRINGTABLE
     IDS_IMPORT_SHARED   ", for all users"
     IDS_IMPORT_UNREAD   "These could not be read, or there is nothing in them: %s\n\nRegedit of older Windows leaves large groups out of a .reg file."
     IDS_IMPORT_NOREG    "There are no old program groups in the registry of this computer. Only Program Manager of Windows NT and Windows 2000 keeps them there."
+    IDS_PLAN_GROUPS        "1 group will be imported."
+    IDS_PLAN_GROUPS + 1    "%u groups will be imported."
+    IDS_PLAN_ALLITEMS      "1 item comes with it."
+    IDS_PLAN_ALLITEMS + 1  "%u items in all."
+    IDS_PLAN_ITEMS         "1 item"
+    IDS_PLAN_ITEMS + 1     "%u items"
+    IDS_PLAN_ADDED         "%s: %s, added to the group that is here."
+    IDS_PLAN_NEW           "%s: %s, a new group."
+    IDS_PLAN_SAME          "1 item is here already and is left out."
+    IDS_PLAN_SAME + 1      "%u items are here already and are left out."
+    IDS_PLAN_NUMBER        "1 item has the name of another one and gets a number."
+    IDS_PLAN_NUMBER + 1    "%u items have the names of others and get a number."
+    IDS_PLAN_BARE          "1 item cannot be imported: nothing says where its program is."
+    IDS_PLAN_BARE + 1      "%u items cannot be imported: nothing says where their programs are."
+    IDS_PLAN_NOTYET        "Nothing has been written yet. Choose Next to import, or Back to change something."
+    IDS_DONE_NEW           "1 new group was made."
+    IDS_DONE_NEW + 1       "%u new groups were made."
+    IDS_DONE_ADDED         "1 group that was here got more items."
+    IDS_DONE_ADDED + 1     "%u groups that were here got more items."
+    IDS_DONE_ITEMS         "1 item was imported."
+    IDS_DONE_ITEMS + 1     "%u items were imported."
+    IDS_DONE_SAME          "1 item was here already and was left out."
+    IDS_DONE_SAME + 1      "%u items were here already and were left out."
+    IDS_DONE_FAILED        "1 item could not be imported."
+    IDS_DONE_FAILED + 1    "%u items could not be imported."
+    IDS_DONE_WHICH         "Not all went well with: %s. A path of more than 259 characters cannot become a shortcut, or Windows did not let PMShell write."
+    IDS_DONE_NOTHING       "No group was imported."
+    IDS_IMPORT_TWINSAME    ", here already"
+    IDS_IMPORT_TWINNAME    ", same name as another one that starts something else"
+    IDS_IMPORT_WIZARD      "Program Group Import Wizard"
+    IDS_IMPORT_DELETEOLD   "Delete the original import data?\n\nThese groups would be removed from the registry, where only the old Program Manager uses them: %s\n\nYour groups in PMShell stay."
+    IDS_IMPORT_DELETEFAIL  "Windows did not remove these from the registry: %s"
+    IDS_IMPORT_ISHERE      "a group by this name is here"
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"
     IDS_EXIT_UPDATERESTART "Update and restart"
