@@ -195,6 +195,9 @@ found by itself you can add by its name or address, and F2 gives it a name of yo
 | WebDAV, as Nextcloud has it | Open and save files, and put your files and folders there with Ctrl+V, or files with Ctrl+U |
 | FTP, such as ftp://ftp.gnu.org | Save files, and put your files and folders there with Ctrl+V, or files with Ctrl+U or the Upload button, where the server allows it |
 
+Ctrl+2, or the Local Folder button, puts a folder of this PC beside that of the server. F6 goes from one to the
+other, Ctrl+U sends what is selected there, and Ctrl+S saves into it.
+
 What you upload or save with Ctrl+S goes on while you do something else, one after the other. An icon beside the clock
 says how much is there, how fast it goes and about how long it will take. Enter on it, or Ctrl+J in the
 Network window, opens the list of transfers, with Pause and Cancel. You can close the Network window meanwhile.
@@ -839,6 +842,7 @@ The Network window, and servers:
 | `wfnettrust.c` | Looks at their certificates |
 | `wfnetsave.c` | Saves files and folders from them |
 | `wfnetfetch.c` | Finds all that is in those folders |
+| `wfnetlocal.c` | The folder of this PC beside that of the server |
 | `wfnetmenu.c` | The menu for a line |
 | `wfnetview.c` | Opens a copy of a file with a program |
 | `wfnetsend.c` | Uploads files and folders |
