@@ -13,6 +13,7 @@
 #include "settings.h"
 #include "shortcut.h"
 #include "startmenu.h"
+#include "twins.h"
 #include "util.h"
 
 #define PROGRAM_CCH     1024
@@ -44,6 +45,23 @@ BOOL GroupIn_Complete(GROUPREC *pg)
     }
     Mem_Free(pszProgram);
     return fDone;
+}
+
+void GroupIn_CheckKeys(GROUPREC *pg)
+{
+    TWIN twin;
+    UINT i;
+
+    for (i = 0; i < pg->cItems; i++)
+    {
+        GROUPITEM *pi = &pg->pItems[i];
+
+        if (pi->wKey != 0 && Twins_FindKey(pi->wKey, &twin))
+        {
+            pi->wKey = 0;
+            pi->fKeyTaken = TRUE;
+        }
+    }
 }
 
 /* TRUE if the path is this folder or below it, and then it is another one. pszOut has PROGRAM_CCH. */
@@ -104,11 +122,30 @@ static BOOL IsRemote(const WCHAR *psz)
     return GetDriveTypeW(szRoot) == DRIVE_REMOTE;
 }
 
+BOOL GroupIn_FindBare(const GROUPITEM *pi, WCHAR *pszOut)
+{
+    WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
+    BOOL fFound = FALSE;
+
+    if (pszProgram != NULL)
+    {
+        GroupRec_SplitCommand(pi->pszCommand, pszProgram, PROGRAM_CCH);
+        if (pszProgram[0] != L'\0' && lstrlenW(pszProgram) < MAX_PATH && IsBare(pszProgram))
+        {
+            Shortcut_FindProgram(pszProgram, pszOut, MAX_PATH);
+            fFound = !PathIsRelativeW(pszOut);
+        }
+    }
+    Mem_Free(pszProgram);
+    return fFound;
+}
+
 int GroupIn_StateOf(const GROUPITEM *pi)
 {
     WCHAR szFull[PROGRAM_CCH];
     WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
     DWORD dwAttributes;
+    UINT uErrorMode;
     int nState = ITEM_MISSING;
 
     if (pszProgram == NULL)
@@ -120,10 +157,14 @@ int GroupIn_StateOf(const GROUPITEM *pi)
     if (IsRemote(szFull) || IsRemote(pi->pszFolder) || IsRemote(pi->pszIconFile))
         nState = ITEM_REMOTE;
     else if (szFull[0] != L'\0' && IsBare(pszProgram))
-        nState = ITEM_BARE;
+        nState = GroupIn_FindBare(pi, szFull) ? ITEM_FOUND : ITEM_BARE;
     else if (szFull[0] != L'\0' && !PathIsRelativeW(szFull))
     {
+        /* A drive with nothing in it would bring up a question of Windows. */
+        uErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
+        SetErrorMode(uErrorMode | SEM_FAILCRITICALERRORS);
         dwAttributes = GetFileAttributesW(szFull);
+        SetErrorMode(uErrorMode);
         if (dwAttributes != INVALID_FILE_ATTRIBUTES && !(dwAttributes & FILE_ATTRIBUTE_DIRECTORY))
             nState = ITEM_READY;
     }
@@ -197,7 +238,7 @@ static BOOL GetLinkFile(const WCHAR *pszFolder, const WCHAR *pszLabel, WCHAR *ps
 
 static BOOL MakeItem(const GROUPITEM *pi, const WCHAR *pszFolder, PMITEM *pOut)
 {
-    WCHAR szFile[MAX_PATH];
+    WCHAR szFile[MAX_PATH], szFound[MAX_PATH];
     WCHAR *pszProgram = Mem_Alloc(PROGRAM_CCH * sizeof(WCHAR));
     NEWSHORTCUT ns;
     BOOL fDone = FALSE;
@@ -208,13 +249,21 @@ static BOOL MakeItem(const GROUPITEM *pi, const WCHAR *pszFolder, PMITEM *pOut)
         ns.pszArgs = GroupRec_SplitCommand(pi->pszCommand, pszProgram, PROGRAM_CCH);
         while (*ns.pszArgs == L' ')
             ns.pszArgs++;
-        ns.pszProgram = pszProgram;
+        ns.pszProgram = GroupIn_FindBare(pi, szFound) ? szFound : pszProgram;     /* as it was shown */
+
+        /* A shortcut has room for so much, and one that is cut short leads to another place. */
+        if (lstrlenW(pszProgram) < MAX_PATH && lstrlenW(pi->pszFolder) < MAX_PATH && lstrlenW(pi->pszIconFile) < MAX_PATH)
+            fDone = TRUE;
+
+        /* Windows would make "Desktop\\OLD.EXE" of a name that it does not know. */
+        if (ns.pszProgram == pszProgram && IsBare(pszProgram))
+            fDone = FALSE;
         ns.pszFolder = pi->pszFolder;
         ns.wKey = pi->wKey;
         ns.fMinimized = pi->fMinimized;
         ns.pszIconFile = pi->pszIconFile;
         ns.iIcon = pi->iIcon;
-        fDone = Shortcut_CreateFrom(szFile, &ns);
+        fDone = fDone && Shortcut_CreateFrom(szFile, &ns);
         if (fDone)
             fDone = (pOut->pszPath = Str_Dup(szFile)) != NULL;
     }
@@ -227,9 +276,10 @@ BOOL GroupIn_Make(const GROUPREC *pg, const BOOL *pfTake, const WCHAR *pszName, 
     WCHAR szFolder[MAX_PATH];
     PMITEM *pItems = Mem_Alloc((pg->cItems + 1) * sizeof(*pItems));
     PMGROUP group;
-    UINT i, c = 0;
+    UINT i, c = 0, uErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
     BOOL fDone;
 
+    SetErrorMode(uErrorMode | SEM_FAILCRITICALERRORS);
     *pcFailed = 0;
     /* Once more: the preview may have been open for a while. */
     fDone = pItems != NULL && !IsTaken(pszName) && !IsSpecial(pszName) && StartMenu_CreateGroupFolder(pszName) &&
@@ -261,5 +311,6 @@ BOOL GroupIn_Make(const GROUPREC *pg, const BOOL *pfTake, const WCHAR *pszName, 
     for (i = 0; pItems != NULL && i < c; i++)
         Mem_Free(pItems[i].pszPath);
     Mem_Free(pItems);
+    SetErrorMode(uErrorMode);
     return fDone;
 }

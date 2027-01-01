@@ -32,6 +32,7 @@ typedef struct WANTED {
 static GROUPSOURCE s_source;
 static WANTED *s_pWanted;
 static UINT s_cWanted;
+static UINT s_iLetters;             /* of c_auCodePages: what the names are read with */
 static BOOL s_fFilling;             /* the check marks are ours now, not the user's */
 static WCHAR s_szFirst[NAME_CCH];   /* the first group that was made */
 
@@ -106,6 +107,7 @@ static BOOL ReadSource(UINT uCodePage)
 
         if (pg == NULL || !GroupIn_Complete(pg))
             continue;
+        GroupIn_CheckKeys(pg);
         pw->pg = pg;
         pw->pfItems = Mem_Alloc((pg->cItems + 1) * sizeof(BOOL));
         pw->pnStates = Mem_Alloc((pg->cItems + 1) * sizeof(int));
@@ -210,10 +212,11 @@ static WANTED *Chosen(HWND hwndDlg)
 
 static void FillItems(HWND hwndDlg, int iSelect)
 {
-    static const UINT c_auStates[] = { IDS_IMPORT_READY, IDS_IMPORT_MISSING, IDS_IMPORT_BARE, IDS_IMPORT_REMOTE };
+    static const UINT c_auStates[] = { IDS_IMPORT_READY, IDS_IMPORT_MISSING, IDS_IMPORT_BARE, IDS_IMPORT_FOUND,
+        IDS_IMPORT_REMOTE };
     HWND hwndList = GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS);
     const WANTED *pw = Chosen(hwndDlg);
-    WCHAR szState[64];
+    WCHAR szState[MAX_PATH + 128], szFound[MAX_PATH];
     UINT i;
 
     s_fFilling = TRUE;
@@ -224,6 +227,10 @@ static void FillItems(HWND hwndDlg, int iSelect)
         const GROUPITEM *pi = &pw->pg->pItems[i];
 
         Str_Copy(szState, ARRAYSIZE(szState), Str_Load(c_auStates[pw->pnStates[i]]));
+        if (pw->pnStates[i] == ITEM_FOUND && GroupIn_FindBare(pi, szFound))
+            Str_Cat(szState, ARRAYSIZE(szState), szFound);
+        if (pi->wKey != 0 || pi->fKeyTaken)
+            Str_Cat(szState, ARRAYSIZE(szState), Str_Load(pi->fKeyTaken ? IDS_IMPORT_KEYTAKEN : IDS_IMPORT_KEY));
         AddLine(hwndList, (int)i, pi->pszLabel, szState, pi->pszCommand, pw->pfItems[i]);
     }
     if (i == 0)
@@ -256,7 +263,8 @@ static void FillGroups(HWND hwndDlg, int iSelect)
 
 /*
  * Who checks a group wants something in it: if nothing is, that is all of
- * it, and what is on another computer only if there is nothing else.
+ * it, and what is on another computer only if there is nothing else. What
+ * cannot become a shortcut is left out.
  */
 static void TakeSomething(WANTED *pw)
 {
@@ -267,9 +275,9 @@ static void TakeSomething(WANTED *pw)
         if (pw->pfItems[i])
             return;
     for (i = 0; i < pw->pg->cItems; i++)
-        fAny |= pw->pfItems[i] = pw->pnStates[i] != ITEM_REMOTE;
+        fAny |= pw->pfItems[i] = pw->pnStates[i] != ITEM_REMOTE && pw->pnStates[i] != ITEM_BARE;
     for (i = 0; !fAny && i < pw->pg->cItems; i++)
-        pw->pfItems[i] = TRUE;
+        pw->pfItems[i] = pw->pnStates[i] != ITEM_BARE;
 }
 
 static void SayStatus(HWND hwndDlg, const WCHAR *psz)
@@ -318,7 +326,8 @@ static void TakeAll(HWND hwndDlg)
     UINT i;
 
     for (i = 0; pw != NULL && i < pw->pg->cItems; i++)
-        ListView_SetCheckState(hwndList, (int)i, TRUE);
+        if (pw->pnStates[i] != ITEM_BARE)
+            ListView_SetCheckState(hwndList, (int)i, TRUE);
     SendMessageW(hwndDlg, WM_NEXTDLGCTL, (WPARAM)hwndList, TRUE);
 }
 
@@ -350,8 +359,18 @@ static void TakeCodePage(HWND hwndDlg)
 {
     int i = (int)SendDlgItemMessageW(hwndDlg, IDC_IMPORT_LETTERS, CB_GETCURSEL, 0, 0);
 
-    if (i >= 0 && i < (int)ARRAYSIZE(c_auCodePages) && ReadSource(c_auCodePages[i]))
-        FillGroups(hwndDlg, 0);
+    if (i < 0 || i >= (int)ARRAYSIZE(c_auCodePages))
+        return;
+
+    /* An old Windows may not have these letters installed: then it stays with those from before. */
+    if (ReadSource(c_auCodePages[i]))
+        s_iLetters = (UINT)i;
+    else
+    {
+        SendDlgItemMessageW(hwndDlg, IDC_IMPORT_LETTERS, CB_SETCURSEL, s_iLetters, 0);
+        ReadSource(c_auCodePages[s_iLetters]);
+    }
+    FillGroups(hwndDlg, 0);
 }
 
 /* TRUE if a group was made. */
@@ -393,6 +412,7 @@ static void OnInit(HWND hwndDlg)
     BOOL fLetters = GroupSource_HasCodePage(&s_source);
     UINT i;
 
+    s_iLetters = 0;
     InitList(GetDlgItem(hwndDlg, IDC_IMPORT_GROUPS), 32, 26);
     InitList(GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS), 32, 24);
     for (i = 0; i < ARRAYSIZE(c_auCodePages); i++)

@@ -443,6 +443,46 @@ static void an_old_program_manager_is_imported(void)
     Fixture_Reset();
 }
 
+/* A name alone is not looked for, a path that is too long is not cut short, and nobody loses a key to an old group. */
+static void odd_items_are_made_right_or_not_at_all(void)
+{
+    GROUPREC *pg = GroupRec_New();
+    BOOL afTake[3] = { TRUE, TRUE, TRUE };
+    WCHAR szLong[400], szProgram[MAX_PATH], szArgs[MAX_PATH];
+    GROUPITEM *pi;
+    UINT i, cFailed;
+
+    Fixture_Reset();
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Mine.lnk"), L"notepad.exe"));
+    AddTo(pg, L"Bare", L"NO-SUCH.EXE /x", L"");
+    pi = AddTo(pg, L"Long", L"C:\\A.EXE", L"");
+    for (i = 0; i < ARRAYSIZE(szLong) - 1; i++)
+        szLong[i] = i < 3 ? L"C:\\"[i] : i % 50 == 0 ? L'\\' : L'a';
+    szLong[i] = L'\0';
+    GroupRec_Set(&pi->pszFolder, szLong);
+    AddTo(pg, L"Empty drive", L"A:\\SETUP.EXE", L"");
+    CHECK_INT(GroupIn_StateOf(&pg->pItems[0]), ITEM_BARE);
+    CHECK_INT(GroupIn_StateOf(&pg->pItems[2]), ITEM_MISSING);
+
+    CHECK(GroupIn_Make(pg, afTake, L"Odd", &cFailed));
+    CHECK_INT(cFailed, 2);
+    CHECK(!Fixture_Exists(L"user\\Odd\\Long.lnk"));
+    CHECK(!Fixture_Exists(L"user\\Odd\\Bare.lnk"));
+    CHECK(Fixture_Exists(L"user\\Odd\\Empty drive.lnk"));
+
+    /* One that Windows knows is told to be found, and is that one. */
+    GroupRec_Set(&pg->pItems[0].pszCommand, L"NOTEPAD.EXE /x");
+    CHECK_INT(GroupIn_StateOf(&pg->pItems[0]), ITEM_FOUND);
+    CHECK(GroupIn_FindBare(&pg->pItems[0], szLong));
+    afTake[1] = afTake[2] = FALSE;
+    CHECK(GroupIn_Make(pg, afTake, L"Found", &cFailed));
+    CHECK(Shortcut_GetProgram(Fixture_Path(L"user\\Found\\Bare.lnk"), szProgram, ARRAYSIZE(szProgram), szArgs, ARRAYSIZE(szArgs)));
+    CHECK_STR(szProgram, szLong);
+    CHECK_STR(szArgs, L"/x");
+    GroupRec_Free(pg);
+    Fixture_Reset();
+}
+
 void Tests_Exchange(void)
 {
     Test_Suite("Groups of the old Program Managers");
@@ -456,4 +496,5 @@ void Tests_Exchange(void)
     RUN(only_whole_folders_are_replaced);
     RUN(an_old_group_becomes_a_new_one);
     RUN(an_old_program_manager_is_imported);
+    RUN(odd_items_are_made_right_or_not_at_all);
 }

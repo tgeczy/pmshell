@@ -13,11 +13,15 @@
 
 #include "grouprec.h"
 
+/* Keys that items have here already are not taken from them: wKey is 0 then, and fKeyTaken says so. */
+void GroupIn_CheckKeys(GROUPREC *pg);
+
 /* What would become of an item. */
 enum {
     ITEM_READY,         /* the program is there */
     ITEM_MISSING,       /* it is not */
-    ITEM_BARE,          /* only a name, and nothing says where it is */
+    ITEM_BARE,          /* only a name, and nothing says where it is: no shortcut can be made of it */
+    ITEM_FOUND,         /* the same, but Windows knows a program by that name, which may be another one */
     ITEM_REMOTE         /* something of it is on another computer: Windows would ask that one as soon as it is shown */
 };
 
@@ -35,6 +39,9 @@ BOOL GroupIn_Complete(GROUPREC *pg);
 UINT GroupIn_ReplaceFolder(GROUPREC *pg, const WCHAR *pszFrom, const WCHAR *pszTo);
 
 int  GroupIn_StateOf(const GROUPITEM *pi);
+
+/* For ITEM_FOUND: the program it would be. pszOut has MAX_PATH. */
+BOOL GroupIn_FindBare(const GROUPITEM *pi, WCHAR *pszOut);
 
 /*
  * The name the new group will have: that of the old one, if it can be one

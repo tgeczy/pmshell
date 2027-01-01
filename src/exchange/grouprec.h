@@ -21,6 +21,7 @@ typedef struct GROUPITEM {
     BOOL   fMinimized;
     int    x, y;            /* where its icon was */
     UINT   uRow;            /* for GroupRec_SortByPlace */
+    BOOL   fKeyTaken;       /* wKey was one that another item has here, and is 0 now */
 } GROUPITEM;
 
 typedef struct GROUPREC {

@@ -611,3 +611,6 @@
 #define IDS_IMPORT_TITLE        365
 #define IDS_IMPORT_LETTERS      366
 /* 366 to 371 are the letters, in the order of importdlg.c */
+#define IDS_IMPORT_KEY          372
+#define IDS_IMPORT_KEYTAKEN     373
+#define IDS_IMPORT_FOUND        374
