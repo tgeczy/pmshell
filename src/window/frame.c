@@ -8,6 +8,7 @@
  */
 
 #include "pmshell.h"
+#include "flatbutton.h"
 #include "frame.h"
 #include "actions.h"
 #include "apphost.h"
@@ -587,6 +588,13 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
     case WM_TIMECHANGE:
         Clock_Update();
         break;
+
+    case WM_DRAWITEM:
+        /* The Groups button is the only thing in this window that is drawn here. */
+        if (((const DRAWITEMSTRUCT *)lParam)->CtlID != IDM_WINDOW_GROUPS)
+            break;
+        FlatButton_Draw((const DRAWITEMSTRUCT *)lParam);
+        return TRUE;
 
     case WM_NOTIFY:
         if (RunDlg_OnNotify(lParam, &lResult))

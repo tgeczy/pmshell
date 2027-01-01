@@ -820,6 +820,9 @@ static void OpenNew(HWND hwnd)
 
     s_pfnNew = (WNDPROC)SetWindowLongPtrW(s_hwndNew, GWLP_WNDPROC, (LONG_PTR)NewProc);
     SendMessageW(s_hwndNew, WM_SETFONT, (WPARAM)SendMessageW(s_hwndList, WM_GETFONT, 0, 0), FALSE);
+
+    /* Where the keyboard is and the underlined letter are to be seen: nearly everybody is here by a key. */
+    SendMessageW(hwnd, WM_UPDATEUISTATE, MAKEWPARAM(UIS_CLEAR, UISF_HIDEFOCUS | UISF_HIDEACCEL), 0);
 }
 
 static void OpenDesks(HWND hwnd)

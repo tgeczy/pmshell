@@ -12,8 +12,8 @@
 #include "dpi.h"
 #include "a11y.h"
 #include "actions.h"
-#include "buttonpic.h"
 #include "clock.h"
+#include "flatbutton.h"
 #include "search.h"
 #include "util.h"
 #include "workspace.h"
@@ -27,7 +27,6 @@ static HFONT s_hFont;
 static int   s_cyText;          /* height of the Find box */
 static int   s_cyRow;           /* height of the buttons, which have pictures; also their width without a word */
 static int   s_cxGroups;        /* width of the button with its word */
-static BOOL  s_fPicture;        /* it has one, and can do without the word */
 
 /* The font of message boxes: what the rest of Windows writes its controls in. */
 static HFONT CreateBarFont(void)
@@ -87,25 +86,17 @@ BOOL Toolbar_Create(HWND hwndFrame)
     MeasureBar(hwndFrame);
 
     /* The button sends the command of the Window menu's Groups entry. */
-    s_hwndGroups = CreateWindowExW(0, L"BUTTON", Str_Load(IDS_GROUPSWORD),
-        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-        0, 0, 0, 0, hwndFrame, (HMENU)(UINT_PTR)IDM_WINDOW_GROUPS, g_hInst, NULL);
-
+    s_hwndGroups = FlatButton_Create(hwndFrame, IDM_WINDOW_GROUPS, Str_Load(IDS_GROUPSWORD), IDI_GROUPS);
     if (s_hwndGroups == NULL)
         return FALSE;
 
     /* The picture and one word are seen; a screen reader and the tooltip say it in full, with the key. */
     SendMessageW(s_hwndGroups, WM_SETFONT, (WPARAM)s_hFont, FALSE);
-    s_fPicture = ButtonPic_Set(s_hwndGroups, IDI_GROUPS, Actions_GetPictureSize(), (s_cyRow - Actions_GetPictureSize()) / 2);
+    FlatButton_SetPictureSize(s_hwndGroups, Actions_GetPictureSize());
     A11y_SetName(s_hwndGroups, pszButton);
     AddTooltip(hwndFrame, s_hwndGroups, pszButton);
 
     return Actions_Create(hwndFrame, s_hFont) && Search_Create(hwndFrame, s_hFont) && Clock_Create(hwndFrame, s_hFont);
-}
-
-static void SetPicture(void)
-{
-    s_fPicture = ButtonPic_Set(s_hwndGroups, IDI_GROUPS, Actions_GetPictureSize(), (s_cyRow - Actions_GetPictureSize()) / 2);
 }
 
 /* Whatever had the font of the bar gets the new one. */
@@ -125,8 +116,7 @@ void Toolbar_OnNewDpi(HWND hwndFrame)
     EnumChildWindows(hwndFrame, ChangeFont, (LPARAM)hOld);
     DeleteObject(hOld);
 
-    ButtonPic_Free(s_hwndGroups);
-    SetPicture();
+    FlatButton_SetPictureSize(s_hwndGroups, Actions_GetPictureSize());
     Actions_OnNewDpi();
 }
 
@@ -140,7 +130,7 @@ int Toolbar_Layout(int cxFrame)
 
     xEnd -= Clock_Layout(xEnd, yText, s_cyText);
     fWords = 5 * BAR_MARGIN + s_cxGroups + Actions_GetWidthWithWords() + FIND_LEAST <= xEnd;
-    cxGroups = fWords || !s_fPicture ? s_cxGroups : s_cyRow;
+    cxGroups = fWords ? s_cxGroups : s_cyRow;
     xActions = cxGroups + 2 * BAR_MARGIN;
     xSearch = xActions + Actions_Layout(xActions, BAR_MARGIN, s_cyRow, fWords) + 2 * BAR_MARGIN;
 

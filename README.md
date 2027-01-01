@@ -614,6 +614,7 @@ thing:
 |---|---|
 | `frame.c` | The main window and where every command arrives |
 | `wayback.c` | Back to the program in which Windows+D or the Windows key was pressed |
+| `flatbutton.c` | A button that looks like one of a toolbar: Groups, beside the actions |
 | `buttonpic.c` | A small picture on a button |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
