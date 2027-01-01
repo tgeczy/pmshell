@@ -124,8 +124,11 @@ void Notify_GetTitle(const NOTE *pn, WCHAR *pszOut, UINT cchOut)
     DWORD dwKind = Notify_GetKind(pn);
     const WCHAR *pszKind = dwKind != NIIF_NONE ? Str_Load(IDS_NOTEKIND_INFO + dwKind - NIIF_INFO) : L"";
 
-    /* Many a program says so itself, and would be read twice. */
-    if (dwKind == NIIF_NONE || StrCmpNIW(pn->szTitle, pszKind, lstrlenW(pszKind)) == 0)
+    /*
+     * Many a program says so itself, and would be read twice. And that it is
+     * information goes without saying: it would only stand before the rest.
+     */
+    if (dwKind <= NIIF_INFO || StrCmpNIW(pn->szTitle, pszKind, lstrlenW(pszKind)) == 0)
         Str_Copy(pszOut, cchOut, pn->szTitle);
     else if (pn->szTitle[0] == L'\0')
         Str_Copy(pszOut, cchOut, pszKind);

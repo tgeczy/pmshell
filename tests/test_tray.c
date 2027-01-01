@@ -324,7 +324,7 @@ static void a_balloon_is_shown_and_can_be_read_again(void)
     /* The newest first; Enter is a click on the balloon. */
     s_cTold = 0;
     Open(HOTKEY_TRAYNOTES, LookAndOpen);
-    CHECK_STR(s_szEntry, L"Information; From Bela");
+    CHECK_STR(s_szEntry, L"From Bela");
     CHECK(Told(WM_USER + 5));
     CHECK_STR(Notify_Get(1)->szTitle, L"New mail");
     CHECK_STR(Notify_Get(1)->szText, L"From Anna");
@@ -994,7 +994,7 @@ static void WatchTheList(HWND hwndDlg)
 
     /* The new one is above. */
     SendMessageW(hwndList, WM_KEYDOWN, VK_UP, 0);
-    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), L"Information: New; While it is open");
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_TRAYLIST), L"New; While it is open");
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 
@@ -1003,7 +1003,7 @@ static void a_notification_that_comes_while_the_list_is_open_is_in_it(void)
     Begin();
     Notify_Show(0, L"First", L"One", NIIF_INFO);
     Open(HOTKEY_TRAYNOTES, WatchTheList);
-    CHECK_STR(s_szEntry, L"Information: First; One");
+    CHECK_STR(s_szEntry, L"First; One");
     CHECK_INT(s_acLines[1], s_acLines[0] + 1);
     End();
 }

@@ -283,9 +283,9 @@ Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
   again with Windows+N; F3 can have them cleared after some minutes.
   They have the sound that Windows is set to for notifications, and F3 can turn
   it off.
-- **Information, warning or error**: where a program says which its balloon is, it
-  begins with that word, as in "Warning: Disk", and has the picture of Windows for it, in
-  the corner of the screen and in the list.
+- **Warning or error**: where a program says that its balloon is one, it begins
+  with that word, as in "Warning: Disk". Each kind has the picture of Windows for
+  it, in the corner of the screen and in the list.
 - **Toasts**, the newer kind of notification, come up the same way, with the
   name of the app that sent them, and are in the same list. This is for Windows
   10 version 1607 and later, where a program may read them. Windows 8 and 8.1

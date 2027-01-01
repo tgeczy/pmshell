@@ -1291,9 +1291,17 @@ PMGROUP *Group(const WCHAR *pszName)
 
 PMGROUP *Results(void)
 {
-    HWND hwnd = FindWindowExW(g_hwndMDI, NULL, L"PMShellGroup", Str_Load(IDS_RESULTSTITLE));
+    HWND hwnd = NULL;
 
-    return hwnd ? (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA) : NULL;
+    /* Not by its title, which says what is shown. */
+    while ((hwnd = FindWindowExW(g_hwndMDI, hwnd, L"PMShellGroup", NULL)) != NULL)
+    {
+        PMGROUP *pg = (PMGROUP *)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+
+        if (pg != NULL && pg->fResults)
+            return pg;
+    }
+    return NULL;
 }
 
 const WCHAR *ActiveGroup(void)
