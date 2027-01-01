@@ -102,6 +102,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="two folders side by side"><param name="Local" value="panes.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="type, sorting by"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="typing a path"><param name="Local" value="address.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="transfers"><param name="Local" value="transfers.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="uploading files"><param name="Local" value="ftp.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="View menu"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="web folders"><param name="Local" value="web.htm"></OBJECT>

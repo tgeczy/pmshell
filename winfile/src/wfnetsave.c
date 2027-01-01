@@ -16,7 +16,6 @@
 #include "winfile.h"
 #include "wfnetsave.h"
 #include "wfnetfile.h"
-#include "wfnetprogress.h"
 #include "wfnetweb.h"
 
 #include <shlwapi.h>
@@ -41,15 +40,13 @@ Sink(VOID *pv, const BYTE *pb, DWORD cb, ULONGLONG cbAll)
    SAVE *pSave = pv;
    DWORD cbWritten;
 
-   if (pSave->progress.bStopped)
-      return ERROR_CANCELLED;
    if (!WriteFile(pSave->hFile, pb, cb, &cbWritten, NULL))
       return GetLastError();
    if (cbWritten != cb)
       return ERROR_DISK_FULL;
    pSave->progress.cbAll = cbAll;
    pSave->progress.cbDone += cb;
-   return NO_ERROR;
+   return NetProgressStep(&pSave->progress, cb);
 }
 
 /* Windows asks before it starts a program that came from elsewhere. Only NTFS can keep this. */
@@ -86,9 +83,21 @@ Work(NETPROGRESS *pWork)
    if (pSave->hFile == INVALID_HANDLE_VALUE)
       return GetLastError();
    InterlockedExchange(&pSave->bMade, TRUE);
-   dwError = NetWebGet(&waiter, pSave->szUrl, Sink, pSave);
-   if (!dwError && pWork->cbAll && pWork->cbDone != pWork->cbAll)
-      dwError = ERROR_HANDLE_EOF;
+   for (;;) {
+      InterlockedExchange(&pWork->bHeld, FALSE);
+      dwError = NetProgressStep(pWork, 0);
+      if (!dwError)
+         dwError = NetWebGet(&waiter, pSave->szUrl, Sink, pSave);
+      if (!dwError && pWork->cbAll && pWork->cbDone != pWork->cbAll)
+         dwError = ERROR_HANDLE_EOF;
+      if (!dwError || !pWork->bHeld || pWork->bStopped)
+         break;
+      /* The server did not wait as long as the user has paused it. */
+      InterlockedIncrement(&pWork->cAgain);
+      pWork->cbDone = 0;
+      SetFilePointer(pSave->hFile, 0, NULL, FILE_BEGIN);
+      SetEndOfFile(pSave->hFile);
+   }
    CloseHandle(pSave->hFile);
 
    if (!dwError && !pWork->bStopped) {
@@ -141,6 +150,25 @@ PathIn(HWND hwnd, LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszPath)
 DWORD
 NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder)
 {
+   NETPROGRESS *pWork;
+   DWORD dwError = NetSaveNew(hwnd, pszUrl, pszName, pszFolder, &pWork);
+
+   if (!dwError) {
+      dwError = NetProgressRun(hwnd, pWork);
+      NetProgressFree(pWork);
+   }
+   return dwError;
+}
+
+LPCWSTR
+NetSavePath(const NETPROGRESS *pWork)
+{
+   return ((const SAVE *)pWork)->szPath;
+}
+
+DWORD
+NetSaveNew(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder, NETPROGRESS **ppWork)
+{
    SAVE *pSave = LocalAlloc(LPTR, sizeof(*pSave));
    WCHAR szName[MAX_PATH];
    LPWSTR psz;
@@ -163,10 +191,11 @@ NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder)
       lstrcpynW(pSave->szPath, szName, COUNTOF(pSave->szPath));
       dwError = NetFileAskWhere(hwnd, pSave->szPath, COUNTOF(pSave->szPath));
    }
-   if (!dwError) {
-      wnsprintfW(pSave->szPart, COUNTOF(pSave->szPart), L"%s.%08lx.part", pSave->szPath, GetTickCount());
-      dwError = NetProgressRun(hwnd, &pSave->progress);
+   if (dwError) {
+      NetProgressFree(&pSave->progress);
+      return dwError;
    }
-   NetProgressFree(&pSave->progress);
-   return dwError;
+   wnsprintfW(pSave->szPart, COUNTOF(pSave->szPart), L"%s.%08lx.part", pSave->szPath, GetTickCount());
+   *ppWork = &pSave->progress;
+   return NO_ERROR;
 }

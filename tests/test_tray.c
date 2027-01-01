@@ -983,6 +983,32 @@ static void QuitWhileListed(HWND hwndDlg)
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 
+static WCHAR s_szOther[256];
+
+static void Count(HWND hwndDlg)
+{
+    Ask(NIM_MODIFY, 1, L"Copying, 20 %");
+    Ask(NIM_MODIFY, 2, L"Mail, 3 new");
+    SendMessageW(hwndDlg, WM_TIMER, 1, 0);
+    Look(hwndDlg);
+    lstrcpynW(s_szOther, Dialog_GetEntry(hwndDlg, IDC_TRAYLIST, 1), ARRAYSIZE(s_szOther));
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+/* A program that counts in the words of its icon is read once, and not with every number. */
+static void the_line_the_keyboard_is_on_keeps_its_words(void)
+{
+    Begin();
+    CHECK(Ask(NIM_ADD, 1, L"Copying, 10 %"));
+    CHECK(Ask(NIM_ADD, 2, L"Mail"));
+    Open(HOTKEY_TRAYICONS, Count);
+    CHECK_STR(s_szEntry, L"Copying, 10 %");
+    CHECK_STR(s_szOther, L"Mail, 3 new");
+    Open(HOTKEY_TRAYICONS, LookAndClose);
+    CHECK_STR(s_szEntry, L"Copying, 20 %");
+    End();
+}
+
 /* There is always a line chosen. */
 static void an_icon_that_goes_while_the_list_is_open_is_not_in_it(void)
 {
@@ -1028,5 +1054,6 @@ void Tests_Tray(void)
     RUN(the_last_list_asked_for_is_the_one_that_opens);
     RUN(a_notification_that_comes_while_the_list_is_open_is_in_it);
     RUN(an_icon_that_goes_while_the_list_is_open_is_not_in_it);
+    RUN(the_line_the_keyboard_is_on_keeps_its_words);
     RUN(a_notification_that_goes_while_it_is_answered_leaves_the_keyboard_on_the_list);
 }

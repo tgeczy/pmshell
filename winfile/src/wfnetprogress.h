@@ -24,8 +24,14 @@ typedef struct NETPROGRESS {
    VOID (*pfnTitle)(const struct NETPROGRESS *, LPWSTR psz, INT cch);
    VOID (*pfnStopped)(struct NETPROGRESS *);                   /* NULL, or called when the user stops it */
    VOID (*pfnFree)(struct NETPROGRESS *);                      /* NULL, or called before it is freed */
-   HWND hwnd;                                                  /* the window, for questions in front of it */
-   volatile LONG bStopped;
+   HWND hwnd;                                                  /* questions come up in front of this window, */
+   HWND hwndTell;                                              /* and this one gets uMsgTell with nTell in wParam when */
+   UINT uMsgTell;                                              /* it is done, but not if it was stopped */
+   WPARAM nTell;
+   volatile LONG bStopped, bPaused;
+   volatile LONG bHeld;                                        /* it has been paused; set back by the work itself */
+   volatile LONG cAgain;                                       /* how often a file had to begin again after that */
+   volatile LONG cbMoved;                                      /* only ever goes up, and round: for the speed */
    ULONGLONG cbDone, cbAll;                                    /* cbAll is 0 if nobody knows */
    DWORD dwError;
    LONG cOwners;
@@ -35,6 +41,13 @@ typedef struct NETPROGRESS {
    still be waiting for the server, and pWork has to live on. So it is let go of with NetProgressFree, always. */
 DWORD NetProgressRun(HWND hwnd, NETPROGRESS *pWork);
 VOID NetProgressFree(NETPROGRESS *pWork);
+
+/* The same without a window of its own. hwnd, hwndTell, uMsgTell and nTell are set before. FALSE if it has not begun. */
+BOOL NetProgressBegin(NETPROGRESS *pWork);
+VOID NetProgressStop(NETPROGRESS *pWork);
+
+/* The work says so whenever it has moved some bytes. Waits while it is paused. 0, or ERROR_CANCELLED. */
+DWORD NetProgressStep(NETPROGRESS *pWork, DWORD cb);
 
 /* Before the program ends: what was stopped may still be putting things in order. Waits a few seconds at most. */
 VOID NetProgressWait(VOID);

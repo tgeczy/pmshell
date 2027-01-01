@@ -26,6 +26,10 @@
 #include "wfnetclip.h"
 #include "wfnetsend.h"
 #include "wfnetprogress.h"
+#include "wfnetjobs.h"
+#include "wfnetwho.h"
+#include "wfshow.h"
+#include "wfa11y.h"
 #include "wfnetftp.h"
 #include "../../src/apps/frontpass.h"
 #include "../../src/parcel.h"
@@ -38,10 +42,13 @@
 #define UM_ENTERED      (WM_APP + 3)
 #define UM_PAGED        (WM_APP + 4)
 #define UM_PASTE        (WM_APP + 5)
+#define UM_SHOWN        (WM_APP + 6)
+#define UM_COMEBACK     (WM_APP + 7)
 
 #define COMPUTERS_MAX   256
 #define ID_WAITTIMER    1
 #define WAIT_LINE_MS    500
+#define COMEBACK_MS     3000
 #define TEXT_CCH        (NETPATH_CCH + 256)
 
 enum { KIND_COMPUTER, KIND_DRIVE, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT, KIND_WEBFOLDER,
@@ -53,7 +60,7 @@ typedef struct {
    WCHAR szPath[NETPATH_CCH];
 } ITEM;
 
-static HWND s_hwndList;
+static HWND s_hwndNetwork, s_hwndList;
 static NETCOMPUTER s_aComputers[COMPUTERS_MAX];    /* by name */
 static INT s_cComputers;
 static WPARAM s_nSearch, s_nJob;
@@ -112,12 +119,9 @@ ShowWords(HWND hwnd)
 }
 
 VOID
-NetworkShowError(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszName)
+NetworkErrorText(UINT ids, DWORD dwError, LPCWSTR pszName, LPCWSTR pszBetween, LPWSTR pszText, INT cch)
 {
-   WCHAR szWhy[TEXT_CCH], szText[2 * TEXT_CCH], szCaption[64];
-
-   if (dwError == ERROR_CANCELLED)
-      return;
+   WCHAR szWhy[TEXT_CCH];
 
    szWhy[0] = CHAR_NULL;
    if (dwError == ERROR_SMB_GUEST_LOGON_BLOCKED)
@@ -132,9 +136,19 @@ NetworkShowError(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszName)
       COUNTOF(szWhy), NULL))
       wnsprintfW(szWhy, COUNTOF(szWhy), L"%lu", dwError);
 
-   Say(szText, COUNTOF(szText), ids, pszName);
-   StrCatBuffW(szText, L"\n\n", COUNTOF(szText));
-   StrCatBuffW(szText, szWhy, COUNTOF(szText));
+   Say(pszText, cch, ids, pszName);
+   StrCatBuffW(pszText, pszBetween, cch);
+   StrCatBuffW(pszText, szWhy, cch);
+}
+
+VOID
+NetworkShowError(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszName)
+{
+   WCHAR szText[2 * TEXT_CCH], szCaption[64];
+
+   if (dwError == ERROR_CANCELLED)
+      return;
+   NetworkErrorText(ids, dwError, pszName, L"\n\n", szText, COUNTOF(szText));
    Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
    MessageBox(hwnd, szText, szCaption, MB_OK | MB_ICONEXCLAMATION);
 }
@@ -495,6 +509,16 @@ Start(LPCWSTR pszArgument)
    return TRUE;
 }
 
+VOID
+NetworkShowFile(HWND hwnd, LPCWSTR pszPath)
+{
+   WCHAR sz[NETPATH_CCH + 16];
+
+   wnsprintfW(sz, COUNTOF(sz), L"%s \"%s\"", SELECT_SWITCH, pszPath);
+   if (!Start(sz))
+      ShowError(hwnd, GetLastError(), PathFindFileName(pszPath));
+}
+
 static VOID
 Enter(HWND hwnd, const ITEM *pItem)
 {
@@ -625,12 +649,131 @@ GoUp(HWND hwnd)
       ShowTop(hwnd, s_szPlace);
 }
 
+/* ---- Uploads and downloads ---- */
+
+static BOOL
+IsHere(VOID)
+{
+   return GetActiveWindow() == s_hwndNetwork;
+}
+
+static VOID
+SayAloud(UINT ids, LPCWSTR pszName)
+{
+   HWND hwndWords = GetDlgItem(s_hwndNetwork, IDC_NET_STATUS);
+   WCHAR sz[TEXT_CCH];
+
+   Say(sz, COUNTOF(sz), ids, pszName);
+   SetWindowText(hwndWords, sz);
+   if (IsHere())
+      A11yTell(hwndWords);
+}
+
+/* The keyboard goes to what has come, unless the user has gone on meanwhile. */
+static BOOL
+OnJobOver(const NETJOB *pJob)
+{
+   HWND hwnd = s_hwndNetwork;
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR szFolder[NETPATH_CCH], szLine[NETPATH_CCH];
+   BOOL bFolder = IsWindowVisible(hwnd) && !s_bAsking && lstrcmp(s_szServer, pJob->szFolder) == 0;
+   BOOL bHere = IsHere(), bStill;
+
+   if (!pJob->bUpload) {
+      if (pJob->nState == JOB_DONE && IsWindowVisible(hwnd))
+         SayAloud(IDS_NET_ISSAVED, pJob->szName);
+      else if (pJob->nState == JOB_FAILED && bHere)
+         NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, pJob->dwError, pJob->szName);
+      return bHere;
+   }
+
+   if (!bFolder)
+      return FALSE;
+   /* The job may be gone when the box closes. */
+   bStill = !pItem || lstrcmp(pItem->szPath, pJob->szFrom) == 0;
+   lstrcpyn(szFolder, pJob->szFolder, COUNTOF(szFolder));
+   lstrcpyn(szLine, bStill || !pItem ? pJob->szLast : pItem->szPath, COUNTOF(szLine));
+   if (pJob->nState == JOB_FAILED && bHere) {
+      bStill = TRUE;
+      NetworkShowError(hwnd, IDS_NET_CANNOTSEND, pJob->dwError, pJob->szEnd);
+   }
+   if (szLine[0] && lstrcmp(s_szServer, szFolder) == 0)
+      OpenWebFolder(hwnd, szFolder, szLine);
+   return bHere && bStill;
+}
+
+static VOID
+Show(VOID)
+{
+   if (IsIconic(s_hwndNetwork))
+      ShowWindow(s_hwndNetwork, SW_RESTORE);
+   ShowWindow(s_hwndNetwork, SW_SHOW);
+   SetForegroundWindow(GetLastActivePopup(s_hwndNetwork));
+}
+
+static VOID
+GoToFolder(LPCWSTR pszFolder)
+{
+   Show();
+   if (lstrcmp(s_szServer, pszFolder))
+      OpenWebFolder(s_hwndNetwork, pszFolder, L"");
+}
+
+/* Nobody is here, and nothing is left to do: the servers are not open any more, either. */
+static VOID
+OnAllOver(VOID)
+{
+   if (IsWindowVisible(s_hwndNetwork))
+      return;
+   NetWhoForget();
+   ShowTop(s_hwndNetwork, s_szPlace);
+}
+
+static VOID
+OnPutAway(VOID)
+{
+   if (!IsWindowVisible(s_hwndNetwork))
+      PostQuitMessage(0);
+}
+
+static const NETJOBSOWNER c_owner = { OnJobOver, GoToFolder, OnAllOver, OnPutAway };
+
+/* As long as something goes to or from a server, the window is only hidden, and can be opened again. */
+static VOID
+CloseIt(VOID)
+{
+   if (NetQueueBusy() || NetJobsIsShown()) {
+      ShowWindow(s_hwndNetwork, SW_HIDE);
+      if (!NetQueueBusy())
+         OnAllOver();
+   }
+   else
+      PostQuitMessage(0);
+}
+
+static VOID
+QueueIt(NETJOB *pJob, UINT ids)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR szName[NETTITLE_CCH];
+
+   lstrcpyn(szName, pJob->szName, COUNTOF(szName));
+   if (pItem)
+      lstrcpyn(pJob->szFrom, pItem->szPath, COUNTOF(pJob->szFrom));
+   pJob->pWork->hwnd = s_hwndNetwork;
+   if (NetJobsAdd(&c_owner, pJob))
+      SayAloud(ids, szName);
+   else
+      NetworkShowError(s_hwndNetwork, pJob->bUpload ? IDS_NET_CANNOTSEND : IDS_NET_CANNOTSAVE, ERROR_BUSY, szName);
+}
+
 /* A file of a web or FTP server, to this PC. */
 static VOID
 SaveFile(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
-   WCHAR szName[NETTITLE_CCH], sz[TEXT_CCH];
+   NETJOB *pJob;
+   WCHAR szName[NETTITLE_CCH];
    DWORD dwError;
 
    if (!pItem || pItem->nKind != KIND_WEBFILE) {
@@ -638,13 +781,19 @@ SaveFile(HWND hwnd)
       return;
    }
    lstrcpyn(szName, pItem->szName, COUNTOF(szName));
-   dwError = NetSave(hwnd, pItem->szPath, szName, NULL);
-   if (!dwError) {
-      Say(sz, COUNTOF(sz), IDS_NET_ISSAVED, szName);
-      SetDlgItemText(hwnd, IDC_NET_STATUS, sz);
-   }
-   else
+   pJob = NetQueueNew();
+   dwError = pJob ? NetSaveNew(hwnd, pItem->szPath, szName, NULL, &pJob->pWork) : ERROR_NOT_ENOUGH_MEMORY;
+   if (dwError) {
+      LocalFree(pJob);
       NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
+      return;
+   }
+   lstrcpyn(pJob->szName, szName, COUNTOF(pJob->szName));
+   lstrcpyn(pJob->szFolder, NetSavePath(pJob->pWork), COUNTOF(pJob->szFolder));
+   lstrcpyn(pJob->szWhere, pJob->szFolder, COUNTOF(pJob->szWhere));
+   PathRemoveFileSpec(pJob->szWhere);
+   PathStripPath(pJob->szWhere);
+   QueueIt(pJob, IDS_NET_SAVING);
 }
 
 /* The folder of a server is shown, and not only one file of it. Whether it takes files is seen when one is sent. */
@@ -667,12 +816,12 @@ IsInList(LPCWSTR pszName)
    return NETTHERE_NOTHING;
 }
 
-/* Files and folders of this PC, into the folder that is shown. The line goes to the last of them. */
-/* pszPaths as for NetSend. */
+/* Files and folders of this PC, into the folder that is shown. pszPaths as for NetSendNew. */
 static VOID
 Upload(HWND hwnd, LPCWSTR pszPaths)
 {
-   WCHAR szFolder[NETPATH_CCH], szLast[NETPATH_CCH], szName[NETTITLE_CCH];
+   WCHAR szFolder[NETPATH_CCH], szWhere[NETTITLE_CCH];
+   NETJOB *pJob;
    DWORD dwError;
 
    if (!CanUpload()) {
@@ -680,11 +829,19 @@ Upload(HWND hwnd, LPCWSTR pszPaths)
       return;
    }
    lstrcpyn(szFolder, s_szServer, COUNTOF(szFolder));
-   dwError = NetSend(hwnd, szFolder, pszPaths, IsInList, szLast, szName);
-   if (dwError)
-      NetworkShowError(hwnd, IDS_NET_CANNOTSEND, dwError, szName);
-   if (szLast[0])
-      OpenWebFolder(hwnd, szFolder, szLast);
+   lstrcpyn(szWhere, s_szServerName, COUNTOF(szWhere));
+   pJob = NetQueueNew();
+   dwError = pJob ? NetSendNew(hwnd, szFolder, pszPaths, IsInList, &pJob->pWork) : ERROR_NOT_ENOUGH_MEMORY;
+   if (dwError) {
+      LocalFree(pJob);
+      NetworkShowError(hwnd, IDS_NET_CANNOTSEND, dwError, szWhere);
+      return;
+   }
+   pJob->bUpload = TRUE;
+   NetSendName(pJob->pWork, pJob->szName, COUNTOF(pJob->szName));
+   lstrcpyn(pJob->szFolder, szFolder, COUNTOF(pJob->szFolder));
+   lstrcpyn(pJob->szWhere, szWhere, COUNTOF(pJob->szWhere));
+   QueueIt(pJob, IDS_NET_SENDING);
 }
 
 /* ---- Copy and paste ---- */
@@ -892,6 +1049,7 @@ OnInit(HWND hwnd)
    INT i;
 
    SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)hicon);
+   s_hwndNetwork = hwnd;
    s_hwndList = GetDlgItem(hwnd, IDC_NET_LIST);
    ListView_SetExtendedListViewStyle(s_hwndList, LVS_EX_FULLROWSELECT);
    GetClientRect(s_hwndList, &rc);
@@ -994,6 +1152,29 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       ShowWaiting(hwnd);
       return TRUE;
 
+   /* Windows ends. What is half there on a server goes, if there is still time. */
+   case WM_ENDSESSION:
+      if (wParam) {
+         NetQueueStopAll();
+         NetProgressWait();
+      }
+      return TRUE;
+
+   /* After it was hidden, the keyboard may be nowhere. */
+   case WM_SHOWWINDOW:
+      if (wParam)
+         PostMessage(hwnd, UM_SHOWN, 0, 0);
+      return FALSE;
+
+   case UM_COMEBACK:
+      Show();
+      return TRUE;
+
+   case UM_SHOWN:
+      if (!IsChild(hwnd, GetFocus()) && GetActiveWindow() == hwnd)
+         SendMessage(hwnd, WM_NEXTDLGCTL, (WPARAM)s_hwndList, TRUE);
+      return TRUE;
+
    case UM_PASTE:
       Paste(hwnd);
       return TRUE;
@@ -1029,7 +1210,10 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
    case WM_COMMAND:
       switch (LOWORD(wParam)) {
       case IDCANCEL:
-         EndDialog(hwnd, 0);
+         CloseIt();
+         return TRUE;
+      case IDC_NET_JOBS:
+         NetJobsShow(&c_owner);
          return TRUE;
       case IDOK:
          Choose(hwnd);
@@ -1071,11 +1255,20 @@ static BOOL
 ShowOpenOne(VOID)
 {
    HWND hwnd = FindWindow(NETWORK_CLASS, NULL);
+   DWORD_PTR dwResult;
+   DWORD dwProcess;
 
    if (!hwnd)
       return FALSE;
    if (IsIconic(hwnd))
       ShowWindow(hwnd, SW_RESTORE);
+   else if (!IsWindowVisible(hwnd)) {
+      /* Closed, but something still goes to a server. It has to come by itself: shown from here it would not get the
+         keyboard. */
+      GetWindowThreadProcessId(hwnd, &dwProcess);
+      AllowSetForegroundWindow(dwProcess);
+      SendMessageTimeout(hwnd, UM_COMEBACK, 0, 0, SMTO_ABORTIFHUNG, COMEBACK_MS, &dwResult);
+   }
    SetForegroundWindow(GetLastActivePopup(hwnd));
    return TRUE;
 }
@@ -1087,11 +1280,20 @@ NetworkOpen(HWND hwnd)
       ShowError(hwnd, GetLastError(), NETWORK_SWITCH);
 }
 
+/* Ctrl+J, from wherever the keyboard is in the window: as browsers show their downloads. */
+static BOOL
+IsKeyForJobs(const MSG *pMsg)
+{
+   return pMsg->message == WM_KEYDOWN && pMsg->wParam == 'J' && GetKeyState(VK_CONTROL) < 0 &&
+      GetKeyState(VK_MENU) >= 0 && IsHere();
+}
+
 VOID
 NetworkRun(VOID)
 {
    INITCOMMONCONTROLSEX icc;
    WNDCLASS wc;
+   MSG msg;
 
    if (ShowOpenOne())
       return;
@@ -1106,7 +1308,19 @@ NetworkRun(VOID)
    wc.style &= ~CS_GLOBALCLASS;
    wc.hInstance = hAppInstance;
    wc.lpszClassName = NETWORK_CLASS;
-   if (RegisterClass(&wc))
-      DialogBox(hAppInstance, L"NETWORKDLG", NULL, NetworkDlgProc);
+   if (!RegisterClass(&wc) || !CreateDialog(hAppInstance, L"NETWORKDLG", NULL, NetworkDlgProc))
+      return;
+   while (GetMessage(&msg, NULL, 0, 0) > 0) {
+      if (IsKeyForJobs(&msg)) {
+         NetJobsShow(&c_owner);
+         continue;
+      }
+      if (IsDialogMessage(s_hwndNetwork, &msg) || NetJobsKey(&msg))
+         continue;
+      TranslateMessage(&msg);
+      DispatchMessage(&msg);
+   }
+   NetJobsEnd();
+   DestroyWindow(s_hwndNetwork);
    NetProgressWait();
 }

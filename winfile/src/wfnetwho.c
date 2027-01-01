@@ -17,9 +17,14 @@
 #include <shlwapi.h>
 #include <wincred.h>
 
-/* For the server that asked last, until the window closes: every folder would ask again. */
-static WCHAR s_szOrigin[NETORIGIN_CCH];
-static NETWHO s_who;
+/* For the servers that asked last, until the window closes: every folder would ask again. */
+#define SERVERS_MAX     8
+typedef struct {
+   WCHAR szOrigin[NETORIGIN_CCH];
+   NETWHO who;
+} SERVER;
+static SERVER s_aServers[SERVERS_MAX];
+static INT s_iNext;
 static volatile LONG s_nLock;
 
 typedef DWORD (WINAPI *PROMPTPROC)(PCREDUI_INFOW, PCWSTR, PCtxtHandle, DWORD, PWSTR, ULONG, PWSTR, ULONG, BOOL *, DWORD);
@@ -37,17 +42,29 @@ NetWhoOrigin(LPCWSTR pszUrl, LPWSTR pszOrigin)
       *psz = CHAR_NULL;
 }
 
+/* Only while s_nLock is ours. */
+static SERVER *
+Find(LPCWSTR pszOrigin)
+{
+   INT i;
+
+   for (i = 0; i < SERVERS_MAX; i++)
+      if (s_aServers[i].szOrigin[0] && lstrcmpiW(pszOrigin, s_aServers[i].szOrigin) == 0)
+         return &s_aServers[i];
+   return NULL;
+}
+
 BOOL
 NetWhoKnown(LPCWSTR pszOrigin, NETWHO *pWho)
 {
-   BOOL bKnown;
+   const SERVER *pServer;
 
    Spin_Take(&s_nLock);
-   bKnown = s_szOrigin[0] && lstrcmpiW(pszOrigin, s_szOrigin) == 0;
-   if (bKnown)
-      *pWho = s_who;
+   pServer = Find(pszOrigin);
+   if (pServer)
+      *pWho = pServer->who;
    Spin_Give(&s_nLock);
-   return bKnown;
+   return pServer != NULL;
 }
 
 VOID
@@ -59,21 +76,37 @@ NetWhoWipe(NETWHO *pWho)
 static VOID
 Learn(LPCWSTR pszOrigin, const NETWHO *pWho)
 {
+   SERVER *pServer;
+
    Spin_Take(&s_nLock);
-   s_who = *pWho;
-   lstrcpynW(s_szOrigin, pszOrigin, COUNTOF(s_szOrigin));
+   pServer = Find(pszOrigin);
+   if (!pServer) {
+      pServer = &s_aServers[s_iNext];
+      s_iNext = (s_iNext + 1) % SERVERS_MAX;
+   }
+   pServer->who = *pWho;
+   lstrcpynW(pServer->szOrigin, pszOrigin, COUNTOF(pServer->szOrigin));
    Spin_Give(&s_nLock);
 }
 
-/* They were wrong. What another server was given meanwhile stays. */
+/* They were wrong. What other servers were given stays. */
 static VOID
 Unlearn(LPCWSTR pszOrigin)
 {
+   SERVER *pServer;
+
    Spin_Take(&s_nLock);
-   if (lstrcmpiW(pszOrigin, s_szOrigin) == 0) {
-      s_szOrigin[0] = CHAR_NULL;
-      NetWhoWipe(&s_who);
-   }
+   pServer = Find(pszOrigin);
+   if (pServer)
+      SecureZeroMemory(pServer, sizeof(*pServer));
+   Spin_Give(&s_nLock);
+}
+
+VOID
+NetWhoForget(VOID)
+{
+   Spin_Take(&s_nLock);
+   SecureZeroMemory(s_aServers, sizeof(s_aServers));
    Spin_Give(&s_nLock);
 }
 

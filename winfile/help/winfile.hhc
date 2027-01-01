@@ -21,6 +21,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The Network window"><param name="Local" value="network.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Folders on the web and WebDAV"><param name="Local" value="web.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="FTP servers"><param name="Local" value="ftp.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Transfers"><param name="Local" value="transfers.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The Options menu"><param name="Local" value="options.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Windows"><param name="Local" value="windows.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="If something is not as you expect"><param name="Local" value="trouble.htm"></OBJECT>

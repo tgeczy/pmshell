@@ -43,6 +43,9 @@ typedef struct {
 BOOL NetWhoKnown(LPCWSTR pszOrigin, NETWHO *pWho);
 VOID NetWhoWipe(NETWHO *pWho);
 
+/* Of all servers. What Windows keeps, if the user wanted that, stays. */
+VOID NetWhoForget(VOID);
+
 /* Asks, or takes what Windows has kept. After that they are known. bAgain: the last ones were wrong. bSecure: they
    are sent encrypted; the question says so if not. Returns 0 or an error of Windows, mostly ERROR_CANCELLED. */
 DWORD NetWhoAsk(HWND hwnd, LPCWSTR pszOrigin, BOOL bAgain, BOOL bSecure);

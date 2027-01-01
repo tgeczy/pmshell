@@ -16,6 +16,12 @@
 
 #include <windows.h>
 
+#include "wfnetprogress.h"
+
 /* Saves it in pszFolder; with NULL the user is asked where. Returns when the file is there. 0, or an error for
    NetWebError or of Windows; ERROR_CANCELLED if the user stopped it. */
 DWORD NetSave(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder);
+
+/* Only asks, and the saving is for wfnetprogress.h. 0 or an error, as above. */
+DWORD NetSaveNew(HWND hwnd, LPCWSTR pszUrl, LPCWSTR pszName, LPCWSTR pszFolder, NETPROGRESS **ppWork);
+LPCWSTR NetSavePath(const NETPROGRESS *pWork);

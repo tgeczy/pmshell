@@ -3706,6 +3706,7 @@ typedef struct { char szPath[200]; long cb; BOOL fFolder; } STORED;
 static STORED s_aStored[STORE_MAX];
 static char s_szStoreLog[2048];
 static SOCKET s_hStore = INVALID_SOCKET;
+static volatile LONG s_fStoreHolds;     /* a file that comes is left to wait */
 
 static STORED *StoreFind(const char *pszPath)
 {
@@ -3809,6 +3810,8 @@ static DWORD WINAPI StoreThread(void *pv)
             lstrcpynA(szPath, s_szAsk + cb + 1, (int)min(strcspn(s_szAsk + cb + 1, " ") + 1, sizeof(szPath)));
             if ((psz = strstr(s_szAsk, "Content-Length: ")) != NULL)
                 cbAll = atol(psz + 16);
+            while (s_fStoreHolds && strcmp(szMethod, "PUT") == 0)
+                Sleep(20);
             while (cbCome < cbAll && (cbMore = recv(h, s_szBody, (int)min(sizeof(s_szBody), (size_t)(cbAll - cbCome)), 0)) > 0)
                 cbCome += cbMore;
             s_szBody[0] = '\0';
@@ -3926,6 +3929,135 @@ static void files_and_folders_go_to_a_webdav_server(void)
     s_hwndFrame = hwndFirst;
     s_pi = piFirst;
     closesocket(s_hWeb);
+    closesocket(s_hStore);
+}
+
+static HWND s_hwndJobs;
+
+static BOOL CALLBACK FindJobsProc(HWND hwnd, LPARAM lParam)
+{
+    DWORD idProcess;
+
+    (void)lParam;
+    GetWindowThreadProcessId(hwnd, &idProcess);
+    if (idProcess == s_idSecond && GetDlgItem(hwnd, IDC_JOB_LIST) != NULL)
+        s_hwndJobs = hwnd;
+    return TRUE;
+}
+
+static BOOL WaitForShown(HWND hwnd, BOOL fShown)
+{
+    DWORD dwStart = GetTickCount();
+
+    while (IsWindowVisible(hwnd) != fShown && GetTickCount() - dwStart < WAIT_MS)
+        Sleep(20);
+    Sleep(200);
+    return IsWindowVisible(hwnd) == fShown;
+}
+
+/* As PMShell and File Manager do it: another program is started, and it only brings up the one there is. */
+static void OpenNetworkAgain(void)
+{
+    WCHAR szCommand[MAX_PATH + 32], szDesktop[64];
+    PROCESS_INFORMATION pi;
+    STARTUPINFOW si;
+
+    GetUserObjectInformationW(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, szDesktop, sizeof(szDesktop), NULL);
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpDesktop = szDesktop;
+    wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" /network", s_szExe);
+    CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+}
+
+/* Closing the window leaves an upload alone. Until it is done the folder opens again without a question; after that the
+   way to the server is closed. */
+static void an_upload_goes_on_when_the_window_is_closed(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndNetwork, hwndFirst = s_hwndFrame;
+    HANDLE hMutex = TakeClipboard();
+    WCHAR szPlace[128], szFile[MAX_PATH];
+    int nStore = Listen(&s_hStore, StoreThread);
+    DWORD dwStart;
+
+    CHECK(nStore != 0);
+    ZeroMemory(s_aStored, sizeof(s_aStored));
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/store/|Store", nStore);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    s_hwndFrame = hwndNetwork = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+    Key(VK_END);
+    Key(VK_UP);
+    Key(VK_RETURN);
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"This folder is empty."));
+
+    s_fStoreHolds = TRUE;
+    PathCombineW(szFile, s_szRoot, L"late.bin");
+    MakeSized(szFile, 300000);
+    PasteUpload(szFile);
+    CHECK(WaitForNetworkText(L"Uploading late.bin"));
+    CHECK_STR(NetworkLine(), L"This folder is empty.");
+
+    /* Ctrl+J: the window with all of them, and the keyboard on the one that runs. */
+    CtrlKey('J');
+    s_hwndJobs = NULL;
+    EnumDesktopWindows(GetThreadDesktop(GetCurrentThreadId()), FindJobsProc, 0);
+    CHECK(s_hwndJobs != NULL && WaitForShown(s_hwndJobs, TRUE));
+    s_hwndFrame = s_hwndJobs;
+    CHECK(FocusWindow() == GetDlgItem(s_hwndJobs, IDC_JOB_LIST));
+    CHECK(StrStrW(NameOf(GetDlgItem(s_hwndJobs, IDC_JOB_LIST), 1), L"late.bin") != NULL);
+    SendMessageW(s_hwndJobs, WM_COMMAND, IDC_JOB_PAUSE, 0);
+    CHECK_STR(TextOf(GetDlgItem(s_hwndJobs, IDC_JOB_PAUSE)), L"&Resume");
+    SendMessageW(s_hwndJobs, WM_COMMAND, IDC_JOB_PAUSE, 0);
+    CHECK_STR(TextOf(GetDlgItem(s_hwndJobs, IDC_JOB_PAUSE)), L"&Pause");
+    Key(VK_ESCAPE);
+    CHECK(WaitForShown(s_hwndJobs, FALSE));
+
+    s_hwndFrame = hwndNetwork;
+    PostMessageW(hwndNetwork, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForShown(hwndNetwork, FALSE));
+    OpenNetworkAgain();
+    CHECK(WaitForShown(hwndNetwork, TRUE));
+    CHECK_STR(TextOf(hwndNetwork), L"Store - Network");
+    s_fStoreHolds = FALSE;
+    CHECK(WaitForNetworkLine(L"late.bin"));
+    CHECK(StoreFind("/store/late.bin") != NULL && StoreFind("/store/late.bin")->cb == 300000);
+    DeleteFileW(szFile);
+
+    /* And one that ends while nobody is there. */
+    s_fStoreHolds = TRUE;
+    PathCombineW(szFile, s_szRoot, L"last.bin");
+    MakeSized(szFile, 1000);
+    PasteUpload(szFile);
+    GiveClipboard(hMutex);
+    CHECK(WaitForNetworkText(L"Uploading last.bin"));
+    PostMessageW(hwndNetwork, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForShown(hwndNetwork, FALSE));
+    s_fStoreHolds = FALSE;
+    for (dwStart = GetTickCount(); lstrcmpW(TextOf(hwndNetwork), L"Network") != 0 && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    CHECK(StoreFind("/store/last.bin") != NULL && StoreFind("/store/last.bin")->cb == 1000);
+    CHECK_STR(TextOf(GetDlgItem(s_hwndJobs, IDC_NET_STATUS)), L"This transfer has completed.");
+    DeleteFileW(szFile);
+    OpenNetworkAgain();
+    CHECK(WaitForShown(hwndNetwork, TRUE));
+    CHECK_STR(NetworkLine(), L"Store");
+    Key(VK_RETURN);
+    AnswerWho(NULL);
+
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(hwndNetwork, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
     closesocket(s_hStore);
 }
 
@@ -4466,6 +4598,7 @@ static void RunAll(void)
     RUN(a_password_goes_only_to_its_own_server);
     RUN(a_webdav_folder_opens_in_the_network_window);
     RUN(files_and_folders_go_to_a_webdav_server);
+    RUN(an_upload_goes_on_when_the_window_is_closed);
     RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);

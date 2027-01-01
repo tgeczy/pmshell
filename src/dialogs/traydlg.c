@@ -44,10 +44,18 @@ static void FillWithIcons(LINEFILL *pf)
 {
     WCHAR szName[ENTRY_CCH];
     const TRAYICON *pti;
+    DWORD_PTR idChosen = LineList_GetChosen(pf->hwndList);
     UINT i;
 
     for (i = 0; (pti = Tray_Get(i)) != NULL; i++)
     {
+        /* Some programs count in the words of their icon, and a screen reader would read the line again every time. */
+        if (pf->fQuiet && pti->idIcon == idChosen)
+        {
+            LineList_Keep(pf, pti->idIcon);
+            continue;
+        }
+
         Tray_GetName(pti, szName, ARRAYSIZE(szName));
         LineList_Add(pf, pti->idIcon, szName, NULL, NULL);
         LineList_SetPicture(pf, &s_pictures, pti->idIcon, pti->hIcon);

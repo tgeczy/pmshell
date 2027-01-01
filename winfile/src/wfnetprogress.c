@@ -21,6 +21,7 @@
 #define ID_TIMER        1
 #define TIMER_MS        500
 #define WAIT_MS         8000
+#define HOLD_MS         100
 
 static LONG s_cRunning;
 
@@ -41,7 +42,7 @@ WorkThread(LPVOID pv)
 
    pWork->dwError = pWork->pfnWork(pWork);
    if (!pWork->bStopped)
-      PostMessage(pWork->hwnd, UM_DONE, 0, 0);
+      PostMessage(pWork->hwndTell, pWork->uMsgTell, pWork->nTell, 0);
    Release(pWork);
    InterlockedDecrement(&s_cRunning);
    return 0;
@@ -66,12 +67,11 @@ ShowHowFar(HWND hwnd, const NETPROGRESS *pWork)
       SendDlgItemMessage(hwnd, IDC_NET_PROGRESS, PBM_SETPOS, (WPARAM)(pWork->cbDone * 100 / pWork->cbAll), 0);
 }
 
-static BOOL
-Begin(HWND hwnd, NETPROGRESS *pWork)
+BOOL
+NetProgressBegin(NETPROGRESS *pWork)
 {
    HANDLE hThread;
 
-   pWork->hwnd = hwnd;
    InterlockedIncrement(&pWork->cOwners);
    InterlockedIncrement(&s_cRunning);
    hThread = CreateThread(NULL, 0, WorkThread, pWork, 0, NULL);
@@ -83,6 +83,25 @@ Begin(HWND hwnd, NETPROGRESS *pWork)
    }
    CloseHandle(hThread);
    return TRUE;
+}
+
+VOID
+NetProgressStop(NETPROGRESS *pWork)
+{
+   InterlockedExchange(&pWork->bStopped, TRUE);
+   if (pWork->pfnStopped)
+      pWork->pfnStopped(pWork);
+}
+
+DWORD
+NetProgressStep(NETPROGRESS *pWork, DWORD cb)
+{
+   InterlockedExchangeAdd(&pWork->cbMoved, (LONG)cb);
+   while (pWork->bPaused && !pWork->bStopped) {
+      InterlockedExchange(&pWork->bHeld, TRUE);
+      Sleep(HOLD_MS);
+   }
+   return pWork->bStopped ? ERROR_CANCELLED : NO_ERROR;
 }
 
 static INT_PTR CALLBACK
@@ -97,7 +116,9 @@ WorkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       pWork = (NETPROGRESS *)lParam;
       SetWindowLongPtr(hwnd, DWLP_USER, lParam);
       ShowHowFar(hwnd, pWork);
-      if (!Begin(hwnd, pWork))
+      pWork->hwnd = pWork->hwndTell = hwnd;
+      pWork->uMsgTell = UM_DONE;
+      if (!NetProgressBegin(pWork))
          EndDialog(hwnd, 0);
       SetTimer(hwnd, ID_TIMER, TIMER_MS, NULL);
       return TRUE;
@@ -113,9 +134,7 @@ WorkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
    case WM_COMMAND:
       if (LOWORD(wParam) != IDCANCEL)
          break;
-      InterlockedExchange(&pWork->bStopped, TRUE);
-      if (pWork->pfnStopped)
-         pWork->pfnStopped(pWork);
+      NetProgressStop(pWork);
       EndDialog(hwnd, ERROR_CANCELLED);
       return TRUE;
    }

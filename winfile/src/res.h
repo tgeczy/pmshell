@@ -224,6 +224,12 @@
 #define IDC_NET_USER        2114
 #define IDC_NET_PASSWORD    2115
 #define IDC_NET_REMEMBER    2116
+#define IDC_NET_JOBS        2117
+#define IDC_JOB_LIST        2118
+#define IDC_JOB_NUMBERS     2119
+#define IDC_JOB_OPEN        2120
+#define IDC_JOB_PAUSE       2121
+#define IDC_JOB_CANCEL      2122
 
 #define IDM_DRIVELISTJUMP 2000  /* for defining an accelerator */
 
@@ -670,6 +676,28 @@
 #define IDS_PAIR_SAME         3329
 #define IDS_PAIR_ONE          3330
 #define IDS_NET_NOTDAV        3331
+#define IDS_JOB_WAITING       3340
+#define IDS_JOB_UPLOADING     3341
+#define IDS_JOB_SAVING        3342
+#define IDS_JOB_PAUSED        3343
+#define IDS_JOB_COMPLETED     3344
+#define IDS_JOB_FAILED        3345
+#define IDS_JOB_STOPPED       3346
+#define IDS_JOB_NONE          3347
+#define IDS_JOB_HASCOMPLETED  3348
+#define IDS_JOB_WASSTOPPED    3349
+#define IDS_JOB_BEGINSLATER   3350
+#define IDS_JOB_AGAIN         3351
+#define IDS_JOB_PAUSE         3352
+#define IDS_JOB_RESUME        3353
+#define IDS_JOB_ANDMORE       3354
+#define IDS_JOB_KBPS          3355
+#define IDS_JOB_MBPS          3356
+#define IDS_JOB_GBPS          3357
+#define IDS_JOB_SOON          3358
+#define IDS_JOB_MINUTES       3359
+#define IDS_JOB_HOUR          3360
+#define IDS_JOB_HOURS         3361
 
 #if defined(JAPAN) && defined(i386)
 //

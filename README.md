@@ -195,6 +195,10 @@ found by itself you can add by its name or address, and F2 gives it a name of yo
 | WebDAV, as Nextcloud has it | Open and save files, and put your files and folders there with Ctrl+V, or files with Ctrl+U |
 | FTP, such as ftp://ftp.gnu.org | Save files, and put your files and folders there with Ctrl+V, or files with Ctrl+U or the Upload button, where the server allows it |
 
+What you upload or save with Ctrl+S goes on while you do something else, one after the other. An icon beside the clock
+says how much is there, how fast it goes and about how long it will take. Enter on it, or Ctrl+J in the
+Network window, opens the list of transfers, with Pause and Cancel. You can close the Network window meanwhile.
+
 Ctrl+C and Ctrl+V copy files between a server and File Manager. If a server wants a password, Windows asks for it.
 The connection to an FTP server is encrypted (FTP over TLS) if the server can do that. If it
 cannot, the question for your password says so, and an address with ftps:// never goes
@@ -551,7 +555,7 @@ Shift+F1 in File Manager lists all of them.
 | Right Arrow, Left Arrow, in the files | The next column of the details, the one before |
 | Ctrl+Shift+Enter | The folder in a new window |
 | Ctrl+Tab, Ctrl+W | The next window, close this one |
-| Ctrl+Shift+K | The Network window |
+| Ctrl+Shift+K | The Network window; in it, Ctrl+J shows what goes to or from a server |
 | F3 | Settings of File Manager |
 
 ## Building
@@ -837,7 +841,11 @@ The Network window, and servers:
 | `wfnettree.c` | Finds all that is in those folders |
 | `wfnetdavput.c` | Puts them on a server by WebDAV |
 | `wfnetclip.c` | Copy and paste between servers and File Manager |
-| `wfnetprogress.c` | Shows how far that is |
+| `wfnetprogress.c` | Runs one transfer, and can pause and stop it |
+| `wfnetqueue.c` | Lets them go one after the other |
+| `wfnetjobs.c` | The Transfers window |
+| `wfneticon.c` | The icon beside the clock for it |
+| `wfnetspeed.c` | How fast, and how long still |
 | `wfnetfile.c` | Asks for the files |
 | `wfnetwho.c` | Asks for name and password |
 | `wfnetvault.c` | Does so on Windows 2000 |

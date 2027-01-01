@@ -29,3 +29,9 @@ VOID NetworkRun(VOID);
 
 /* What could not be done, ids with a name in it, and why. Nothing for ERROR_CANCELLED. */
 VOID NetworkShowError(HWND hwnd, UINT ids, DWORD dwError, LPCWSTR pszName);
+
+/* The same as text, with pszBetween between the two. */
+VOID NetworkErrorText(UINT ids, DWORD dwError, LPCWSTR pszName, LPCWSTR pszBetween, LPWSTR pszText, INT cch);
+
+/* A file of this PC, in its folder in File Manager. */
+VOID NetworkShowFile(HWND hwnd, LPCWSTR pszPath);
