@@ -23,6 +23,7 @@ typedef struct NETPROGRESS {
    DWORD (*pfnWork)(struct NETPROGRESS *);                     /* in the thread; 0 or an error */
    VOID (*pfnTitle)(const struct NETPROGRESS *, LPWSTR psz, INT cch);
    VOID (*pfnStopped)(struct NETPROGRESS *);                   /* NULL, or called when the user stops it */
+   VOID (*pfnFree)(struct NETPROGRESS *);                      /* NULL, or called before it is freed */
    HWND hwnd;                                                  /* the window, for questions in front of it */
    volatile LONG bStopped;
    ULONGLONG cbDone, cbAll;                                    /* cbAll is 0 if nobody knows */

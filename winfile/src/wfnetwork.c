@@ -647,27 +647,27 @@ SaveFile(HWND hwnd)
       NetworkShowError(hwnd, IDS_NET_CANNOTSAVE, dwError, szName);
 }
 
-/* The folder of an FTP server is shown, and not only one file of it. */
+/* The folder of a server is shown, and not only one file of it. Whether it takes files is seen when one is sent. */
 static BOOL
 CanUpload(VOID)
 {
-   return NetFtpIs(s_szServer) && !s_bAsking && s_szServer[lstrlen(s_szServer) - 1] == L'/';
+   return NetWebIs(s_szServer) && !s_bAsking && s_szServer[lstrlen(s_szServer) - 1] == L'/';
 }
 
 /* "Report.txt" and "report.txt" are the same file on many servers. */
-static BOOL
+static NETTHERE
 IsInList(LPCWSTR pszName)
 {
    const ITEM *pItem;
    INT i;
 
    for (i = 0; (pItem = ItemAt(i)) != NULL; i++)
-      if (pItem->nKind == KIND_WEBFILE && lstrcmpi(pItem->szName, pszName) == 0)
-         return TRUE;
-   return FALSE;
+      if ((pItem->nKind == KIND_WEBFILE || pItem->nKind == KIND_WEBFOLDER) && lstrcmpi(pItem->szName, pszName) == 0)
+         return pItem->nKind == KIND_WEBFILE ? NETTHERE_FILE : NETTHERE_FOLDER;
+   return NETTHERE_NOTHING;
 }
 
-/* Files of this PC, into the folder that is shown. The line goes to the last of them. */
+/* Files and folders of this PC, into the folder that is shown. The line goes to the last of them. */
 /* pszPaths as for NetSend. */
 static VOID
 Upload(HWND hwnd, LPCWSTR pszPaths)
@@ -699,27 +699,15 @@ Copy(HWND hwnd)
       MessageBeep(MB_OK);
 }
 
-static BOOL
-HasFolder(LPCWSTR pszPaths)
-{
-   for (; *pszPaths; pszPaths += lstrlen(pszPaths) + 1)
-      if (PathIsDirectory(pszPaths))
-         return TRUE;
-   return FALSE;
-}
-
 static VOID
 Paste(HWND hwnd)
 {
    LPWSTR pszPaths = NetClipFiles(hwnd);
    BOOL bServer = NetClipIs();
    WCHAR sz[256], szCaption[64];
-   UINT ids = 0;
 
-   if (NetWebIs(s_szServer) && (pszPaths || bServer))
-      ids = !CanUpload() ? IDS_NET_ONLYFTP : bServer ? IDS_NET_ONLYTOPC : HasFolder(pszPaths) ? IDS_NET_NOFOLDERS : 0;
-   if (ids) {
-      Say(sz, COUNTOF(sz), ids, NULL);
+   if (bServer && CanUpload()) {
+      Say(sz, COUNTOF(sz), IDS_NET_ONLYTOPC, NULL);
       Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
       MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONEXCLAMATION);
    }

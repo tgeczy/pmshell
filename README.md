@@ -192,8 +192,8 @@ found by itself you can add by its name or address, and F2 gives it a name of yo
 | Address | What you can do |
 |---|---|
 | A web server with an "Index of" page | Go through it like a folder. Songs play from the web in your own player; everything else opens in the browser; Ctrl+S saves a file |
-| WebDAV, as Nextcloud has it | Open and save files. Putting files there is not possible yet |
-| FTP, such as ftp://ftp.gnu.org | Save files, and put yours there with Ctrl+U or the Upload button, where the server allows it |
+| WebDAV, as Nextcloud has it | Open and save files, and put your files and folders there with Ctrl+V, or files with Ctrl+U |
+| FTP, such as ftp://ftp.gnu.org | Save files, and put your files and folders there with Ctrl+V, or files with Ctrl+U or the Upload button, where the server allows it |
 
 Ctrl+C and Ctrl+V copy files between a server and File Manager. If a server wants a password, Windows asks for it.
 The connection to an FTP server is encrypted (FTP over TLS) if the server can do that. If it
@@ -833,7 +833,9 @@ The Network window, and servers:
 | `wfnetline.c` | The connection to them, encrypted if they can |
 | `wfnettrust.c` | Looks at their certificates |
 | `wfnetsave.c` | Saves files from both |
-| `wfnetsend.c` | Uploads them |
+| `wfnetsend.c` | Uploads files and folders |
+| `wfnettree.c` | Finds all that is in those folders |
+| `wfnetdavput.c` | Puts them on a server by WebDAV |
 | `wfnetclip.c` | Copy and paste between servers and File Manager |
 | `wfnetprogress.c` | Shows how far that is |
 | `wfnetfile.c` | Asks for the files |

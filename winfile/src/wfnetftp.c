@@ -32,8 +32,6 @@
 #define ANSWER_CB       512
 #define E_ANSWER        0x20020000        /* and the answer of the server */
 #define E_NOTSHOWN      0x20030000
-#define E_NOTTAKEN      0x20040000
-#define E_NOROOM        0x20050000
 #define E_NOTSECURE     0x20060000
 
 typedef struct {
@@ -127,29 +125,6 @@ ReadAddress(LPCWSTR pszUrl, ADDRESS *pAddress)
       pAddress->bSlash = TRUE;
    }
    return pAddress->szHost[0] != '\0';
-}
-
-/* The address of a name in a folder. FALSE if it does not fit. */
-static BOOL
-WriteAddress(LPCWSTR pszFolder, LPCSTR pszName, LPWSTR pszOut)
-{
-   INT i = lstrlenW(pszFolder);
-
-   lstrcpynW(pszOut, pszFolder, NETPATH_CCH);
-   for (; *pszName; pszName++) {
-      if (i >= NETPATH_CCH - 5)
-         return FALSE;
-      if (IsCharAlphaNumericA(*pszName) && (BYTE)*pszName < 128)
-         pszOut[i++] = *pszName;
-      else if (StrChrA("-_.~!$'()+,;=@", *pszName))
-         pszOut[i++] = *pszName;
-      else {
-         wnsprintfW(pszOut + i, 4, L"%%%02X", (BYTE)*pszName);
-         i += 3;
-      }
-   }
-   pszOut[i] = CHAR_NULL;
-   return TRUE;
 }
 
 /* ---- Talking ---- */
@@ -494,7 +469,7 @@ ReadEntry(LPCWSTR pszFolder, LPSTR psz, BOOL bFacts, NETENTRY *pEntry)
    ZeroMemory(pEntry, sizeof(*pEntry));
    if (!(bFacts ? NetFtpReadFacts(psz, &line) : NetFtpReadLine(psz, &line)) ||
       !lstrcmpA(line.pszName, ".") || !lstrcmpA(line.pszName, "..") || StrPBrkA(line.pszName, "/\\") ||
-      !WriteAddress(pszFolder, line.pszName, pEntry->szUrl))
+      !NetIndexAddress(pszFolder, line.pszName, pEntry->szUrl))
       return FALSE;
    pEntry->bFolder = line.bFolder;
    NetIndexName(pEntry->szUrl, pEntry->szName, COUNTOF(pEntry->szName));
@@ -684,20 +659,20 @@ PutProblem(DWORD dwError)
    switch (dwError & 0xFFFF) {
    case 452:
    case 552:
-      return E_NOROOM;
+      return NETERROR_NOROOM;
    case 500:
    case 502:
    case 530:
    case 532:
    case 550:
    case 553:
-      return E_NOTTAKEN;
+      return NETERROR_NOTTAKEN;
    }
    return dwError;
 }
 
 static DWORD
-Send(FTP *pFtp, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
+Send(FTP *pFtp, LPCSTR pszPath, HTTPSOURCE pfnSource, VOID *pvSource, BYTE *pb)
 {
    NETLINE *pData = NULL;
    LONGLONG cbAll = 0, cbThere = -1;
@@ -705,7 +680,9 @@ Send(FTP *pFtp, LPCSTR pszPath, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
    BOOL bOurs = FALSE;
 
    if (!dwError) {
-      for (;;) {
+      dwError = pfnSource(pvSource, NULL, 0, &cb);
+      bOurs = dwError != NO_ERROR;
+      while (!dwError) {
          dwError = pfnSource(pvSource, pb, CB_BLOCK, &cb);
          bOurs = dwError != NO_ERROR;
          if (dwError || !cb || (dwError = NetLineWrite(pData, pb, cb)) != NO_ERROR)
@@ -740,7 +717,7 @@ Rename(FTP *pFtp, LPCSTR pszFrom, LPCSTR pszTo)
 /* A new file goes there under its name. One in place of another gets a name for the time being, and the other goes only
    when all of it is there. */
 static DWORD
-PutFile(FTP *pFtp, LPCSTR pszPath, BOOL bReplace, NETSOURCE pfnSource, VOID *pvSource, BYTE *pb)
+PutFile(FTP *pFtp, LPCSTR pszPath, BOOL bReplace, HTTPSOURCE pfnSource, VOID *pvSource, BYTE *pb)
 {
    CHAR szPart[PATH_CB + 24];
    LONGLONG cb;
@@ -771,34 +748,80 @@ PutFile(FTP *pFtp, LPCSTR pszPath, BOOL bReplace, NETSOURCE pfnSource, VOID *pvS
    return dwError;
 }
 
-DWORD
-NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, BOOL bReplace, NETSOURCE pfnSource,
-   VOID *pvSource, LPWSTR pszUrl)
-{
-   ADDRESS address;
+struct NETFTPPUT {
+   ADDRESS address;                       /* of the folder */
    FTP ftp;
-   CHAR szName[MAX_PATH * 3];
-   BYTE *pb;
+   CHAR szPath[PATH_CB];
+   BYTE ab[CB_BLOCK];
+};
+
+DWORD
+NetFtpBegin(const NETWAITER *pWaiter, LPCWSTR pszFolder, NETFTPPUT **ppPut)
+{
+   NETFTPPUT *pPut = LocalAlloc(LPTR, sizeof(*pPut));
    DWORD dwError;
 
-   if (!ReadAddress(pszFolder, &address) || !WideCharToMultiByte(CP_UTF8, 0, pszName, -1, szName, sizeof(szName), NULL,
-      NULL) || !WriteAddress(pszFolder, szName, pszUrl) ||
-      lstrlenA(address.szPath) + lstrlenA(szName) + 2 > (INT)sizeof(address.szPath))
-      return ERROR_BAD_PATHNAME;
-   if (address.szPath[0])
-      StrCatBuffA(address.szPath, "/", sizeof(address.szPath));
-   StrCatBuffA(address.szPath, szName, sizeof(address.szPath));
-
-   pb = LocalAlloc(LMEM_FIXED, CB_BLOCK);
-   if (!pb)
+   *ppPut = NULL;
+   if (!pPut)
       return ERROR_NOT_ENOUGH_MEMORY;
-   dwError = Connect(&ftp, pWaiter, pszFolder, &address);
-   if (!dwError) {
-      dwError = PutProblem(PutFile(&ftp, address.szPath, bReplace, pfnSource, pvSource, pb));
-      Leave(&ftp);
-   }
-   LocalFree(pb);
+   dwError = ReadAddress(pszFolder, &pPut->address) ? Connect(&pPut->ftp, pWaiter, pszFolder, &pPut->address) :
+      ERROR_BAD_PATHNAME;
+   if (dwError)
+      LocalFree(pPut);
+   else
+      *ppPut = pPut;
    return dwError;
+}
+
+VOID
+NetFtpEnd(NETFTPPUT *pPut)
+{
+   Leave(&pPut->ftp);
+   LocalFree(pPut);
+}
+
+/* Into szPath: where a name of ours goes. FALSE if it does not fit. */
+static BOOL
+SetPath(NETFTPPUT *pPut, LPCWSTR pszName)
+{
+   INT cch = lstrlenA(pPut->address.szPath);
+
+   lstrcpynA(pPut->szPath, pPut->address.szPath, sizeof(pPut->szPath));
+   if (cch && cch < (INT)sizeof(pPut->szPath) - 1)
+      lstrcpyA(pPut->szPath + cch++, "/");
+   return WideCharToMultiByte(CP_UTF8, 0, pszName, -1, pPut->szPath + cch, sizeof(pPut->szPath) - cch, NULL, NULL) != 0;
+}
+
+/* Goes there and back: the other paths begin where we are. */
+static BOOL
+IsFolderThere(FTP *pFtp, LPCSTR pszPath)
+{
+   CHAR szHere[ANSWER_CB];
+   LPSTR psz, pszEnd;
+
+   if (Do(pFtp, "PWD", NULL) || (psz = StrChrA(pFtp->szAnswer, '"')) == NULL ||
+      (pszEnd = StrChrA(psz + 1, '"')) == NULL || pszEnd[1] == '"')
+      return FALSE;
+   lstrcpynA(szHere, psz + 1, (INT)(pszEnd - psz));
+   return !Do(pFtp, "CWD", pszPath) && !Do(pFtp, "CWD", szHere);
+}
+
+DWORD
+NetFtpFolder(NETFTPPUT *pPut, LPCWSTR pszName)
+{
+   DWORD dwError;
+
+   if (!SetPath(pPut, pszName))
+      return ERROR_BAD_PATHNAME;
+   dwError = Do(&pPut->ftp, "MKD", pPut->szPath);
+   return IsAnswer(dwError) && IsFolderThere(&pPut->ftp, pPut->szPath) ? NO_ERROR : PutProblem(dwError);
+}
+
+DWORD
+NetFtpFile(NETFTPPUT *pPut, LPCWSTR pszName, BOOL bReplace, HTTPSOURCE pfnSource, VOID *pvSource)
+{
+   return SetPath(pPut, pszName) ?
+      PutProblem(PutFile(&pPut->ftp, pPut->szPath, bReplace, pfnSource, pvSource, pPut->ab)) : ERROR_BAD_PATHNAME;
 }
 
 BOOL
@@ -813,9 +836,9 @@ NetFtpError(DWORD dwError, LPWSTR pszText, INT cch)
       ids = IDS_NET_NOLONGERTLS;
    else if (dwError == E_NOTSHOWN)
       ids = IDS_NET_NOTSHOWN;
-   else if (dwError == E_NOTTAKEN)
+   else if (dwError == NETERROR_NOTTAKEN)
       ids = IDS_NET_NOTTAKEN;
-   else if (dwError == E_NOROOM)
+   else if (dwError == NETERROR_NOROOM)
       ids = IDS_NET_NOROOM;
    else if ((dwError & 0xFFFF0000) != E_ANSWER)
       return FALSE;

@@ -15,6 +15,10 @@
  * answer ends it, with that as the error. */
 typedef DWORD (WINAPI *HTTPSINK)(void *pv, const BYTE *pb, DWORD cb, ULONGLONG cbAll);
 
+/* Gives a file piece by piece: 0 with *pcb at 0 is its end, and anything but 0 ends it, with that as the error. With pb
+ * NULL it begins again at the start; that always comes first. */
+typedef DWORD (WINAPI *HTTPSOURCE)(void *pv, BYTE *pb, DWORD cbMax, DWORD *pcb);
+
 typedef struct HTTPGET {
     const WCHAR *pszUrl;        /* "http://" or "https://" */
     const WCHAR *pszAgent;      /* how we call ourselves */
@@ -23,6 +27,11 @@ typedef struct HTTPGET {
     const char  *pszBody;       /* NULL, or what is sent along */
     const WCHAR *pszUser;       /* NULL if there is none; the password goes with it */
     const WCHAR *pszPassword;
+    HTTPSOURCE   pfnSource;     /* NULL, or a file that is sent along, of cbSource bytes, and pszBody is not */
+    void        *pvSource;
+    ULONGLONG    cbSource;
+    DWORD        dwScheme;      /* gets how we have proved who we are. Given back with the next question to this server,
+                                   that one proves it at once if it can, and a file does not go over twice. */
     DWORD        cbMax;         /* for pb */
     HTTPSINK     pfnSink;       /* NULL, or gets it all, and nothing goes to pb */
     void        *pvSink;

@@ -40,6 +40,12 @@ NETENTRY *NetIndexRead(LPCSTR pszPage, LPCWSTR pszUrl, INT *pc, BOOL *pbList);
 /* What an address cannot have in it is written as %20 and so on. */
 VOID NetIndexLink(LPCSTR psz, LPCSTR pszEnd, LPWSTR pszOut, INT cch);
 
+/* The address of a name in a folder, which ends with a slash. FALSE if it does not fit. pszOut has NETPATH_CCH. */
+BOOL NetIndexAddress(LPCWSTR pszFolder, LPCSTR pszName, LPWSTR pszOut);
+
+/* The same for what is further down: "Songs/One/a b.mp3". */
+BOOL NetIndexBelow(LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszOut);
+
 /* Makes room for one more entry behind the c there are. Begins with NULL and *pcRoom 0. FALSE if there is none; what is
    there stays. */
 BOOL NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom);

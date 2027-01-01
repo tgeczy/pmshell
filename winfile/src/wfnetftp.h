@@ -32,13 +32,21 @@ BOOL NetFtpIsSecure(LPCWSTR pszPath);  /* only the second one: never without enc
 DWORD NetFtpList(const NETWAITER *pWaiter, LPWSTR pszUrl, NETENTRY **ppEntries, INT *pc);
 DWORD NetFtpGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink);
 
-/* Gives a file piece by piece: 0 with *pcb at 0 is its end, and anything but 0 ends it with that as the error. */
-typedef DWORD (WINAPI *NETSOURCE)(VOID *pv, BYTE *pb, DWORD cbMax, DWORD *pcb);
+/* Puts files into a folder, one after the other and on one line. Names are as "Songs/One/a.mp3", and the folders in them
+   have to be there. */
+typedef struct NETFTPPUT NETFTPPUT;
 
-/* Puts a file into a folder. pszUrl, of NETPATH_CCH, gets its address, as the list has it. If it fails half way, what is
-   there of the file is deleted. If there is one with this name, bReplace has to be TRUE, or it is ERROR_FILE_EXISTS.
-   That one stays until the new one is there as a whole. */
-DWORD NetFtpPut(const NETWAITER *pWaiter, LPCWSTR pszFolder, LPCWSTR pszName, BOOL bReplace, NETSOURCE pfnSource,
-   VOID *pvSource, LPWSTR pszUrl);
+DWORD NetFtpBegin(const NETWAITER *pWaiter, LPCWSTR pszFolder, NETFTPPUT **ppPut);
+VOID NetFtpEnd(NETFTPPUT *pPut);
 
+/* A folder that is there already is no error. */
+DWORD NetFtpFolder(NETFTPPUT *pPut, LPCWSTR pszName);
+
+/* If it fails half way, what is there of the file is deleted. If there is one with this name, bReplace has to be TRUE,
+   or it is ERROR_FILE_EXISTS. That one stays until the new one is there as a whole. */
+DWORD NetFtpFile(NETFTPPUT *pPut, LPCWSTR pszName, BOOL bReplace, HTTPSOURCE pfnSource, VOID *pvSource);
+
+/* Of WebDAV too. */
+#define NETERROR_NOTTAKEN   0x20040000
+#define NETERROR_NOROOM     0x20050000
 BOOL NetFtpError(DWORD dwError, LPWSTR pszText, INT cch);

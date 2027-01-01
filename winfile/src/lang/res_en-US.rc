@@ -761,9 +761,10 @@ BEGIN
     IDS_NET_NOTLS,                "The server has no encryption. Without it, its address begins with ftp://."
     IDS_NET_NOLONGERTLS,          "This server was encrypted the last time, and now it is not. Your password was not sent."
     IDS_NET_RENAME,               "Rename a Place"
-    IDS_NET_ONLYFTP,              "Files cannot be pasted here. The Network window can only put files on FTP servers."
+    IDS_NET_MERGE,                "The folder %s is there already. Do you want to add to it? Files in it with the same names are replaced."
+    IDS_NET_NOTDAV,               "This server only gives files out. To take them, it has to know WebDAV or FTP."
     IDS_NET_ONLYTOPC,             "A file from a server can only be pasted into a folder in File Manager. From there you can put it on another server."
-    IDS_NET_NOFOLDERS,            "Folders cannot be uploaded, only files. Open the folder and copy the files in it."
+    IDS_NET_MERGEMANY,            "%d of these files and folders are there already. Do you want to add to them? Files with the same names are replaced."
 END
 
 // The columns of the file list, wfcolumns.c, wfheads.c and wfa11y.c

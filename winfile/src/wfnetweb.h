@@ -41,6 +41,11 @@ VOID NetWebForget(VOID);
 /* A file, for a thread that can wait. Returns 0 or an error. */
 DWORD NetWebGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink);
 
+/* Any question, for a thread that can wait. pszUrl, of NETPATH_CCH, gets where the answer came from. Who asks is told to
+   the server if it wants that. Returns 0, an error, 201 to 299 if the server says so, or NETWEB_STATUS and what it says. */
+#define NETWEB_STATUS       0x20000000
+DWORD NetWebAsk(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet);
+
 /* What went wrong, in words. FALSE if it has nothing to do with these servers. */
 BOOL NetWebError(DWORD dwError, LPWSTR pszText, INT cch);
 

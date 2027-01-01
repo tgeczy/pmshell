@@ -13,6 +13,7 @@
 #include "wfnetweb.h"
 #include "wfnetftp.h"
 #include "wfnetdav.h"
+#include "wfnetdavput.h"
 #include "../../src/version.h"
 #include "../../src/update/http.h"
 #include "../../src/apps/frontpass.h"
@@ -22,7 +23,6 @@
 
 #define PAGE_MAX        (8 * 1024 * 1024)
 #define STEPS_MAX       12                /* sent on, or asked again */
-#define E_STATUS        0x20000000        /* and the answer of the server */
 #define E_NOTALIST      0x20010000
 #define E_WEB_FIRST     12000             /* the errors of WinHTTP */
 #define E_WEB_LAST      12999
@@ -45,11 +45,10 @@ NetWebIs(LPCWSTR pszPath)
 
 /* ---- Getting a page or a file ---- */
 
-/* pszUrl gets where it is: the server may send us on. */
-static DWORD
-GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
+DWORD
+NetWebAsk(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
 {
-   WCHAR szEnd[NETPATH_CCH], szOrigin[NETORIGIN_CCH], szConfirm[NETORIGIN_CCH] = L"";
+   WCHAR szEnd[NETPATH_CCH], szOrigin[NETORIGIN_CCH], szFirst[NETORIGIN_CCH], szConfirm[NETORIGIN_CCH] = L"";
    NETWHO who;
    DWORD dwError = ERROR_CANCELLED;
    BOOL bKnown;
@@ -60,8 +59,11 @@ GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
    pGet->pszAgent = L"PMShell/" TEXT(VER_STRING);
    pGet->pszEnd = szEnd;
    pGet->cchEnd = COUNTOF(szEnd);
+   NetWhoOrigin(pszUrl, szFirst);
    for (i = 0; i < STEPS_MAX && NetWaits(pWaiter); i++) {
       NetWhoOrigin(pszUrl, szOrigin);
+      if (lstrcmpW(szOrigin, szFirst))
+         pGet->dwScheme = 0;              /* that was how the other server wanted it */
       bKnown = NetWhoKnown(szOrigin, &who);
       pGet->pszUser = bKnown ? who.szUser : NULL;
       pGet->pszPassword = bKnown ? who.szPassword : NULL;
@@ -90,7 +92,7 @@ GetIt(const NETWAITER *pWaiter, LPWSTR pszUrl, HTTPGET *pGet)
    }
    pGet->pszUser = pGet->pszPassword = NULL;
    NetWhoWipe(&who);
-   return dwError >= 300 && dwError < 600 ? E_STATUS | dwError : dwError;
+   return dwError >= 300 && dwError < 600 ? NETWEB_STATUS | dwError : dwError;
 }
 
 DWORD
@@ -105,7 +107,7 @@ NetWebGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSi
    ZeroMemory(&get, sizeof(get));
    get.pfnSink = pfnSink;
    get.pvSink = pvSink;
-   return GetIt(pWaiter, szUrl, &get);
+   return NetWebAsk(pWaiter, szUrl, &get);
 }
 
 static VOID
@@ -119,7 +121,7 @@ ReadList(const NETWAITER *pWaiter, NETPAGE *pPage, BOOL bDav)
    get.cbMax = PAGE_MAX;
    if (bDav)
       NetDavAsk(&get);
-   pPage->dwError = GetIt(pWaiter, pPage->szUrl, &get);
+   pPage->dwError = NetWebAsk(pWaiter, pPage->szUrl, &get);
    if (!pPage->dwError) {
       pszPage = LocalAlloc(LPTR, get.cb + 1);
       if (pszPage) {
@@ -152,14 +154,14 @@ ReadPage(const NETWAITER *pWaiter, NETPAGE *pPage)
    }
    ReadList(pWaiter, pPage, FALSE);
    dwError = pPage->dwError;
-   if ((dwError != E_NOTALIST && (dwError < (E_STATUS | 400) || dwError > (E_STATUS | 599) ||
-      dwError == (E_STATUS | 401))) || !NetWaits(pWaiter))
+   if ((dwError != E_NOTALIST && (dwError < (NETWEB_STATUS | 400) || dwError > (NETWEB_STATUS | 599) ||
+      dwError == (NETWEB_STATUS | 401))) || !NetWaits(pWaiter))
       return;
    lstrcpynW(szUrl, pPage->szUrl, COUNTOF(szUrl));
    ReadList(pWaiter, pPage, TRUE);
    if (!pPage->dwError)
       lstrcpynW(s_szDav, pPage->szUrl, COUNTOF(s_szDav));
-   else if (pPage->dwError != ERROR_CANCELLED && pPage->dwError != (E_STATUS | 401)) {
+   else if (pPage->dwError != ERROR_CANCELLED && pPage->dwError != (NETWEB_STATUS | 401)) {
       pPage->dwError = dwError;        /* no WebDAV either: then what it said first */
       lstrcpynW(pPage->szUrl, szUrl, COUNTOF(pPage->szUrl));
    }
@@ -234,7 +236,9 @@ NetWebError(DWORD dwError, LPWSTR pszText, INT cch)
          hModule ? hModule : GetModuleHandleW(L"wininet.dll"), dwError, 0, pszText, cch, NULL) != 0;
    if (dwError == E_NOTALIST)
       ids = IDS_NET_NOTALIST;
-   else if (!(dwError & E_STATUS))
+   else if (dwError == NETERROR_NOTDAV)
+      ids = IDS_NET_NOTDAV;
+   else if (!(dwError & NETWEB_STATUS))
       return FALSE;
    else if ((dwError & 0xFFFF) == 404)
       ids = IDS_NET_NOPAGE;

@@ -15,6 +15,8 @@
 #include "wfnetsend.h"
 #include "wfnetfile.h"
 #include "wfnetftp.h"
+#include "wfnetdavput.h"
+#include "wfnettree.h"
 #include "wfnetprogress.h"
 
 #include <shlwapi.h>
@@ -23,30 +25,24 @@
 
 typedef struct {
    NETPROGRESS progress;
-   INT cFiles;
-   volatile LONG iNow;                    /* the one that is on its way */
+   NETTREE *volatile pTree;               /* NULL until the folders have been read; then it stays as it is */
+   volatile LONG iNow;                    /* in the tree: the one that is on its way, */
+   volatile LONG nFile;                   /* and the how manieth file that is */
    HANDLE hFile;
+   ULONGLONG cbBefore;                    /* of the files that are there */
    WCHAR szFolder[NETPATH_CCH];           /* on the server */
    BOOL bReplace;                         /* the user has said yes to that */
-   volatile LONG iLast;                   /* which of the two has the address of the last file there; the thread */
+   volatile LONG iLast;                   /* which of the two has the address of the last one there; the thread */
    WCHAR aszLast[2][NETPATH_CCH];         /* writes the other one */
    WCHAR szPaths[1];                      /* each with a zero at its end */
 } SEND;
 
 static LPCWSTR
-PathOf(const SEND *pSend, INT i)
+NameOf(const SEND *pSend)
 {
-   LPCWSTR psz = pSend->szPaths;
+   const NETTREE *pTree = pSend->pTree;
 
-   while (i-- > 0)
-      psz += lstrlenW(psz) + 1;
-   return psz;
-}
-
-static LPCWSTR
-NameOf(const SEND *pSend, INT i)
-{
-   return PathFindFileNameW(PathOf(pSend, i));
+   return PathFindFileNameW(pTree && pTree->c ? NetTreePath(pTree, pSend->iNow) : pSend->szPaths);
 }
 
 /* ---- The thread ---- */
@@ -55,60 +51,111 @@ static DWORD WINAPI
 Source(VOID *pv, BYTE *pb, DWORD cbMax, DWORD *pcb)
 {
    SEND *pSend = pv;
+   LARGE_INTEGER liStart;
 
    if (pSend->progress.bStopped)
       return ERROR_CANCELLED;
+   if (!pb) {
+      liStart.QuadPart = 0;
+      pSend->progress.cbDone = pSend->cbBefore;
+      return SetFilePointerEx(pSend->hFile, liStart, NULL, FILE_BEGIN) ? NO_ERROR : GetLastError();
+   }
    if (!ReadFile(pSend->hFile, pb, cbMax, pcb, NULL))
       return GetLastError();
    pSend->progress.cbDone += *pcb;
    return NO_ERROR;
 }
 
+/* One file or one folder; pFtp is NULL for WebDAV. */
+static DWORD
+SendOne(SEND *pSend, NETFTPPUT *pFtp, NETDAVPUT *pDav, INT i)
+{
+   const NETTREEITEM *pItem = &pSend->pTree->pItems[i];
+   LPCWSTR pszName = NetTreeName(pSend->pTree, i);
+   LARGE_INTEGER cb;
+   DWORD dwError;
+
+   if (pItem->bFolder)
+      return pFtp ? NetFtpFolder(pFtp, pszName) : NetDavFolder(pDav, pszName);
+
+   pSend->hFile = CreateFileW(NetTreePath(pSend->pTree, i), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+      FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+   if (pSend->hFile == INVALID_HANDLE_VALUE)
+      return GetLastError();
+   if (!GetFileSizeEx(pSend->hFile, &cb))
+      dwError = GetLastError();
+   else if (pFtp)
+      dwError = NetFtpFile(pFtp, pszName, pSend->bReplace, Source, pSend);
+   else
+      dwError = NetDavFile(pDav, pszName, pSend->bReplace, cb.QuadPart, Source, pSend);
+   CloseHandle(pSend->hFile);
+   pSend->cbBefore += cb.QuadPart;
+   return dwError;
+}
+
+static VOID
+NoteLast(SEND *pSend, INT i)
+{
+   LPWSTR psz = pSend->aszLast[!pSend->iLast];
+
+   if (!pSend->pTree->pItems[i].bChosen || !NetIndexBelow(pSend->szFolder, NetTreeName(pSend->pTree, i), psz))
+      return;
+   if (pSend->pTree->pItems[i].bFolder)
+      StrCatBuffW(psz, L"/", NETPATH_CCH);
+   InterlockedExchange(&pSend->iLast, !pSend->iLast);
+}
+
 static DWORD
 Work(NETPROGRESS *pWork)
 {
    SEND *pSend = (SEND *)pWork;
-   WIN32_FILE_ATTRIBUTE_DATA fad;
-   WCHAR szUrl[NETPATH_CCH];
+   NETFTPPUT *pFtp = NULL;
+   NETDAVPUT dav;
+   NETTREE *pTree = NULL;
    NETWAITER waiter;
-   DWORD dwError = NO_ERROR;
+   DWORD dwError;
    INT i;
 
    waiter.hwnd = pWork->hwnd;
    waiter.pnNow = &pWork->bStopped;
    waiter.nJob = FALSE;
-   for (i = 0; i < pSend->cFiles && !pWork->bStopped; i++) {
-      if (GetFileAttributesExW(PathOf(pSend, i), GetFileExInfoStandard, &fad))
-         pWork->cbAll += ((ULONGLONG)fad.nFileSizeHigh << 32) | fad.nFileSizeLow;
-   }
+   dwError = NetTreeRead(pSend->szPaths, &pWork->bStopped, &pTree);
+   if (dwError)
+      return dwError;
+   InterlockedExchangePointer((PVOID volatile *)&pSend->pTree, pTree);
+   pWork->cbAll = pTree->cbAll;
 
-   for (i = 0; i < pSend->cFiles && !dwError; i++) {
-      if (pWork->bStopped)
-         return ERROR_CANCELLED;
+   dwError = NetFtpIs(pSend->szFolder) ? NetFtpBegin(&waiter, pSend->szFolder, &pFtp) :
+      NetDavBegin(&waiter, pSend->szFolder, &dav);
+   for (i = 0; i < pTree->c && !dwError; i++) {
       InterlockedExchange(&pSend->iNow, i);
-      pSend->hFile = CreateFileW(PathOf(pSend, i), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
-         FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-      if (pSend->hFile == INVALID_HANDLE_VALUE)
-         return GetLastError();
-      dwError = NetFtpPut(&waiter, pSend->szFolder, NameOf(pSend, i), pSend->bReplace, Source, pSend, szUrl);
-      CloseHandle(pSend->hFile);
-      if (!dwError) {
-         lstrcpynW(pSend->aszLast[!pSend->iLast], szUrl, NETPATH_CCH);
-         InterlockedExchange(&pSend->iLast, !pSend->iLast);
-      }
+      if (!pTree->pItems[i].bFolder)
+         InterlockedIncrement(&pSend->nFile);
+      dwError = pWork->bStopped ? ERROR_CANCELLED : SendOne(pSend, pFtp, &dav, i);
+      if (!dwError)
+         NoteLast(pSend, i);
    }
+   if (pFtp)
+      NetFtpEnd(pFtp);
    return dwError;
+}
+
+static VOID
+Free(NETPROGRESS *pWork)
+{
+   NetTreeFree(((SEND *)pWork)->pTree);
 }
 
 static VOID
 Title(const NETPROGRESS *pWork, LPWSTR psz, INT cch)
 {
    const SEND *pSend = (const SEND *)pWork;
+   const NETTREE *pTree = pSend->pTree;
    WCHAR szFormat[128];
-   INT i = pSend->iNow;
+   INT cFiles = pTree ? pTree->cFiles : 0;
 
-   LoadString(hAppInstance, pSend->cFiles == 1 ? IDS_NET_SENDING : IDS_NET_SENDINGOF, szFormat, COUNTOF(szFormat));
-   wnsprintfW(psz, cch, szFormat, NameOf(pSend, i), i + 1, pSend->cFiles);
+   LoadString(hAppInstance, cFiles < 2 ? IDS_NET_SENDING : IDS_NET_SENDINGOF, szFormat, COUNTOF(szFormat));
+   wnsprintfW(psz, cch, szFormat, NameOf(pSend), max(pSend->nFile, 1), cFiles);
 }
 
 /* ---- Before it begins ---- */
@@ -116,22 +163,29 @@ Title(const NETPROGRESS *pWork, LPWSTR psz, INT cch)
 static BOOL
 MayReplace(HWND hwnd, SEND *pSend, NETISTHERE pfnIsThere)
 {
-   WCHAR szFormat[128], sz[NETPROGRESS_CCH], szHead[64];
-   LPCWSTR pszThere = NULL;
-   INT i, c = 0;
+   WCHAR szFormat[256], sz[NETPROGRESS_CCH + 128], szHead[64];
+   LPCWSTR psz, pszThere = NULL;
+   INT cFiles = 0, cFolders = 0;
+   NETTHERE there;
 
-   for (i = 0; i < pSend->cFiles; i++)
-      if (pfnIsThere(NameOf(pSend, i))) {
-         pszThere = NameOf(pSend, i);
-         c++;
-      }
-   if (!c)
+   for (psz = pSend->szPaths; *psz; psz += lstrlenW(psz) + 1) {
+      there = pfnIsThere(PathFindFileNameW(psz));
+      if (there == NETTHERE_NOTHING)
+         continue;
+      pszThere = PathFindFileNameW(psz);
+      if (there == NETTHERE_FOLDER)
+         cFolders++;
+      else
+         cFiles++;
+   }
+   if (!pszThere)
       return TRUE;
-   LoadString(hAppInstance, c == 1 ? IDS_NET_REPLACE : IDS_NET_REPLACEMANY, szFormat, COUNTOF(szFormat));
-   if (c == 1)
+   LoadString(hAppInstance, cFolders ? (cFiles + cFolders == 1 ? IDS_NET_MERGE : IDS_NET_MERGEMANY) :
+      cFiles == 1 ? IDS_NET_REPLACE : IDS_NET_REPLACEMANY, szFormat, COUNTOF(szFormat));
+   if (cFiles + cFolders == 1)
       wnsprintfW(sz, COUNTOF(sz), szFormat, pszThere);
    else
-      wnsprintfW(sz, COUNTOF(sz), szFormat, c);
+      wnsprintfW(sz, COUNTOF(sz), szFormat, cFiles + cFolders);
    LoadString(hAppInstance, IDS_NET_TITLE, szHead, COUNTOF(szHead));
    pSend->bReplace = MessageBox(hwnd, sz, szHead, MB_YESNO | MB_ICONQUESTION) == IDYES;
    return pSend->bReplace;
@@ -179,7 +233,6 @@ NetSend(HWND hwnd, LPCWSTR pszFolder, LPCWSTR pszPaths, NETISTHERE pfnIsThere, L
    LPCWSTR psz;
    SEND *pSend;
    DWORD dwError;
-   INT c = 0;
 
    pszLast[0] = pszName[0] = CHAR_NULL;
    if (!pszPaths) {
@@ -189,7 +242,7 @@ NetSend(HWND hwnd, LPCWSTR pszFolder, LPCWSTR pszPaths, NETISTHERE pfnIsThere, L
       pszPaths = pszAsked;
    }
    for (psz = pszPaths; *psz; psz += lstrlenW(psz) + 1)
-      c++;
+      ;
    pSend = LocalAlloc(LPTR, sizeof(*pSend) + (psz - pszPaths) * sizeof(WCHAR));
    if (pSend)
       CopyMemory(pSend->szPaths, pszPaths, (psz - pszPaths) * sizeof(WCHAR));
@@ -197,15 +250,15 @@ NetSend(HWND hwnd, LPCWSTR pszFolder, LPCWSTR pszPaths, NETISTHERE pfnIsThere, L
    if (!pSend)
       return ERROR_NOT_ENOUGH_MEMORY;
 
-   pSend->cFiles = c;
    pSend->progress.pfnWork = Work;
    pSend->progress.pfnTitle = Title;
+   pSend->progress.pfnFree = Free;
    lstrcpynW(pSend->szFolder, pszFolder, COUNTOF(pSend->szFolder));
    dwError = ERROR_CANCELLED;
    if (MayReplace(hwnd, pSend, pfnIsThere)) {
       dwError = NetProgressRun(hwnd, &pSend->progress);
       lstrcpynW(pszLast, pSend->aszLast[pSend->iLast], NETPATH_CCH);
-      lstrcpynW(pszName, NameOf(pSend, pSend->iNow), NETTITLE_CCH);
+      lstrcpynW(pszName, NameOf(pSend), NETTITLE_CCH);
    }
    NetProgressFree(&pSend->progress);
    return dwError;

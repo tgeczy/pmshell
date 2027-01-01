@@ -27,8 +27,11 @@ static LONG s_cRunning;
 static VOID
 Release(NETPROGRESS *pWork)
 {
-   if (InterlockedDecrement(&pWork->cOwners) < 0)     /* the caller is not counted */
-      LocalFree(pWork);
+   if (InterlockedDecrement(&pWork->cOwners) >= 0)    /* the caller is not counted */
+      return;
+   if (pWork->pfnFree)
+      pWork->pfnFree(pWork);
+   LocalFree(pWork);
 }
 
 static DWORD WINAPI

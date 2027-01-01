@@ -658,9 +658,9 @@
 #define IDS_NET_NOTLS         3307
 #define IDS_NET_NOLONGERTLS   3308
 #define IDS_NET_RENAME        3309
-#define IDS_NET_ONLYFTP       3310
+#define IDS_NET_MERGE         3310
 #define IDS_NET_ONLYTOPC      3311
-#define IDS_NET_NOFOLDERS     3312
+#define IDS_NET_MERGEMANY     3312
 #define IDS_A11Y_HARDLINK     3313
 #define IDS_A11Y_SELECTED     3314
 #define IDS_A11Y_NOTSELECTED  3315
@@ -669,6 +669,7 @@
 #define IDS_PAIR_LAST         3328   // ours, in the order of the list; see PairFillChoice
 #define IDS_PAIR_SAME         3329
 #define IDS_PAIR_ONE          3330
+#define IDS_NET_NOTDAV        3331
 
 #if defined(JAPAN) && defined(i386)
 //

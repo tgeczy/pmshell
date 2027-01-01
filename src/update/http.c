@@ -14,6 +14,7 @@
 #define TIMEOUT_MS      30000
 #define CB_MORE         0x10000
 #define SENT_MAX        5
+#define STORE_MS        300000      /* a server may take its time to put a big file away */
 #define STATUS_MULTI    207         /* WebDAV: the answer has more than one in it */
 #define URL_CCH         1200        /* two pages of stack would need the C runtime */
 
@@ -29,6 +30,8 @@ typedef BOOL (WINAPI *SENDPROC)(HINTERNET, LPCWSTR, DWORD, LPVOID, DWORD, DWORD,
 typedef BOOL (WINAPI *RECEIVEPROC)(HINTERNET, LPVOID);
 typedef BOOL (WINAPI *QUERYHEADERSPROC)(HINTERNET, DWORD, LPCWSTR, LPVOID, LPDWORD, LPDWORD);
 typedef BOOL (WINAPI *READPROC)(HINTERNET, LPVOID, DWORD, LPDWORD);
+typedef BOOL (WINAPI *ADDHEADERSPROC)(HINTERNET, LPCWSTR, DWORD, DWORD);
+typedef BOOL (WINAPI *WRITEPROC)(HINTERNET, LPCVOID, DWORD, LPDWORD);
 typedef BOOL (WINAPI *SETOPTIONPROC)(HINTERNET, DWORD, LPVOID, DWORD);
 typedef BOOL (WINAPI *SETTIMEOUTSPROC)(HINTERNET, int, int, int, int);
 typedef BOOL (WINAPI *GETIEPROXYPROC)(WINHTTP_CURRENT_USER_IE_PROXY_CONFIG *);
@@ -54,13 +57,16 @@ static struct {
     QUERYOPTIONPROC  QueryOption;
     QUERYSCHEMESPROC QuerySchemes;
     SETCREDENTIALSPROC SetCredentials;
+    WRITEPROC        Write;
+    ADDHEADERSPROC   AddHeaders;
 } s_http;
 
 static const char *const c_apszNames[] = {
     "WinHttpOpen", "WinHttpConnect", "WinHttpOpenRequest", "WinHttpSendRequest", "WinHttpReceiveResponse",
     "WinHttpQueryHeaders", "WinHttpReadData", "WinHttpSetOption", "WinHttpSetTimeouts",
     "WinHttpGetIEProxyConfigForCurrentUser", "WinHttpCloseHandle", "WinHttpCrackUrl", "WinHttpQueryOption",
-    "WinHttpQueryAuthSchemes", "WinHttpSetCredentials"
+    "WinHttpQueryAuthSchemes", "WinHttpSetCredentials", "WinHttpWriteData",
+    "WinHttpAddRequestHeaders"
 };
 
 static BOOL Load(void)
@@ -209,7 +215,7 @@ static DWORD PassOn(HINTERNET hRequest, const HTTPGET *pGet)
 }
 
 /* The best way of proving who we are that the server and Windows both know. */
-static BOOL GiveName(HINTERNET hRequest, const HTTPGET *pGet)
+static BOOL GiveName(HINTERNET hRequest, HTTPGET *pGet)
 {
     static const DWORD c_adwBest[] = { WINHTTP_AUTH_SCHEME_DIGEST, WINHTTP_AUTH_SCHEME_BASIC, WINHTTP_AUTH_SCHEME_NTLM,
         WINHTTP_AUTH_SCHEME_NEGOTIATE };
@@ -221,9 +227,60 @@ static BOOL GiveName(HINTERNET hRequest, const HTTPGET *pGet)
     for (i = 0; i < ARRAYSIZE(c_adwBest); i++)
     {
         if (dwSupported & c_adwBest[i])
+        {
+            pGet->dwScheme = c_adwBest[i];
             return s_http.SetCredentials(hRequest, dwTarget, c_adwBest[i], pGet->pszUser, pGet->pszPassword, NULL);
+        }
     }
     return FALSE;
+}
+
+/* The line that says how long the file is. WinHTTP takes the number itself only up to 4 GB. */
+static void WriteLength(ULONGLONG cb, WCHAR *pszOut)
+{
+    static const WCHAR c_szName[] = L"Content-Length: ";
+    WCHAR szDigits[24];
+    int i = ARRAYSIZE(szDigits) - 1;
+
+    szDigits[i] = L'\0';
+    do
+        szDigits[--i] = (WCHAR)(L'0' + cb % 10);
+    while ((cb /= 10) != 0);
+    lstrcpyW(pszOut, c_szName);
+    lstrcatW(pszOut, szDigits + i);
+    lstrcatW(pszOut, L"\r\n");
+}
+
+/* The file goes after the question. FALSE if it did not: GetLastError has the reason. */
+static BOOL SendFile(HINTERNET hRequest, const HTTPGET *pGet)
+{
+    WCHAR szLength[48];
+    BYTE *pb;
+    DWORD dwError, cb = 0, cbWritten;
+    BOOL fBig = pGet->cbSource >= 0xFFFFFFFF;
+
+    WriteLength(pGet->cbSource, szLength);
+    if (fBig && !s_http.AddHeaders(hRequest, szLength, (DWORD)-1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE))
+        return FALSE;
+    if (!s_http.Send(hRequest, pGet->pszHeaders, pGet->pszHeaders != NULL ? (DWORD)-1 : 0, NULL, 0,
+        fBig ? 0 : (DWORD)pGet->cbSource, 0))
+        return FALSE;
+
+    pb = HeapAlloc(GetProcessHeap(), 0, CB_MORE);
+    dwError = pb != NULL ? pGet->pfnSource(pGet->pvSource, NULL, 0, &cb) : ERROR_NOT_ENOUGH_MEMORY;
+    while (dwError == 0)
+    {
+        dwError = pGet->pfnSource(pGet->pvSource, pb, CB_MORE, &cb);
+        if (dwError != 0 || cb == 0)
+            break;
+        /* A server that does not want it may close the line; it has said why, then. */
+        if (!s_http.Write(hRequest, pb, cb, &cbWritten))
+            break;
+    }
+    if (pb != NULL)
+        HeapFree(GetProcessHeap(), 0, pb);
+    SetLastError(dwError);
+    return dwError == 0;
 }
 
 /* What the server answers. 0 if it does not: GetLastError has the reason. */
@@ -237,8 +294,9 @@ static DWORD Send(HINTERNET hRequest, const HTTPGET *pGet)
 
     /* Proving who we are can take several rounds, and then WinHTTP wants all of it again. */
     do
-        fAnswer = s_http.Send(hRequest, pGet->pszHeaders, pGet->pszHeaders != NULL ? (DWORD)-1 : 0,
-            (void *)pGet->pszBody, cbBody, cbBody, 0) && s_http.Receive(hRequest, NULL);
+        fAnswer = (pGet->pfnSource != NULL ? SendFile(hRequest, pGet) :
+            s_http.Send(hRequest, pGet->pszHeaders, pGet->pszHeaders != NULL ? (DWORD)-1 : 0,
+                (void *)pGet->pszBody, cbBody, cbBody, 0)) && s_http.Receive(hRequest, NULL);
     while (!fAnswer && GetLastError() == ERROR_WINHTTP_RESEND_REQUEST && ++i < SENT_MAX);
 
     if (!fAnswer || !s_http.QueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
@@ -276,6 +334,13 @@ static DWORD Ask(HINTERNET hRequest, HTTPGET *pGet)
     if ((pGet->pszUser != NULL || pGet->pszMethod != NULL) &&
         !s_http.SetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &dwNever, sizeof(dwNever)))
         return GetLastError();
+    if (pGet->pfnSource != NULL)
+        s_http.SetTimeouts(hRequest, TIMEOUT_MS, TIMEOUT_MS, TIMEOUT_MS, STORE_MS);
+
+    /* The others need a word from the server first. */
+    if (pGet->pszUser != NULL && pGet->dwScheme == WINHTTP_AUTH_SCHEME_BASIC)
+        s_http.SetCredentials(hRequest, WINHTTP_AUTH_TARGET_SERVER, pGet->dwScheme, pGet->pszUser, pGet->pszPassword,
+            NULL);
 
     dwStatus = Send(hRequest, pGet);
     if (dwStatus == HTTP_STATUS_DENIED && pGet->pszUser != NULL && GiveName(hRequest, pGet))

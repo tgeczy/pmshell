@@ -3193,12 +3193,28 @@ static SOCKET s_hFtp = INVALID_SOCKET;
 typedef struct { char szName[256]; volatile LONG cb; } FTPFILE;
 static FTPFILE s_ftpPut, s_ftpPart;
 
+/* What comes in folders goes here only, one line for each. */
+static char s_szFtpLog[1024];
+static volatile LONG s_cFtpVisits;
+
+/* A folder with a file, one more folder with a file, and an empty one. */
+#define FOLDER_PARTS(make, put) make "my songs\n" make "my songs/deep \xc3\xa9\n" put "my songs/deep \xc3\xa9/two.txt 20\n" \
+    put "my songs/one.txt 10\n" make "my songs/void\n"
+
 static void FtpSay(SOCKET h, const char *pszFormat, int n1, int n2)
 {
     char sz[256];
 
     snprintf(sz, sizeof(sz), pszFormat, n1, n2);
     send(h, sz, (int)strlen(sz), 0);
+}
+
+static BOOL FtpHasMade(const char *pszFolder)
+{
+    char sz[300];
+
+    snprintf(sz, sizeof(sz), "MKD %s\n", pszFolder);
+    return strstr(s_szFtpLog, sz) != NULL;
 }
 
 /* What a folder has in it, as "ls -l" writes it. NULL: it is not shown. */
@@ -3219,7 +3235,8 @@ static const char *FtpList(const char *pszFolder, BOOL fFoo)
         static char s_szList[512];
 
         snprintf(s_szList, sizeof(s_szList), "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n"
-            "-rw-r--r-- 1 0 0 %ld Dec 06 2025 %s\r\n", (long)s_ftpPut.cb, s_ftpPut.szName);
+            "-rw-r--r-- 1 0 0 %ld Dec 06 2025 %s\r\n%s", (long)s_ftpPut.cb, s_ftpPut.szName,
+            FtpHasMade("my songs") ? "drwxr-xr-x 1 0 0 4096 Dec 06 2025 my songs\r\n" : "");
         return s_szList;
     }
     return "-rw-r--r-- 1 0 0 12 Dec 06 2025 mine.txt\r\n";
@@ -3266,6 +3283,13 @@ static void FtpTake(SOCKET h, SOCKET hData, const char *pszName)
     while ((cb = recv(hFrom, s_ab, sizeof(s_ab), 0)) > 0)
         cbAll += cb;
     closesocket(hFrom);
+    if (strchr(pszName, '/') != NULL)
+    {
+        cb = (int)strlen(s_szFtpLog);
+        snprintf(s_szFtpLog + cb, sizeof(s_szFtpLog) - cb, "STOR %s %ld\n", pszName, (long)cbAll);
+        FtpSay(h, "226 Done\r\n", 0, 0);
+        return;
+    }
     lstrcpynA(pf->szName, pszName, sizeof(pf->szName));
     pf->cb = min(cbAll, FTP_ROOM);
     FtpSay(h, cbAll > FTP_ROOM ? "552 No room\r\n" : "226 Done\r\n", 0, 0);
@@ -3280,6 +3304,7 @@ static DWORD WINAPI FtpTalk(void *pv)
     BOOL fFoo = FALSE;
     int cb, cbAddress;
 
+    InterlockedIncrement(&s_cFtpVisits);
     FtpSay(h, "220 Hello\r\n", 0, 0);
     for (;;)
     {
@@ -3303,6 +3328,16 @@ static DWORD WINAPI FtpTalk(void *pv)
         {
             lstrcpynA(szFolder, pszName, sizeof(szFolder));
             FtpSay(h, "250 Yes\r\n", 0, 0);
+        }
+        else if (strcmp(sz, "PWD") == 0)
+            FtpSay(h, "257 \"/\" is where you are\r\n", 0, 0);
+        else if (strncmp(sz, "CWD ", 4) == 0 && (strcmp(pszName, "/") == 0 || FtpHasMade(pszName)))
+            FtpSay(h, "250 Yes\r\n", 0, 0);
+        else if (strncmp(sz, "MKD ", 4) == 0 && fFoo && !FtpHasMade(pszName))
+        {
+            cb = (int)strlen(s_szFtpLog);
+            snprintf(s_szFtpLog + cb, sizeof(s_szFtpLog) - cb, "%s\n", sz);
+            FtpSay(h, "257 Made\r\n", 0, 0);
         }
         else if (strcmp(sz, "PASV") == 0)
         {
@@ -3478,11 +3513,43 @@ static void CheckCopyToFileManager(const WCHAR *pszName, DWORD cb)
     s_pi = piNetwork;
 }
 
+static void MakeSongs(WCHAR *pszFolder)
+{
+    WCHAR sz[MAX_PATH];
+
+    PathCombineW(pszFolder, s_szRoot, L"my songs");
+    CreateDirectoryW(pszFolder, NULL);
+    PathCombineW(sz, pszFolder, L"one.txt");
+    MakeSized(sz, 10);
+    PathCombineW(sz, pszFolder, L"void");
+    CreateDirectoryW(sz, NULL);
+    PathCombineW(sz, pszFolder, L"deep \x00e9");
+    CreateDirectoryW(sz, NULL);
+    PathAppendW(sz, L"two.txt");
+    MakeSized(sz, 20);
+}
+
+static void DeleteSongs(const WCHAR *pszFolder)
+{
+    WCHAR sz[MAX_PATH];
+
+    PathCombineW(sz, pszFolder, L"deep \x00e9\\two.txt");
+    DeleteFileW(sz);
+    PathRemoveFileSpecW(sz);
+    RemoveDirectoryW(sz);
+    PathCombineW(sz, pszFolder, L"void");
+    RemoveDirectoryW(sz);
+    PathCombineW(sz, pszFolder, L"one.txt");
+    DeleteFileW(sz);
+    CHECK(RemoveDirectoryW(pszFolder));
+}
+
 /* In the folder of foo, who may. A refusal and a server that is full are told, and nothing half is left there. */
 static void CheckUploads(void)
 {
     HANDLE hMutex = TakeClipboard();
-    WCHAR szPath[MAX_PATH];
+    WCHAR szPath[MAX_PATH], szFolder[MAX_PATH];
+    LONG cVisits;
     DWORD dwStart;
 
     s_ftpPut.szName[0] = s_ftpPart.szName[0] = '\0';
@@ -3493,10 +3560,23 @@ static void CheckUploads(void)
     CHECK(strcmp(s_ftpPut.szName, "new \xc3\xbc.bin") == 0);
     CHECK(s_ftpPut.cb == 200000);
 
-    /* A folder is not taken, and that is told. */
-    PasteUpload(InRoot(L"files"));
-    CHECK(AnswerBox(IDCANCEL));
+    /* A whole folder, on one line with the server; then the list is read. Once more, into the one that is there. */
+    MakeSongs(szFolder);
+    s_szFtpLog[0] = '\0';
+    cVisits = s_cFtpVisits;
+    PasteUpload(szFolder);
+    CHECK(WaitForNetworkLine(L"my songs"));
+    CHECK(strcmp(s_szFtpLog, FOLDER_PARTS("MKD ", "STOR ")) == 0);
+    CHECK(s_cFtpVisits - cVisits == 2);
+    PasteUpload(szFolder);
     GiveClipboard(hMutex);
+    CHECK(AnswerBox(IDYES));
+    for (dwStart = GetTickCount(); s_cFtpVisits - cVisits < 4 && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    CHECK(WaitForNetworkLine(L"my songs"));
+    CHECK(strstr(strstr(s_szFtpLog, "my songs/void\n"), "STOR my songs/one.txt 10\n") != NULL);
+    s_szFtpLog[0] = '\0';
+    DeleteSongs(szFolder);
 
     /* It is there now. No leaves it as it is, and Yes puts the other one there. */
     MakeSized(szPath, 70000);
@@ -3617,6 +3697,211 @@ static void an_ftp_server_opens_and_its_files_can_be_saved(void)
     s_hwndFrame = hwndFirst;
     s_pi = piFirst;
     closesocket(s_hFtp);
+}
+
+/* ---- A WebDAV server that keeps what it is given, for foo with the password bar ---- */
+
+#define STORE_MAX       16
+typedef struct { char szPath[200]; long cb; BOOL fFolder; } STORED;
+static STORED s_aStored[STORE_MAX];
+static char s_szStoreLog[2048];
+static SOCKET s_hStore = INVALID_SOCKET;
+
+static STORED *StoreFind(const char *pszPath)
+{
+    int i;
+
+    for (i = 0; i < STORE_MAX; i++)
+        if (strcmp(s_aStored[i].szPath, pszPath) == 0)
+            return &s_aStored[i];
+    return NULL;
+}
+
+static const char *StoreDo(const char *pszAsk, const char *pszMethod, char *pszPath, long cb, char *pszBody, int cbBody)
+{
+    size_t cch = strlen(pszPath);
+    STORED *ps;
+    const char *psz;
+    int i, n;
+
+    if (cch != 0 && pszPath[cch - 1] == '/')
+        pszPath[--cch] = '\0';
+    ps = StoreFind(pszPath);
+    if (strcmp(pszMethod, "GET") == 0)
+        return "404 Not Found";
+    if (strcmp(pszMethod, "PROPFIND") == 0)
+    {
+        BOOL fRoot = strcmp(pszPath, "/store") == 0;
+
+        if (ps == NULL && !fRoot)
+            return "404 Not Found";
+        n = snprintf(pszBody, cbBody, "<multistatus xmlns=\"DAV:\">");
+        for (i = -1; i < STORE_MAX; i++)
+        {
+            const STORED *pi = i < 0 ? ps : &s_aStored[i];
+
+            if (i >= 0 && (strstr(pszAsk, "Depth: 1") == NULL || strncmp(pi->szPath, pszPath, cch) != 0 ||
+                pi->szPath[cch] != '/' || strchr(pi->szPath + cch + 1, '/') != NULL))
+                continue;
+            n += snprintf(pszBody + n, cbBody - n, "<response><href>%s%s</href><propstat><prop><resourcetype>%s</resourcetype>"
+                "</prop><status>HTTP/1.1 200 OK</status></propstat></response>", pi != NULL ? pi->szPath : pszPath,
+                pi == NULL || pi->fFolder ? "/" : "", pi == NULL || pi->fFolder ? "<collection/>" : "");
+        }
+        snprintf(pszBody + n, cbBody - n, "</multistatus>");
+        return "207 Multi-Status";
+    }
+
+    n = (int)strlen(s_szStoreLog);
+    snprintf(s_szStoreLog + n, sizeof(s_szStoreLog) - n, "%s %s %ld\n", pszMethod, pszPath, cb);
+    if (strcmp(pszMethod, "DELETE") == 0 && ps != NULL)
+        ps->szPath[0] = '\0';
+    else if (strcmp(pszMethod, "MOVE") == 0 && ps != NULL && (psz = strstr(pszAsk, "/store/")) != NULL &&
+        (psz = strstr(strstr(pszAsk, "Destination: http://"), "/store/")) != NULL)
+    {
+        char szTo[200];
+
+        lstrcpynA(szTo, psz, (int)min(sizeof(szTo), strcspn(psz, "\r") + 1));
+        if (StoreFind(szTo) != NULL)
+            StoreFind(szTo)->szPath[0] = '\0';
+        lstrcpynA(ps->szPath, szTo, sizeof(ps->szPath));
+    }
+    else if (strcmp(pszMethod, "MKCOL") == 0 && ps != NULL)
+        return "405 Method Not Allowed";
+    else if (strcmp(pszMethod, "MKCOL") == 0 || strcmp(pszMethod, "PUT") == 0)
+    {
+        if (ps == NULL)
+            ps = StoreFind("");
+        lstrcpynA(ps->szPath, pszPath, sizeof(ps->szPath));
+        ps->cb = cb;
+        ps->fFolder = pszMethod[0] == 'M';
+    }
+    else
+        return "404 Not Found";
+    return "201 Created";
+}
+
+static DWORD WINAPI StoreThread(void *pv)
+{
+    static char s_szAsk[0x10000], s_szBody[0x4000], s_szAnswer[0x5000];
+    SOCKET h;
+
+    (void)pv;
+    while ((h = accept(s_hStore, NULL, NULL)) != INVALID_SOCKET)
+    {
+        const char *pszHead = "401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"Store\"", *psz;
+        char szMethod[16] = "", szPath[200] = "", *pszEnd = NULL;
+        long cbAll = 0, cbCome;
+        int cb = 0, cbMore;
+
+        while (pszEnd == NULL && (cbMore = recv(h, s_szAsk + cb, sizeof(s_szAsk) - 1 - cb, 0)) > 0)
+        {
+            s_szAsk[cb += cbMore] = '\0';
+            pszEnd = strstr(s_szAsk, "\r\n\r\n");
+        }
+        if (pszEnd != NULL)
+        {
+            cbCome = (long)(s_szAsk + cb - pszEnd - 4);
+            pszEnd[2] = '\0';
+            cb = (int)strcspn(s_szAsk, " ");
+            lstrcpynA(szMethod, s_szAsk, min(cb + 1, (int)sizeof(szMethod)));
+            lstrcpynA(szPath, s_szAsk + cb + 1, (int)min(strcspn(s_szAsk + cb + 1, " ") + 1, sizeof(szPath)));
+            if ((psz = strstr(s_szAsk, "Content-Length: ")) != NULL)
+                cbAll = atol(psz + 16);
+            while (cbCome < cbAll && (cbMore = recv(h, s_szBody, (int)min(sizeof(s_szBody), (size_t)(cbAll - cbCome)), 0)) > 0)
+                cbCome += cbMore;
+            s_szBody[0] = '\0';
+            if (strstr(s_szAsk, "Basic Zm9vOmJhcg==") != NULL)
+                pszHead = StoreDo(s_szAsk, szMethod, szPath, cbCome, s_szBody, sizeof(s_szBody));
+            else if (strcmp(szMethod, "PUT") == 0)
+                lstrcatA(s_szStoreLog, "WITHOUT A NAME\n");
+            snprintf(s_szAnswer, sizeof(s_szAnswer), "HTTP/1.1 %s\r\nContent-Type: text/xml\r\nContent-Length: %d\r\n"
+                "Connection: close\r\n\r\n%s", pszHead, (int)strlen(s_szBody), s_szBody);
+            send(h, s_szAnswer, (int)strlen(s_szAnswer), 0);
+            shutdown(h, SD_SEND);
+            while (recv(h, s_szBody, sizeof(s_szBody), 0) > 0)
+                ;
+        }
+        closesocket(h);
+    }
+    return 0;
+}
+
+static void files_and_folders_go_to_a_webdav_server(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFirst = s_hwndFrame;
+    HANDLE hMutex = TakeClipboard();
+    WCHAR szPlace[128], szFile[MAX_PATH], szFolder[MAX_PATH];
+    int nStore = Listen(&s_hStore, StoreThread), nPort = Listen(&s_hWeb, WebThread);
+    const char *psz;
+    DWORD dwStart;
+
+    CHECK(nStore != 0 && nPort != 0);
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/music/|Songs", nPort);
+    WritePrivateProfileStringW(L"Network", L"1", szPlace, IniFile());
+    wnsprintfW(szPlace, ARRAYSIZE(szPlace), L"http://127.0.0.1:%d/store/|Store", nStore);
+    WritePrivateProfileStringW(L"Network", L"2", szPlace, IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+    MakeSongs(szFolder);
+    PathCombineW(szFile, s_szRoot, L"a file.bin");
+    MakeSized(szFile, 200000);
+
+    /* A whole folder. No file goes over before the server knows who it is from. */
+    Key(VK_END);
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Store");
+    Key(VK_RETURN);
+    AnswerWho(L"bar");
+    CHECK(WaitForNetworkLine(L"This folder is empty."));
+    PasteUpload(szFolder);
+    CHECK(WaitForNetworkLine(L"my songs"));
+    CHECK(strcmp(s_szStoreLog, "MKCOL /store/my%20songs 0\nMKCOL /store/my%20songs/deep%20%C3%A9 0\n"
+        "PUT /store/my%20songs/deep%20%C3%A9/two.txt 20\nPUT /store/my%20songs/one.txt 10\n"
+        "MKCOL /store/my%20songs/void 0\n") == 0);
+
+    /* A file, and another in its place: the old one goes only when the new one is there. */
+    s_szStoreLog[0] = '\0';
+    PasteUpload(szFile);
+    CHECK(WaitForNetworkLine(L"a file.bin"));
+    CHECK(strcmp(s_szStoreLog, "PUT /store/a%20file.bin 200000\n") == 0);
+    s_szStoreLog[0] = '\0';
+    MakeSized(szFile, 70000);
+    PasteUpload(szFile);
+    CHECK(AnswerBox(IDYES));
+    for (dwStart = GetTickCount(); strstr(s_szStoreLog, "MOVE ") == NULL && GetTickCount() - dwStart < WAIT_MS; )
+        Sleep(50);
+    Sleep(500);
+    CHECK(WaitForNetworkLine(L"a file.bin"));
+    psz = strstr(s_szStoreLog, ".tmp 70000\n");
+    CHECK(psz != NULL && strncmp(s_szStoreLog, "PUT /store/a%20file.bin.", 24) == 0);
+    CHECK(StoreFind("/store/a%20file.bin") != NULL && StoreFind("/store/a%20file.bin")->cb == 70000);
+    CHECK(SendMessageW(GetDlgItem(s_hwndFrame, IDC_NET_LIST), LVM_GETITEMCOUNT, 0, 0) == 2);
+
+    /* A server that only gives files out says so, and nothing changes. */
+    Key(VK_BACK);
+    CHECK(WaitForNetworkLine(L"Store"));
+    Key(VK_UP);
+    CHECK_STR(NetworkLine(), L"Songs");
+    Key(VK_RETURN);
+    CHECK(WaitForNetworkLine(L"other"));
+    PasteUpload(szFile);
+    CHECK(AnswerBox(IDCANCEL));
+    CHECK_STR(NetworkLine(), L"other");
+
+    GiveClipboard(hMutex);
+    DeleteFileW(szFile);
+    DeleteSongs(szFolder);
+    WritePrivateProfileStringW(L"Network", NULL, NULL, IniFile());
+    PostMessageW(s_hwndFrame, WM_COMMAND, IDCANCEL, 0);
+    CHECK(WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0);
+    TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    s_hwndFrame = hwndFirst;
+    s_pi = piFirst;
+    closesocket(s_hWeb);
+    closesocket(s_hStore);
 }
 
 /* The name comes from the address by itself, and one that the user has written stays. */
@@ -4155,6 +4440,7 @@ static void RunAll(void)
     RUN(a_folder_on_the_web_opens_in_the_network_window);
     RUN(a_password_goes_only_to_its_own_server);
     RUN(a_webdav_folder_opens_in_the_network_window);
+    RUN(files_and_folders_go_to_a_webdav_server);
     RUN(an_ftp_server_opens_and_its_files_can_be_saved);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
     RUN(deleting_for_good_asks_once);

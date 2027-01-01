@@ -316,6 +316,53 @@ Compare(const VOID *pv1, const VOID *pv2)
 }
 
 BOOL
+NetIndexAddress(LPCWSTR pszFolder, LPCSTR pszName, LPWSTR pszOut)
+{
+   INT i = lstrlenW(pszFolder);
+
+   lstrcpynW(pszOut, pszFolder, NETPATH_CCH);
+   for (; *pszName; pszName++) {
+      if (i >= NETPATH_CCH - 5)
+         return FALSE;
+      if (IsCharAlphaNumericA(*pszName) && (BYTE)*pszName < 128)
+         pszOut[i++] = *pszName;
+      else if (StrChrA("-_.~!$'()+,;=@", *pszName))
+         pszOut[i++] = *pszName;
+      else {
+         wnsprintfW(pszOut + i, 4, L"%%%02X", (BYTE)*pszName);
+         i += 3;
+      }
+   }
+   pszOut[i] = L'\0';
+   return TRUE;
+}
+
+BOOL
+NetIndexBelow(LPCWSTR pszFolder, LPCWSTR pszName, LPWSTR pszOut)
+{
+   CHAR sz[NETTITLE_CCH * 3];
+   LPCWSTR pszEnd;
+   INT cb;
+
+   lstrcpynW(pszOut, pszFolder, NETPATH_CCH);
+   for (; *pszName; pszName = pszEnd) {
+      pszEnd = StrChrW(pszName, L'/');
+      if (!pszEnd)
+         pszEnd = pszName + lstrlenW(pszName);
+      cb = pszEnd == pszName ? 0 :
+         WideCharToMultiByte(CP_UTF8, 0, pszName, (INT)(pszEnd - pszName), sz, sizeof(sz) - 1, NULL, NULL);
+      sz[cb] = '\0';
+      if (!cb || !NetIndexAddress(pszOut, sz, pszOut))
+         return FALSE;
+      if (*pszEnd) {
+         StrCatBuffW(pszOut, L"/", NETPATH_CCH);
+         pszEnd++;
+      }
+   }
+   return TRUE;
+}
+
+BOOL
 NetIndexRoom(NETENTRY **ppEntries, INT c, INT *pcRoom)
 {
    INT cNew = *pcRoom ? 2 * *pcRoom : ENTRIES_FIRST;
