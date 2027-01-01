@@ -201,7 +201,7 @@ other, Ctrl+U sends what is selected there, and Ctrl+S saves into it.
 
 What you upload or save with Ctrl+S goes on while you do something else, one after the other. An icon beside the clock
 says how much is there, how fast it goes and about how long it will take. Enter on it, or Ctrl+J in the
-Network window, opens the list of transfers, with Pause and Cancel. You can close the Network window meanwhile.
+Network window, opens the list of transfers, with a bar that has the percentage on it, and with Pause and Cancel. You can close the Network window meanwhile.
 
 Ctrl+C and Ctrl+V copy files and whole folders between a server and File Manager, and Ctrl+S saves them where
 you say. Shift+F10 has a menu, with Open With for files. If a server wants a password, Windows asks for it.
@@ -276,6 +276,9 @@ Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
   again with Windows+N; F3 can have them cleared after some minutes.
   They have the sound that Windows is set to for notifications, and F3 can turn
   it off.
+- **Information, warning or error**: where a program says which its balloon is, it
+  begins with that word, as in "Warning: Disk", and has the picture of Windows for it, in
+  the corner of the screen and in the list.
 - **Toasts**, the newer kind of notification, come up the same way, with the
   name of the app that sent them, and are in the same list. This is for Windows
   10 version 1607 and later, where a program may read them. Windows 8 and 8.1
@@ -409,7 +412,11 @@ PMShell asks GitHub for the list of its releases once a day, or as often as you
 say on F3. It sends its name and version with the question, and nothing about
 you. If there is a new version, a balloon says so. Click it, or choose Check for
 a New Version on the Help menu, and PMShell asks whether to install it. In the
-same window you can read in short what is new since the version you have.
+same window you can read in short what is new since the version you have. While it
+comes, a bar shows how much is there, with the number on it.
+
+About PMShell on the Help menu has the version, which Windows you have and how much memory
+PMShell uses now, in a field to read line by line. Ctrl+A and Ctrl+C copy it, for when you write to us.
 
 It gets the same kind of zip as yours (32 bits, 64 bits or ARM), checks it against the
 checksum GitHub gives, and replaces all files or none. The files from before
@@ -612,6 +619,8 @@ thing:
 | `sysint.c` | Every place PMShell reaches outside itself: message boxes, starting programs, file operations, leaving Windows |
 | `a11y.c` | What a screen reader needs from a plain list |
 | `safename.c` | Names from a server or an old group file, as names of files |
+| `percentbar.c` | A progress bar with the number on it, readable on the filled and on the empty part; File Manager uses it too |
+| `whichwindows.c` | Which Windows this is: its name, its true version, the processor |
 | `parcel.c` | Hands memory from a thread to a window without trusting what a message says |
 | `util.c` | Memory, strings, paths, windows, message boxes |
 | `xml.c` | Reads XML with the reader of Windows |
@@ -629,6 +638,7 @@ thing:
 | `gradient.c` | Fills a part of a window with a colour that turns into another |
 | `flatbutton.c` | A button that looks like one of a toolbar: Groups, beside the actions |
 | `buttonpic.c` | A small picture on a button |
+| `stockicon.c` | Windows' own pictures, such as that of a warning, in the size that is needed |
 | `toolbar.c` | The bar under the menu, and the Tab key round the window |
 | `actions.c` | The "Actions" toolbar: tray icons, notifications, Task List, Show Desktop, back to Main |
 | `dpi.c` | Sizes for the screen the window is on, if the screens are scaled differently |
@@ -682,6 +692,7 @@ thing:
 | `traydlg.c` | The lists on Windows+B and Windows+N |
 | `editkeys.c` | Ctrl+A in every edit field; File Manager uses it too |
 | `textdlg.c` | A longer text to read line by line: the list of keys, what is new in a version; File Manager uses it too |
+| `aboutdlg.c` | About PMShell |
 | `linelist.c` | The list in them: lines that come and go while it is open |
 | `notebox.c` | The buttons of the chosen notification, and the box for a reply |
 | `screensdlg.c` | The list on Windows+P |
