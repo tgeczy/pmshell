@@ -53,19 +53,23 @@ static void FreeWanted(void)
     s_cWanted = 0;
 }
 
-/* Those that would start are wanted, unless the user says otherwise. */
-static void LookAt(WANTED *pw)
+/*
+ * Those that would start are wanted, unless the user says otherwise. Looked
+ * at again, only those that have become ready are new: what the user has
+ * checked, or not, stays as it is.
+ */
+static void LookAt(WANTED *pw, BOOL fAgain)
 {
-    BOOL fAny = FALSE;
     UINT i;
 
     for (i = 0; i < pw->pg->cItems; i++)
     {
+        BOOL fWasReady = fAgain && pw->pnStates[i] == ITEM_READY;
+
         pw->pnStates[i] = GroupIn_StateOf(&pw->pg->pItems[i]);
-        pw->pfItems[i] = pw->pnStates[i] == ITEM_READY;
-        fAny |= pw->pfItems[i];
+        if (pw->pnStates[i] == ITEM_READY && !fWasReady)
+            pw->pfItems[i] = pw->fTake = TRUE;
     }
-    pw->fTake = fAny;
 }
 
 /* Two with the same title in one go get different names. */
@@ -109,7 +113,7 @@ static BOOL ReadSource(UINT uCodePage)
         if (pw->pfItems == NULL || pw->pnStates == NULL)
             return FALSE;
         GiveName(s_cWanted - 1);
-        LookAt(pw);
+        LookAt(pw, FALSE);
     }
     return s_cWanted > 0;
 }
@@ -332,7 +336,7 @@ static void Replace(HWND hwndDlg)
         UINT cHere = GroupIn_ReplaceFolder(s_pWanted[i].pg, szFrom, szTo);
 
         if (cHere > 0)
-            LookAt(&s_pWanted[i]);
+            LookAt(&s_pWanted[i], TRUE);
         c += cHere;
     }
     if (c > 0)

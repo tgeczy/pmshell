@@ -371,6 +371,16 @@ static void ReplaceAndImport(HWND hwndDlg)
     ListView_SetCheckState(hwndGroups, 0, TRUE);
     CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
 
+    /* What is checked by hand stays so when a folder is replaced, and so does what is not. */
+    Dialog_SetText(hwndDlg, IDC_IMPORT_FROM, L"C:\\VOICE");
+    Dialog_SetText(hwndDlg, IDC_IMPORT_TO, L"C:\\VOICE");
+    SendMessageW(hwndDlg, WM_COMMAND, IDC_IMPORT_REPLACE, 0);
+    CHECK(IsChecked(hwndDlg, IDC_IMPORT_GROUPS, 0));
+    CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
+    ListView_SetCheckState(GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS), 0, FALSE);
+    ListView_SetCheckState(GetDlgItem(hwndDlg, IDC_IMPORT_ITEMS), 1, FALSE);
+    ListView_SetCheckState(hwndGroups, 0, FALSE);
+
     Dialog_SetText(hwndDlg, IDC_IMPORT_FROM, L"C:\\VOICE");
     Dialog_SetText(hwndDlg, IDC_IMPORT_TO, Fixture_Path(L"now"));
     SendMessageW(hwndDlg, WM_COMMAND, IDC_IMPORT_REPLACE, 0);
