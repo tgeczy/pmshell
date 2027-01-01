@@ -285,6 +285,13 @@ typedef struct SYSINT {
     /* The window in which Windows lets the user pick an icon out of a file; pszFile has MAX_PATH characters. */
     BOOL (*PickIcon)(HWND hwndOwner, WCHAR *pszFile, int *piIcon);
 
+    /*
+     * Lets the user choose old program groups. pszFiles gets one path, or a
+     * folder and the names in it, each ending in a zero and another one at
+     * the end of all. FALSE if none was chosen.
+     */
+    BOOL (*PickGroupFiles)(HWND hwndOwner, WCHAR *pszFiles, DWORD cch);
+
     /* The files that have been copied; see pasteitems.h. */
     WCHAR *(*GetCopiedFiles)(HWND hwnd);
 

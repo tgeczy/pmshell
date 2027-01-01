@@ -199,6 +199,7 @@ typedef struct OUTSIDE {
     BOOL  fMinimized;
     const WCHAR *pszCopied;         /* the files that have been copied, each ending in a zero, or NULL */
     const WCHAR *pszIconPicked;     /* the icon the user picks, or NULL if they give up */
+    const WCHAR *pszGroupsPicked;   /* the file of old groups the user chooses; NULL for none */
     int   iIconPicked;
     int   cArranged;                /* windows cascaded or tiled, the first of them, and ARRANGE_* */
     HWND  hwndArranged;

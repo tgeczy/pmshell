@@ -203,6 +203,17 @@ static BOOL StandInPickIcon(HWND hwndOwner, WCHAR *pszFile, int *piIcon)
     return TRUE;
 }
 
+static BOOL StandInPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
+{
+    (void)hwndOwner;
+
+    if (g_outside.pszGroupsPicked == NULL)
+        return FALSE;
+    ZeroMemory(pszFiles, cch * sizeof(WCHAR));
+    Str_Copy(pszFiles, cch, g_outside.pszGroupsPicked);
+    return TRUE;
+}
+
 /* Each ends in a zero, and the list in another one. */
 static WCHAR *StandInGetCopiedFiles(HWND hwnd)
 {
@@ -1511,6 +1522,7 @@ BOOL Fixture_Begin(const WCHAR *pszWorkDir)
         StandInUpdateAdminStart,
         StandInRestart,
         StandInPickIcon,
+        StandInPickGroupFiles,
         StandInGetCopiedFiles,
         StandInArrangeWindows,
     };

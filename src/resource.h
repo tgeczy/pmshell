@@ -70,6 +70,7 @@
 #define IDM_FILE_OPENMIN        136
 #define IDM_FILE_PASTE          137
 #define IDM_FILE_GROUPICON      138
+#define IDM_FILE_IMPORT         139
 #define IDM_OPTIONS_MINONRUN    131
 #define IDM_OPTIONS_SAVEONEXIT  132
 #define IDM_OPTIONS_SAVENOW     133
@@ -149,6 +150,7 @@
 #define DLG_WSGROUPS            214
 #define DLG_GROUPICON           215
 #define DLG_EXITBUTTONS         216
+#define DLG_IMPORT              217
 
 /* Controls */
 #define IDC_GROUPLIST           1000
@@ -244,6 +246,15 @@
 #define IDC_ICONSNEXT           1102
 #define IDC_EXITLOOK            1103
 #define IDC_EXITBUTTON          1104    /* and the seven after it, see exitbuttons.h */
+#define IDC_IMPORT_GROUPS       1120
+#define IDC_IMPORT_ITEMS        1121
+#define IDC_IMPORT_ALL          1122
+#define IDC_IMPORT_LETTERSLABEL 1123
+#define IDC_IMPORT_LETTERS      1124
+#define IDC_IMPORT_FROM         1125
+#define IDC_IMPORT_TO           1126
+#define IDC_IMPORT_REPLACE      1127
+#define IDC_IMPORT_STATUS       1128
 
 /* Timers of the frame */
 #define IDT_FINDSTATUS          1
@@ -580,3 +591,23 @@
 #define IDS_EXITLOOK_BUTTONS    345
 #define IDS_IMPORT_NONAME       346
 #define IDS_IMPORT_IMPORTED     347
+#define IDS_IMPORT_EMPTY        348
+#define IDS_IMPORT_ONE          349
+#define IDS_IMPORT_ONEREADY     350
+#define IDS_IMPORT_ITEMS        351
+#define IDS_IMPORT_BAD          352
+#define IDS_IMPORT_AS           353
+#define IDS_IMPORT_READY        354
+#define IDS_IMPORT_MISSING      355
+#define IDS_IMPORT_BARE         356
+#define IDS_IMPORT_REMOTE       357
+#define IDS_IMPORT_NOITEMS      358
+#define IDS_IMPORT_CHANGED      359
+#define IDS_IMPORT_CHANGEDONE   360
+#define IDS_IMPORT_FAILED       361
+#define IDS_IMPORT_NONE         362
+#define IDS_IMPORT_NOGROUP      363
+#define IDS_IMPORT_FILTER       364
+#define IDS_IMPORT_TITLE        365
+#define IDS_IMPORT_LETTERS      366
+/* 366 to 371 are the letters, in the order of importdlg.c */

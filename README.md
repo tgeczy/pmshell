@@ -664,6 +664,8 @@ thing:
 |---|---|
 | `grouprec.c` | A group in memory, in no particular format |
 | `grpread.c` | Reads the .GRP files of Windows 3.1, and the groups of Windows NT |
+| `groupsource.c` | Finds the old groups in files, and in a PROGMAN.INI |
+| `importdlg.c` | The dialog for importing them |
 | `groupin.c` | Makes a group of the Start Menu of one, and finds out which items would start |
 
 `src\dialogs`: dialogs, and the help.

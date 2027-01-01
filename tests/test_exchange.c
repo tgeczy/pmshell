@@ -17,6 +17,8 @@
 #include "itemorder.h"
 #include "shortcut.h"
 #include "startmenu.h"
+#include "util.h"
+#include "workspace.h"
 
 static BYTE s_ab[2048];
 static UINT s_cb;
@@ -313,6 +315,97 @@ static void an_old_group_becomes_a_new_one(void)
     Fixture_Reset();
 }
 
+/* ---- The dialog ---- */
+
+static void WriteBytes(const WCHAR *pszRelative, const void *pv, UINT cb)
+{
+    HANDLE hFile = CreateFileW(Fixture_Path(pszRelative), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD cbWritten = 0;
+
+    CHECK(hFile != INVALID_HANDLE_VALUE && WriteFile(hFile, pv, cb, &cbWritten, NULL) && cbWritten == cb);
+    CloseHandle(hFile);
+}
+
+static BOOL IsChecked(HWND hwndDlg, int idList, int i)
+{
+    return ListView_GetCheckState(GetDlgItem(hwndDlg, idList), i) != 0;
+}
+
+/* The program lies in another folder today. When that is said, it is ready, and checked by itself. */
+static void ReplaceAndImport(HWND hwndDlg)
+{
+    HWND hwndGroups = GetDlgItem(hwndDlg, IDC_IMPORT_GROUPS);
+
+    CHECK(GetFocus() == hwndGroups);
+    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_IMPORT_GROUPS), 1);
+    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_IMPORT_GROUPS, 0), L"Voices; 2 items, 0 ready");
+    CHECK(!IsChecked(hwndDlg, IDC_IMPORT_GROUPS, 0));
+    CHECK_INT(Dialog_EntryCount(hwndDlg, IDC_IMPORT_ITEMS), 2);
+    CHECK_STR(Dialog_GetEntry(hwndDlg, IDC_IMPORT_ITEMS, 0), L"Say; program not found; C:\\VOICE\\SAY.EXE hello");
+    CHECK(!IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 0));
+
+    Dialog_SetText(hwndDlg, IDC_IMPORT_FROM, L"C:\\VOICE");
+    Dialog_SetText(hwndDlg, IDC_IMPORT_TO, Fixture_Path(L"now"));
+    SendMessageW(hwndDlg, WM_COMMAND, IDC_IMPORT_REPLACE, 0);
+    CHECK(IsChecked(hwndDlg, IDC_IMPORT_GROUPS, 0));
+    CHECK(IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 0));
+    CHECK(!IsChecked(hwndDlg, IDC_IMPORT_ITEMS, 1));
+    CHECK(!Fixture_Exists(L"user\\Voices"));
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void GiveUp(HWND hwndDlg)
+{
+    Dialog_Press(hwndDlg, IDCANCEL);
+}
+
+static void an_old_program_manager_is_imported(void)
+{
+    static const char c_szList[] = "[Settings]\r\nWindow=1 2 3 4 1\r\nOrder= 2 1 \r\n\r\n[Groups]\r\n"
+        "Group1=C:\\WINDOWS\\GONE.GRP\r\nGroup2=C:\\WINDOWS\\VOICES.GRP\r\n";
+    WCHAR szFile[MAX_PATH];
+    PMGROUP *pg;
+
+    Fixture_Reset();
+    Workspace_Reload(NULL, FALSE);
+    CreateDirectoryW(Fixture_Path(L"old"), NULL);
+    CreateDirectoryW(Fixture_Path(L"now"), NULL);
+    WriteBytes(L"now\\SAY.EXE", "MZ", 2);
+    BeginGroup(FALSE, "Voices", 2);
+    AddItem(0, 21, 0, "Say", "C:\\VOICE\\SAY.EXE hello", "", 0);
+    AddItem(1, 96, 0, "Sing", "C:\\VOICE\\SING.EXE", "", 0);
+    PutOffset(6, s_cb);
+    Finish();
+    WriteBytes(L"old\\VOICES.GRP", s_ab, s_cb);
+    WriteBytes(L"old\\PROGMAN.INI", c_szList, sizeof(c_szList) - 1);
+    Str_Copy(szFile, ARRAYSIZE(szFile), Fixture_Path(L"old\\PROGMAN.INI"));
+    g_outside.pszGroupsPicked = szFile;
+
+    /* Who gives up has changed nothing. */
+    OnNextDialog(GiveUp);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
+    CHECK(DialogCameUp());
+    CHECK(!Fixture_Exists(L"user\\Voices"));
+
+    OnNextDialog(ReplaceAndImport);
+    SendMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_IMPORT, 0);
+    CHECK(DialogCameUp());
+    CHECK(Fixture_Exists(L"user\\Voices\\Say.lnk"));
+    CHECK(!Fixture_Exists(L"user\\Voices\\Sing.lnk"));
+    pg = Workspace_GetActive();
+    CHECK(pg != NULL);
+    if (pg != NULL)
+        CHECK_STR(pg->pszName, L"Voices");
+
+    g_outside.pszGroupsPicked = NULL;
+    DeleteFileW(Fixture_Path(L"old\\PROGMAN.INI"));
+    DeleteFileW(Fixture_Path(L"old\\VOICES.GRP"));
+    DeleteFileW(Fixture_Path(L"now\\SAY.EXE"));
+    RemoveDirectoryW(Fixture_Path(L"old"));
+    RemoveDirectoryW(Fixture_Path(L"now"));
+    Fixture_Reset();
+}
+
 void Tests_Exchange(void)
 {
     Test_Suite("Groups of the old Program Managers");
@@ -324,4 +417,5 @@ void Tests_Exchange(void)
     RUN(one_bad_item_does_not_spoil_the_group);
     RUN(only_whole_folders_are_replaced);
     RUN(an_old_group_becomes_a_new_one);
+    RUN(an_old_program_manager_is_imported);
 }

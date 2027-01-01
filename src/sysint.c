@@ -511,6 +511,39 @@ static BOOL RealBrowseForFolder(HWND hwndOwner, const WCHAR *pszWords, WCHAR *ps
     return fChosen;
 }
 
+/* The library only comes when it is wanted. */
+static BOOL RealPickGroupFiles(HWND hwndOwner, WCHAR *pszFiles, DWORD cch)
+{
+    typedef BOOL (WINAPI *OPENDLG)(OPENFILENAMEW *pofn);
+    HMODULE hModule = LoadLibraryW(L"comdlg32.dll");
+    OPENDLG pfn = hModule != NULL ? (OPENDLG)(void *)GetProcAddress(hModule, "GetOpenFileNameW") : NULL;
+    WCHAR szFilter[128], szTitle[64], *psz;
+    OPENFILENAMEW ofn;
+    BOOL fChosen;
+
+    /* In the resources the parts are between bars: a zero cannot be in them. */
+    Str_Copy(szFilter, ARRAYSIZE(szFilter), Str_Load(IDS_IMPORT_FILTER));
+    for (psz = szFilter; *psz != L'\0'; psz++)
+        if (*psz == L'|')
+            *psz = L'\0';
+    Str_Copy(szTitle, ARRAYSIZE(szTitle), Str_Load(IDS_IMPORT_TITLE));
+
+    pszFiles[0] = L'\0';
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = hwndOwner;
+    ofn.lpstrFilter = szFilter;
+    ofn.lpstrFile = pszFiles;
+    ofn.nMaxFile = cch;
+    ofn.lpstrTitle = szTitle;
+    ofn.Flags = OFN_EXPLORER | OFN_ALLOWMULTISELECT | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY |
+        OFN_NOCHANGEDIR;
+    fChosen = pfn != NULL && pfn(&ofn);
+    if (hModule != NULL)
+        FreeLibrary(hModule);
+    return fChosen;
+}
+
 /* Windows 2000 has it by number alone. */
 static BOOL RealPickIcon(HWND hwndOwner, WCHAR *pszFile, int *piIcon)
 {
@@ -608,6 +641,7 @@ SYSINT g_sysint = {
     AdminStart_Update,
     Frame_Restart,
     RealPickIcon,
+    RealPickGroupFiles,
     PasteItems_ReadClipboard,
     Arrange_Windows,
 };
