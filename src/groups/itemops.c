@@ -631,6 +631,7 @@ void Items_New(HWND hwndOwner)
 
     if (!NewItemDlg_Show(hwndOwner, &s_new))
         return;
+    ZeroMemory(&ns, sizeof(ns));
 
     if (!Items_GetFolderFor(pg, szFolder, ARRAYSIZE(szFolder)))
     {

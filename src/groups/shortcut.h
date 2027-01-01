@@ -16,6 +16,7 @@
 BOOL Shortcut_Create(const WCHAR *pszLinkFile, const WCHAR *pszCommand);
 
 /* The same with all that a shortcut can say. What is NULL, "" or 0 is as above. */
+/* Clear it first: what is not filled in has to be NULL or 0. */
 typedef struct NEWSHORTCUT {
     const WCHAR *pszCommand;
     const WCHAR *pszProgram;    /* or NULL; if it is there, it is taken as it is, with pszArgs, and nothing is looked for */
