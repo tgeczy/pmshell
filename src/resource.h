@@ -168,7 +168,6 @@
 #define DLG_EXPORT_WHERE        239
 #define DLG_EXPORT_READY        240
 #define DLG_EXPORT_DONE         241
-#define DLG_IMPORT              217
 #define DLG_COLOR               222     /* see colordlg.h */
 
 /* Controls */
@@ -718,6 +717,7 @@
 #define IDS_EXPORT_LEFT         588
 #define IDS_EXPORT_MORELEFT     589     /* and the one after it: for one, and for many */
 #define IDS_EXPORT_PLAIN        591     /* and the one after it: for one, and for many */
+#define IDS_IMPORT_MORE         593
 
 /* What helps to see and to know: the kinds of notifications, and About PMShell */
 #define DLG_ABOUT               225

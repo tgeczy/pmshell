@@ -211,6 +211,7 @@ typedef struct OUTSIDE {
     int   nArranged;
     BOOL  fTryFails;                /* one that is only tried does not start */
 
+    void  (*pfnOnMessage)(void);    /* while the next message box is open; then it is answered */
     int   cFileOperations;          /* moves, copies, deletes and new names */
     BOOL  fFileOperationFails;      /* Windows does not allow it */
     int   nOperation;               /* the last one: FILEOP_* */

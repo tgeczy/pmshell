@@ -19,6 +19,7 @@
 void SetFind_Begin(void);
 
 /* TRUE while they are on their way. */
+#define SETFIND_MOST_MS 8000    /* after that nobody waits for them any longer */
 BOOL SetFind_IsReading(void);
 
 /* What the thread has sent, or NULL if the message was not one of ours: then FALSE. */

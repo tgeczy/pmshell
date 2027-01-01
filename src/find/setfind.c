@@ -27,6 +27,7 @@ static SETLIST *s_pList;
 
 /* Written by the thread only if what it has read cannot be handed over. */
 static volatile LONG s_fReading;
+static DWORD s_dwBegan;
 
 /* They were given back while they were on their way. */
 static BOOL s_fUnwanted;
@@ -93,6 +94,7 @@ void SetFind_Begin(void)
         return;
 
     InterlockedExchange(&s_fReading, TRUE);
+    s_dwBegan = GetTickCount();
     hThread = CreateThread(NULL, 0, ReadThread, pr, 0, NULL);
     if (hThread != NULL)
     {
@@ -107,7 +109,7 @@ void SetFind_Begin(void)
 
 BOOL SetFind_IsReading(void)
 {
-    return s_fReading && !s_fUnwanted;
+    return s_fReading && !s_fUnwanted && GetTickCount() - s_dwBegan < SETFIND_MOST_MS;
 }
 
 BOOL SetFind_OnRead(void *pvList)

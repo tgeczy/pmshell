@@ -104,6 +104,8 @@ static BOOL ReadSource(HWND hwndPage)
         return FALSE;
     }
     SayUnread(hwndPage);
+    if (s_source.fMore)
+        Msg_Show(hwndPage, IDS_IMPORT_MORE, NULL, NULL, MB_OK | MB_ICONINFORMATION);
     return TRUE;
 }
 
@@ -224,11 +226,13 @@ static void InitLetters(HWND hwndPage)
 static void TakeLetters(HWND hwndPage)
 {
     int i = (int)SendDlgItemMessageW(hwndPage, IDC_IMPORT_LETTERS, CB_GETCURSEL, 0, 0);
+    BYTE *pbChecks;
 
     if (i < 0 || i >= (int)ARRAYSIZE(c_auCodePages) || (UINT)i == s_iLetters)
         return;
 
     /* An old Windows may not have these letters installed: then it stays with those from before. */
+    pbChecks = Plan_KeepChecks(&s_plan);
     Plan_Free(&s_plan);
     if (GroupSource_Read(&s_source, c_auCodePages[i]) != 0)
         s_iLetters = (UINT)i;
@@ -236,6 +240,8 @@ static void TakeLetters(HWND hwndPage)
         GroupSource_Read(&s_source, c_auCodePages[s_iLetters]);
     SendDlgItemMessageW(hwndPage, IDC_IMPORT_LETTERS, CB_SETCURSEL, s_iLetters, 0);
     Plan_Make(&s_plan, &s_source);
+    Plan_SetChecks(&s_plan, pbChecks);
+    Mem_Free(pbChecks);
     FillGroups(hwndPage);
 }
 
@@ -262,6 +268,7 @@ static void FillItems(HWND hwndPage, int iSelect)
     WCHAR szState[MAX_PATH + 160];
     UINT i;
 
+    Plan_SettleKeys(&s_plan);
     s_fFilling = TRUE;
     SendMessageW(hwndList, WM_SETREDRAW, FALSE, 0);
     ListView_DeleteAllItems(hwndList);
@@ -355,36 +362,64 @@ static void OnCheck(const NMLISTVIEW *pnm)
 
 /* ---- At the end ---- */
 
+/* "Games, Main and 3 more": whoever says yes knows that it is not all. */
+typedef struct NAMELIST {
+    WCHAR sz[400];
+    UINT  cNames, cMore;
+} NAMELIST;
+
+static void AddName(NAMELIST *pn, const WCHAR *pszName)
+{
+    pn->cNames++;
+    if (pn->cMore > 0 || lstrlenW(pn->sz) + lstrlenW(pszName) > (int)ARRAYSIZE(pn->sz) - 80)
+    {
+        pn->cMore++;
+        return;
+    }
+    Str_Cat(pn->sz, ARRAYSIZE(pn->sz), pn->sz[0] != L'\0' ? L", " : L"");
+    Str_Cat(pn->sz, ARRAYSIZE(pn->sz), pszName);
+}
+
+static const WCHAR *EndNames(NAMELIST *pn)
+{
+    WCHAR sz[60];
+
+    if (pn->cMore > 0)
+    {
+        wnsprintfW(sz, ARRAYSIZE(sz), Str_Load(pn->cMore == 1 ? IDS_EXPORT_MORELEFT : IDS_EXPORT_MORELEFT + 1), pn->cMore);
+        Str_Cat(pn->sz, ARRAYSIZE(pn->sz), L", ");
+        Str_Cat(pn->sz, ARRAYSIZE(pn->sz), sz);
+    }
+    return pn->sz;
+}
+
 /* Only after the registry: nobody sees there what is left over, and a file is the user's own to keep. */
 static void AskToDelete(HWND hwndPage)
 {
-    WCHAR szNames[512] = L"";
-    UINT i, c = 0;
+    NAMELIST names;
+    UINT i;
+
+    ZeroMemory(&names, sizeof(names));
 
     for (i = 0; s_fFromReg && i < s_plan.cGroups; i++)
     {
-        if (!s_plan.pGroups[i].fWhole || s_plan.pGroups[i].fShared)
-            continue;
-        if (c++ > 0)
-            Str_Cat(szNames, ARRAYSIZE(szNames), L", ");
-        Str_Cat(szNames, ARRAYSIZE(szNames), s_plan.pGroups[i].pg->pszTitle);
+        if (s_plan.pGroups[i].fWhole && !s_plan.pGroups[i].fShared)
+            AddName(&names, s_plan.pGroups[i].pg->pszTitle);
     }
-    if (c == 0 || Msg_Show(hwndPage, IDS_IMPORT_DELETEOLD, szNames, NULL, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
+    if (names.cNames == 0 || Msg_Show(hwndPage, IDS_IMPORT_DELETEOLD, EndNames(&names), NULL,
+        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
         return;
 
-    szNames[0] = L'\0';
+    ZeroMemory(&names, sizeof(names));
     for (i = 0; i < s_plan.cGroups; i++)
     {
         const GROUPFOUND *pf = &s_source.pFound[s_plan.pGroups[i].iFound];
 
-        if (!s_plan.pGroups[i].fWhole || s_plan.pGroups[i].fShared || g_sysint.DeleteOldGroup(pf->szFile, pf->pb, pf->cb))
-            continue;
-        if (szNames[0] != L'\0')
-            Str_Cat(szNames, ARRAYSIZE(szNames), L", ");
-        Str_Cat(szNames, ARRAYSIZE(szNames), s_plan.pGroups[i].pg->pszTitle);
+        if (s_plan.pGroups[i].fWhole && !s_plan.pGroups[i].fShared && !g_sysint.DeleteOldGroup(pf->szFile, pf->pb, pf->cb))
+            AddName(&names, s_plan.pGroups[i].pg->pszTitle);
     }
-    if (szNames[0] != L'\0')
-        Msg_Show(hwndPage, IDS_IMPORT_DELETEFAIL, szNames, NULL, MB_OK | MB_ICONEXCLAMATION);
+    if (names.cNames > 0)
+        Msg_Show(hwndPage, IDS_IMPORT_DELETEFAIL, EndNames(&names), NULL, MB_OK | MB_ICONEXCLAMATION);
 }
 
 /* ---- The pages ---- */

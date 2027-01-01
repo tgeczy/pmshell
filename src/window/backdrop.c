@@ -12,6 +12,7 @@
 #include "dpi.h"
 #include "picturefile.h"
 #include "settings.h"
+#include "util.h"
 
 #define PATTERN_SIDE    8
 #define ENLARGED_MOST   4
@@ -34,6 +35,8 @@ static WNDPROC s_pfnClient;
 static HBRUSH  s_hbr;           /* a pattern, or a picture that is laid out like tiles */
 static HBITMAP s_hbmPicture;    /* one that fills the room */
 static SIZE    s_sizePicture;
+static WCHAR   s_szMade[MAX_PATH];     /* the file of the picture, and when it was written */
+static FILETIME s_ftMade;
 static BOOL    s_fMade;         /* the two above are what the settings say; NULL means a plain colour */
 
 /* ---- Making it ---- */
@@ -78,6 +81,15 @@ static void Drop(void)
     s_fMade = FALSE;
 }
 
+static void GetTimeOf(const WCHAR *pszFile, FILETIME *pft)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fad;
+
+    ZeroMemory(pft, sizeof(*pft));
+    if (GetFileAttributesExW(pszFile, GetFileExInfoStandard, &fad))
+        *pft = fad.ftLastWriteTime;
+}
+
 static void Make(void)
 {
     if (s_fMade)
@@ -86,6 +98,8 @@ static void Make(void)
 
     if (g_settings.nBackdrop == BACKDROP_PICTURE)
     {
+        Str_Copy(s_szMade, ARRAYSIZE(s_szMade), g_settings.szBackPicture);
+        GetTimeOf(s_szMade, &s_ftMade);
         s_hbmPicture = PictureFile_Load(g_settings.szBackPicture, &s_sizePicture);
         if (s_hbmPicture != NULL && s_sizePicture.cx <= TILE_MOST && s_sizePicture.cy <= TILE_MOST)
         {
@@ -202,9 +216,22 @@ void Backdrop_Attach(HWND hwndClient)
     s_pfnClient = (WNDPROC)SetWindowLongPtrW(hwndClient, GWLP_WNDPROC, (LONG_PTR)ClientProc);
 }
 
+/* To load a large picture takes its time: the same one stays. */
+static BOOL IsPictureStill(void)
+{
+    FILETIME ft;
+
+    if (!s_fMade || g_settings.nBackdrop != BACKDROP_PICTURE || (s_hbr == NULL && s_hbmPicture == NULL) ||
+        lstrcmpiW(s_szMade, g_settings.szBackPicture) != 0)
+        return FALSE;
+    GetTimeOf(s_szMade, &ft);
+    return CompareFileTime(&ft, &s_ftMade) == 0;
+}
+
 void Backdrop_Update(void)
 {
-    Drop();
+    if (!IsPictureStill())
+        Drop();
     if (s_hwnd != NULL)
         InvalidateRect(s_hwnd, NULL, TRUE);
 }

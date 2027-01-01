@@ -50,8 +50,13 @@ void Search_OpenLine(const PMITEM *pi);
 /* The user has chosen in the settings what Find looks in. */
 void Search_OnLooksIn(void);
 
-/* WM_SETTINGSREAD, with what came as a parcel; see setfind.h. */
-void Search_OnSettingsRead(void *pvList);
+/*
+ * The settings of Windows have been read; see setfind.h. While a command is
+ * under way it holds on to one of the results, and they are left as they are
+ * until Search_ShowPutOff.
+ */
+void Search_OnSettingsRead(void *pvList, BOOL fBusy);
+void Search_ShowPutOff(void);
 
 /* A notification from the search box; TRUE if it was one. */
 BOOL Search_OnCommand(UINT id, UINT uCode);

@@ -10,6 +10,7 @@
 #include "importplan.h"
 #include "twins.h"
 #include "util.h"
+#include "workspace.h"
 #include "workspaces.h"
 
 #define LINES_CCH   8192        /* one for each group */
@@ -21,21 +22,32 @@ static PMGROUP *TargetOf(const IMPORTPLAN *pPlan, const PLANGROUP *pp)
     return pPlan->fAdd && pp->fHere ? GroupIn_FindHere(pp->pg->pszTitle) : NULL;
 }
 
-/* Those that were the same as others, and are not now, or the other way round. */
+/* One that is the same as another is not taken. If it is not the same any more, it is as the user wanted it before. */
 static void FindTwins(const IMPORTPLAN *pPlan, PLANGROUP *pp)
 {
+    const PMGROUP *pgThere = TargetOf(pPlan, pp);
     int *pnWas = Mem_Alloc((pp->pg->cItems + 1) * sizeof(int));
-    UINT i;
+    const PLANGROUP *ppFirst;
+    UINT i, j;
 
     for (i = 0; pnWas != NULL && i < pp->pg->cItems; i++)
         pnWas[i] = pp->pItems[i].nTwin;
-    GroupIn_FindTwins(pp->pg, pp->pItems, TargetOf(pPlan, pp));
+    GroupIn_FindTwins(pp->pg, pp->pItems, pgThere);
+
+    /* Another one may go into the same group before it. */
+    for (ppFirst = pPlan->pGroups; pgThere != NULL && ppFirst < pp; ppFirst++)
+        for (i = 0; ppFirst->fTake && TargetOf(pPlan, ppFirst) == pgThere && i < ppFirst->pg->cItems; i++)
+            for (j = 0; ppFirst->pItems[i].fTake && j < pp->pg->cItems; j++)
+                GroupIn_CompareTwo(&ppFirst->pg->pItems[i], &ppFirst->pItems[i], &pp->pg->pItems[j], &pp->pItems[j]);
+
     for (i = 0; pnWas != NULL && i < pp->pg->cItems; i++)
     {
-        if (pp->pItems[i].nTwin == TWIN_SAME && pnWas[i] != TWIN_SAME)
-            pp->pItems[i].fTake = FALSE;
-        else if (pp->pItems[i].nTwin != TWIN_SAME && pnWas[i] == TWIN_SAME && pp->pItems[i].nState == ITEM_READY)
-            pp->pItems[i].fTake = TRUE;
+        TAKEITEM *pt = &pp->pItems[i];
+
+        if (pt->nTwin == TWIN_SAME && pnWas[i] != TWIN_SAME)
+            pt->fTake = FALSE;
+        else if (pt->nTwin != TWIN_SAME && pnWas[i] == TWIN_SAME)
+            pt->fTake = pt->fWanted;
     }
     Mem_Free(pnWas);
 }
@@ -56,9 +68,15 @@ static void LookAt(const IMPORTPLAN *pPlan, PLANGROUP *pp, BOOL fAgain)
 
         GroupIn_LookAt(&pp->pg->pItems[i], pt);
         if (pt->nState == ITEM_READY && !fWasReady)
-            pt->fTake = pp->fTake = TRUE;
+        {
+            pt->fTake = pt->fWanted = TRUE;
+
+            /* A group that the user has left out stays out. */
+            if (!fAgain)
+                pp->fTake = TRUE;
+        }
         else if (pt->nState == ITEM_BARE)
-            pt->fTake = FALSE;
+            pt->fTake = pt->fWanted = FALSE;
     }
     FindTwins(pPlan, pp);
 }
@@ -82,27 +100,93 @@ static void GiveName(IMPORTPLAN *pPlan, UINT iGroup)
     }
 }
 
-/* A key goes to the first that has it: to an item that is here, or to one before it in the plan. */
-static void CheckKeys(IMPORTPLAN *pPlan)
+/* TRUE if an item that is taken before this one gets the key. */
+static BOOL IsKeyGiven(const IMPORTPLAN *pPlan, UINT iGroup, UINT iItem, WORD wKey)
 {
-    UINT i, j, k, l;
+    UINT i, j;
+
+    for (i = 0; i <= iGroup; i++)
+    {
+        const PLANGROUP *pp = &pPlan->pGroups[i];
+
+        for (j = 0; pp->fTake && j < (i < iGroup ? pp->pg->cItems : iItem); j++)
+            if (pp->pItems[j].fTake && pp->pg->pItems[j].wKey == wKey)
+                return TRUE;
+    }
+    return FALSE;
+}
+
+void Plan_SettleKeys(IMPORTPLAN *pPlan)
+{
+    UINT i, j;
     TWIN twin;
 
     for (i = 0; i < pPlan->cGroups; i++)
         for (j = 0; j < pPlan->pGroups[i].pg->cItems; j++)
         {
             GROUPITEM *pi = &pPlan->pGroups[i].pg->pItems[j];
-            BOOL fTaken = pi->wKey != 0 && Twins_FindKey(pi->wKey, &twin);
 
-            for (k = 0; pi->wKey != 0 && !fTaken && k <= i; k++)
-                for (l = 0; !fTaken && l < (k < i ? pPlan->pGroups[k].pg->cItems : j); l++)
-                    fTaken = pPlan->pGroups[k].pg->pItems[l].wKey == pi->wKey;
-            if (fTaken)
-            {
-                pi->wKey = 0;
-                pi->fKeyTaken = TRUE;
-            }
+            if (pi->wKeyWished == 0)
+                pi->wKeyWished = pi->wKey;
+            if (pi->wKeyWished == 0)
+                continue;
+            pi->fKeyTaken = Twins_FindKey(pi->wKeyWished, &twin) || IsKeyGiven(pPlan, i, j, pi->wKeyWished);
+            pi->wKey = pi->fKeyTaken ? 0 : pi->wKeyWished;
         }
+}
+
+/* ---- The checks ---- */
+
+/* For each group a byte for itself and one for each item. */
+static UINT CountChecks(const IMPORTPLAN *pPlan)
+{
+    UINT i, c = 0;
+
+    for (i = 0; i < pPlan->cGroups; i++)
+        c += 1 + pPlan->pGroups[i].pg->cItems;
+    return c;
+}
+
+BYTE *Plan_KeepChecks(const IMPORTPLAN *pPlan)
+{
+    UINT c = CountChecks(pPlan), i, j;
+    BYTE *pbChecks = Mem_Alloc(sizeof(c) + c), *pb;
+
+    if (pbChecks == NULL)
+        return NULL;
+    CopyMemory(pbChecks, &c, sizeof(c));
+    pb = pbChecks + sizeof(c);
+    for (i = 0; i < pPlan->cGroups; i++)
+    {
+        *pb++ = (BYTE)pPlan->pGroups[i].fTake;
+        for (j = 0; j < pPlan->pGroups[i].pg->cItems; j++)
+            *pb++ = (BYTE)pPlan->pGroups[i].pItems[j].fTake;
+    }
+    return pbChecks;
+}
+
+void Plan_SetChecks(IMPORTPLAN *pPlan, const BYTE *pbChecks)
+{
+    UINT c, i, j;
+
+    /* Only if it has as many of all. */
+    if (pbChecks == NULL)
+        return;
+    CopyMemory(&c, pbChecks, sizeof(c));
+    if (c != CountChecks(pPlan))
+        return;
+    pbChecks += sizeof(c);
+    for (i = 0; i < pPlan->cGroups; i++)
+    {
+        pPlan->pGroups[i].fTake = *pbChecks++;
+        for (j = 0; j < pPlan->pGroups[i].pg->cItems; j++, pbChecks++)
+        {
+            TAKEITEM *pt = &pPlan->pGroups[i].pItems[j];
+
+            if (pt->nState != ITEM_BARE)
+                pt->fTake = pt->fWanted = *pbChecks;
+        }
+    }
 }
 
 void Plan_Free(IMPORTPLAN *pPlan)
@@ -153,7 +237,7 @@ BOOL Plan_Make(IMPORTPLAN *pPlan, const GROUPSOURCE *ps)
         GiveName(pPlan, pPlan->cGroups - 1);
         LookAt(pPlan, pp, FALSE);
     }
-    CheckKeys(pPlan);
+    Plan_SettleKeys(pPlan);
     return pPlan->cGroups > 0;
 }
 
@@ -176,11 +260,12 @@ void Plan_TakeGroup(IMPORTPLAN *pPlan, UINT iGroup, BOOL fTake)
     {
         TAKEITEM *pt = &pp->pItems[i];
 
-        pt->fTake = pt->nState != ITEM_REMOTE && pt->nState != ITEM_BARE && pt->nTwin != TWIN_SAME;
+        pt->fTake = pt->fWanted = pt->nState != ITEM_REMOTE && pt->nState != ITEM_BARE && pt->nTwin != TWIN_SAME;
         fAny |= pt->fTake;
     }
     for (i = 0; !fAny && i < pp->pg->cItems; i++)
-        pp->pItems[i].fTake = pp->pItems[i].nState == ITEM_REMOTE && pp->pItems[i].nTwin != TWIN_SAME;
+        pp->pItems[i].fTake = pp->pItems[i].fWanted = pp->pItems[i].nState == ITEM_REMOTE &&
+            pp->pItems[i].nTwin != TWIN_SAME;
 }
 
 void Plan_TakeItem(IMPORTPLAN *pPlan, UINT iGroup, UINT iItem, BOOL fTake)
@@ -189,7 +274,7 @@ void Plan_TakeItem(IMPORTPLAN *pPlan, UINT iGroup, UINT iItem, BOOL fTake)
 
     if (iItem >= pp->pg->cItems || pp->pItems[iItem].nState == ITEM_BARE)
         return;
-    pp->pItems[iItem].fTake = fTake;
+    pp->pItems[iItem].fTake = pp->pItems[iItem].fWanted = fTake;
     if (fTake)
         pp->fTake = TRUE;
 }
@@ -216,8 +301,7 @@ void Plan_SetAdd(IMPORTPLAN *pPlan, BOOL fAdd)
 {
     UINT i;
 
-    if (pPlan->fAdd == fAdd)
-        return;
+    /* Also if it stays: other groups may be taken now. */
     pPlan->fAdd = fAdd;
     for (i = 0; i < pPlan->cGroups; i++)
         FindTwins(pPlan, &pPlan->pGroups[i]);
@@ -323,15 +407,26 @@ void Plan_DescribeDone(const IMPORTDONE *pDone, WCHAR *pszOut, UINT cchOut)
 
 /* ---- Doing it ---- */
 
+static BOOL IsAddedToLater(const IMPORTPLAN *pPlan, UINT iGroup, const PMGROUP *pgThere)
+{
+    UINT i;
+
+    for (i = iGroup + 1; i < pPlan->cGroups; i++)
+        if (pPlan->pGroups[i].fTake && TargetOf(pPlan, &pPlan->pGroups[i]) == pgThere)
+            return TRUE;
+    return FALSE;
+}
+
 void Plan_Do(IMPORTPLAN *pPlan, IMPORTDONE *pDone)
 {
     UINT i, j;
 
     ZeroMemory(pDone, sizeof(*pDone));
+    Plan_SettleKeys(pPlan);
     for (i = 0; i < pPlan->cGroups; i++)
     {
         PLANGROUP *pp = &pPlan->pGroups[i];
-        PMGROUP *pgThere = TargetOf(pPlan, pp);
+        PMGROUP *pgThere = pp->fTake ? TargetOf(pPlan, pp) : NULL;
         UINT cMade = 0, cFailed = 0, cLeft = 0;
         const WCHAR *pszRel = pgThere != NULL ? pgThere->pszRel : pp->szName;
         BOOL fDone;
@@ -366,5 +461,9 @@ void Plan_Do(IMPORTPLAN *pPlan, IMPORTDONE *pDone)
         if (pDone->szFirst[0] == L'\0')
             Str_Copy(pDone->szFirst, ARRAYSIZE(pDone->szFirst), pszRel);
         Workspaces_PutIn(pszRel);
+
+        /* The next one may go into the same group, and has to find there what this one has brought. */
+        if (pgThere != NULL && IsAddedToLater(pPlan, i, pgThere))
+            Workspace_Reload(NULL, FALSE);
     }
 }

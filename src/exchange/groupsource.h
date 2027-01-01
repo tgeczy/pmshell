@@ -27,6 +27,7 @@ typedef struct GROUPSOURCE {
     GROUPFOUND *pFound;
     UINT        cFound;
     UINT        cRoom;
+    BOOL        fMore;      /* there was more than can be taken at a time */
 } GROUPSOURCE;
 
 /* One file, of either kind; begin with a source that is all zero. FALSE only if there is no memory. */

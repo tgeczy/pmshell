@@ -46,6 +46,7 @@ BOOL GroupSource_AddBytes(GROUPSOURCE *ps, const WCHAR *pszName, BYTE *pb, UINT 
 
     if (ps->cFound >= FOUND_MOST)
     {
+        ps->fMore = TRUE;
         Mem_Free(pb);
         return TRUE;
     }
@@ -197,7 +198,10 @@ BOOL GroupSource_Add(GROUPSOURCE *ps, const WCHAR *pszFile)
     BOOL fDone;
 
     if (ps->cFound >= FOUND_MOST)
+    {
+        ps->fMore = TRUE;
         return TRUE;
+    }
     pb = ReadAll(pszFile, &cb);
 
     if (pb != NULL && RegText_IsOne(pb, cb))

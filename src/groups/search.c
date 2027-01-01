@@ -46,6 +46,7 @@
 #define STATUS_CCH      (2 * MAX_PATH + 32)
 
 /* How long the typing must rest before the status is told, in milliseconds. */
+#define WAIT_MOST_MS    5000    /* for the settings, with something to start */
 #define STATUS_DELAY    400
 
 /* The settings are given back so long after the search was left. */
@@ -66,6 +67,8 @@ static BOOL    s_fTyping;       /* the typing has not rested yet */
 static BOOL    s_fUntold;       /* nothing is found so far, and the settings are still to come */
 static void  (*s_pfnWaiting)(UINT); /* what Enter or the arrow is to do when they have come */
 static UINT    s_fHowWaiting;
+static DWORD s_dwWaiting;
+static BOOL s_fPutOff;         /* settings have come while a command was under way */
 static WCHAR   s_szLater[TEXT_CCH]; /* what is to be read out, as long as it is the status */
 static RECT    s_rcStatus;      /* the room for the status; it takes what its text needs */
 
@@ -244,6 +247,10 @@ static void TellStatus(BOOL fTell)
         /* "No match" and a moment later a match would be confusing. */
         s_fUntold = SetFind_IsReading();
         SetStatus(s_fUntold ? L"" : Str_Load(IDS_FINDNOMATCH), FALSE);
+
+        /* If they do not come, it is told after all. */
+        if (s_fUntold)
+            SetTimer(g_hwndFrame, IDT_FINDSTATUS, SETFIND_MOST_MS + STATUS_DELAY, NULL);
         return;
     }
 
@@ -289,6 +296,7 @@ static BOOL FindNow(void (*pfnWaiting)(UINT), UINT fHow)
     if (s_results.cItems == 0 && SetFind_IsReading())
     {
         s_pfnWaiting = pfnWaiting;
+        s_dwWaiting = GetTickCount();
         s_fHowWaiting = fHow;
         return FALSE;
     }
@@ -376,15 +384,14 @@ static void AddLateSettings(void)
     }
 }
 
-void Search_OnSettingsRead(void *pvList)
+static void ShowLateSettings(void)
 {
     void (*pfnWaiting)(UINT) = s_pfnWaiting;
 
-    if (!SetFind_OnRead(pvList))
-        return;
-
+    /* Nobody wants it started any more that waited for so long. */
+    if (GetTickCount() - s_dwWaiting > WAIT_MOST_MS)
+        pfnWaiting = NULL;
     s_pfnWaiting = NULL;
-    LetSettingsGo();
     AddLateSettings();
 
     /* A match that has been told is not told again only because there are settings as well. */
@@ -393,6 +400,26 @@ void Search_OnSettingsRead(void *pvList)
 
     if (pfnWaiting != NULL && GetFocus() == s_hwndBox)
         pfnWaiting(s_fHowWaiting);
+}
+
+void Search_OnSettingsRead(void *pvList, BOOL fBusy)
+{
+    if (!SetFind_OnRead(pvList))
+        return;
+
+    LetSettingsGo();
+    if (fBusy)
+        s_fPutOff = TRUE;
+    else
+        ShowLateSettings();
+}
+
+void Search_ShowPutOff(void)
+{
+    if (!s_fPutOff)
+        return;
+    s_fPutOff = FALSE;
+    ShowLateSettings();
 }
 
 /* ---- For the rest of the program ---- */

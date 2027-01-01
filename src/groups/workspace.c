@@ -326,6 +326,14 @@ static void PutOthersAway(const PMGROUP *pgKeep)
     }
 }
 
+void Workspace_KeepOne(void)
+{
+    const PMGROUP *pg = Workspace_GetActive();
+
+    if (!g_settings.fOwnWindows && pg != NULL && !pg->fResults && pg->hwnd != NULL && !IsIconic(pg->hwnd))
+        PutOthersAway(pg);
+}
+
 void Workspace_OpenGroup(PMGROUP *pg, int iItem)
 {
     PMGROUP *pgFrom = Workspace_GetActive();
@@ -526,9 +534,16 @@ void Workspace_FocusActive(void)
         SetFocus(g_hwndMDI);
 }
 
+static const PMGROUP *s_pgDescribed;
+
+void Workspace_DescribeAgain(void)
+{
+    s_pgDescribed = NULL;
+    Workspace_DescribeActive();
+}
+
 void Workspace_DescribeActive(void)
 {
-    static const PMGROUP *s_pgDescribed;
     const PMGROUP *pg = Workspace_GetActive();
     WCHAR szName[MAX_PATH + 64];
 

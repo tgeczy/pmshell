@@ -39,13 +39,14 @@ UINT GroupIn_ReplaceFolder(GROUPREC *pg, const WCHAR *pszFrom, const WCHAR *pszT
 /* How an item stands to those in the group already, and to those before it. */
 enum {
     TWIN_NONE,
-    TWIN_SAME,          /* the same name, program and arguments */
+    TWIN_SAME,          /* the same name, program, arguments and working folder; or the same file */
     TWIN_NAME           /* the name only: it gets a number */
 };
 
 /* What is shown of an item, and what is then made of it: nothing is looked up a second time. */
 typedef struct TAKEITEM {
     BOOL   fTake;
+    BOOL   fWanted;     /* fTake, if nothing like it were here already */
     int    nState;      /* ITEM_* */
     int    nTwin;       /* TWIN_* */
     WCHAR *pszProgram;  /* what the shortcut would start; NULL for ITEM_BARE */
@@ -56,6 +57,9 @@ BOOL GroupIn_LookAt(const GROUPITEM *pi, TAKEITEM *pt);
 
 /* Fills in nTwin of all. pgThere is the group they would be added to, or NULL for a new one. */
 void GroupIn_FindTwins(const GROUPREC *pg, TAKEITEM *pTake, const PMGROUP *pgThere);
+
+/* The same between two that are both still to be made: nTwin of the second gets worse, never better. */
+void GroupIn_CompareTwo(const GROUPITEM *piFirst, const TAKEITEM *ptFirst, const GROUPITEM *pi, TAKEITEM *pt);
 
 /*
  * The name the new group will have: that of the old one, if it can be one

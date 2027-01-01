@@ -27,6 +27,7 @@ static HCURSOR MakeCursor(HWND hwndList, int iItem)
     HCURSOR hcur = NULL;
     ICONINFO ii;
     LVITEMW lvi;
+    HIMAGELIST himl;
     HICON hicon;
 
     ZeroMemory(&lvi, sizeof(lvi));
@@ -35,7 +36,11 @@ static HCURSOR MakeCursor(HWND hwndList, int iItem)
     if (!ListView_GetItem(hwndList, &lvi))
         return NULL;
 
-    hicon = ImageList_GetIcon(ListView_GetImageList(hwndList, LVSIL_NORMAL), lvi.iImage, ILD_NORMAL);
+    /* The results of a search have only small ones. */
+    himl = ListView_GetImageList(hwndList, LVSIL_NORMAL);
+    if (himl == NULL)
+        himl = ListView_GetImageList(hwndList, LVSIL_SMALL);
+    hicon = ImageList_GetIcon(himl, lvi.iImage, ILD_NORMAL);
     if (hicon != NULL && GetIconInfo(hicon, &ii))
     {
         ii.fIcon = FALSE;

@@ -16,6 +16,7 @@
 #include "util.h"
 
 #define PROGRAM_CCH     1024
+#define COMPARE_CB      0x10000     /* more than any shortcut has */
 #define NAMES_MOST      999
 #define LABEL_CCH       128
 #define GROUPNAME_CCH   (MAX_PATH / 2)      /* as in groupops.c */
@@ -227,45 +228,116 @@ static const WCHAR *ArgsOf(const GROUPITEM *pi)
     return psz;
 }
 
-static BOOL IsSameStart(const TAKEITEM *pt, const WCHAR *pszArgs, const WCHAR *pszProgram, const WCHAR *pszOtherArgs)
+/* Without one a program starts where it is. */
+static BOOL IsSameFolder(const WCHAR *psz, const WCHAR *pszOther, const WCHAR *pszProgram)
 {
-    return pt->pszProgram != NULL && pszProgram != NULL && lstrcmpiW(pt->pszProgram, pszProgram) == 0 &&
-        lstrcmpW(pszArgs, pszOtherArgs) == 0;
+    WCHAR szOwn[MAX_PATH], sz[MAX_PATH], szOther[MAX_PATH];
+
+    Str_Copy(szOwn, ARRAYSIZE(szOwn), pszProgram);
+    PathRemoveFileSpecW(szOwn);
+    Str_Copy(sz, ARRAYSIZE(sz), psz[0] != L'\0' ? psz : szOwn);
+    Str_Copy(szOther, ARRAYSIZE(szOther), pszOther[0] != L'\0' ? pszOther : szOwn);
+    PathRemoveBackslashW(sz);
+    PathRemoveBackslashW(szOther);
+    return lstrcmpiW(sz, szOther) == 0;
+}
+
+static BOOL IsSameStart(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszProgram, const WCHAR *pszArgs,
+    const WCHAR *pszFolder)
+{
+    return pt->pszProgram != NULL && pszProgram != NULL && pszProgram[0] != L'\0' &&
+        lstrcmpiW(pt->pszProgram, pszProgram) == 0 && lstrcmpW(ArgsOf(pi), pszArgs) == 0 &&
+        IsSameFolder(pi->pszFolder, pszFolder, pszProgram);
+}
+
+/* A web address, or a shortcut to an app: small files, and if it is the same, then to the last byte. */
+static BOOL IsSameFile(const WCHAR *psz, const WCHAR *pszOther)
+{
+    BYTE *pb = Mem_Alloc(2 * COMPARE_CB);
+    HANDLE hFile = CreateFileW(psz, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE hOther = CreateFileW(pszOther, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    DWORD cb = 0, cbOther = 0;
+    BOOL fSame = pb != NULL && hFile != INVALID_HANDLE_VALUE && hOther != INVALID_HANDLE_VALUE &&
+        ReadFile(hFile, pb, COMPARE_CB, &cb, NULL) && ReadFile(hOther, pb + COMPARE_CB, COMPARE_CB, &cbOther, NULL) &&
+        cb == cbOther && cb > 0 && cb < COMPARE_CB;
+    DWORD i;
+
+    for (i = 0; fSame && i < cb; i++)
+        fSame = pb[i] == pb[COMPARE_CB + i];
+    if (hFile != INVALID_HANDLE_VALUE)
+        CloseHandle(hFile);
+    if (hOther != INVALID_HANDLE_VALUE)
+        CloseHandle(hOther);
+    Mem_Free(pb);
+    return fSame;
+}
+
+static BOOL HasSameName(const GROUPITEM *pi, const GROUPITEM *piOther)
+{
+    WCHAR szLabel[LABEL_CCH], szOther[LABEL_CCH];
+
+    GetFileLabel(pi, szLabel);
+    GetFileLabel(piOther, szOther);
+    return lstrcmpiW(szLabel, szOther) == 0;
+}
+
+void GroupIn_CompareTwo(const GROUPITEM *piFirst, const TAKEITEM *ptFirst, const GROUPITEM *pi, TAKEITEM *pt)
+{
+    static WCHAR s_szArgs[PROGRAM_CCH];
+
+    if (pt->nTwin == TWIN_SAME || !HasSameName(pi, piFirst))
+        return;
+    Str_Copy(s_szArgs, ARRAYSIZE(s_szArgs), ArgsOf(piFirst));
+    pt->nTwin = IsSameStart(pi, pt, ptFirst->pszProgram, s_szArgs, piFirst->pszFolder) ||
+        (pi->pszCopy != NULL && piFirst->pszCopy != NULL && IsSameFile(pi->pszCopy, piFirst->pszCopy)) ?
+        TWIN_SAME : TWIN_NAME;
 }
 
 void GroupIn_FindTwins(const GROUPREC *pg, TAKEITEM *pTake, const PMGROUP *pgThere)
 {
-    static WCHAR s_szArgs[PROGRAM_CCH];
-    WCHAR szLabel[LABEL_CCH], szOther[LABEL_CCH], szProgram[MAX_PATH];
+    SHORTCUTDATA *pData = pgThere != NULL ? Mem_Alloc(sizeof(*pData)) : NULL;
+    WCHAR szLabel[LABEL_CCH];
     UINT i, j;
 
     for (i = 0; i < pg->cItems; i++)
     {
         const GROUPITEM *pi = &pg->pItems[i];
-        int nTwin = TWIN_NONE;
+        TAKEITEM *pt = &pTake[i];
 
+        pt->nTwin = TWIN_NONE;
         GetFileLabel(pi, szLabel);
-        for (j = 0; pgThere != NULL && nTwin != TWIN_SAME && j < pgThere->cItems; j++)
+        for (j = 0; pData != NULL && pt->nTwin != TWIN_SAME && j < pgThere->cItems; j++)
         {
+            const WCHAR *pszPath = pgThere->pItems[j].pszPath;
+
             if (lstrcmpiW(pgThere->pItems[j].pszName, szLabel) != 0)
                 continue;
-            nTwin = Shortcut_GetProgram(pgThere->pItems[j].pszPath, szProgram, ARRAYSIZE(szProgram), s_szArgs,
-                ARRAYSIZE(s_szArgs)) && IsSameStart(&pTake[i], ArgsOf(pi), szProgram, s_szArgs) ? TWIN_SAME : TWIN_NAME;
+            pt->nTwin = (pi->pszCopy != NULL && IsSameFile(pi->pszCopy, pszPath)) ||
+                (Shortcut_Read(pszPath, pData) && IsSameStart(pi, pt, pData->szProgram, pData->szArgs, pData->szFolder)) ?
+                TWIN_SAME : TWIN_NAME;
         }
-        for (j = 0; nTwin != TWIN_SAME && j < i; j++)
-        {
-            GetFileLabel(&pg->pItems[j], szOther);
-            if (lstrcmpiW(szOther, szLabel) != 0)
-                continue;
-            Str_Copy(s_szArgs, ARRAYSIZE(s_szArgs), ArgsOf(&pg->pItems[j]));
-            nTwin = IsSameStart(&pTake[i], ArgsOf(pi), pTake[j].pszProgram, s_szArgs) ? TWIN_SAME : TWIN_NAME;
-        }
-        pTake[i].nTwin = nTwin;
+        for (j = 0; j < i; j++)
+            GroupIn_CompareTwo(&pg->pItems[j], &pTake[j], pi, pt);
     }
+    Mem_Free(pData);
+}
+
+/* In the folder, or in that of all users: of two with the same name only one would be shown. */
+static BOOL IsFileTaken(const PMGROUP *pgThere, const WCHAR *pszFile)
+{
+    UINT i;
+
+    if (PathFileExistsW(pszFile))
+        return TRUE;
+    for (i = 0; pgThere != NULL && i < pgThere->cItems; i++)
+        if (lstrcmpiW(PathFindFileNameW(pgThere->pItems[i].pszPath), PathFindFileNameW(pszFile)) == 0)
+            return TRUE;
+    return FALSE;
 }
 
 /* "Notepad.lnk" in the folder, or "Notepad (2).lnk" if there is one. */
-static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, const WCHAR *pszExt, WCHAR *pszOut)
+static BOOL GetLinkFile(const WCHAR *pszFolder, const PMGROUP *pgThere, const GROUPITEM *pi, const WCHAR *pszExt,
+    WCHAR *pszOut)
 {
     WCHAR szName[LABEL_CCH], szFull[2 * MAX_PATH];
     UINT n;
@@ -279,7 +351,7 @@ static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, const WCHAR
 
         if (cch <= 0 || cch >= MAX_PATH)
             return FALSE;
-        if (!PathFileExistsW(szFull))
+        if (!IsFileTaken(pgThere, szFull))
         {
             Str_Copy(pszOut, MAX_PATH, szFull);
             return TRUE;
@@ -288,7 +360,7 @@ static BOOL GetLinkFile(const WCHAR *pszFolder, const GROUPITEM *pi, const WCHAR
     return FALSE;
 }
 
-static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFolder, PMITEM *pOut)
+static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFolder, const PMGROUP *pgThere, PMITEM *pOut)
 {
     WCHAR szFile[MAX_PATH];
     NEWSHORTCUT ns;
@@ -296,7 +368,8 @@ static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFo
     /* One whose key is taken is made anew, without it. */
     if (pi->pszCopy != NULL && (!pi->fKeyTaken || pi->pszCommand[0] == L'\0'))
     {
-        if (!GetLinkFile(pszFolder, pi, PathFindExtensionW(pi->pszCopy), szFile) || !CopyFileW(pi->pszCopy, szFile, TRUE))
+        if (!GetLinkFile(pszFolder, pgThere, pi, PathFindExtensionW(pi->pszCopy), szFile) ||
+            !CopyFileW(pi->pszCopy, szFile, TRUE))
             return FALSE;
         pOut->pszPath = Str_Dup(szFile);
         return pOut->pszPath != NULL;
@@ -304,7 +377,7 @@ static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFo
 
     /* A shortcut has room for so much, and one that is cut short leads to another place. */
     if (pt->pszProgram == NULL || lstrlenW(pt->pszProgram) >= MAX_PATH || lstrlenW(pi->pszFolder) >= MAX_PATH ||
-        lstrlenW(pi->pszIconFile) >= MAX_PATH || !GetLinkFile(pszFolder, pi, L".lnk", szFile))
+        lstrlenW(pi->pszIconFile) >= MAX_PATH || !GetLinkFile(pszFolder, pgThere, pi, L".lnk", szFile))
         return FALSE;
 
     ZeroMemory(&ns, sizeof(ns));
@@ -322,7 +395,8 @@ static BOOL MakeItem(const GROUPITEM *pi, const TAKEITEM *pt, const WCHAR *pszFo
 }
 
 /* Makes them in this folder. pMade has room for all, and gets the paths of those that are there then. */
-static UINT MakeItems(const GROUPREC *pg, const TAKEITEM *pTake, const WCHAR *pszFolder, PMITEM *pMade, UINT *pcFailed)
+static UINT MakeItems(const GROUPREC *pg, const TAKEITEM *pTake, const WCHAR *pszFolder, const PMGROUP *pgThere,
+    PMITEM *pMade, UINT *pcFailed)
 {
     UINT i, c = 0, uErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 
@@ -331,7 +405,7 @@ static UINT MakeItems(const GROUPREC *pg, const TAKEITEM *pTake, const WCHAR *ps
     {
         if (!pTake[i].fTake)
             continue;
-        if (MakeItem(&pg->pItems[i], &pTake[i], pszFolder, &pMade[c]))
+        if (MakeItem(&pg->pItems[i], &pTake[i], pszFolder, pgThere, &pMade[c]))
             c++;
         else
             (*pcFailed)++;
@@ -361,7 +435,7 @@ BOOL GroupIn_Make(const GROUPREC *pg, const TAKEITEM *pTake, const WCHAR *pszNam
     fDone = pMade != NULL && !IsTaken(pszName) && !IsSpecial(pszName) && StartMenu_CreateGroupFolder(pszName) &&
         StartMenu_FindFolder(pszName, FALSE, szFolder, ARRAYSIZE(szFolder));
     if (fDone)
-        *pcMade = MakeItems(pg, pTake, szFolder, pMade, pcFailed);
+        *pcMade = MakeItems(pg, pTake, szFolder, NULL, pMade, pcFailed);
 
     /* The folder is ours. If anything is in it all the same, Windows does not take it away. */
     if (fDone && *pcMade == 0 && *pcFailed > 0)
@@ -405,7 +479,7 @@ BOOL GroupIn_AddTo(const GROUPREC *pg, const TAKEITEM *pTake, PMGROUP *pgThere, 
 
     *pcMade = *pcFailed = 0;
     if (fDone)
-        *pcMade = MakeItems(pg, pTake, szFolder, pMade, pcFailed);
+        *pcMade = MakeItems(pg, pTake, szFolder, pgThere, pMade, pcFailed);
 
     /* These pointers are only lent: the paths belong to the model, and to pMade. */
     if (fDone && *pcMade > 0 && ItemOrder_Get(pgThere) == ITEMS_BYHAND)

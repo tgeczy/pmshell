@@ -74,3 +74,9 @@ void Workspace_FocusActive(void);
  * of its own, so the client is given the group's.
  */
 void Workspace_DescribeActive(void);
+
+/* The same once more, as the workspace has another name. */
+void Workspace_DescribeAgain(void);
+
+/* If groups take the place of each other, the current one is the only one that is open. */
+void Workspace_KeepOne(void);

@@ -45,6 +45,16 @@ typedef struct IMPORTDONE {
 BOOL Plan_Make(IMPORTPLAN *pPlan, const GROUPSOURCE *ps);
 void Plan_Free(IMPORTPLAN *pPlan);
 
+/*
+ * Each item with a key: gets it, if no item here has it and none that is
+ * taken before it. Call it when the user has chosen, before it is told.
+ */
+void Plan_SettleKeys(IMPORTPLAN *pPlan);
+
+/* What is checked, to be put into a plan that is made anew of the same groups, with other letters. NULL without memory. */
+BYTE *Plan_KeepChecks(const IMPORTPLAN *pPlan);
+void  Plan_SetChecks(IMPORTPLAN *pPlan, const BYTE *pbChecks);
+
 /* Who takes a group takes something of it: if nothing is checked, all that can be. */
 void Plan_TakeGroup(IMPORTPLAN *pPlan, UINT iGroup, BOOL fTake);
 void Plan_TakeItem(IMPORTPLAN *pPlan, UINT iGroup, UINT iItem, BOOL fTake);

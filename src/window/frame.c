@@ -227,7 +227,6 @@ static void ShowSettings(HWND hwnd)
 
 static int s_cCommands;     /* commands under way; they hold on to items, which must stay where they are */
 
-/* TRUE if the command was one of ours. */
 /* It comes up where the menu was that it was chosen in. */
 static void ShowDesktopMenu(HWND hwnd)
 {
@@ -239,6 +238,7 @@ static void ShowDesktopMenu(HWND hwnd)
     DeskMenu_Show(hwnd, pt);
 }
 
+/* TRUE if the command was one of ours. */
 static BOOL DoCommand(HWND hwnd, UINT id)
 {
     WCHAR szTold[MAX_PATH + 64];
@@ -379,6 +379,8 @@ static BOOL OnCommand(HWND hwnd, UINT id)
 void Frame_Hold(BOOL fHold)
 {
     s_cCommands += fHold ? 1 : -1;
+    if (s_cCommands == 0)
+        Search_ShowPutOff();
 }
 
 /* ---- Messages ---- */
@@ -720,7 +722,7 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
         return 0;
 
     case WM_SETTINGSREAD:
-        Search_OnSettingsRead(Parcel_Take(hwnd, uMsg, lParam));
+        Search_OnSettingsRead(Parcel_Take(hwnd, uMsg, lParam), s_cCommands != 0);
         return 0;
 
     case WM_HOTKEY:

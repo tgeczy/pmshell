@@ -96,9 +96,13 @@ static BOOL AddWhatIsIn(WALK *pw, const WCHAR *pszFolder, GROUPREC *pg, UINT nDe
             if (pg == NULL && fFolder && !(pfd->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
                 lstrcmpW(pfd->cFileName, L".") != 0 && lstrcmpW(pfd->cFileName, L"..") != 0)
                 fDone = AddFolder(pw, szPath, nDepth + 1);
-            else if (pg != NULL && !fFolder && pg->cItems < ITEMS_MOST &&
-                (lstrcmpiW(pszExt, L".lnk") == 0 || lstrcmpiW(pszExt, L".url") == 0))
-                fDone = AddItem(pw, pg, szPath);
+            else if (pg != NULL && !fFolder && (lstrcmpiW(pszExt, L".lnk") == 0 || lstrcmpiW(pszExt, L".url") == 0))
+            {
+                if (pg->cItems < ITEMS_MOST)
+                    fDone = AddItem(pw, pg, szPath);
+                else
+                    pg->cBad++;
+            }
         }
         if (!FindNextFileW(hFind, pfd))
             break;
@@ -134,7 +138,10 @@ static BOOL AddFolder(WALK *pw, const WCHAR *pszFolder, UINT nDepth)
     WCHAR *psz;
 
     if (nDepth > DEPTH_MOST || pw->cFolders >= FOLDERS_MOST || GroupSource_IsFull(pw->ps))
+    {
+        pw->ps->fMore = TRUE;
         return TRUE;
+    }
     pw->cFolders++;
     pg = GroupRec_New();
     if (pg == NULL || !AddWhatIsIn(pw, pszFolder, pg, nDepth))
@@ -215,9 +222,15 @@ static void MakeList(const WCHAR *pszList)
 
 BOOL GroupFolder_Write(const PMGROUP *pg, const WCHAR *pszFolder, UINT *pcLeft)
 {
-    const WCHAR *pszRel = pg->pszRel[0] != L'\0' ? pg->pszRel : L"Main";
-    WCHAR szGroup[MAX_PATH], szFile[MAX_PATH], szList[MAX_PATH], szNumber[16];
-    UINT i;
+    const WCHAR *pszRel = pg->pszRel;
+    WCHAR szGroup[MAX_PATH], szFile[MAX_PATH], szList[MAX_PATH], szNumber[16], szRoot[32] = L"Main";
+    UINT i, n = 2;
+
+    /* The one that has no folder of its own gets one that no other has. */
+    while (pg->pszRel[0] == L'\0' && Model_FindAny(szRoot) != NULL && n < 1000)
+        wnsprintfW(szRoot, ARRAYSIZE(szRoot), L"Main (%u)", n++);
+    if (pg->pszRel[0] == L'\0')
+        pszRel = szRoot;
 
     *pcLeft = 0;
     if (!Path_Join(szGroup, ARRAYSIZE(szGroup), pszFolder, pszRel) || !MakeFolders(szGroup, lstrlenW(pszFolder)) ||

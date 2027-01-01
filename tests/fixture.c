@@ -180,6 +180,13 @@ static int StandInShowMessage(HWND hwndOwner, const WCHAR *pszText, const WCHAR 
     g_outside.cMessages++;
     Str_Copy(g_outside.szMessage, ARRAYSIZE(g_outside.szMessage), pszText);
     g_outside.nAnswer = IDOK;
+    if (g_outside.pfnOnMessage != NULL)
+    {
+        void (*pfn)(void) = g_outside.pfnOnMessage;
+
+        g_outside.pfnOnMessage = NULL;
+        pfn();
+    }
     return nAnswer;
 }
 

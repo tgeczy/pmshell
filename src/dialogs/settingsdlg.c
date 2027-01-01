@@ -270,8 +270,18 @@ static void BrowseForStart(HWND hwndDlg)
 static BOOL ReadStartFolder(HWND hwndDlg, WCHAR *szFolder)
 {
     Str_Copy(szFolder, MAX_PATH, g_settings.szStartFolder);
+
+    /* Typed for the one that does not open the folders now: kept for when it does, if it is one. */
     if (!IsStartFolderChosen(hwndDlg))
+    {
+        WCHAR szTyped[MAX_PATH];
+
+        GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szTyped, ARRAYSIZE(szTyped));
+        PathUnquoteSpacesW(szTyped);
+        if (!PathIsRelativeW(szTyped) && PathIsDirectoryW(szTyped))
+            Str_Copy(szFolder, MAX_PATH, szTyped);
         return TRUE;
+    }
 
     GetDlgItemTextW(hwndDlg, IDC_STARTFOLDER, szFolder, MAX_PATH);
     PathUnquoteSpacesW(szFolder);
@@ -408,8 +418,13 @@ enum { FORALL_ASITIS, FORALL_PMSHELL, FORALL_EXPLORER };
 
 static int GetChangeForAll(HWND hwndDlg, LOGONCHOICE choice)
 {
-    BOOL fChecked = IsWindowEnabled(GetDlgItem(hwndDlg, IDC_FORALL)) &&
-        IsDlgButtonChecked(hwndDlg, IDC_FORALL) == BST_CHECKED;
+    BOOL fChecked = IsDlgButtonChecked(hwndDlg, IDC_FORALL) == BST_CHECKED;
+
+    /* What one cannot change here has not been changed: it may have been set up from another account. */
+    if (g_sysint.GetRights() == RIGHTS_NONE)
+        return FORALL_ASITIS;
+    if (!IsWindowEnabled(GetDlgItem(hwndDlg, IDC_FORALL)))
+        fChecked = FALSE;
 
     if (choice == LOGON_SHELL && fChecked != s_fWasForAll)
         return fChecked ? FORALL_PMSHELL : FORALL_EXPLORER;
@@ -523,6 +538,7 @@ static BOOL MayLimitDesks(HWND hwndDlg)
 static BOOL Apply(HWND hwndDlg)
 {
     LOGONCHOICE choice = ReadLogonChoice(hwndDlg);
+    LOGONCHOICE choiceWas = Logon_GetChoice();
     BOOL fHadApps = g_settings.fApps;
     BOOL fHadExplorer = g_settings.fFoldersInExplorer;
     BOOL fWasAdmin = g_settings.fAdmin;
@@ -554,7 +570,12 @@ static BOOL Apply(HWND hwndDlg)
 
     if (g_sysint.GetRights() == RIGHTS_ONREQUEST && IsDlgButtonChecked(hwndDlg, IDC_ADMIN) == BST_CHECKED &&
         !SetAlwaysAdmin(hwndDlg))
+    {
+        /* Who cancels now has changed nothing. */
+        if (nForAll == FORALL_ASITIS && choice != choiceWas && Logon_SetChoice(choiceWas))
+            Crash_SetChosen(choiceWas == LOGON_SHELL);
         return FALSE;
+    }
 
     for (i = 0; i < ARRAYSIZE(c_aChecks); i++)
         *c_aChecks[i].pfSetting = IsDlgButtonChecked(hwndDlg, c_aChecks[i].idControl) == BST_CHECKED;
@@ -578,6 +599,7 @@ static BOOL Apply(HWND hwndDlg)
     if (fReload || g_settings.fApps != fHadApps)
         Workspace_Reload(NULL, FALSE);
     s_fNewApps = g_settings.fApps && !fHadApps;
+    Workspace_KeepOne();
     Frame_UpdateLooks();
 
     /* A new choice for the sign-in has given the folders back. */

@@ -167,11 +167,14 @@ static void Populate(PMGROUP *pg)
         ResultList_Fit(pg->hwndList);
     A11y_SelectListItem(pg->hwndList, pg->iChosen);
 
-    /* Else a screen reader says the name and falls silent. */
+    /* Else a screen reader says the name and falls silent. Nothing can be put among results. */
     if (pg->fSaysEmpty != (pg->cItems == 0))
     {
         pg->fSaysEmpty = (pg->cItems == 0);
-        wnsprintfW(szEmpty, ARRAYSIZE(szEmpty), L"%s %s", Str_Load(IDS_EMPTYGROUP), Str_Load(IDS_EMPTYHINT));
+        if (pg->fResults)
+            Str_Copy(szEmpty, ARRAYSIZE(szEmpty), Str_Load(IDS_FINDNOMATCH));
+        else
+            wnsprintfW(szEmpty, ARRAYSIZE(szEmpty), L"%s %s", Str_Load(IDS_EMPTYGROUP), Str_Load(IDS_EMPTYHINT));
         A11y_SetDescription(pg->hwndList, pg->fSaysEmpty ? szEmpty : L"");
     }
 }
@@ -389,8 +392,9 @@ static LRESULT DrawEmpty(const PMGROUP *pg, const NMCUSTOMDRAW *pnmcd)
         hFontOld = SelectObject(pnmcd->hdc, (HFONT)SendMessageW(pnmcd->hdr.hwndFrom, WM_GETFONT, 0, 0));
         GroupColor_Take(pg, pnmcd->hdc);
         SetBkMode(pnmcd->hdc, TRANSPARENT);
-        DrawLine(pnmcd->hdc, IDS_EMPTYGROUP, &rc);
-        DrawLine(pnmcd->hdc, IDS_EMPTYHINT, &rc);
+        DrawLine(pnmcd->hdc, pg->fResults ? IDS_FINDNOMATCH : IDS_EMPTYGROUP, &rc);
+        if (!pg->fResults)
+            DrawLine(pnmcd->hdc, IDS_EMPTYHINT, &rc);
         SelectObject(pnmcd->hdc, hFontOld);
     }
     return CDRF_DODEFAULT;
@@ -406,6 +410,12 @@ static LRESULT OnNotify(const PMGROUP *pg, const NMHDR *pnmh)
     case LVN_ITEMACTIVATE:
         /* A double click. The Enter key is an accelerator and never gets here. */
         PostMessageW(g_hwndFrame, WM_COMMAND, GetKeyState(VK_SHIFT) < 0 ? IDM_FILE_OPENMIN : IDM_FILE_OPEN, 0);
+        break;
+
+    case NM_CLICK:
+    case NM_RCLICK:
+        /* Beside the items: Windows would leave the keyboard on nothing. */
+        A11y_EnsureListSelection(pnmh->hwndFrom);
         break;
 
     case LVN_BEGINDRAG:
@@ -758,10 +768,12 @@ void GroupWnd_UpdateLooks(void)
     {
         PMGROUP *pg = GroupWnd_FromWindow(hwnd);
 
-        if (pg == NULL || pg->hwndList == NULL || pg->fResults)
+        if (pg == NULL || pg->hwndList == NULL)
             continue;
 
         GroupColor_Apply(pg);
+        if (pg->fResults)
+            continue;
 
         /* Put in anew: with only other pictures the list would lay them out by where they were, not in their order. */
         if (pg->cxIcons != ItemIcons_GetSize())

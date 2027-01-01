@@ -869,9 +869,8 @@ void Settings_RenameGroup(const WCHAR *pszRel, const WCHAR *pszNewRel)
     WCHAR szName[WORKSPACE_CCH];
     UINT n;
 
-    /* Before the order itself goes: it says whether there are any. */
-    if (Settings_GetItemOrder(pszRel) != 0)
-        MoveItemPlaces(pszRel, pszNewRel);
+    /* Also if the group is in another order now: the user's own is kept beside it. */
+    MoveItemPlaces(pszRel, pszNewRel);
     MoveValue(c_szItemOrder, pszRel, pszNewRel);
     MoveValue(c_szVisits, pszRel, pszNewRel);
     MoveValue(c_szIcons, pszRel, pszNewRel);

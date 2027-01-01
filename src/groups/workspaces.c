@@ -295,7 +295,7 @@ void Workspaces_Rename(HWND hwndOwner)
         return;
     Settings_SetWorkspaceName(s_nCurrent, szName);
     NameFrame();
-    Workspace_DescribeActive();
+    Workspace_DescribeAgain();
 }
 
 void Workspaces_Delete(HWND hwndOwner)

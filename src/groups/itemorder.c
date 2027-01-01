@@ -155,24 +155,36 @@ void ItemOrder_CountOpened(const WCHAR *pszPath)
     }
 }
 
+void ItemOrder_MoveOpened(const WCHAR *pszPath, const WCHAR *pszNewPath)
+{
+    int cOpened = Settings_GetOpened(pszPath);
+
+    /* The old one first: only the capitals may be new. */
+    if (cOpened == 0)
+        return;
+    Settings_SetOpened(pszPath, 0);
+    Settings_SetOpened(pszNewPath, cOpened);
+}
+
 void ItemOrder_OnRenamed(const PMGROUP *pg, const WCHAR *pszPath, const WCHAR *pszNewPath)
 {
+    UINT cPlaces = CountPlaces(pg), c = pg->cItems - cPlaces, i;
+    WCHAR *pszAll = Settings_ReadItemPlaces(pg->pszRel);
+    BOOL fHasOwn = pszAll != NULL && pszAll[0] != L'\0';
     PMITEM *pItems;
-    UINT i;
 
-    Settings_SetOpened(pszNewPath, Settings_GetOpened(pszPath));
-    Settings_SetOpened(pszPath, 0);
+    Mem_Free(pszAll);
+    ItemOrder_MoveOpened(pszPath, pszNewPath);
 
-    if (ItemOrder_Get(pg) != ITEMS_BYHAND || (pItems = Mem_Alloc((pg->cItems + 1) * sizeof(*pItems))) == NULL)
+    /* The user's own order is kept also while the group is in another one. */
+    if (!fHasOwn || (pItems = Mem_Alloc((c + 1) * sizeof(*pItems))) == NULL)
         return;
-
-    /* Written down as they are now, this one by its new name. */
-    for (i = 0; i < pg->cItems; i++)
-    {
-        pItems[i] = pg->pItems[i];
+    CopyMemory(pItems, pg->pItems + cPlaces, c * sizeof(*pItems));
+    ReadOwnPlaces(pg, pItems, c);
+    SortByNumber(pItems, c);
+    for (i = 0; i < c; i++)
         if (lstrcmpiW(pItems[i].pszPath, pszPath) == 0)
             pItems[i].pszPath = (WCHAR *)pszNewPath;
-    }
-    Settings_SaveItemPlaces(pg->pszRel, pItems, pg->cItems);
+    Settings_SaveItemPlaces(pg->pszRel, pItems, c);
     Mem_Free(pItems);
 }

@@ -10,6 +10,8 @@
 #include "groupops.h"
 #include "dialogs.h"
 #include "grouporder.h"
+#include "itemorder.h"
+#include "numberkeys.h"
 #include "settings.h"
 #include "startmenu.h"
 #include "sysint.h"
@@ -73,6 +75,7 @@ void Groups_New(HWND hwndOwner)
     {
         Workspaces_PutIn(szName);
         Workspace_Reload(szName, TRUE);
+        Workspace_KeepOne();
         return;
     }
 
@@ -92,9 +95,35 @@ void Groups_New(HWND hwndOwner)
     /* The Start Menu is read again, and the new group comes up open. */
     Workspaces_PutIn(szName);
     Workspace_Reload(szName, TRUE);
+    Workspace_KeepOne();
 }
 
 /* ---- Another name ---- */
+
+/* The items in this folder and below it have another path: their number keys go with them, and how often they were opened. */
+static void MoveItemsOf(const WCHAR *pszFrom, const WCHAR *pszTo)
+{
+    WCHAR szNew[MAX_PATH];
+    int cch = lstrlenW(pszFrom);
+    UINT i, j;
+
+    for (i = 0; i < Model_CountAll(); i++)
+    {
+        const PMGROUP *pg = Model_GetAny(i);
+
+        for (j = 0; j < pg->cItems; j++)
+        {
+            const WCHAR *pszPath = pg->pItems[j].pszPath;
+
+            if (pg->pItems[j].fPlace || StrCmpNIW(pszPath, pszFrom, cch) != 0 || pszPath[cch] != L'\\')
+                continue;
+            Str_Copy(szNew, ARRAYSIZE(szNew), pszTo);
+            Str_Cat(szNew, ARRAYSIZE(szNew), pszPath + cch);
+            NumberKeys_OnMoved(pszPath, szNew);
+            ItemOrder_MoveOpened(pszPath, szNew);
+        }
+    }
+}
 
 /* The shared folder first: if Windows does not allow that, nothing has changed yet. */
 static BOOL RenameFolders(HWND hwndOwner, const WCHAR *pszRel, const WCHAR *pszNewRel)
@@ -114,6 +143,7 @@ static BOOL RenameFolders(HWND hwndOwner, const WCHAR *pszRel, const WCHAR *pszN
 
         if (!g_sysint.FileOperation(hwndOwner, FILEOP_RENAME, szFrom, szTo))
             return FALSE;
+        MoveItemsOf(szFrom, szTo);
     }
 
     return TRUE;

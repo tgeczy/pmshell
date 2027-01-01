@@ -20,10 +20,11 @@ typedef struct GROUPITEM {
     WCHAR *pszCopy;         /* NULL, or a shortcut or web address that is copied as it is, with all that is not said here */
     int    iIcon;
     WORD   wKey;            /* as Shortcut_ReadKey has it, or 0 */
+    WORD   wKeyWished;      /* the one it had, also if it does not get it */
     BOOL   fMinimized;
     int    x, y;            /* where its icon was */
     UINT   uRow;            /* for GroupRec_SortByPlace */
-    BOOL   fKeyTaken;       /* wKey was one that another item has here, and is 0 now */
+    BOOL   fKeyTaken;       /* another item has the one it had, and wKey is 0 now */
 } GROUPITEM;
 
 typedef struct GROUPREC {

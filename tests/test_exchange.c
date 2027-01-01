@@ -818,6 +818,77 @@ static void odd_items_are_made_right_or_not_at_all(void)
     Fixture_Reset();
 }
 
+/* Two old groups go into one that is here: what the first has brought is known to the second. */
+static void two_old_groups_of_one_name_make_nothing_double(void)
+{
+    WCHAR szProgram[MAX_PATH], szOther[MAX_PATH];
+    GROUPSOURCE source;
+    IMPORTPLAN plan;
+    IMPORTDONE done;
+    PMGROUP *pg;
+    UINT i;
+
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"user\\Tools"), NULL);
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Tools\\Zebra.lnk"), L"notepad.exe z.txt"));
+    Workspace_Reload(NULL, FALSE);
+    pg = Model_FindAny(L"Tools");
+    ItemOrder_Set(pg, ITEMS_BYHAND);
+    Settings_SaveItemPlaces(pg->pszRel, pg->pItems, pg->cItems);
+
+    GetWindowsDirectoryW(szOther, ARRAYSIZE(szOther));
+    wnsprintfW(szProgram, ARRAYSIZE(szProgram), L"%s\\notepad.exe n.txt", szOther);
+    ZeroMemory(&source, sizeof(source));
+    ZeroMemory(&plan, sizeof(plan));
+    for (i = 0; i < 2; i++)
+    {
+        GROUPREC *pgOld = GroupRec_New();
+        GROUPITEM *pi = AddTo(pgOld, L"Notes", szProgram, L"");
+
+        pi->wKey = i == 0 ? 0x064B : 0x064C;
+        pi = AddTo(pgOld, i == 0 ? L"First" : L"Notes", szProgram, L"");
+        pi->wKey = 0x064C;
+
+        /* The same but for the folder it starts in: that is another one. */
+        if (i == 1)
+            GroupRec_Set(&pi->pszFolder, L"C:\\Elsewhere");
+        GroupRec_Set(&pgOld->pszTitle, L"Tools");
+        CHECK(GroupSource_AddReady(&source, pgOld));
+    }
+    CHECK(Plan_Make(&plan, &source));
+    Plan_SetAdd(&plan, TRUE);
+    CHECK_INT(plan.pGroups[1].pItems[0].nTwin, TWIN_SAME);
+    CHECK_INT(plan.pGroups[1].pItems[1].nTwin, TWIN_NAME);
+    CHECK(!plan.pGroups[1].pItems[0].fTake && plan.pGroups[1].pItems[1].fTake);
+
+    /* A key goes to one that is taken. */
+    CHECK(plan.pGroups[1].pg->pItems[1].fKeyTaken);
+    Plan_TakeItem(&plan, 0, 1, FALSE);
+    Plan_SettleKeys(&plan);
+    CHECK_INT(plan.pGroups[1].pg->pItems[1].wKey, 0x064C);
+
+    /* A group that is left out stays out, and what was unchecked is so after going back and forth. */
+    Plan_SetAdd(&plan, FALSE);
+    Plan_SetAdd(&plan, TRUE);
+    CHECK(!plan.pGroups[0].pItems[1].fTake);
+
+    Plan_Do(&plan, &done);
+    CHECK_INT(done.cItems, 2);
+    CHECK_INT(done.cAdded, 2);
+    Plan_Free(&plan);
+    GroupSource_Free(&source);
+    Workspace_Reload(NULL, FALSE);
+    pg = Model_FindAny(L"Tools");
+    CHECK(pg != NULL && pg->cItems == 3);
+    if (pg != NULL && pg->cItems == 3)
+    {
+        CHECK_STR(pg->pItems[0].pszName, L"Zebra");
+        CHECK_STR(pg->pItems[1].pszName, L"Notes");
+        CHECK_STR(pg->pItems[2].pszName, L"Notes (2)");
+    }
+    Fixture_Reset();
+}
+
 /* ---- Writing ---- */
 
 /* A folder that an export has made. Nothing outside the folder of this run is ever touched. */
@@ -997,6 +1068,54 @@ static void what_is_exported_can_be_imported(void)
     Fixture_Reset();
 }
 
+/* "Large (2)" is there already: in the registry two with one name would be one. */
+static void the_parts_of_a_large_group_have_names_of_their_own(void)
+{
+    WCHAR szFile[MAX_PATH];
+    EXPORTPLAN plan;
+    EXPORTDONE done;
+    GROUPSOURCE source;
+    UINT i;
+
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"user\\Large"), NULL);
+    CreateDirectoryW(Fixture_Path(L"user\\Large (2)"), NULL);
+    CreateDirectoryW(Fixture_Path(L"out"), NULL);
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Large (2)\\One.lnk"), L"notepad.exe"));
+    for (i = 0; i < 51; i++)
+    {
+        wsprintfW(szFile, L"user\\Large\\Item %02u.lnk", i);
+        CHECK(Shortcut_Create(Fixture_Path(szFile), L"notepad.exe"));
+    }
+    Workspace_Reload(NULL, FALSE);
+
+    ZeroMemory(&plan, sizeof(plan));
+    CHECK(Export_Begin(&plan, Model_FindAny(L"Large")));
+    for (i = 0; i < plan.cGroups; i++)
+        if (lstrcmpW(plan.pGroups[i].pszName, L"Large (2)") == 0)
+            plan.pGroups[i].fTake = TRUE;
+    plan.nFormat = EXPORT_REG;
+    Str_Copy(plan.szFolder, ARRAYSIZE(plan.szFolder), Fixture_Path(L"out"));
+    CHECK(Export_Read(&plan));
+    Export_Do(&plan, &done);
+    CHECK(done.fDone);
+
+    ZeroMemory(&source, sizeof(source));
+    PathCombineW(szFile, done.szFolder, L"PMShell Groups.reg");
+    CHECK(GroupSource_Add(&source, szFile));
+    CHECK_INT(source.cFound, 3);
+    if (source.cFound == 3)
+    {
+        CHECK_STR(source.pFound[0].szFile, L"Large");
+        CHECK_STR(source.pFound[1].szFile, L"Large (3)");
+        CHECK_STR(source.pFound[2].szFile, L"Large (2)");
+    }
+    GroupSource_Free(&source);
+    Export_Free(&plan);
+    DeleteOutput(Fixture_Path(L"out"));
+    Fixture_Reset();
+}
+
 static void WalkExport(HWND hwndSheet)
 {
     HWND hwndPage = Go(hwndSheet, WIZ_NEXT, DLG_EXPORT_GROUPS);
@@ -1052,7 +1171,9 @@ void Tests_Exchange(void)
     RUN(groups_come_out_of_the_registry);
     RUN(a_damaged_reg_file_harms_nobody);
     RUN(what_is_here_already_is_not_doubled);
+    RUN(two_old_groups_of_one_name_make_nothing_double);
     RUN(a_group_is_written_as_windows_31_has_it);
+    RUN(the_parts_of_a_large_group_have_names_of_their_own);
     RUN(what_is_exported_can_be_imported);
     RUN(the_export_wizard_goes_from_page_to_page);
 }

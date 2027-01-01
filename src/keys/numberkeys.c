@@ -90,10 +90,15 @@ static BOOL IsThere(const WCHAR *pszPath)
     return pszPath[0] == L':' || PathFileExistsW(pszPath);
 }
 
-/* The same file in another group: it may have been moved there without us, or its group has another name now. */
+/*
+ * The same file in another group: it may have been moved there without us,
+ * or its group has another name now. Only if there is no other by that name:
+ * the key would start a program that nobody gave it to.
+ */
 static const WCHAR *FindElsewhere(const WCHAR *pszPath)
 {
     const WCHAR *pszFile = PathFindFileNameW(pszPath);
+    const WCHAR *pszFound = NULL;
     UINT i, j;
 
     for (i = 0; i < Model_CountAll(); i++)
@@ -102,13 +107,16 @@ static const WCHAR *FindElsewhere(const WCHAR *pszPath)
 
         for (j = 0; !pg->fApps && j < pg->cItems; j++)
         {
-            if (!pg->pItems[j].fPlace && lstrcmpiW(PathFindFileNameW(pg->pItems[j].pszPath), pszFile) == 0 &&
-                PathFileExistsW(pg->pItems[j].pszPath))
-                return pg->pItems[j].pszPath;
+            if (pg->pItems[j].fPlace || lstrcmpiW(PathFindFileNameW(pg->pItems[j].pszPath), pszFile) != 0 ||
+                !PathFileExistsW(pg->pItems[j].pszPath))
+                continue;
+            if (pszFound != NULL)
+                return NULL;
+            pszFound = pg->pItems[j].pszPath;
         }
     }
 
-    return NULL;
+    return pszFound;
 }
 
 BOOL NumberKeys_Get(UINT nKey, WCHAR *pszPath, UINT cchPath)

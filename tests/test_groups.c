@@ -16,6 +16,8 @@
 #include "drag.h"
 #include "group.h"
 #include "settings.h"
+#include "numberkeys.h"
+#include "shortcut.h"
 #include "sysint.h"
 #include "workspace.h"
 
@@ -769,6 +771,34 @@ static void alt_enter_on_a_minimized_group_gives_it_another_name(void)
     CHECK_STR(AccessibleName(g_hwndMDI), L"Play, minimized group");
 }
 
+static void CallItPlay(HWND hwndDlg)
+{
+    Dialog_SetText(hwndDlg, IDC_NAME, L"Play");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+/* Another program has the same name in another group: the key must not go to that one. */
+static void a_number_key_goes_with_its_group(void)
+{
+    WCHAR szPath[MAX_PATH];
+
+    Fixture_Reset();
+    CreateDirectoryW(Fixture_Path(L"user\\Alpha"), NULL);
+    CreateDirectoryW(Fixture_Path(L"user\\Zulu"), NULL);
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Alpha\\Open.lnk"), L"calc.exe"));
+    CHECK(Shortcut_Create(Fixture_Path(L"user\\Zulu\\Open.lnk"), L"notepad.exe"));
+    Workspace_Reload(NULL, FALSE);
+    NumberKeys_Set(1, Fixture_Path(L"user\\Zulu\\Open.lnk"));
+    GoToMinimized(L"Zulu");
+    OnNextDialog(CallItPlay);
+    Key(VK_RETURN, WITH_ALT);
+    CHECK(DialogCameUp());
+    CHECK(NumberKeys_Get(1, szPath, ARRAYSIZE(szPath)));
+    CHECK_STR(szPath, Fixture_Path(L"user\\Play\\Open.lnk"));
+    NumberKeys_Set(1, NULL);
+    Fixture_Reset();
+}
+
 /* Open, with an item chosen: ctrl+f2 is about the group all the same. */
 static void ctrl_f2_renames_the_group_one_is_in(void)
 {
@@ -1283,6 +1313,7 @@ void Tests_Groups(void)
     RUN(a_group_inside_another_keeps_its_place_and_capitals_may_change);
     RUN(a_name_another_group_has_is_refused);
     RUN(a_group_that_windows_names_itself_is_not_renamed);
+    RUN(a_number_key_goes_with_its_group);
     RUN(ctrl_f2_renames_the_group_one_is_in);
     RUN(f2_on_a_minimized_group_renames_it);
     RUN(shift_delete_on_a_minimized_group_deletes_it_for_good);

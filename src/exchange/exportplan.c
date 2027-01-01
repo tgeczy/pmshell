@@ -362,13 +362,29 @@ static BOOL MakeNewFolder(const WCHAR *pszParent, WCHAR *pszOut)
     return FALSE;
 }
 
-/* One old group of it, with its name: "Games", "Games (2)". */
-static void NamePart(const EXPORTGROUP *pe, UINT iPart, WCHAR *pszOut, UINT cch)
+/* The old groups know each other by their names: two with the same would be one. */
+static BOOL IsNameUsed(const EXPORTPLAN *pPlan, UINT iGroup, UINT iPart, const WCHAR *pszName)
+{
+    UINT i;
+
+    for (i = 0; i < pPlan->cGroups; i++)
+        if (i != iGroup && (iPart > 0 || i < iGroup) && pPlan->pGroups[i].fTake &&
+            lstrcmpiW(pPlan->pGroups[i].pszName, pszName) == 0)
+            return TRUE;
+    return FALSE;
+}
+
+/* One old group of it, with its name: "Games", "Games (2)". *pn is the number of the last one, 1 before the first. */
+static void NamePart(const EXPORTPLAN *pPlan, UINT iGroup, UINT iPart, UINT *pn, WCHAR *pszOut, UINT cch)
 {
     WCHAR szName[MAX_PATH / 2];
 
-    Str_Copy(szName, ARRAYSIZE(szName), pe->pszName);
-    wnsprintfW(pszOut, cch, iPart == 0 ? L"%s" : L"%s (%u)", szName, iPart + 1);
+    Str_Copy(szName, ARRAYSIZE(szName), pPlan->pGroups[iGroup].pszName);
+    Str_Copy(pszOut, cch, szName);
+    if (iPart > 0 || IsNameUsed(pPlan, iGroup, iPart, szName))
+        do
+            wnsprintfW(pszOut, cch, L"%s (%u)", szName, ++*pn);
+        while (IsNameUsed(pPlan, iGroup, 1, pszOut) && *pn < 10000);
 }
 
 static BOOL WriteBytes(const WCHAR *pszFile, const BYTE *pb, UINT cb)
@@ -421,18 +437,19 @@ static BOOL MakeShortName(const WCHAR *pszFolder, const WCHAR *pszName, WCHAR *p
 static BOOL WriteGrp(const EXPORTPLAN *pPlan, EXPORTDONE *pDone)
 {
     WCHAR szName[MAX_PATH], szShort[16], szFile[MAX_PATH], szList[MAX_PATH], szKey[16];
-    UINT i, iPart, iFirst, cb, cTaken, nGroup = 0;
+    UINT i, iPart, iFirst, cb, cTaken, nGroup = 0, nName;
     BOOL fDone = Path_Join(szList, ARRAYSIZE(szList), pDone->szFolder, L"PROGMAN.INI");
 
     for (i = 0; fDone && i < pPlan->cGroups; i++)
     {
         const EXPORTGROUP *pe = &pPlan->pGroups[i];
 
+        nName = 1;
         for (iPart = iFirst = 0; fDone && pe->pg != NULL && iPart < pe->cParts; iPart++, iFirst += cTaken)
         {
             BYTE *pb;
 
-            NamePart(pe, iPart, szName, ARRAYSIZE(szName));
+            NamePart(pPlan, i, iPart, &nName, szName, ARRAYSIZE(szName));
             pb = GrpWrite(pe->pg, szName, iFirst, &c_formatGrp, &cb, &cTaken, NULL);
             fDone = pb != NULL && MakeShortName(pDone->szFolder, pe->pszName, szShort, szFile) && WriteBytes(szFile, pb, cb);
             Mem_Free(pb);
@@ -456,11 +473,18 @@ static BOOL WriteReg(const EXPORTPLAN *pPlan, EXPORTDONE *pDone)
     for (i = 0; fDone && i < pPlan->cGroups; i++)
     {
         const EXPORTGROUP *pe = &pPlan->pGroups[i];
-        UINT cBefore = c;
+        UINT cBefore = c, nName = 1, iOther;
 
         for (iPart = iFirst = 0; fDone && pe->pg != NULL && iPart < pe->cParts && c < cParts; iPart++, iFirst += cTaken)
         {
-            NamePart(pe, iPart, pParts[c].szName, ARRAYSIZE(pParts[c].szName));
+            /* Names that are cut short, or two groups with the same, may meet here all the same. */
+            NamePart(pPlan, i, iPart, &nName, pParts[c].szName, ARRAYSIZE(pParts[c].szName));
+            for (iOther = 0; iOther < c && nName < 10000; iOther++)
+                if (lstrcmpiW(pParts[iOther].szName, pParts[c].szName) == 0)
+                {
+                    NamePart(pPlan, i, 1, &nName, pParts[c].szName, ARRAYSIZE(pParts[c].szName));
+                    iOther = (UINT)-1;
+                }
             pParts[c].pb = GrpWrite(pe->pg, pParts[c].szName, iFirst, &c_formatReg, &pParts[c].cb,
                 &cTaken, NULL);
             fDone = pParts[c++].pb != NULL;

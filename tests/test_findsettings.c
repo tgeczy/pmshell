@@ -152,6 +152,36 @@ static void late_settings_come_below_the_programs_and_nothing_moves(void)
     g_outside.hSettingsGate = NULL;
 }
 
+static void SettingsComeNow(void)
+{
+    SetEvent(g_outside.hSettingsGate);
+    WaitForSettings();
+}
+
+/* The question is about one of the results: they stay where they are until it is answered. */
+static void settings_that_come_while_a_question_is_open_move_nothing(void)
+{
+    LookInSettings(3);
+    g_outside.hSettingsGate = CreateEventW(NULL, TRUE, FALSE, NULL);
+    Key('F', WITH_CTRL);
+    Type(L"note");
+    Key(VK_DOWN, 0);
+    Key(VK_DOWN, 0);
+    CHECK_STR(SelectedItem(), L"Notes Helper, Accessories");
+    CHECK(Fixture_Exists(L"user\\Main\\Notepad.lnk") || Fixture_Exists(L"user\\Notepad.lnk"));
+
+    g_outside.pfnOnMessage = SettingsComeNow;
+    Key(VK_DELETE, 0);
+    CHECK_INT(g_outside.cFileOperations, 1);
+    CHECK(StrStrW(g_outside.szMessage, L"Notes Helper") != NULL);
+    CHECK(!Fixture_Exists(L"user\\Accessories\\Notes Helper.lnk") && !Fixture_Exists(L"common\\Accessories\\Notes Helper.lnk"));
+    CHECK(Fixture_Exists(L"user\\Main\\Notepad.lnk") || Fixture_Exists(L"user\\Notepad.lnk"));
+
+    CloseHandle(g_outside.hSettingsGate);
+    g_outside.hSettingsGate = NULL;
+    Fixture_Reset();
+}
+
 static void enter_in_the_box_starts_a_program_first_and_a_setting_only_if_no_program_fits(void)
 {
     LookInSettings(2);
@@ -191,5 +221,6 @@ void Tests_FindSettings(void)
 
     RUN(the_settings_of_windows_11_are_read_from_their_file_and_nonsense_is_passed_over);
     RUN(late_settings_come_below_the_programs_and_nothing_moves);
+    RUN(settings_that_come_while_a_question_is_open_move_nothing);
     RUN(enter_in_the_box_starts_a_program_first_and_a_setting_only_if_no_program_fits);
 }

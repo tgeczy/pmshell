@@ -522,7 +522,7 @@ FONT 8, "MS Shell Dlg"
     COMBOBOX        IDC_ICONSIZE, 134, 141, 120, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT           "&Background behind the groups:", -1, 14, 164, 116, 8
     COMBOBOX        IDC_BACKDROP, 134, 161, 120, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "&Color...", IDC_BACKCOLOR, 134, 180, 120, 14
+    PUSHBUTTON      "&Color...", IDC_BACKCOLOR, 94, 180, 160, 14
     LTEXT           "&Picture (BMP or JPEG):", IDC_BACKPICTURELABEL, 14, 184, 100, 8
     EDITTEXT        IDC_BACKPICTURE, 14, 195, 186, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "B&rowse...", IDC_BACKBROWSE, 204, 195, 50, 14
@@ -874,6 +874,7 @@ STRINGTABLE
     IDS_EXPORT_MORELEFT + 1 "and %u more"
     IDS_DESKMENU           "Des&ktop Menu..."
     IDS_DESKMENU_FAILED    "The menu of the desktop is shown by File Manager, and winfile.exe did not start. It belongs into the folder of PMShell."
+    IDS_IMPORT_MORE        "There is more in there than PMShell takes at a time. What is not in the list can be imported after this: then choose a folder further down."
     IDS_IMPORT_BROWSE      "Choose the folder that has the groups in it. Each folder below it with shortcuts is one:"
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"

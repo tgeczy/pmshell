@@ -35,4 +35,7 @@ int  ItemOrder_Move(PMGROUP *pg, int iItem, BOOL fUp);
 void ItemOrder_CountOpened(const WCHAR *pszPath);
 
 /* An item has another name: it keeps its place, and how often it was opened. */
+/* How often it was opened is known by its path, which is another one now. */
+void ItemOrder_MoveOpened(const WCHAR *pszPath, const WCHAR *pszNewPath);
+
 void ItemOrder_OnRenamed(const PMGROUP *pg, const WCHAR *pszPath, const WCHAR *pszNewPath);
