@@ -301,20 +301,17 @@ IsMediaServer(const NETUPNP *pUpnp)
    return FALSE;
 }
 
-static INT
-AddUpnp(INT iAt)
+static BOOL
+AddUpnp(INT iAt, const NETUPNP *pUpnp)
 {
    static const UINT c_aids[] = { IDS_NET_OTHERDEVICE, IDS_NET_MEDIASERVER, IDS_NET_RECEIVER, IDS_NET_ROUTER };
    WCHAR szAbout[64];
-   INT i, c = 0;
 
-   for (i = 0; i < s_cUpnp; i++) {
-      if (IsMediaServer(&s_aUpnp[i]))
-         continue;
-      Say(szAbout, COUNTOF(szAbout), c_aids[s_aUpnp[i].nKind], NULL);
-      Add(iAt + c++, KIND_UPNP, s_aUpnp[i].szName, s_aUpnp[i].szId, szAbout);
-   }
-   return c;
+   if (IsMediaServer(pUpnp))
+      return FALSE;
+   Say(szAbout, COUNTOF(szAbout), c_aids[pUpnp->nKind], NULL);
+   Add(iAt, KIND_UPNP, pUpnp->szName, pUpnp->szId, szAbout);
+   return TRUE;
 }
 
 /* The page of a device on the network, or NULL. */
@@ -374,7 +371,8 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
       AddComputer(i);
    cAbove += s_cComputers;
    cAbove += AddDevices(cAbove, TRUE);
-   cAbove += AddUpnp(cAbove);
+   for (i = 0; i < s_cUpnp; i++)
+      cAbove += AddUpnp(cAbove, &s_aUpnp[i]);
    cAbove += AddDrives(cAbove);
    c = pPlaces ? NetPlacesLoad(pPlaces, NETPLACES_MAX) : 0;
    for (i = 0; i < c; i++) {
@@ -411,12 +409,15 @@ ShowTopAgain(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
    WCHAR szPath[NETPATH_CCH] = L"";
+   BOOL bLast = pItem && pItem->nKind == KIND_ADD;       /* this one has no path to know it by */
 
    if (s_szServer[0])
       return;
    if (pItem)
       lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
    ShowTop(hwnd, szPath);
+   if (bLast)
+      Select(ListView_GetItemCount(s_hwndList) - 1);
 }
 
 /* The devices there are now. What the user is on stays where it is, unless it is gone. */
@@ -443,8 +444,9 @@ OnDevices(HWND hwnd, NETDEVICES *pDevices)
 }
 
 static VOID
-OnUpnp(HWND hwnd, const NETUPNP *pUpnp)
+OnUpnp(const NETUPNP *pUpnp)
 {
+   const ITEM *pItem;
    INT i;
 
    if (s_cUpnp >= UPNP_MAX)
@@ -456,8 +458,14 @@ OnUpnp(HWND hwnd, const NETUPNP *pUpnp)
    if (!s_aUpnp[s_cUpnp].szId[0])
       lstrcpyn(s_aUpnp[s_cUpnp].szId, pUpnp->szName, COUNTOF(s_aUpnp[s_cUpnp].szId));
    s_cUpnp++;
-   if (!IsMediaServer(pUpnp))
-      ShowTopAgain(hwnd);
+   if (s_szServer[0])
+      return;
+
+   /* Behind those of its kind, and the other lines stay as they are: else the one with the keyboard is read again. */
+   for (i = 0; (pItem = ItemAt(i)) != NULL && (pItem->nKind == KIND_DEVICE || pItem->nKind == KIND_COMPUTER ||
+      pItem->nKind == KIND_UPNP); i++)
+      ;
+   AddUpnp(i, &s_aUpnp[s_cUpnp - 1]);
 }
 
 static VOID
@@ -1709,7 +1717,7 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
    case UM_UPNP:
       pv = Parcel_Take(hwnd, uMsg, lParam);
       if (wParam == s_nSearch && pv)
-         OnUpnp(hwnd, (const NETUPNP *)pv);
+         OnUpnp((const NETUPNP *)pv);
       LocalFree(pv);
       return TRUE;
 

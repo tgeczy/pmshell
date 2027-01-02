@@ -490,15 +490,18 @@ FONT 8, "MS Shell Dlg"
     DEFPUSHBUTTON   "Close", IDCANCEL, 283, 209, 50, 14
 }
 
-DLG_ABOUT DIALOGEX 0, 0, 342, 166
+/* As "About Windows NT": a picture, the text beside it on the gray, and a line above OK. The text is a field all the same,
+   to go through with the arrow keys and to copy from. */
+DLG_ABOUT DIALOGEX 0, 0, 320, 180
 STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "About PMShell"
 FONT 8, "MS Shell Dlg"
 {
-    CONTROL         "", IDC_ABOUTPICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 7, 85, 79
-    LTEXT           "&Version and license:", -1, 99, 7, 236, 8
-    EDITTEXT        IDC_TEXTFIELD, 99, 17, 236, 122, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
-    DEFPUSHBUTTON   "Close", IDCANCEL, 285, 145, 50, 14
+    CONTROL         "", IDC_ABOUTPICTURE, "Static", SS_ICON | SS_CENTERIMAGE, 7, 7, 64, 60
+    LTEXT           "&Version and license:", -1, 0, 0, 0, 0
+    EDITTEXT        IDC_TEXTFIELD, 80, 10, 233, 136, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | NOT WS_BORDER
+    CONTROL         "", -1, "Static", SS_ETCHEDHORZ, 80, 152, 233, 1
+    DEFPUSHBUTTON   "OK", IDCANCEL, 263, 159, 50, 14
 }
 
 DLG_UPDATE DIALOGEX 0, 0, 200, 64
@@ -691,7 +694,8 @@ STRINGTABLE
     IDS_ABOUT_VERSION   "PMShell %s, %s\n"
     IDS_ABOUT           "A Program Manager for the Start Menu, made to work with a screen reader. Based on Program Manager II by Vortesys.\n\n"
     IDS_ABOUT_WINDOWS   "%s, version %u.%u, build %u, %s\n"
-    IDS_ABOUT_MEMORY    "Memory PMShell uses now: %s\n\n"
+    IDS_ABOUT_PHYSICAL  "Physical memory available to Windows: %s KB\n"
+    IDS_ABOUT_MEMORY    "Memory used by PMShell: %s\n\n"
     IDS_ABOUT_WEB       "https://github.com/tgeczy/pmshell\n\n"
     IDS_ABOUT_LICENSE   "\nYou may use it, change it and pass it on, without any warranty. File Manager is Microsoft's, under the same license."
     IDS_ABOUT_32BIT     "32-bit"

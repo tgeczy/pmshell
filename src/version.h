@@ -10,10 +10,10 @@
 
 #define VER_MAJOR               0
 #define VER_MINOR               8
-#define VER_PATCH               1
+#define VER_PATCH               5
 
 #define VER_NUMBERS             VER_MAJOR,VER_MINOR,VER_PATCH,0
-#define VER_STRING              "0.8.1"
+#define VER_STRING              "0.8.5"
 
 #define VER_PRODUCTNAME         "PMShell"
 #define VER_FILEDESCRIPTION     "PMShell Program Manager"

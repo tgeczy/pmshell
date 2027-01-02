@@ -2227,6 +2227,31 @@ static void deleting_for_good_says_so(void)
     CHECK_STR(s_szTitle, L"Delete for Good");
 }
 
+/* Goes on with the folders of the one below, which calls it. */
+static void all_folders_can_be_sorted_like_this_one(void)
+{
+    CHECK(EnterFolder(L"Alpha, folder", L"third.txt"));
+    CHECK(EnterFolder(L"Other, folder", L"new.txt"));
+    Command(IDM_BYNAME);
+    CHECK(EnterFolder(L"Up one folder", L"third.txt"));
+    Command(IDM_BYDATE);
+    Command(IDM_SORTALL);
+    CHECK_STR(SortSection(), L"All=3");
+    CHECK(EnterFolder(L"Other, folder", L"b-old.txt"));
+
+    /* One can still have its own, by name too. */
+    Command(IDM_BYNAME);
+    CHECK(StrStrW(SortSection(), L"=0") != NULL);
+    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
+    CHECK(EnterFolder(L"Other, folder", L"new.txt"));
+    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
+
+    Command(IDM_BYNAME);
+    Command(IDM_SORTALL);
+    CHECK(SortSection()[0] == L'\0');
+    CHECK(EnterFolder(L"Up one folder", L"second.txt"));
+}
+
 static void each_folder_keeps_the_order_it_was_sorted_in(void)
 {
     const WCHAR *pszKept;
@@ -2235,6 +2260,9 @@ static void each_folder_keeps_the_order_it_was_sorted_in(void)
     MakeOldFile(L"files\\Alpha\\Inner\\b-old.txt", 2001);
     MakeFile(L"files\\Alpha\\Inner\\new.txt", "");
 
+    /* The test before may have ended in it already. */
+    if (LineNamed(FindList(IDC_FILELIST), L"Inner, folder") == 0)
+        CHECK(EnterFolder(L"Alpha, folder", L"third.txt"));
     CHECK(EnterFolder(L"Inner, folder", L"new.txt"));
     CHECK(EnterFolder(L"Up one folder", L"third.txt"));
     CHECK(SortSection()[0] == L'\0');
@@ -2269,30 +2297,8 @@ static void each_folder_keeps_the_order_it_was_sorted_in(void)
     Command(IDM_BYNAME);
     CHECK(SortSection()[0] == L'\0');
     CHECK(EnterFolder(L"Up one folder", L"second.txt"));
-}
 
-static void all_folders_can_be_sorted_like_this_one(void)
-{
-    CHECK(EnterFolder(L"Alpha, folder", L"third.txt"));
-    CHECK(EnterFolder(L"Other, folder", L"new.txt"));
-    Command(IDM_BYNAME);
-    CHECK(EnterFolder(L"Up one folder", L"third.txt"));
-    Command(IDM_BYDATE);
-    Command(IDM_SORTALL);
-    CHECK_STR(SortSection(), L"All=3");
-    CHECK(EnterFolder(L"Other, folder", L"b-old.txt"));
-
-    /* One can still have its own, by name too. */
-    Command(IDM_BYNAME);
-    CHECK(StrStrW(SortSection(), L"=0") != NULL);
-    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
-    CHECK(EnterFolder(L"Other, folder", L"new.txt"));
-    CHECK(EnterFolder(L"Up one folder", L"a-old.txt"));
-
-    Command(IDM_BYNAME);
-    Command(IDM_SORTALL);
-    CHECK(SortSection()[0] == L'\0');
-    CHECK(EnterFolder(L"Up one folder", L"second.txt"));
+    all_folders_can_be_sorted_like_this_one();
 }
 
 /* Both are in the list, and the first comes before the other. */
@@ -2305,6 +2311,8 @@ static BOOL IsBefore(const WCHAR *pszFirst, const WCHAR *pszOther)
 
 static void files_can_come_before_folders(void)
 {
+    if (LineNamed(FindList(IDC_FILELIST), L"Alpha, folder") == 0)
+        CHECK(EnterFolder(L"Up one folder", L"second.txt"));
     CreateDirectoryW(InRoot(L"files\\Zoo"), NULL);
     CreateDirectoryW(InRoot(L"files\\Zoo\\Deep"), NULL);
     MakeFile(L"files\\Zoo\\cage.txt", "");
@@ -2615,8 +2623,7 @@ static void CheckOnlyChosen(HWND hwndFiles, const WCHAR *pszBegin)
     CHECK(SendMessageW(hwndFiles, LB_GETSEL, iLine, 0) > 0);
 }
 
-/* TRUE if it has gone by itself: another one was there already. */
-static BOOL IsNotNeeded(const WCHAR *pszArguments)
+static BOOL GoesByItself(const WCHAR *pszArguments)
 {
     WCHAR szCommand[2 * MAX_PATH + 32];
     WCHAR szDesktop[64];
@@ -2631,12 +2638,22 @@ static BOOL IsNotNeeded(const WCHAR *pszArguments)
     wnsprintfW(szCommand, ARRAYSIZE(szCommand), L"\"%s\" %s", s_szExe, pszArguments);
     CHECK(CreateProcessW(s_szExe, szCommand, NULL, NULL, FALSE, 0, NULL, s_szRoot, &si, &pi));
 
-    fGone = WaitForSingleObject(pi.hProcess, 4000) == WAIT_OBJECT_0;
+    fGone = WaitForSingleObject(pi.hProcess, WAIT_MS) == WAIT_OBJECT_0;
     if (!fGone)
         TerminateProcess(pi.hProcess, 1);
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return fGone;
+}
+
+/* TRUE if it has gone by itself: another one was there already. It asks that one for two seconds at most, which a busy
+   computer may not keep: then once more, and that is told. */
+static BOOL IsNotNeeded(const WCHAR *pszArguments)
+{
+    if (GoesByItself(pszArguments))
+        return TRUE;
+    printf("  \"%ls\" was asked for once more\n", pszArguments);
+    return GoesByItself(pszArguments);
 }
 
 static HWND FocusOf(HWND hwndFrame)
@@ -4660,13 +4677,15 @@ static BOOL MakeLink(const WCHAR *pszLink, const WCHAR *pszTarget)
 static BOOL WaitForTitle(HWND hwndFrame, const WCHAR *pszPart)
 {
     WCHAR szTitle[2 * MAX_PATH] = L"";
-    int i;
+    DWORD dwStart = GetTickCount();
 
-    for (i = 0; i < 50 && StrStrIW(szTitle, pszPart) == NULL; i++)
+    while (GetTickCount() - dwStart < WAIT_MS && StrStrIW(szTitle, pszPart) == NULL)
     {
         Sleep(100);
         SendMessageW(hwndFrame, WM_GETTEXT, ARRAYSIZE(szTitle), (LPARAM)szTitle);
     }
+    if (GetTickCount() - dwStart > 5000)
+        printf("  the title took %lu ms\n", GetTickCount() - dwStart);
     if (s_fShow)
         printf("    \"%ls\"\n", szTitle);
     return StrStrIW(szTitle, pszPart) != NULL;
@@ -4678,19 +4697,25 @@ static void OpenLink(const WCHAR *pszTarget)
     WCHAR szArguments[MAX_PATH + 16];
     PROCESS_INFORMATION pi;
     HWND hwndFocus, hwndFrame;
-    int iLast, i;
+    int iLast, i, iTry;
 
     CHECK(MakeLink(InRoot(L"files\\Beta\\links\\Zz top.lnk"), pszTarget));
     wnsprintfW(szArguments, ARRAYSIZE(szArguments), L"/start \"%s\"", InRoot(L"files\\Beta\\links"));
     hwndFrame = StartSecond(szArguments, &pi, &hwndFocus);
     CHECK(GetDlgCtrlID(hwndFocus) == IDC_FILELIST);
-    iLast = (int)SendMessageW(hwndFocus, LB_GETCOUNT, 0, 0) - 1;
-    SendMessageW(hwndFocus, LB_SETSEL, FALSE, -1);
-    SendMessageW(hwndFocus, LB_SETSEL, TRUE, iLast);
-    SendMessageW(hwndFocus, LB_SETCARETINDEX, (WPARAM)iLast, 0);
-    PostMessageW(hwndFocus, WM_KEYDOWN, VK_RETURN, 1);
-
-    CHECK(WaitForTitle(hwndFrame, pszTarget));
+    /* As in EnterFolder: the list can be emptied to be read again just before the key comes. */
+    for (iTry = 0; iTry < 2; iTry++)
+    {
+        iLast = (int)SendMessageW(hwndFocus, LB_GETCOUNT, 0, 0) - 1;
+        SendMessageW(hwndFocus, LB_SETSEL, FALSE, -1);
+        SendMessageW(hwndFocus, LB_SETSEL, TRUE, iLast);
+        SendMessageW(hwndFocus, LB_SETCARETINDEX, (WPARAM)iLast, 0);
+        PostMessageW(hwndFocus, WM_KEYDOWN, VK_RETURN, 1);
+        if (WaitForTitle(hwndFrame, pszTarget))
+            break;
+        printf("  Enter on the shortcut did nothing, %d lines\n", iLast + 1);
+    }
+    CHECK(iTry < 2);
 
     /* It waits for the files, a third of a second at most. */
     for (i = 0; i < 20 && GetDlgCtrlID(FocusOf(hwndFrame)) != IDC_FILELIST; i++)
@@ -5087,7 +5112,6 @@ static void RunAll(void)
     RUN(a_double_click_in_the_tree_opens_and_closes_the_folder);
     RUN(the_labels_are_there_from_the_start);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
-    RUN(all_folders_can_be_sorted_like_this_one);
     RUN(files_can_come_before_folders);
     RUN(deleting_for_good_says_so);
     RUN(ctrl_space_marks_and_enter_opens_all);

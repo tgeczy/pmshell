@@ -741,6 +741,7 @@
 #define IDS_PIC_NOPHOTO         597
 #define IDS_PIC_NOTKEPT         598
 #define IDS_WS_PLACE            599
+#define IDS_ABOUT_PHYSICAL      612
 #define IDS_PIC_TELEPHONE       600
 #define IDS_PIC_FLOPPY          601
 #define IDS_PIC_GEAR            602

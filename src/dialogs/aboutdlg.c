@@ -67,6 +67,27 @@ static SIZE_T GetMemoryInUse(void)
     return cb;
 }
 
+/* "66,466,304", in KB, as Windows NT said it. */
+static void GetPhysicalMemory(WCHAR *pszOut, UINT cchOut)
+{
+    MEMORYSTATUSEX status;
+    WCHAR szNumber[32], szDecimal[8] = L".", szThousands[8] = L",";
+    NUMBERFMTW format;
+
+    ZeroMemory(&status, sizeof(status));
+    status.dwLength = sizeof(status);
+    GlobalMemoryStatusEx(&status);
+    wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", (UINT)min(status.ullTotalPhys / 1024, MAXDWORD));
+
+    GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_STHOUSAND, szThousands, ARRAYSIZE(szThousands));
+    ZeroMemory(&format, sizeof(format));
+    format.Grouping = 3;
+    format.lpDecimalSep = szDecimal;
+    format.lpThousandSep = szThousands;
+    if (GetNumberFormatW(LOCALE_USER_DEFAULT, 0, szNumber, &format, pszOut, (int)cchOut) == 0)
+        Str_Copy(pszOut, cchOut, szNumber);
+}
+
 static UINT GetKindOf(WORD wProcessor)
 {
     switch (wProcessor)
@@ -96,6 +117,9 @@ void AboutDlg_GetText(WCHAR *pszOut, UINT cchOut)
         osvi.dwMinorVersion, osvi.dwBuildNumber, Str_Load(GetKindOf(WhichWindows_GetProcessor())));
     Str_Cat(pszOut, cchOut, szLine);
 
+    GetPhysicalMemory(szPart, ARRAYSIZE(szPart));
+    wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_ABOUT_PHYSICAL), szPart);
+    Str_Cat(pszOut, cchOut, szLine);
     StrFormatByteSizeW((LONGLONG)GetMemoryInUse(), szPart, ARRAYSIZE(szPart));
     wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_ABOUT_MEMORY), szPart);
     Str_Cat(pszOut, cchOut, szLine);

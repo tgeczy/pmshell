@@ -219,7 +219,10 @@ static void about_pmshell_can_be_read_line_by_line(void)
     CHECK(DialogCameUp());
     CHECK(StrStrW(s_szAbout, L"PMShell " TEXT(VER_STRING) L", ") == s_szAbout);
     CHECK(StrStrW(s_szAbout, L"\r\nWindows ") != NULL);
-    CHECK(StrStrW(s_szAbout, L"Memory PMShell uses now: 0 bytes") == NULL);
+    CHECK(StrStrW(s_szAbout, L"Memory used by PMShell: ") != NULL);
+    CHECK(StrStrW(s_szAbout, L"Memory used by PMShell: 0 bytes") == NULL);
+    CHECK(StrStrW(s_szAbout, L"Physical memory available to Windows: ") != NULL);
+    CHECK(StrStrW(s_szAbout, L"Windows: 0 KB") == NULL);
     CHECK(StrStrW(s_szAbout, L"https://github.com/tgeczy/pmshell") != NULL);
     CHECK(StrStrW(s_szAbout, L"MIT License.") != NULL);
 }
