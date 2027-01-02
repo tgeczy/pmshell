@@ -790,6 +790,8 @@ STRINGTABLE
     IDS_EXITITEM        "E&xit\tAlt+F4"
     IDS_EXITWINDOWS     "E&xit Windows...\tAlt+F4"
     IDS_EXIT_SHUTDOWN   "Shut down"
+    IDS_EXIT_TURNOFF    "Turn off"
+    IDS_EXIT_STANDBY    "Stand by"
     IDS_EXIT_RESTART    "Restart"
     IDS_EXIT_SIGNOUT    "Sign out"
     IDS_EXIT_LOCK       "Lock"
@@ -901,6 +903,7 @@ STRINGTABLE
     IDS_IMPORT_BROWSE      "Choose the folder that has the groups in it. Each folder below it with shortcuts is one:"
     IDS_IMPORT_KEYTAKEN ", its shortcut key is taken"
     IDS_EXIT_UPDATEOFF  "Update and shut down"
+    IDS_EXIT_UPDATETURNOFF "Update and turn off"
     IDS_EXIT_UPDATERESTART "Update and restart"
     IDS_EXITFAIL        "Windows would not do that. Your account may not have the right to, a program may have stopped it, or somebody else may still be signed in."
 

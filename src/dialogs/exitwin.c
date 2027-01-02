@@ -18,19 +18,20 @@
 static const struct {
     int   nHow;     /* EXITWIN_* */
     UINT  ids;
+    UINT  idsButton;
     WCHAR chKey;
 } c_aChoices[] = {
-    { EXITWIN_SHUTDOWN,      IDS_EXIT_SHUTDOWN,      L'U' },
-    { EXITWIN_RESTART,       IDS_EXIT_RESTART,       L'R' },
-    { EXITWIN_UPDATEOFF,     IDS_EXIT_UPDATEOFF,     L'P' },
-    { EXITWIN_UPDATERESTART, IDS_EXIT_UPDATERESTART, L'D' },
-    { EXITWIN_SIGNOUT,       IDS_EXIT_SIGNOUT,       L'I' },
-    { EXITWIN_LOCK,          IDS_EXIT_LOCK,          L'L' },
-    { EXITWIN_SLEEP,         IDS_EXIT_SLEEP,         L'S' },
-    { EXITWIN_HIBERNATE,     IDS_EXIT_HIBERNATE,     L'H' },
+    { EXITWIN_SHUTDOWN,      IDS_EXIT_SHUTDOWN,      IDS_EXIT_TURNOFF,       L'U' },
+    { EXITWIN_RESTART,       IDS_EXIT_RESTART,       IDS_EXIT_RESTART,       L'R' },
+    { EXITWIN_UPDATEOFF,     IDS_EXIT_UPDATEOFF,     IDS_EXIT_UPDATETURNOFF, L'P' },
+    { EXITWIN_UPDATERESTART, IDS_EXIT_UPDATERESTART, IDS_EXIT_UPDATERESTART, L'D' },
+    { EXITWIN_SIGNOUT,       IDS_EXIT_SIGNOUT,       IDS_EXIT_SIGNOUT,       L'I' },
+    { EXITWIN_LOCK,          IDS_EXIT_LOCK,          IDS_EXIT_LOCK,          L'L' },
+    { EXITWIN_SLEEP,         IDS_EXIT_SLEEP,         IDS_EXIT_STANDBY,       L'S' },
+    { EXITWIN_HIBERNATE,     IDS_EXIT_HIBERNATE,     IDS_EXIT_HIBERNATE,     L'H' },
 };
 
-BOOL ExitWin_GetName(int nHow, WCHAR *pszOut, UINT cchOut)
+BOOL ExitWin_GetName(int nHow, BOOL fButton, WCHAR *pszOut, UINT cchOut)
 {
     UINT i;
 
@@ -39,7 +40,8 @@ BOOL ExitWin_GetName(int nHow, WCHAR *pszOut, UINT cchOut)
     if (i == ARRAYSIZE(c_aChoices) || !g_sysint.CanLeaveWindows(nHow))
         return FALSE;
 
-    Str_Underline(pszOut, cchOut, Str_Load(c_aChoices[i].ids), c_aChoices[i].chKey);
+    Str_Underline(pszOut, cchOut, Str_Load(fButton ? c_aChoices[i].idsButton : c_aChoices[i].ids),
+        c_aChoices[i].chKey);
     return TRUE;
 }
 

@@ -408,6 +408,27 @@ Find(const NETWAITER *pWaiter, LPCWSTR pszUrl, INT nDepth, DWORD *pdwError)
    return pidl;
 }
 
+LPITEMIDLIST
+NetDeviceId(const NETWAITER *pWaiter, LPCWSTR pszUrl, DWORD *pdwError)
+{
+   return Find(pWaiter, pszUrl, 0, pdwError);
+}
+
+DWORD
+NetDeviceReadAgain(const NETWAITER *pWaiter, LPCWSTR pszFolder)
+{
+   return ReadFolder(pWaiter, pszFolder, 0, NULL, NULL, NULL);
+}
+
+BOOL
+NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep)
+{
+   LPITEMIDLIST pidl = FindKept(pszFolder, pszStep);
+
+   CoTaskMemFree(pidl);
+   return pidl != NULL;
+}
+
 DWORD
 NetDeviceList(const NETWAITER *pWaiter, LPCWSTR pszUrl, NETENTRY **ppEntries, INT *pc)
 {

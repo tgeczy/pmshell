@@ -5,7 +5,7 @@
    Devices that are connected but have no drive letter, such as a
    telephone, a player or a notetaker, and media servers. Windows shows
    them as folders of its own beside the drives, and through those they
-   are read here; nothing is written to them.
+   are read here. What is put on them is in wfnetdeviceput.h.
 
    Each has an address, "device://NAME/Folder/file.txt", made of the names
    that are seen. With that the Network window goes through them like the
@@ -21,6 +21,7 @@
 #pragma once
 
 #include <windows.h>
+#include <shtypes.h>
 
 #include "wfnetindex.h"
 #include "wfnetwho.h"
@@ -48,6 +49,12 @@ BOOL NetDeviceFind(HWND hwnd, UINT uMsg, WPARAM nSearch);
 /* The other two are for a thread that can wait: a device may be asleep. Both return 0 or an error. */
 DWORD NetDeviceList(const NETWAITER *pWaiter, LPCWSTR pszUrl, NETENTRY **ppEntries, INT *pc);
 DWORD NetDeviceGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSink);
+
+/* For wfnetdeviceput.c, in a thread with COM. Windows' own number for what is at an address, for CoTaskMemFree; the folder
+   read once more; and whether it has this step, as far as was seen then. */
+LPITEMIDLIST NetDeviceId(const NETWAITER *pWaiter, LPCWSTR pszUrl, DWORD *pdwError);
+DWORD NetDeviceReadAgain(const NETWAITER *pWaiter, LPCWSTR pszFolder);
+BOOL NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep);
 
 /* The dialog Properties of Windows. It is looked up in a thread, which posts uMsg with nJob and a parcel for
    NetDeviceShowProperties; 0 in lParam if it is not there any more. */

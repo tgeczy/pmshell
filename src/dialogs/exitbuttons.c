@@ -76,7 +76,8 @@ static int UnitsY(HWND hwndDlg, int n)
 
 /*
  * As in Windows XP: Right and Down go on, Left and Up go back, in the order
- * of Tab, with Cancel as the last one. It ends at both ends.
+ * of Tab, with Cancel as the last one. At both ends nothing happens, and
+ * nothing is heard.
  */
 static BOOL HandleArrows(HWND hwnd, UINT uMsg, WPARAM wParam)
 {
@@ -95,8 +96,6 @@ static BOOL HandleArrows(HWND hwnd, UINT uMsg, WPARAM wParam)
         hwndNext = GetDlgItem(GetParent(hwnd), i == iLast ? IDCANCEL : IDC_EXITBUTTON + i);
     if (hwndNext != NULL)
         SendMessageW(GetParent(hwnd), WM_NEXTDLGCTL, (WPARAM)hwndNext, TRUE);
-    else
-        MessageBeep(MB_OK);
     return TRUE;
 }
 
@@ -169,7 +168,7 @@ static void AddButtons(HWND hwndDlg)
         RECT rc;
         HWND hwnd;
 
-        if (!ExitWin_GetName(s_eb.pnHow[i], szName, ARRAYSIZE(szName)))
+        if (!ExitWin_GetName(s_eb.pnHow[i], TRUE, szName, ARRAYSIZE(szName)))
             continue;
         rc.left = MARGIN + (int)(i % s_eb.cRow) * (BUTTON_CX + BUTTON_GAP);
         rc.top = BAND_CY + MARGIN / 2 + (int)(i / s_eb.cRow) * (BUTTON_CY + BUTTON_GAP);

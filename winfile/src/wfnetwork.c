@@ -17,6 +17,7 @@
 
 #include "winfile.h"
 #include "wfnetdevice.h"
+#include "wfnetdeviceput.h"
 #include "wfnetupnp.h"
 #include "wfnetwork.h"
 #include "wfnetfind.h"
@@ -993,11 +994,27 @@ SaveFile(HWND hwnd, NETVIEW nView)
    SaveIt(hwnd, item.szPath, item.szName, nView);
 }
 
+/* The folder of a device is shown that nothing can be put into: a media server only plays, and the first level of a device
+   are its disks. */
+static BOOL
+IsOnlyRead(VOID)
+{
+   INT i;
+
+   if (!NetDeviceIs(s_szServer))
+      return FALSE;
+   for (i = 0; i < s_devices.c; i++)
+      if (!s_devices.a[i].bMedia && lstrcmp(s_devices.a[i].szUrl, s_szServer) != 0 &&
+         StrCmpNW(s_devices.a[i].szUrl, s_szServer, lstrlen(s_devices.a[i].szUrl)) == 0)
+         return !NetDevicePutIs();
+   return TRUE;
+}
+
 /* The folder of a server is shown, and not only one file of it. Whether it takes files is seen when one is sent. */
 static BOOL
 CanUpload(VOID)
 {
-   return NetWebIs(s_szServer) && !NetDeviceIs(s_szServer) && !s_bAsking &&
+   return NetWebIs(s_szServer) && !IsOnlyRead() && !s_bAsking &&
       s_szServer[lstrlen(s_szServer) - 1] == L'/';
 }
 
@@ -1032,7 +1049,7 @@ Upload(HWND hwnd, LPCWSTR pszPaths)
    NETJOB *pJob;
    DWORD dwError;
 
-   if (NetDeviceIs(s_szServer)) {
+   if (IsOnlyRead()) {
       TellOnlyRead(hwnd);
       return;
    }
@@ -1110,7 +1127,7 @@ Paste(HWND hwnd)
       Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
       MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONEXCLAMATION);
    }
-   else if (pszPaths && (CanUpload() || NetDeviceIs(s_szServer)))
+   else if (pszPaths && (CanUpload() || IsOnlyRead()))
       Upload(hwnd, pszPaths);
    else
       MessageBeep(MB_OK);

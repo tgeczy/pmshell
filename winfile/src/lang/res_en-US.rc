@@ -825,7 +825,7 @@ BEGIN
     IDS_JOB_HOURS,                "about %d hours and %d minutes left"
     IDS_NET_DEVICE,               "Connected device"
     IDS_NET_MEDIASERVER,          "Media server"
-    IDS_NET_ONLYREAD,             "Files can be copied from a device, but not to it."
+    IDS_NET_ONLYREAD,             "Files can be copied from here, but not to here. On a device that is connected, open one of its disks or folders first."
     IDS_NET_NOPROPERTIES,         "Windows has no properties for %s."
     IDS_NET_RECEIVER,             "Media receiver"
     IDS_NET_ROUTER,               "Router"

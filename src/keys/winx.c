@@ -334,7 +334,7 @@ static void AddLeaving(HMENU hMenu)
         return;
 
     for (i = 0; i < ARRAYSIZE(c_anLeave); i++)
-        if (ExitWin_GetName(c_anLeave[i], szName, ARRAYSIZE(szName)))
+        if (ExitWin_GetName(c_anLeave[i], FALSE, szName, ARRAYSIZE(szName)))
             AppendMenuW(hSub, MF_STRING, (UINT_PTR)(ID_LEAVE + c_anLeave[i]), szName);
 
     if (GetMenuItemCount(hSub) <= 0 ||

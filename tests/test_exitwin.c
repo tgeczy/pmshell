@@ -171,7 +171,7 @@ static void EnterOnSignOut(HWND hwndDlg)
 
     GetWindowTextW(hwndDlg, szTitle, ARRAYSIZE(szTitle));
     CHECK_STR(szTitle, L"Exit Windows");
-    CheckOn(L"Sh&ut down");
+    CheckOn(L"T&urn off");
     KeyIn(hwndDlg, WM_KEYDOWN, VK_RIGHT);
     CheckOn(L"&Restart");
     KeyIn(hwndDlg, WM_KEYDOWN, VK_TAB);

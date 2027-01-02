@@ -16,11 +16,20 @@
 #include "wfnetfile.h"
 #include "wfnetftp.h"
 #include "wfnetdavput.h"
+#include "wfnetdevice.h"
+#include "wfnetdeviceput.h"
 #include "wfnettree.h"
 
 #include <shlwapi.h>
 
 #define FILES_CCH       0x10000
+
+/* One of the three, by the address of the folder. */
+typedef struct {
+   NETFTPPUT *pFtp;
+   NETDEVICEPUT *pDevice;
+   NETDAVPUT dav;
+} LINE;
 
 typedef struct {
    NETPROGRESS progress;
@@ -65,9 +74,9 @@ Source(VOID *pv, BYTE *pb, DWORD cbMax, DWORD *pcb)
    return NetProgressStep(&pSend->progress, *pcb);
 }
 
-/* One file or one folder; pFtp is NULL for WebDAV. */
+/* One file or one folder. */
 static DWORD
-SendOne(SEND *pSend, NETFTPPUT *pFtp, NETDAVPUT *pDav, INT i, BOOL bReplace)
+SendOne(SEND *pSend, LINE *pLine, INT i, BOOL bReplace)
 {
    const NETTREEITEM *pItem = &pSend->pTree->pItems[i];
    LPCWSTR pszName = NetTreeName(pSend->pTree, i);
@@ -75,7 +84,8 @@ SendOne(SEND *pSend, NETFTPPUT *pFtp, NETDAVPUT *pDav, INT i, BOOL bReplace)
    DWORD dwError;
 
    if (pItem->bFolder)
-      return pFtp ? NetFtpFolder(pFtp, pszName) : NetDavFolder(pDav, pszName);
+      return pLine->pFtp ? NetFtpFolder(pLine->pFtp, pszName) :
+         pLine->pDevice ? NetDevicePutFolder(pLine->pDevice, pszName) : NetDavFolder(&pLine->dav, pszName);
 
    pSend->hFile = CreateFileW(NetTreePath(pSend->pTree, i), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
       FILE_FLAG_SEQUENTIAL_SCAN, NULL);
@@ -83,10 +93,14 @@ SendOne(SEND *pSend, NETFTPPUT *pFtp, NETDAVPUT *pDav, INT i, BOOL bReplace)
       return GetLastError();
    if (!GetFileSizeEx(pSend->hFile, &cb))
       dwError = GetLastError();
-   else if (pFtp)
-      dwError = NetFtpFile(pFtp, pszName, bReplace, Source, pSend);
+   else if (pLine->pFtp)
+      dwError = NetFtpFile(pLine->pFtp, pszName, bReplace, Source, pSend);
+   else if (pLine->pDevice)
+      /* Windows reads the file itself, while it is open here: nobody changes it meanwhile. */
+      dwError = NetDevicePutFile(pLine->pDevice, pszName, NetTreePath(pSend->pTree, i), bReplace, cb.QuadPart,
+         &pSend->progress);
    else
-      dwError = NetDavFile(pDav, pszName, bReplace, cb.QuadPart, Source, pSend);
+      dwError = NetDavFile(&pLine->dav, pszName, bReplace, cb.QuadPart, Source, pSend);
    CloseHandle(pSend->hFile);
    if (!dwError)
       pSend->cbBefore += cb.QuadPart;
@@ -106,15 +120,26 @@ NoteLast(SEND *pSend, INT i)
 }
 
 static DWORD
-Connect(const SEND *pSend, const NETWAITER *pWaiter, NETFTPPUT **ppFtp, NETDAVPUT *pDav)
+Connect(const SEND *pSend, const NETWAITER *pWaiter, LINE *pLine)
 {
-   return NetFtpIs(pSend->szFolder) ? NetFtpBegin(pWaiter, pSend->szFolder, ppFtp) :
-      NetDavBegin(pWaiter, pSend->szFolder, pDav);
+   return NetFtpIs(pSend->szFolder) ? NetFtpBegin(pWaiter, pSend->szFolder, &pLine->pFtp) :
+      NetDeviceIs(pSend->szFolder) ? NetDevicePutBegin(pWaiter, pSend->szFolder, &pLine->pDevice) :
+      NetDavBegin(pWaiter, pSend->szFolder, &pLine->dav);
+}
+
+static VOID
+HangUp(LINE *pLine)
+{
+   if (pLine->pFtp)
+      NetFtpEnd(pLine->pFtp);
+   NetDevicePutEnd(pLine->pDevice);
+   pLine->pFtp = NULL;
+   pLine->pDevice = NULL;
 }
 
 /* A server does not wait for ever: if the line was gone after a pause, this file begins again, on a new one. */
 static DWORD
-SendUntilThere(SEND *pSend, const NETWAITER *pWaiter, NETFTPPUT **ppFtp, NETDAVPUT *pDav, INT i)
+SendUntilThere(SEND *pSend, const NETWAITER *pWaiter, LINE *pLine, INT i)
 {
    NETPROGRESS *pWork = &pSend->progress;
    DWORD dwError;
@@ -125,14 +150,12 @@ SendUntilThere(SEND *pSend, const NETWAITER *pWaiter, NETFTPPUT **ppFtp, NETDAVP
       dwError = NetProgressStep(pWork, 0);
       /* What is there of it then is ours, and may be replaced. */
       if (!dwError)
-         dwError = SendOne(pSend, *ppFtp, pDav, i, pSend->bReplace || pSend->bBegun);
+         dwError = SendOne(pSend, pLine, i, pSend->bReplace || pSend->bBegun);
       if (!dwError || !pWork->bHeld || pWork->bStopped)
          return dwError;
       InterlockedIncrement(&pWork->cAgain);
-      if (*ppFtp)
-         NetFtpEnd(*ppFtp);
-      *ppFtp = NULL;
-      dwError = Connect(pSend, pWaiter, ppFtp, pDav);
+      HangUp(pLine);
+      dwError = Connect(pSend, pWaiter, pLine);
       if (dwError)
          return dwError;
    }
@@ -142,13 +165,13 @@ static DWORD
 Work(NETPROGRESS *pWork)
 {
    SEND *pSend = (SEND *)pWork;
-   NETFTPPUT *pFtp = NULL;
-   NETDAVPUT dav;
+   LINE line;
    NETTREE *pTree = NULL;
    NETWAITER waiter;
    DWORD dwError;
    INT i;
 
+   ZeroMemory(&line, sizeof(line));
    waiter.hwnd = pWork->hwnd;
    waiter.pnNow = &pWork->bStopped;
    waiter.nJob = FALSE;
@@ -158,17 +181,16 @@ Work(NETPROGRESS *pWork)
    InterlockedExchangePointer((PVOID volatile *)&pSend->pTree, pTree);
    pWork->cbAll = pTree->cbAll;
 
-   dwError = Connect(pSend, &waiter, &pFtp, &dav);
+   dwError = Connect(pSend, &waiter, &line);
    for (i = 0; i < pTree->c && !dwError; i++) {
       InterlockedExchange(&pSend->iNow, i);
       if (!pTree->pItems[i].bFolder)
          InterlockedIncrement(&pSend->nFile);
-      dwError = SendUntilThere(pSend, &waiter, &pFtp, &dav, i);
+      dwError = SendUntilThere(pSend, &waiter, &line, i);
       if (!dwError)
          NoteLast(pSend, i);
    }
-   if (pFtp)
-      NetFtpEnd(pFtp);
+   HangUp(&line);
    return dwError;
 }
 

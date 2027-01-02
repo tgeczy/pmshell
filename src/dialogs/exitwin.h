@@ -15,9 +15,10 @@
 
 /*
  * What a way to leave Windows, one of EXITWIN_*, is called on a menu or a
- * button, with & before its letter. FALSE if this computer cannot do it now.
+ * button, with & before its letter. Windows XP said "Turn off" and
+ * "Stand by" on its buttons, and so do ours. FALSE if this computer cannot do it now.
  */
-BOOL ExitWin_GetName(int nHow, WCHAR *pszOut, UINT cchOut);
+BOOL ExitWin_GetName(int nHow, BOOL fButton, WCHAR *pszOut, UINT cchOut);
 
 /*
  * For the dialog, in either look: when the user goes on to another program it
