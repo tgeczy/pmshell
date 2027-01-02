@@ -19,6 +19,12 @@
  */
 BOOL ExitWin_GetName(int nHow, WCHAR *pszOut, UINT cchOut);
 
+/*
+ * For the dialog, in either look: when the user goes on to another program it
+ * closes, as Explorer's does, and nothing is done.
+ */
+void ExitWin_CloseBehind(HWND hwndDlg, UINT uMsg, WPARAM wParam);
+
 /* Shows the dialog and does what the user chose; Cancel does nothing. */
 void ExitWin_Ask(HWND hwndOwner);
 

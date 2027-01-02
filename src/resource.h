@@ -265,6 +265,8 @@
 #define IDC_ICONSNEXT           1102
 #define IDC_EXITLOOK            1103
 #define IDC_EXITBUTTON          1104    /* and the seven after it, see exitbuttons.h */
+#define IDC_EXITFLAG            1231
+#define IDC_EXITTITLE           1232
 #define IDC_IMPORT_GROUPS       1120
 #define IDC_IMPORT_ITEMS        1121
 #define IDC_IMPORT_ALL          1122

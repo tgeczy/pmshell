@@ -10,8 +10,10 @@
 
 #pragma once
 
+#define EXITPIC_FLAG    (-1)
+
 /*
- * Draws the picture of one EXITWIN_* as a square of that size. With crPlain
+ * Draws the picture of one EXITWIN_*, or the flag, as a square of that size. With crPlain
  * other than CLR_INVALID it is in that colour on the background alone, for
  * high contrast.
  */

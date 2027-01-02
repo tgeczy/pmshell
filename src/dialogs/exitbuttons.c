@@ -24,11 +24,13 @@
 #define PICTURE_TOP     5
 #define WORD_TOP        36
 #define MARGIN          12
-#define BAND_CY         28      /* above with the title, and below with Cancel */
+#define BAND_CY         28      /* above with the title and the flag, and below with Cancel */
 #define CANCEL_CX       50
 #define CANCEL_CY       14
 
-#define ROW_MOST        3       /* so many in a row, and one more if there are more than two rows of them */
+#define ROW_MOST        6       /* all in one row, as in Windows XP; with more of them there are two */
+
+#define FLAG_CX         22
 
 #define CR_BAND         RGB(16, 44, 112)
 #define CR_TOP          RGB(64, 104, 188)
@@ -46,6 +48,7 @@ typedef struct EXITBUTTONS {
     HFONT   hfontTitle;
     HBRUSH  hbrBand;
     WNDPROC pfnButton;
+    WNDPROC pfnCancel;
     HWND    hwndMouse;          /* the button the mouse is on */
 } EXITBUTTONS;
 
@@ -72,58 +75,65 @@ static int UnitsY(HWND hwndDlg, int n)
 /* ---- The buttons ---- */
 
 /*
- * The button above or below this one. Below the last row comes the top of
- * the next column, and after the last column the first: so each of the two
- * keys reaches every button by itself, and with one row only they do the
- * same as Left and Right.
+ * As in Windows XP: Right and Down go on, Left and Up go back, in the order
+ * of Tab, with Cancel as the last one. It ends at both ends.
  */
-static void GoUpOrDown(HWND hwnd, BOOL fDown)
+static BOOL HandleArrows(HWND hwnd, UINT uMsg, WPARAM wParam)
 {
-    UINT i = (UINT)(GetDlgCtrlID(hwnd) - IDC_EXITBUTTON);
-    UINT cRows = (s_eb.cHow + s_eb.cRow - 1) / s_eb.cRow;
-    UINT iRow = i / s_eb.cRow, iColumn = i % s_eb.cRow;
-    HWND hwndNext;
+    int i = GetDlgCtrlID(hwnd) - IDC_EXITBUTTON;
+    int iLast = (int)s_eb.cHow;         /* where Cancel is */
+    BOOL fOn = wParam == VK_RIGHT || wParam == VK_DOWN;
+    HWND hwndNext = NULL;
 
-    /* The last row may have empty places. This ends at the button itself at the latest. */
-    do
-    {
-        if (fDown && ++iRow == cRows)
-        {
-            iRow = 0;
-            iColumn = (iColumn + 1) % s_eb.cRow;
-        }
-        else if (!fDown && iRow-- == 0)
-        {
-            iRow = cRows - 1;
-            iColumn = (iColumn + s_eb.cRow - 1) % s_eb.cRow;
-        }
-        i = iRow * s_eb.cRow + iColumn;
-        hwndNext = i < s_eb.cHow ? GetDlgItem(GetParent(hwnd), (int)(IDC_EXITBUTTON + i)) : NULL;
-    } while (hwndNext == NULL);
+    if (uMsg != WM_KEYDOWN || (!fOn && wParam != VK_LEFT && wParam != VK_UP))
+        return FALSE;
 
-    SetFocus(hwndNext);
+    if (i < 0 || i > iLast)
+        i = iLast;
+    i += fOn ? 1 : -1;
+    if (i >= 0 && i <= iLast)
+        hwndNext = GetDlgItem(GetParent(hwnd), i == iLast ? IDCANCEL : IDC_EXITBUTTON + i);
+    if (hwndNext != NULL)
+        SendMessageW(GetParent(hwnd), WM_NEXTDLGCTL, (WPARAM)hwndNext, TRUE);
+    else
+        MessageBeep(MB_OK);
+    return TRUE;
+}
+
+static BOOL IsArrow(LPARAM lParam)
+{
+    const MSG *pmsg = (const MSG *)lParam;
+
+    return pmsg != NULL && pmsg->message == WM_KEYDOWN && pmsg->wParam >= VK_LEFT && pmsg->wParam <= VK_DOWN;
+}
+
+/* Cancel is an ordinary button but for the arrows. */
+static LRESULT CALLBACK CancelProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    LRESULT lResult;
+
+    if (HandleArrows(hwnd, uMsg, wParam))
+        return 0;
+    lResult = CallWindowProcW(s_eb.pfnCancel, hwnd, uMsg, wParam, lParam);
+    return uMsg == WM_GETDLGCODE && IsArrow(lParam) ? lResult | DLGC_WANTMESSAGE : lResult;
 }
 
 static LRESULT CALLBACK ButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     TRACKMOUSEEVENT tme;
-    const MSG *pmsg = (const MSG *)lParam;
+
+    if (HandleArrows(hwnd, uMsg, wParam))
+        return 0;
 
     switch (uMsg)
     {
     /* Enter presses the one the keyboard is on. A button that is drawn by its owner would leave that to another. */
     case WM_GETDLGCODE:
-        if (pmsg != NULL && pmsg->message == WM_KEYDOWN && (pmsg->wParam == VK_UP || pmsg->wParam == VK_DOWN))
+        if (IsArrow(lParam))
             return DLGC_BUTTON | DLGC_WANTMESSAGE;
         return DLGC_BUTTON | (GetFocus() == hwnd ? DLGC_DEFPUSHBUTTON : DLGC_UNDEFPUSHBUTTON);
 
     case BM_SETSTYLE:
-        return 0;
-
-    case WM_KEYDOWN:
-        if (wParam != VK_UP && wParam != VK_DOWN)
-            break;
-        GoUpOrDown(hwnd, wParam == VK_DOWN);
         return 0;
 
     case WM_MOUSEMOVE:
@@ -205,20 +215,37 @@ static void DrawBack(HWND hwndDlg, HDC hdc)
     Gradient_Fill(hdc, &rc, CR_TOP, CR_BOTTOM);
 }
 
-/* The name of the window, as it has no bar with one: the choices speak for themselves. */
-static void DrawTitle(HWND hwndDlg, HDC hdc)
+/* What is behind a control is the dialog's. */
+static void DrawBehind(HWND hwndDlg, const DRAWITEMSTRUCT *pdis)
 {
-    HGDIOBJ hfontBefore = SelectObject(hdc, s_eb.hfontTitle);
-    RECT rc;
+    POINT pt;
 
-    GetClientRect(hwndDlg, &rc);
-    rc.bottom = UnitsY(hwndDlg, BAND_CY);
-    InflateRect(&rc, -UnitsX(hwndDlg, MARGIN), 0);
-    SetBkMode(hdc, TRANSPARENT);
-    SetTextColor(hdc, s_eb.fContrast ? GetSysColor(COLOR_WINDOWTEXT) : CR_WORD);
-    DrawTextW(hdc, Str_Load(IDS_EXITTITLE), -1, &rc,
+    pt.x = pt.y = 0;
+    MapWindowPoints(pdis->hwndItem, hwndDlg, &pt, 1);
+    SetViewportOrgEx(pdis->hDC, -pt.x, -pt.y, &pt);
+    DrawBack(hwndDlg, pdis->hDC);
+    SetViewportOrgEx(pdis->hDC, pt.x, pt.y, NULL);
+}
+
+/* The name of the window, as it has no bar with one. */
+static void DrawTitle(HWND hwndDlg, const DRAWITEMSTRUCT *pdis)
+{
+    HGDIOBJ hfontBefore = SelectObject(pdis->hDC, s_eb.hfontTitle);
+    RECT rc = pdis->rcItem;
+
+    DrawBehind(hwndDlg, pdis);
+    SetBkMode(pdis->hDC, TRANSPARENT);
+    SetTextColor(pdis->hDC, s_eb.fContrast ? GetSysColor(COLOR_WINDOWTEXT) : CR_WORD);
+    DrawTextW(pdis->hDC, Str_Load(IDS_EXITTITLE), -1, &rc,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-    SelectObject(hdc, hfontBefore);
+    SelectObject(pdis->hDC, hfontBefore);
+}
+
+static void DrawFlag(HWND hwndDlg, const DRAWITEMSTRUCT *pdis)
+{
+    DrawBehind(hwndDlg, pdis);
+    ExitPic_Draw(pdis->hDC, 0, 0, min(pdis->rcItem.right, pdis->rcItem.bottom), EXITPIC_FLAG,
+        s_eb.fContrast ? GetSysColor(COLOR_WINDOWTEXT) : CLR_INVALID);
 }
 
 static void DrawButton(HWND hwndDlg, const DRAWITEMSTRUCT *pdis)
@@ -235,14 +262,8 @@ static void DrawButton(HWND hwndDlg, const DRAWITEMSTRUCT *pdis)
     int nMoved = fPressed ? max(1, UnitsY(hwndDlg, 1) / 2) : 0;
     UINT i = pdis->CtlID - IDC_EXITBUTTON;
     HGDIOBJ hfontBefore;
-    POINT pt;
 
-    /* What is behind it is the dialog's. */
-    pt.x = pt.y = 0;
-    MapWindowPoints(pdis->hwndItem, hwndDlg, &pt, 1);
-    SetViewportOrgEx(hdc, -pt.x, -pt.y, &pt);
-    DrawBack(hwndDlg, hdc);
-    SetViewportOrgEx(hdc, pt.x, pt.y, NULL);
+    DrawBehind(hwndDlg, pdis);
 
     if (fOn)
     {
@@ -298,13 +319,19 @@ static void Place(HWND hwndDlg)
     int cyUnits = 2 * BAND_CY + MARGIN + (int)cRows * (BUTTON_CY + BUTTON_GAP) - BUTTON_GAP;
     HWND hwndOwner = GetWindow(hwndDlg, GW_OWNER);
     MONITORINFO mi;
-    RECT rc, rcCancel;
+    RECT rc, rcCancel, rcTitle, rcFlag;
 
     SetRect(&rcCancel, cxUnits - MARGIN - CANCEL_CX, cyUnits - (BAND_CY + CANCEL_CY) / 2, CANCEL_CX, CANCEL_CY);
+    SetRect(&rcTitle, MARGIN, 2, cxUnits - 2 * MARGIN - FLAG_CX, BAND_CY - 4);
+    SetRect(&rcFlag, cxUnits - MARGIN - FLAG_CX, (BAND_CY - FLAG_CX) / 2, FLAG_CX, FLAG_CX);
     SetRect(&rc, 0, 0, cxUnits, cyUnits);
     MapDialogRect(hwndDlg, &rcCancel);
+    MapDialogRect(hwndDlg, &rcTitle);
+    MapDialogRect(hwndDlg, &rcFlag);
     MapDialogRect(hwndDlg, &rc);
 
+    MoveWindow(GetDlgItem(hwndDlg, IDC_EXITTITLE), rcTitle.left, rcTitle.top, rcTitle.right, rcTitle.bottom, FALSE);
+    MoveWindow(GetDlgItem(hwndDlg, IDC_EXITFLAG), rcFlag.left, rcFlag.top, rcFlag.right, rcFlag.bottom, FALSE);
     MoveWindow(GetDlgItem(hwndDlg, IDCANCEL), rcCancel.left, rcCancel.top, rcCancel.right, rcCancel.bottom, FALSE);
 
     AdjustWindowRectEx(&rc, (DWORD)GetWindowLongPtrW(hwndDlg, GWL_STYLE), FALSE,
@@ -324,6 +351,8 @@ static INT_PTR CALLBACK ExitButtonsProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
     HDC hdc;
     POINT pt;
 
+    ExitWin_CloseBehind(hwndDlg, uMsg, wParam);
+
     switch (uMsg)
     {
     case WM_INITDIALOG:
@@ -332,12 +361,12 @@ static INT_PTR CALLBACK ExitButtonsProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
         MakeFonts(hwndDlg);
         Place(hwndDlg);
         AddButtons(hwndDlg);
+        s_eb.pfnCancel = (WNDPROC)SetWindowLongPtrW(GetDlgItem(hwndDlg, IDCANCEL), GWLP_WNDPROC, (LONG_PTR)CancelProc);
         SetFocus(GetDlgItem(hwndDlg, IDC_EXITBUTTON));
         return FALSE;
 
     case WM_ERASEBKGND:
         DrawBack(hwndDlg, (HDC)wParam);
-        DrawTitle(hwndDlg, (HDC)wParam);
         SetWindowLongPtrW(hwndDlg, DWLP_MSGRESULT, TRUE);
         return TRUE;
 
@@ -349,7 +378,12 @@ static INT_PTR CALLBACK ExitButtonsProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, 
         return (INT_PTR)(s_eb.fContrast ? GetSysColorBrush(COLOR_WINDOW) : s_eb.hbrBand);
 
     case WM_DRAWITEM:
-        DrawButton(hwndDlg, (const DRAWITEMSTRUCT *)lParam);
+        if (wParam == IDC_EXITTITLE)
+            DrawTitle(hwndDlg, (const DRAWITEMSTRUCT *)lParam);
+        else if (wParam == IDC_EXITFLAG)
+            DrawFlag(hwndDlg, (const DRAWITEMSTRUCT *)lParam);
+        else
+            DrawButton(hwndDlg, (const DRAWITEMSTRUCT *)lParam);
         return TRUE;
 
     case WM_COMMAND:
@@ -382,7 +416,7 @@ INT_PTR ExitButtons_Ask(HWND hwndOwner, const int *pnHow, UINT cHow)
     ZeroMemory(&s_eb, sizeof(s_eb));
     s_eb.pnHow = pnHow;
     s_eb.cHow = min(cHow, EXITBUTTONS_MAX);
-    s_eb.cRow = s_eb.cHow > 2 * ROW_MOST ? ROW_MOST + 1 : min(s_eb.cHow, ROW_MOST);
+    s_eb.cRow = s_eb.cHow > ROW_MOST ? (s_eb.cHow + 1) / 2 : max(s_eb.cHow, 1);
     s_eb.fContrast = Colors_IsHighContrast();
     s_eb.hbrBand = CreateSolidBrush(CR_BAND);
 

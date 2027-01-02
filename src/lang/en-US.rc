@@ -442,11 +442,14 @@ FONT 8, "MS Shell Dlg"
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
 }
 
-/* The same with a button for each choice. They are made, and the dialog is given its size, in exitbuttons.c. */
+/* The same with a button for each choice, as in Windows XP: the title and the flag are pictures with a name there, too.
+   The buttons are made, and the dialog is given its size, in exitbuttons.c. */
 DLG_EXITBUTTONS DIALOGEX 0, 0, 226, 184
 STYLE DS_SHELLFONT | WS_POPUP | WS_BORDER | WS_SYSMENU
 FONT 8, "MS Shell Dlg"
 {
+    CONTROL         "Exit Windows", IDC_EXITTITLE, "Static", SS_OWNERDRAW, 12, 4, 150, 20
+    CONTROL         "Flag", IDC_EXITFLAG, "Static", SS_OWNERDRAW, 192, 3, 22, 22
     PUSHBUTTON      "Cancel", IDCANCEL, 164, 163, 50, 14, WS_GROUP
 }
 

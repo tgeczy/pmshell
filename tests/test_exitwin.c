@@ -164,7 +164,7 @@ static void CheckOn(const WCHAR *pszButton)
     CHECK_STR(szName, pszButton);
 }
 
-/* Two rows of three. The arrows go to the next one and to the next row; Enter presses the one with the keyboard. */
+/* Enter presses the one with the keyboard. */
 static void EnterOnSignOut(HWND hwndDlg)
 {
     WCHAR szTitle[64] = L"";
@@ -174,43 +174,47 @@ static void EnterOnSignOut(HWND hwndDlg)
     CheckOn(L"Sh&ut down");
     KeyIn(hwndDlg, WM_KEYDOWN, VK_RIGHT);
     CheckOn(L"&Restart");
-    KeyIn(hwndDlg, WM_KEYDOWN, VK_DOWN);
-    CheckOn(L"&Sleep");
-    KeyIn(hwndDlg, WM_KEYDOWN, VK_UP);
     KeyIn(hwndDlg, WM_KEYDOWN, VK_TAB);
     CheckOn(L"S&ign out");
     CHECK_INT(g_outside.cExits, 0);
     KeyIn(hwndDlg, WM_KEYDOWN, VK_RETURN);
 }
 
-/* Down alone comes to every button once and then to the first again, and Up goes the same way back. */
+/* As in Windows XP: Down and Right go on and Up and Left go back, in the order of Tab, Cancel is the last, and that is all. */
 static void GoAllTheWay(HWND hwndDlg)
 {
-    HWND ahwnd[16];
-    int i, j, c = 0;
+    static const WPARAM c_awNext[] = { VK_DOWN, VK_RIGHT }, c_awBack[] = { VK_UP, VK_LEFT };
+    int i, k, c = 0;
 
     while (GetDlgItem(hwndDlg, IDC_EXITBUTTON + c) != NULL)
         c++;
-    for (i = 0; i <= c; i++)
+    for (k = 0; k < 2; k++)
     {
-        ahwnd[i] = GetFocus();
-        CHECK(GetDlgCtrlID(ahwnd[i]) >= IDC_EXITBUTTON && GetDlgCtrlID(ahwnd[i]) < IDC_EXITBUTTON + c);
-        for (j = 1; j < i && i < c; j++)
-            CHECK(ahwnd[j] != ahwnd[i]);
-        if (i < c)
-            KeyIn(hwndDlg, WM_KEYDOWN, VK_DOWN);
-    }
-    CHECK(ahwnd[c] == ahwnd[0]);
-    for (i = c - 1; i >= 0; i--)
-    {
-        KeyIn(hwndDlg, WM_KEYDOWN, VK_UP);
-        CHECK(GetFocus() == ahwnd[i]);
+        for (i = 0; i < c; i++)
+        {
+            CHECK_INT(GetDlgCtrlID(GetFocus()), IDC_EXITBUTTON + i);
+            KeyIn(hwndDlg, WM_KEYDOWN, c_awNext[k]);
+        }
+        CHECK_INT(GetDlgCtrlID(GetFocus()), IDCANCEL);
+        KeyIn(hwndDlg, WM_KEYDOWN, c_awNext[k]);
+        CHECK_INT(GetDlgCtrlID(GetFocus()), IDCANCEL);
+        for (i = c - 1; i >= 0; i--)
+        {
+            KeyIn(hwndDlg, WM_KEYDOWN, c_awBack[k]);
+            CHECK_INT(GetDlgCtrlID(GetFocus()), IDC_EXITBUTTON + i);
+        }
+        KeyIn(hwndDlg, WM_KEYDOWN, c_awBack[k]);
+        CHECK_INT(GetDlgCtrlID(GetFocus()), IDC_EXITBUTTON);
     }
     s_cButtons = c;
-    KeyIn(hwndDlg, WM_KEYDOWN, VK_ESCAPE);
+
+    /* Enter on Cancel does nothing but close it. */
+    for (i = 0; i < c; i++)
+        KeyIn(hwndDlg, WM_KEYDOWN, VK_DOWN);
+    KeyIn(hwndDlg, WM_KEYDOWN, VK_RETURN);
 }
 
-static void up_and_down_reach_every_button(void)
+static void arrows_go_from_button_to_button_and_to_cancel(void)
 {
     static const struct { BOOL fNoLock, fNoSleep, fUpdatesWait; int cButtons; } c_a[] = {
         { FALSE, FALSE, FALSE, 6 }, { TRUE, FALSE, FALSE, 5 }, { FALSE, TRUE, FALSE, 4 }, { TRUE, TRUE, FALSE, 3 },
@@ -231,6 +235,36 @@ static void up_and_down_reach_every_button(void)
         CHECK_INT(s_cButtons, c_a[i].cButtons);
     }
     CHECK_INT(g_outside.cExits, 0);
+}
+
+static BOOL s_fStayed;
+
+/* Alt+Tab: first to another window of PMShell, such as its own list of windows, and then to another program. */
+static void GoElsewhere(HWND hwndDlg)
+{
+    SendMessageW(hwndDlg, WM_ACTIVATEAPP, FALSE, 0);
+    Pump();
+    s_fStayed = IsWindow(hwndDlg) && IsWindowVisible(hwndDlg);
+
+    g_outside.fBehind = TRUE;
+    SendMessageW(hwndDlg, WM_ACTIVATEAPP, FALSE, 0);
+}
+
+static void going_to_another_program_closes_exit_windows(void)
+{
+    int nLook;
+
+    for (nLook = EXITLOOK_LIST; nLook < EXITLOOK_COUNT; nLook++)
+    {
+        Fixture_Reset();
+        g_settings.nExitLook = nLook;
+        OnNextDialog(GoElsewhere);
+        AskToExitWindows();
+        CHECK(DialogCameUp());
+        CHECK(s_fStayed);
+        CHECK_INT(g_outside.cExits, 0);
+        CHECK_INT(g_outside.cSwitches, 0);      /* and PMShell does not come to the front again */
+    }
 }
 
 static void LetterH(HWND hwndDlg)
@@ -318,7 +352,8 @@ void Tests_ExitWin(void)
     RUN(what_the_computer_cannot_do_is_not_offered);
     RUN(updates_that_wait_can_be_installed_on_the_way_out);
     RUN(exit_windows_with_buttons_is_done_in_one_press);
-    RUN(up_and_down_reach_every_button);
+    RUN(arrows_go_from_button_to_button_and_to_cancel);
+    RUN(going_to_another_program_closes_exit_windows);
     RUN(a_refusal_is_told);
     RUN(ctrl_e_opens_file_manager_beside_pmshell);
 }

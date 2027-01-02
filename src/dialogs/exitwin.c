@@ -63,6 +63,17 @@ static void FillChoices(HWND hwndList)
     SendMessageW(hwndList, LB_SETCURSEL, 0, 0);
 }
 
+#define DM_LEFT     (WM_APP + 30)
+
+void ExitWin_CloseBehind(HWND hwndDlg, UINT uMsg, WPARAM wParam)
+{
+    /* Another thread of PMShell may have the window that is active now; who it is can be seen only when that is done. */
+    if (uMsg == WM_ACTIVATEAPP && !wParam)
+        PostMessageW(hwndDlg, DM_LEFT, 0, 0);
+    else if (uMsg == DM_LEFT && !g_sysint.IsInFront())
+        EndDialog(hwndDlg, EXITWIN_NOTHING);
+}
+
 /* Ends with the EXITWIN_* that was chosen, or with EXITWIN_NOTHING. */
 static INT_PTR CALLBACK ExitWinDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
@@ -70,6 +81,7 @@ static INT_PTR CALLBACK ExitWinDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, L
     LRESULT iEntry;
 
     (void)lParam;
+    ExitWin_CloseBehind(hwndDlg, uMsg, wParam);
 
     switch (uMsg)
     {

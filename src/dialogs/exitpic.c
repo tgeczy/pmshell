@@ -79,6 +79,42 @@ static void DrawMoon(HBRUSH hbr)
     DeleteObject(hrgn);
 }
 
+/* One field of the flag, between two lines across it: its edges above and below go up and down with the wind. */
+static void DrawField(UINT iFirst, int yTop, COLORREF cr)
+{
+    static const signed char c_ayWave[] = { 0, 2, 4, 5, 5, 4, 2, 0, -2, -4, -5, -5, -4 };
+    POINT apt[2 * ARRAYSIZE(c_ayWave)];
+    HBRUSH hbr = CreateSolidBrush(cr);
+    HGDIOBJ hbrBefore = SelectObject(s_hdc, hbr);
+    const UINT c = ARRAYSIZE(c_ayWave) / 2 + 1;
+    UINT i;
+
+    for (i = 0; i < c; i++)
+    {
+        apt[i].x = apt[2 * c - 1 - i].x = At(14 + 4 * (int)(iFirst + i));
+        apt[i].y = At(yTop + c_ayWave[iFirst + i]);
+        apt[2 * c - 1 - i].y = At(yTop + 17 + c_ayWave[iFirst + i]);
+    }
+    Polygon(s_hdc, apt, (int)(2 * c));
+    SelectObject(s_hdc, hbrBefore);
+    DeleteObject(hbr);
+}
+
+/* A flag of our own, on a pole: two fields by two. In one colour only every other field is filled. */
+static void DrawFlag(COLORREF crPlain, COLORREF crBack)
+{
+    BOOL fPlain = crPlain != CLR_INVALID;
+    HGDIOBJ hpenBefore;
+
+    Line(10, 9, 10, 60);
+    hpenBefore = SelectObject(s_hdc, GetStockObject(NULL_PEN));
+    DrawField(0, 10, fPlain ? crPlain : RGB(255, 200, 40));
+    DrawField(6, 10, fPlain ? crBack : RGB(226, 72, 48));
+    DrawField(0, 27, fPlain ? crBack : RGB(70, 150, 240));
+    DrawField(6, 27, fPlain ? crPlain : RGB(92, 184, 72));
+    SelectObject(s_hdc, hpenBefore);
+}
+
 static void DrawSign(int nHow, HBRUSH hbr)
 {
     switch (nHow)
@@ -171,7 +207,8 @@ static void DrawTile(COLORREF crTop, COLORREF crBottom)
 static void DrawLarge(int nHow, COLORREF crPlain)
 {
     COLORREF crSign = crPlain != CLR_INVALID ? crPlain : WHITE;
-    COLORREF crMark = crPlain != CLR_INVALID ? GetPixel(s_hdc, 0, 0) : RGB(24, 60, 140);
+    COLORREF crBack = GetPixel(s_hdc, 0, 0);
+    COLORREF crMark = crPlain != CLR_INVALID ? crBack : RGB(24, 60, 140);
     LOGBRUSH lb;
     HGDIOBJ hpenBefore, hbrBefore;
     HPEN hpen;
@@ -190,7 +227,10 @@ static void DrawLarge(int nHow, COLORREF crPlain)
     hpenBefore = SelectObject(s_hdc, hpen);
     hbrBefore = SelectObject(s_hdc, hbr);
 
-    DrawSign(nHow, hbr);
+    if (nHow == EXITPIC_FLAG)
+        DrawFlag(crPlain, crBack);
+    else
+        DrawSign(nHow, hbr);
     if (nHow == EXITWIN_UPDATEOFF || nHow == EXITWIN_UPDATERESTART)
         DrawUpdateMark(crSign, crMark);
 
