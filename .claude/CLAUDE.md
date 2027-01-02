@@ -67,6 +67,7 @@ machine without a sound device.
   importing them (`src/exchange/groupreg.c`). If an administrator chooses PMShell for all users, the
   `Shell` value goes to every account, with a note of it in `HKLM\SOFTWARE\PMShell` (`src/shell/allusers.c`);
   the `Shell` value of the computer itself stays Explorer, or Explorer comes up without a taskbar for whoever goes back to it.
+  Only `src/whichwindows.c` reads the number of the last update of Windows there.
   No other file touches the registry. All of it is undone
   when Explorer is chosen again, but for the marks, which Windows drops at sign-out.
 - **What takes the rights of an administrator** goes through `AdminJob_Do` in `src/shell/adminjob.c`, which

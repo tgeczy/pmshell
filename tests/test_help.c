@@ -197,28 +197,25 @@ static void no_text_is_cut_off(void)
 
 static WCHAR s_szAbout[2048];
 
+/* A screen reader reads the texts of a box as it opens, but not what is in a field. */
 static void ReadAbout(HWND hwndDlg)
 {
-    HWND hwndField = GetDlgItem(hwndDlg, IDC_TEXTFIELD);
-
-    GetWindowTextW(hwndField, s_szAbout, ARRAYSIZE(s_szAbout));
-    CHECK(GetFocus() == hwndField);
-    CHECK_INT(SendMessageW(hwndField, EM_GETSEL, 0, 0), 0);
-    CHECK(GetWindowLongW(hwndField, GWL_STYLE) & ES_READONLY);
-    CHECK_STR(AccessibleName(hwndField), L"Version and license:");
+    GetWindowTextW(GetDlgItem(hwndDlg, IDC_ABOUTTEXT), s_szAbout, ARRAYSIZE(s_szAbout));
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDCANCEL));
+    CHECK_STR(AccessibleName(GetDlgItem(hwndDlg, IDC_ABOUTTEXT)), s_szAbout);
     CHECK(SendDlgItemMessageW(hwndDlg, IDC_ABOUTPICTURE, STM_GETICON, 0, 0) != 0);
     Dialog_Press(hwndDlg, IDCANCEL);
 }
 
-/* Windows' own box had no field to read or copy from, and its version was not that of PMShell. */
-static void about_pmshell_can_be_read_line_by_line(void)
+/* Its version was not that of PMShell when the box was Windows' own. */
+static void about_pmshell_reads_itself(void)
 {
     Fixture_Reset();
     OnNextDialog(ReadAbout);
     SendMessageW(g_hwndFrame, WM_COMMAND, IDM_HELP_ABOUT, 0);
     CHECK(DialogCameUp());
     CHECK(StrStrW(s_szAbout, L"PMShell " TEXT(VER_STRING) L", ") == s_szAbout);
-    CHECK(StrStrW(s_szAbout, L"\r\nWindows ") != NULL);
+    CHECK(StrStrW(s_szAbout, L"\nWindows ") != NULL);
     CHECK(StrStrW(s_szAbout, L"Memory used by PMShell: ") != NULL);
     CHECK(StrStrW(s_szAbout, L"Memory used by PMShell: 0 bytes") == NULL);
     CHECK(StrStrW(s_szAbout, L"Physical memory available to Windows: ") != NULL);
@@ -236,6 +233,6 @@ void Tests_Help(void)
     RUN(f1_without_a_help_file_shows_the_list_of_keys);
     RUN(f1_without_a_help_viewer_shows_the_list_of_keys);
     RUN(f1_with_the_help_open_goes_to_it);
-    RUN(about_pmshell_can_be_read_line_by_line);
+    RUN(about_pmshell_reads_itself);
     RUN(the_mark_of_a_download_is_taken_off_the_help_file);
 }

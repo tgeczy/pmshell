@@ -11,6 +11,10 @@
 /* The true version, with the number of the build. */
 void WhichWindows_GetVersion(OSVERSIONINFOEXW *posvi);
 
+/* As Windows writes them: "26H2", or "6.1" where it has no such name, and the build with the number of its update,
+   "26300.10248", if it has one. */
+void WhichWindows_GetNumbers(WCHAR *pszVersion, UINT cchVersion, WCHAR *pszBuild, UINT cchBuild);
+
 /* "Windows 11 Pro", with a service pack if there is one. */
 void WhichWindows_GetName(WCHAR *pszOut, UINT cchOut);
 

@@ -761,6 +761,7 @@
 /* What helps to see and to know: the kinds of notifications, and About PMShell */
 #define DLG_ABOUT               225
 #define IDC_ABOUTPICTURE        1190
+#define IDC_ABOUTTEXT           1192
 #define IDC_UPDATEBAR           1191
 #define IDS_NOTEKIND            480
 #define IDS_NOTEKIND_INFO       481     /* these follow each other, as NIIF_* */

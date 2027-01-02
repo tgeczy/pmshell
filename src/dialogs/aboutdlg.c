@@ -1,6 +1,6 @@
 /*
  * ABOUTDLG.C
- *   About PMShell.
+ *   About PMShell. Ctrl+C copies the text, as in the messages of Windows.
  *
  * Copyright (c) 2027 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -9,7 +9,6 @@
 #include "pmshell.h"
 #include <psapi.h>
 #include "aboutdlg.h"
-#include "textdlg.h"
 #include "util.h"
 #include "version.h"
 #include "whichwindows.h"
@@ -104,7 +103,8 @@ void AboutDlg_GetText(WCHAR *pszOut, UINT cchOut)
 {
     WCHAR szLine[256];
     WCHAR szPart[128];
-    OSVERSIONINFOEXW osvi;
+    WCHAR szVersion[32];
+    WCHAR szBuild[32];
 
     wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_ABOUT_VERSION), TEXT(VER_STRING),
         Str_Load(GetKindOf(OWN_PROCESSOR)));
@@ -112,9 +112,8 @@ void AboutDlg_GetText(WCHAR *pszOut, UINT cchOut)
     Str_Cat(pszOut, cchOut, Str_Load(IDS_ABOUT));
 
     WhichWindows_GetName(szPart, ARRAYSIZE(szPart));
-    WhichWindows_GetVersion(&osvi);
-    wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_ABOUT_WINDOWS), szPart, osvi.dwMajorVersion,
-        osvi.dwMinorVersion, osvi.dwBuildNumber, Str_Load(GetKindOf(WhichWindows_GetProcessor())));
+    WhichWindows_GetNumbers(szVersion, ARRAYSIZE(szVersion), szBuild, ARRAYSIZE(szBuild));
+    wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_ABOUT_WINDOWS), szPart, szVersion, szBuild, Str_Load(GetKindOf(WhichWindows_GetProcessor())));
     Str_Cat(pszOut, cchOut, szLine);
 
     GetPhysicalMemory(szPart, ARRAYSIZE(szPart));
@@ -150,6 +149,46 @@ static HICON LoadPicture(int cx)
 
 /* ---- The dialog ---- */
 
+static void CopyText(HWND hwndDlg)
+{
+    HWND hwndText = GetDlgItem(hwndDlg, IDC_ABOUTTEXT);
+    int cch = GetWindowTextLengthW(hwndText) + 1;
+    HGLOBAL hText = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)cch * sizeof(WCHAR));
+    WCHAR *psz = hText != NULL ? GlobalLock(hText) : NULL;
+
+    if (psz != NULL)
+    {
+        GetWindowTextW(hwndText, psz, cch);
+        GlobalUnlock(hText);
+        if (OpenClipboard(hwndDlg))
+        {
+            EmptyClipboard();
+            if (SetClipboardData(CF_UNICODETEXT, hText) != NULL)
+                hText = NULL;       /* it is Windows' now */
+            CloseClipboard();
+        }
+    }
+    if (hText != NULL)
+        GlobalFree(hText);
+}
+
+static WNDPROC s_pfnButton;
+
+/* OK has the keyboard, and nothing else can have it. */
+static LRESULT CALLBACK ButtonProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    MSG msg;
+
+    if (uMsg == WM_KEYDOWN && wParam == 'C' && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0)
+    {
+        /* Its letter would be looked for among the buttons, and not found, with a sound. */
+        PeekMessageW(&msg, hwnd, WM_CHAR, WM_CHAR, PM_REMOVE);
+        CopyText(GetParent(hwnd));
+        return 0;
+    }
+    return CallWindowProcW(s_pfnButton, hwnd, uMsg, wParam, lParam);
+}
+
 static INT_PTR CALLBACK AboutDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     static HICON s_hPicture;
@@ -165,8 +204,9 @@ static INT_PTR CALLBACK AboutDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
         GetClientRect(hwndPicture, &rc);
         s_hPicture = LoadPicture(min(rc.right, rc.bottom));
         SendMessageW(hwndPicture, STM_SETICON, (WPARAM)s_hPicture, 0);
-        TextDlg_SetField(GetDlgItem(hwndDlg, IDC_TEXTFIELD), (const WCHAR *)lParam);
-        return FALSE;           /* the keyboard is in the field */
+        SetDlgItemTextW(hwndDlg, IDC_ABOUTTEXT, (const WCHAR *)lParam);
+        s_pfnButton = (WNDPROC)SetWindowLongPtrW(GetDlgItem(hwndDlg, IDCANCEL), GWLP_WNDPROC, (LONG_PTR)ButtonProc);
+        return TRUE;
 
     case WM_COMMAND:
         if (LOWORD(wParam) == IDCANCEL || LOWORD(wParam) == IDOK)

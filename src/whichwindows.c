@@ -4,7 +4,8 @@
  *
  *   Windows itself puts its name together in winbrand.dll, from Windows 7
  *   on. Older ones are known by their numbers. The name in the registry is
- *   not used: on Windows 11 it still says 10.
+ *   not used: on Windows 11 it still says 10. Only the number of the last
+ *   update is nowhere else.
  *
  * Copyright (c) 2027 Tamas Geczy
  * MIT License, see LICENSE.txt in the root folder
@@ -55,6 +56,32 @@ void WhichWindows_GetVersion(OSVERSIONINFOEXW *posvi)
     posvi->dwMinorVersion = HIBYTE(LOWORD(dwVersion));
     posvi->dwBuildNumber = HIWORD(dwVersion);
     posvi->wProductType = VER_NT_WORKSTATION;
+}
+
+void WhichWindows_GetNumbers(WCHAR *pszVersion, UINT cchVersion, WCHAR *pszBuild, UINT cchBuild)
+{
+    OSVERSIONINFOEXW osvi;
+    WCHAR szName[32];
+    DWORD dwUpdate = 0, dwType, cb = sizeof(dwUpdate);
+    HKEY hKey;
+
+    WhichWindows_GetVersion(&osvi);
+    wnsprintfW(pszVersion, (int)cchVersion, L"%u.%u", osvi.dwMajorVersion, osvi.dwMinorVersion);
+    wnsprintfW(pszBuild, (int)cchBuild, L"%u", osvi.dwBuildNumber);
+
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", 0,
+        KEY_READ | KEY_WOW64_64KEY, &hKey) != ERROR_SUCCESS)
+        return;
+    if (RegQueryValueExW(hKey, L"UBR", NULL, &dwType, (BYTE *)&dwUpdate, &cb) == ERROR_SUCCESS && dwType == REG_DWORD)
+        wnsprintfW(pszBuild, (int)cchBuild, L"%u.%u", osvi.dwBuildNumber, dwUpdate);
+
+    /* A text from there need not have a zero at its end. */
+    ZeroMemory(szName, sizeof(szName));
+    cb = sizeof(szName) - sizeof(WCHAR);
+    if (RegQueryValueExW(hKey, L"DisplayVersion", NULL, &dwType, (BYTE *)szName, &cb) == ERROR_SUCCESS &&
+        dwType == REG_SZ && szName[0] != L'\0')
+        Str_Copy(pszVersion, cchVersion, szName);
+    RegCloseKey(hKey);
 }
 
 /* FALSE if it does not say. */

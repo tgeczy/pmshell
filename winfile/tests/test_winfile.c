@@ -21,6 +21,9 @@
 
 #define COBJMACROS
 
+/* What takes the place of inet_ntoa and gethostbyname is not in Windows XP. */
+#define _WINSOCK_DEPRECATED_NO_WARNINGS
+
 #include <winsock2.h>
 #include <windows.h>
 #include <objbase.h>
@@ -4492,6 +4495,164 @@ static void CheckSelectAll(HWND hwndEdit)
     CHECK(dwFrom == 0 && dwTo != 0 && dwTo == (DWORD)SendMessageW(hwndEdit, WM_GETTEXTLENGTH, 0, 0));
 }
 
+/* ---- A device on the network, and one that lies ---- */
+
+static SOCKET s_hDevice = INVALID_SOCKET, s_hSsdp = INVALID_SOCKET;
+static IN_ADDR s_addrOwn;
+static int s_nDevicePort;
+
+/* Two descriptions: of the radio, whose page is said to be on another computer, and of the liar. */
+static DWORD WINAPI DeviceThread(void *pv)
+{
+    char szAsk[2048], szAnswer[2048], szBody[1024];
+    SOCKET h;
+    int cb;
+
+    (void)pv;
+    while ((h = accept(s_hDevice, NULL, NULL)) != INVALID_SOCKET)
+    {
+        cb = recv(h, szAsk, sizeof(szAsk) - 1, 0);
+        szAsk[max(cb, 0)] = '\0';
+        snprintf(szBody, sizeof(szBody), "<root xmlns=\"urn:schemas-upnp-org:device-1-0\"><device>"
+            "<deviceType>urn:schemas-upnp-org:device:MediaRenderer:1</deviceType><friendlyName>%s &amp; Co %lu"
+            "</friendlyName><UDN>uuid:%s-%lu</UDN><presentationURL>http://192.0.2.1/page</presentationURL></device></root>",
+            strstr(szAsk, "/radio.xml") ? "Radio" : "Liar", GetCurrentProcessId(),
+            strstr(szAsk, "/radio.xml") ? "radio" : "liar", GetCurrentProcessId());
+        snprintf(szAnswer, sizeof(szAnswer), "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: %d\r\n"
+            "Connection: close\r\n\r\n%s", (int)strlen(szBody), szBody);
+        send(h, szAnswer, (int)strlen(szAnswer), 0);
+        shutdown(h, SD_SEND);
+        while (recv(h, szAsk, sizeof(szAsk), 0) > 0)
+            ;
+        closesocket(h);
+    }
+    return 0;
+}
+
+/* Answers each search: with the radio at our address, and with a liar at one that is not where the answer is from. */
+static DWORD WINAPI SsdpThread(void *pv)
+{
+    char szAsk[2048], szAnswer[512];
+    struct sockaddr_in sa;
+    int cbFrom = sizeof(sa), cb, i;
+
+    (void)pv;
+    while ((cb = recvfrom(s_hSsdp, szAsk, sizeof(szAsk) - 1, 0, (struct sockaddr *)&sa, &cbFrom)) != SOCKET_ERROR ||
+        WSAGetLastError() == WSAECONNRESET)
+    {
+        szAsk[max(cb, 0)] = '\0';
+        for (i = 0; strncmp(szAsk, "M-SEARCH", 8) == 0 && i < 2; i++)
+        {
+            snprintf(szAnswer, sizeof(szAnswer), "HTTP/1.1 200 OK\r\nST: upnp:rootdevice\r\nLocation: http://%s:%d/%s\r\n\r\n",
+                i == 0 ? "127.0.0.1" : inet_ntoa(s_addrOwn), s_nDevicePort, i == 0 ? "liar.xml" : "radio.xml");
+            sendto(s_hSsdp, szAnswer, (int)strlen(szAnswer), 0, (struct sockaddr *)&sa, sizeof(sa));
+        }
+        cbFrom = sizeof(sa);
+    }
+    return 0;
+}
+
+/* FALSE if this computer is in no network. */
+static BOOL StartDevice(void)
+{
+    struct { IN_ADDR group, own; } join;
+    struct sockaddr_in sa;
+    struct hostent *phe;
+    char szHost[256];
+    int cb = sizeof(sa);
+    BOOL fOn = TRUE;
+    WSADATA wsa;
+
+    ZeroMemory(&sa, sizeof(sa));
+    sa.sin_family = AF_INET;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0 || gethostname(szHost, sizeof(szHost)) != 0 ||
+        (phe = gethostbyname(szHost)) == NULL || phe->h_addr_list[0] == NULL || (BYTE)phe->h_addr_list[0][0] == 127)
+        return FALSE;
+    CopyMemory(&s_addrOwn, phe->h_addr_list[0], sizeof(s_addrOwn));
+
+    s_hDevice = socket(AF_INET, SOCK_STREAM, 0);
+    if (bind(s_hDevice, (struct sockaddr *)&sa, sizeof(sa)) != 0 || listen(s_hDevice, 8) != 0 ||
+        getsockname(s_hDevice, (struct sockaddr *)&sa, &cb) != 0)
+        return FALSE;
+    s_nDevicePort = ntohs(sa.sin_port);
+
+    /* 12 is IP_ADD_MEMBERSHIP of Winsock 2. The service of Windows listens there too. */
+    s_hSsdp = socket(AF_INET, SOCK_DGRAM, 0);
+    setsockopt(s_hSsdp, SOL_SOCKET, SO_REUSEADDR, (const char *)&fOn, sizeof(fOn));
+    sa.sin_port = htons(1900);
+    join.group.s_addr = inet_addr("239.255.255.250");
+    join.own = s_addrOwn;
+    if (bind(s_hSsdp, (struct sockaddr *)&sa, sizeof(sa)) != 0 ||
+        setsockopt(s_hSsdp, IPPROTO_IP, 12, (const char *)&join, sizeof(join)) != 0)
+        return FALSE;
+    CloseHandle(CreateThread(NULL, 0, DeviceThread, NULL, 0, NULL));
+    CloseHandle(CreateThread(NULL, 0, SsdpThread, NULL, 0, NULL));
+    return TRUE;
+}
+
+/* Goes to the line with this name, which may still come. */
+static BOOL GoToNetworkLine(const WCHAR *pszLine, DWORD dwWait)
+{
+    DWORD dwStart = GetTickCount();
+    int i;
+
+    do
+    {
+        Key(VK_HOME);
+        for (i = 0; i < 60; i++)
+        {
+            if (s_fShow)
+                printf("    line \"%ls\"\n", NetworkLine());
+            if (lstrcmpW(NetworkLine(), pszLine) == 0 || lstrcmpW(NetworkLine(), L"Add a place...") == 0)
+                break;
+            Key(VK_DOWN);
+        }
+        if (lstrcmpW(NetworkLine(), pszLine) == 0)
+            return TRUE;
+        Sleep(200);
+    }
+    while (GetTickCount() - dwStart < dwWait);
+    return FALSE;
+}
+
+/* Only if the user wants it. What leads to another address than the one that answered is not followed, or opened. */
+static void devices_on_the_network_are_shown_if_wanted(void)
+{
+    PROCESS_INFORMATION pi, piFirst = s_pi;
+    HWND hwndFocus, hwndFirst = s_hwndFrame;
+    WCHAR szRadio[64], szLiar[64];
+
+    if (!StartDevice())
+    {
+        printf("  no network here, devices are not tested\n");
+        return;
+    }
+    wnsprintfW(szRadio, ARRAYSIZE(szRadio), L"Radio & Co %u", GetCurrentProcessId());
+    wnsprintfW(szLiar, ARRAYSIZE(szLiar), L"Liar & Co %u", GetCurrentProcessId());
+
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+    Sleep(1500);
+    CHECK(!GoToNetworkLine(szRadio, 0));
+    StopSecond(s_hwndFrame, &pi);
+
+    WritePrivateProfileStringW(L"Settings", L"FindMediaDevices", L"1", IniFile());
+    s_hwndFrame = StartSecond(L"/network", &pi, &hwndFocus);
+    s_pi = pi;
+    CHECK(GoToNetworkLine(szRadio, WAIT_MS));
+    Key(VK_RETURN);
+    CHECK(AnswerBox(IDCANCEL));     /* it has no page of its own, and OK is the only button */
+    CHECK_STR(NetworkLine(), szRadio);
+    CHECK(!GoToNetworkLine(szLiar, 0));
+    StopSecond(s_hwndFrame, &pi);
+
+    WritePrivateProfileStringW(L"Settings", L"FindMediaDevices", NULL, IniFile());
+    closesocket(s_hSsdp);
+    closesocket(s_hDevice);
+    s_pi = piFirst;
+    s_hwndFrame = hwndFirst;
+}
+
 /* This PC itself is the computer: its folders differ, but there is always a line, and the way back leads to it. */
 static void the_network_window_goes_in_and_back_and_keeps_places(void)
 {
@@ -5103,6 +5264,7 @@ static void RunAll(void)
     RUN(a_program_shows_a_file_in_its_folder);
     RUN(ctrl_w_closes_the_windows_and_then_file_manager);
     RUN(the_network_window_goes_in_and_back_and_keeps_places);
+    RUN(devices_on_the_network_are_shown_if_wanted);
     RUN(a_password_goes_only_to_its_own_server);
     RUN(a_webdav_folder_opens_in_the_network_window);
     RUN(a_new_window_tells_only_the_line_it_begins_on);
