@@ -140,7 +140,8 @@ SaveOne(SAVE *pSave, const NETWAITER *pWaiter, NETFTPPUT **ppFtp, LPCWSTR pszUrl
    CloseHandle(pSave->hFile);
 
    if (!dwError && !pWork->bStopped) {
-      if (!NetDeviceIs(pSave->szUrl))
+      /* Not what is on a device of the user, no more than on a drive. */
+      if (!NetDeviceIs(pSave->szUrl) || NetDeviceIsMedia(pSave->szUrl))
          MarkAsFromElsewhere(pSave->szPart);
 
       /* Another one of that name may have come while this one was waiting or on its way: nobody was asked about that. */

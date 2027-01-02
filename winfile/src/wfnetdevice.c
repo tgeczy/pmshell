@@ -34,6 +34,7 @@ typedef struct {
    LPITEMIDLIST pidl;                  /* in its folder */
    LPWSTR pszStep;                     /* its step of the address, without the slash */
    BOOL bFolder;
+   BOOL bMedia;                        /* of the root: a media server */
 } CHILD;
 
 typedef struct {
@@ -76,7 +77,10 @@ Lock(VOID)
       if (h && InterlockedCompareExchangePointer((PVOID volatile *)&s_hKept, h, NULL))
          CloseHandle(h);
    }
-   return s_hKept && WaitForSingleObject(s_hKept, INFINITE) == WAIT_OBJECT_0;
+   if (!s_hKept)
+      return FALSE;
+   /* With WAIT_ABANDONED it is ours as well. */
+   return WaitForSingleObject(s_hKept, INFINITE) != WAIT_FAILED;
 }
 
 static VOID
@@ -112,6 +116,9 @@ Keep(KEPT *pNew)
    for (i = 0; i < KEPT_MAX && lstrcmpW(s_aKept[i].szUrl, pNew->szUrl); i++)
       ;
    if (i == KEPT_MAX) {
+      /* The devices themselves stay: see NetDeviceIsMedia. */
+      if (!lstrcmpW(s_aKept[s_iOldest].szUrl, SCHEME))
+         s_iOldest = (s_iOldest + 1) % KEPT_MAX;
       i = s_iOldest;
       s_iOldest = (s_iOldest + 1) % KEPT_MAX;
    }
@@ -284,7 +291,7 @@ ReadFolder(const NETWAITER *pWaiter, LPCWSTR pszUrl, INT nDepth, NETENTRY **ppEn
    IEnumIDList *pEnum = NULL;
    LPITEMIDLIST pidl;
    DWORD dwError = NO_ERROR;
-   INT cRoom = 0;
+   INT cRoom = 0, cSeen = 0;
    KEPT kept;
    HRESULT hr;
 
@@ -318,6 +325,8 @@ ReadFolder(const NETWAITER *pWaiter, LPCWSTR pszUrl, INT nDepth, NETENTRY **ppEn
       entry.bFolder = (fAttributes & SFGAO_FOLDER) && !(fAttributes & SFGAO_STREAM);      /* an archive is a file */
       if (!NetWaits(pWaiter))
          dwError = ERROR_CANCELLED;
+      else if (++cSeen > NETENTRIES_MAX)
+         dwError = ERROR_IMPLEMENTATION_LIMIT;      /* also if it only tells names that cannot be used */
       else if (bRoot && ((fAttributes & SFGAO_FILESYSTEM) || !entry.bFolder || !IsDevice(pFolder, pidl, &bMedia)))
          ;
       else if (kept.c >= NETENTRIES_MAX)
@@ -347,6 +356,7 @@ ReadFolder(const NETWAITER *pWaiter, LPCWSTR pszUrl, INT nDepth, NETENTRY **ppEn
                }
                pEntries[kept.c] = entry;
                kept.pChildren[kept.c].bFolder = entry.bFolder;
+               kept.pChildren[kept.c].bMedia = bMedia;
                kept.pChildren[kept.c++].pidl = pidl;
                pidl = NULL;
             }
@@ -420,13 +430,42 @@ NetDeviceReadAgain(const NETWAITER *pWaiter, LPCWSTR pszFolder)
    return ReadFolder(pWaiter, pszFolder, 0, NULL, NULL, NULL);
 }
 
-BOOL
+NETDEVICEHAS
 NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep)
 {
    LPITEMIDLIST pidl = FindKept(pszFolder, pszStep);
+   NETDEVICEHAS has = pidl ? NETDEVICE_HAS : NETDEVICE_UNKNOWN;
+   INT i;
 
    CoTaskMemFree(pidl);
-   return pidl != NULL;
+   if (!pidl && Lock()) {
+      for (i = 0; i < KEPT_MAX; i++)
+         if (s_aKept[i].pidl && !lstrcmpW(s_aKept[i].szUrl, pszFolder))
+            has = NETDEVICE_HASNOT;
+      Unlock();
+   }
+   return has;
+}
+
+BOOL
+NetDeviceIsMedia(LPCWSTR pszUrl)
+{
+   WCHAR szStep[NETPATH_CCH];
+   BOOL bMedia = TRUE;
+   INT i, j;
+
+   if (!NetDeviceIs(pszUrl))
+      return FALSE;
+   lstrcpynW(szStep, pszUrl + SCHEME_CCH, COUNTOF(szStep));
+   szStep[StrCSpnW(szStep, L"/")] = CHAR_NULL;
+   if (!Lock())
+      return TRUE;
+   for (i = 0; i < KEPT_MAX; i++)
+      for (j = 0; j < s_aKept[i].c && !lstrcmpW(s_aKept[i].szUrl, SCHEME); j++)
+         if (!lstrcmpW(s_aKept[i].pChildren[j].pszStep, szStep))
+            bMedia = s_aKept[i].pChildren[j].bMedia;
+   Unlock();
+   return bMedia;
 }
 
 DWORD
@@ -543,21 +582,32 @@ WaitAlways(NETWAITER *pWaiter, HWND hwnd)
    pWaiter->nJob = 1;
 }
 
+/* One looks at a time, however often it is asked: a device can take long to answer. */
+static volatile LONG s_cFind;
+static WPARAM volatile s_nFind;
+
 static DWORD WINAPI
 FindThread(LPVOID pv)
 {
    ASKED *pAsked = pv;
-   NETDEVICES *pDevices = LocalAlloc(LPTR, sizeof(*pDevices));
+   NETDEVICES *pDevices;
    NETWAITER waiter;
+   WPARAM nFind;
+   LONG c;
    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-   if (pDevices) {
-      WaitAlways(&waiter, pAsked->hwnd);
-      if (ReadFolder(&waiter, SCHEME, 0, NULL, NULL, pDevices))
-         pDevices->c = 0;
-      if (!Parcel_Post(pAsked->hwnd, pAsked->uMsg, pAsked->nJob, pDevices))
-         LocalFree(pDevices);
-   }
+   WaitAlways(&waiter, pAsked->hwnd);
+   do {
+      c = s_cFind;
+      nFind = s_nFind;
+      pDevices = LocalAlloc(LPTR, sizeof(*pDevices));
+      if (pDevices) {
+         if (ReadFolder(&waiter, SCHEME, 0, NULL, NULL, pDevices))
+            pDevices->c = 0;
+         if (!Parcel_Post(pAsked->hwnd, pAsked->uMsg, nFind, pDevices))
+            LocalFree(pDevices);
+      }
+   } while (InterlockedCompareExchange(&s_cFind, 0, c) != c);
    if (SUCCEEDED(hr))
       CoUninitialize();
    LocalFree(pAsked);
@@ -567,7 +617,13 @@ FindThread(LPVOID pv)
 BOOL
 NetDeviceFind(HWND hwnd, UINT uMsg, WPARAM nSearch)
 {
-   return Begin(FindThread, hwnd, uMsg, nSearch, L"");
+   s_nFind = nSearch;
+   if (InterlockedIncrement(&s_cFind) > 1)
+      return TRUE;                     /* the one that looks does so once more */
+   if (Begin(FindThread, hwnd, uMsg, nSearch, L""))
+      return TRUE;
+   InterlockedExchange(&s_cFind, 0);
+   return FALSE;
 }
 
 /* ---- Properties ---- */

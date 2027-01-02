@@ -61,3 +61,9 @@ BOOL NetWebOnlySaves(LPCWSTR pszUrl);
 /* Songs and films go to their player, which plays them from the web. All else goes to the browser. Not
    for FTP: neither of them can do that any more. */
 BOOL NetWebOpen(HWND hwnd, LPCWSTR pszUrl);
+
+/* Only in the browser, whatever the address ends with. */
+BOOL NetWebOpenPage(HWND hwnd, LPCWSTR pszUrl);
+
+/* Music or a film, by the ending of its name or address. */
+BOOL NetWebIsPlayed(LPCWSTR pszUrl);

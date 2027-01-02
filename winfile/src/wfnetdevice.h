@@ -54,7 +54,12 @@ DWORD NetDeviceGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, V
    read once more; and whether it has this step, as far as was seen then. */
 LPITEMIDLIST NetDeviceId(const NETWAITER *pWaiter, LPCWSTR pszUrl, DWORD *pdwError);
 DWORD NetDeviceReadAgain(const NETWAITER *pWaiter, LPCWSTR pszFolder);
-BOOL NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep);
+typedef enum { NETDEVICE_HASNOT, NETDEVICE_HAS, NETDEVICE_UNKNOWN } NETDEVICEHAS;    /* the last: it has to be read again */
+NETDEVICEHAS NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep);
+
+/* Whether what is at a device address comes from a media server of the network, or may do so, and not from a device that is
+   connected here. */
+BOOL NetDeviceIsMedia(LPCWSTR pszUrl);
 
 /* The dialog Properties of Windows. It is looked up in a thread, which posts uMsg with nJob and a parcel for
    NetDeviceShowProperties; 0 in lParam if it is not there any more. */

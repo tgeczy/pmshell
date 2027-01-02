@@ -1154,11 +1154,14 @@ static VOID
 OpenPage(HWND hwnd, const ITEM *pItem)
 {
    LPCWSTR pszPage = PageOf(pItem);
-   WCHAR sz[TEXT_CCH], szCaption[64];
+   WCHAR sz[TEXT_CCH], szCaption[64], szPage[NETUPNP_PAGE_CCH], szName[NETTITLE_CCH];
 
-   if (pszPage && NetWebOpen(hwnd, pszPage))
+   /* A new list may come while the browser is started. */
+   lstrcpyn(szPage, pszPage ? pszPage : L"", COUNTOF(szPage));
+   lstrcpyn(szName, pItem->szName, COUNTOF(szName));
+   if (szPage[0] && NetWebOpenPage(hwnd, szPage))
       return;
-   Say(sz, COUNTOF(sz), IDS_NET_NOPAGEOFITS, pItem->szName);
+   Say(sz, COUNTOF(sz), IDS_NET_NOPAGEOFITS, szName);
    Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
    MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
 }
@@ -1167,11 +1170,27 @@ OpenPage(HWND hwnd, const ITEM *pItem)
 static BOOL
 IsProgram(LPCWSTR pszName)
 {
-   static const WCHAR szTypes[] = L".exe.com.bat.cmd.msi.msp.scr.pif.lnk.url.cpl.hta.reg.vbs.vbe.js.jse.wsf.wsh.ps1.jar.";
-   WCHAR szType[16];
+   static const WCHAR szTypes[] = L".exe.com.bat.cmd.msi.msp.mst.scr.pif.lnk.url.cpl.hta.reg.vbs.vbe.js.jse.wsf.wsh.wsc.sct"
+      L".ps1.psm1.jar.msc.chm.hlp.inf.gadget.application.appref-ms.settingcontent-ms.library-ms.search-ms.msix.appx"
+      L".appinstaller.py.pyw.rdp.iso.img.vhd.vhdx.";
+   WCHAR szType[32];
 
    wnsprintfW(szType, COUNTOF(szType), L"%s.", PathFindExtension(pszName));
    return lstrlen(szType) > 2 && StrStrI(szTypes, szType) != NULL;
+}
+
+/* Enter on a file of a device opens it, as nobody thinks of a device as something to save from. What a media server has is
+   somebody else's: only what such servers are for. */
+static BOOL
+IsOpened(const ITEM *pItem)
+{
+   static const WCHAR szPictures[] = L".jpg.jpeg.png.gif.bmp.tif.tiff.webp.";
+   WCHAR szType[16];
+
+   if (!NetDeviceIsMedia(pItem->szPath))
+      return !IsProgram(pItem->szName);
+   wnsprintfW(szType, COUNTOF(szType), L"%s.", PathFindExtension(pItem->szName));
+   return NetWebIsPlayed(pItem->szName) || (lstrlen(szType) > 2 && StrStrI(szPictures, szType));
 }
 
 static VOID
@@ -1207,8 +1226,7 @@ Choose(HWND hwnd)
       break;
 
    case KIND_WEBFILE:
-      /* Nobody thinks of a device as something to save from: a file on it opens. */
-      if (NetDeviceIs(pItem->szPath) && !IsProgram(pItem->szName))
+      if (NetDeviceIs(pItem->szPath) && IsOpened(pItem))
          SaveFile(hwnd, VIEW_OPEN);
       else if (NetWebOnlySaves(pItem->szPath))
          SaveFile(hwnd, VIEW_NOT);
@@ -1330,7 +1348,7 @@ Refresh(HWND hwnd)
 static BOOL
 HasProperties(const ITEM *pItem)
 {
-   return pItem && (NetDeviceIs(pItem->szPath) || pItem->nKind == KIND_SHARE || pItem->nKind == KIND_DRIVE);
+   return pItem && pItem->nKind != KIND_UPNP && (NetDeviceIs(pItem->szPath) || pItem->nKind == KIND_SHARE || pItem->nKind == KIND_DRIVE);
 }
 
 static VOID
@@ -1365,11 +1383,12 @@ static VOID
 OnProperties(HWND hwnd, const VOID *pv)
 {
    const ITEM *pItem = ItemAt(Selected());
-   WCHAR sz[TEXT_CCH], szCaption[64];
+   WCHAR sz[TEXT_CCH], szCaption[64], szName[NETTITLE_CCH];
 
+   lstrcpyn(szName, pItem ? pItem->szName : L"", COUNTOF(szName));
    if (pv && NetDeviceShowProperties(hwnd, pv))
       return;
-   Say(sz, COUNTOF(sz), IDS_NET_NOPROPERTIES, pItem ? pItem->szName : L"");
+   Say(sz, COUNTOF(sz), IDS_NET_NOPROPERTIES, szName);
    Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
    MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
 }

@@ -295,8 +295,8 @@ NetWebOnlySaves(LPCWSTR pszUrl)
    return bKnown || NetFtpIs(pszUrl) || NetDeviceIs(pszUrl);
 }
 
-static BOOL
-IsPlayed(LPCWSTR pszUrl)
+BOOL
+NetWebIsPlayed(LPCWSTR pszUrl)
 {
    static const WCHAR szTypes[] = L".mp3.ogg.oga.opus.flac.wav.m4a.m4b.aac.ac3.wma.aif.aiff.ape.mka.mid.midi.spx.mod.xm"
       L".it.s3m.m3u.m3u8.pls.asx.mp4.m4v.mkv.avi.webm.ogv.mov.wmv.mpg.mpeg.ts.";
@@ -344,6 +344,15 @@ NetWebOpen(HWND hwnd, LPCWSTR pszUrl)
    if (!NetWebIs(pszUrl) || NetFtpIs(pszUrl) || NetDeviceIs(pszUrl))
       return FALSE;
    FrontPass_Give();
-   return (IsPlayed(pszUrl) && PlayIt(pszUrl)) ||
+   return (NetWebIsPlayed(pszUrl) && PlayIt(pszUrl)) ||
       (INT_PTR)ShellExecuteW(hwnd, NULL, pszUrl, NULL, NULL, SW_SHOWNORMAL) > 32;
+}
+
+BOOL
+NetWebOpenPage(HWND hwnd, LPCWSTR pszUrl)
+{
+   if (StrCmpNIW(pszUrl, L"http://", 7) && StrCmpNIW(pszUrl, L"https://", 8))
+      return FALSE;
+   FrontPass_Give();
+   return (INT_PTR)ShellExecuteW(hwnd, NULL, pszUrl, NULL, NULL, SW_SHOWNORMAL) > 32;
 }

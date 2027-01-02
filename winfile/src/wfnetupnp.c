@@ -30,6 +30,8 @@
 #define PORT_SSDP       1900
 #define LISTEN_MS       4000
 #define ANSWERS_MAX     128
+#define FROM_ONE_MAX    6              /* and from one address: a computer can be several devices */
+#define DESCRIBE_MS     10000          /* a description is there by then, or not wanted */
 #define TEXT_MAX        0x20000        /* a description is a few thousand signs */
 
 static const WCHAR c_szSetting[] = L"FindMediaDevices";
@@ -40,6 +42,7 @@ typedef struct {
    WPARAM nSearch;
    LONG cBusy;
    INT cKnown;
+   ULONG aulFrom[ANSWERS_MAX];
    WCHAR aszKnown[ANSWERS_MAX][NETUPNP_PAGE_CCH];     /* where descriptions are; only for the thread that listens */
 } SEARCH;
 
@@ -236,6 +239,29 @@ NetUpnpReadDevice(LPCSTR pszText, LPCWSTR pszUrl, NETUPNP *pDevice)
 
 /* ---- Asking ---- */
 
+typedef struct {
+   DWORD dwStart;
+   DWORD cb;
+   CHAR sz[TEXT_MAX + 1];             /* zeros from the start */
+} TEXTSINK;
+
+/* One that sends a byte now and then would keep the thread for ever. */
+static DWORD WINAPI
+TakeText(VOID *pv, const BYTE *pb, DWORD cb, ULONGLONG cbAll)
+{
+   TEXTSINK *pText = pv;
+
+   (VOID)cbAll;
+   if (GetTickCount() - pText->dwStart > DESCRIBE_MS)
+      return ERROR_TIMEOUT;
+   if (cb > TEXT_MAX - pText->cb)
+      return ERROR_FILE_TOO_LARGE;
+   CopyMemory(pText->sz + pText->cb, pb, cb);
+   pText->cb += cb;
+   return NO_ERROR;
+}
+
+
 static VOID
 Leave(SEARCH *pSearch)
 {
@@ -251,26 +277,21 @@ DescribeThread(LPVOID pv)
 {
    ANSWER *pAnswer = pv;
    NETUPNP *pDevice = LocalAlloc(LPTR, sizeof(*pDevice));
-   LPSTR pszText;
+   TEXTSINK *pText = LocalAlloc(LPTR, sizeof(*pText));
    HTTPGET get;
 
    ZeroMemory(&get, sizeof(get));
    get.pszUrl = pAnswer->szUrl;
    get.pszAgent = L"PMShell/" TEXT(VER_STRING);
    get.pszMethod = L"GET";          /* said like this, being sent on to somewhere else is not followed */
-   get.cbMax = TEXT_MAX;
-   if (pDevice && !Http_Get(&get) && get.pb) {
-      pszText = LocalAlloc(LPTR, get.cb + 1);
-      if (pszText) {
-         CopyMemory(pszText, get.pb, get.cb);
-         if (NetUpnpReadDevice(pszText, pAnswer->szUrl, pDevice) &&
-            Parcel_Post(pAnswer->pSearch->hwnd, pAnswer->pSearch->uMsg, pAnswer->pSearch->nSearch, pDevice))
-            pDevice = NULL;
-         LocalFree(pszText);
-      }
-   }
-   if (get.pb)
-      HeapFree(GetProcessHeap(), 0, get.pb);
+   get.pfnSink = TakeText;
+   get.pvSink = pText;
+   if (pText)
+      pText->dwStart = GetTickCount();
+   if (pDevice && pText && !Http_Get(&get) && NetUpnpReadDevice(pText->sz, pAnswer->szUrl, pDevice) &&
+      Parcel_Post(pAnswer->pSearch->hwnd, pAnswer->pSearch->uMsg, pAnswer->pSearch->nSearch, pDevice))
+      pDevice = NULL;
+   LocalFree(pText);
    LocalFree(pDevice);
    Leave(pAnswer->pSearch);
    LocalFree(pAnswer);
@@ -283,9 +304,13 @@ TakeAnswer(VOID *pv, LPCSTR pszPacket, IN_ADDR addr)
    SEARCH *pSearch = pv;
    ANSWER *pAnswer;
    HANDLE hThread;
-   INT i;
+   INT i, cFrom = 0;
 
    if (pSearch->cKnown >= ANSWERS_MAX || StrCmpNIA(pszPacket, "HTTP/1.1 200", 12))
+      return;
+   for (i = 0; i < pSearch->cKnown; i++)
+      cFrom += pSearch->aulFrom[i] == addr.s_addr;
+   if (cFrom >= FROM_ONE_MAX)
       return;
    pAnswer = LocalAlloc(LPTR, sizeof(*pAnswer));
    if (!pAnswer)
@@ -300,6 +325,7 @@ TakeAnswer(VOID *pv, LPCSTR pszPacket, IN_ADDR addr)
          LocalFree(pAnswer);
          return;
       }
+   pSearch->aulFrom[pSearch->cKnown] = addr.s_addr;
    lstrcpynW(pSearch->aszKnown[pSearch->cKnown++], pAnswer->szUrl, NETUPNP_PAGE_CCH);
 
    InterlockedIncrement(&pSearch->cBusy);
