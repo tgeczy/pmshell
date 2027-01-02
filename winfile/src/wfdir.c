@@ -2612,6 +2612,12 @@ CompareDTA(
       goto CDDone;
    }
 
+   // PMShell: files first, if the user wants that; see wfsort.h
+   if (((lpItem1->dwAttrs ^ lpItem2->dwAttrs) & ATTR_DIR) && SortFilesFirst()) {
+      ret = (lpItem1->dwAttrs & ATTR_DIR) ? 1 : -1;
+      goto CDDone;
+   }
+
    if ((lpItem1->dwAttrs & ATTR_DIR) > (lpItem2->dwAttrs & ATTR_DIR)) {
       ret = -1;
       goto CDDone;

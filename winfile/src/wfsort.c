@@ -111,3 +111,31 @@ SortForFolder(HWND hwndChild, LPCWSTR pszPath, BOOL bNew)
    if (!bNew && hwndChild == (HWND)SendMessage(hwndMDIClient, WM_MDIGETACTIVE, 0, 0L))
       CheckTBButton(dwSort - IDD_NAME + IDM_BYNAME);
 }
+
+/* ---- Files first ---- */
+
+static INT s_nFilesFirst = -1;      /* not read yet */
+
+BOOL
+SortFilesFirst(VOID)
+{
+   if (s_nFilesFirst < 0)
+      s_nFilesFirst = GetPrivateProfileInt(szSettings, L"FilesFirst", 0, szTheINIFile) != 0;
+   return s_nFilesFirst;
+}
+
+VOID
+SortToggleFilesFirst(VOID)
+{
+   HWND hwnd, hwndDir;
+
+   s_nFilesFirst = !SortFilesFirst();
+   WritePrivateProfileString(szSettings, L"FilesFirst", s_nFilesFirst ? L"1" : L"0", szTheINIFile);
+
+   /* Each list is put in order once more, as it is sorted now. */
+   for (hwnd = GetWindow(hwndMDIClient, GW_CHILD); hwnd; hwnd = GetWindow(hwnd, GW_HWNDNEXT)) {
+      hwndDir = HasDirWindow(hwnd);
+      if (hwndDir)
+         SendMessage(hwndDir, FS_CHANGEDISPLAY, CD_SORT, MAKELONG((WORD)GetWindowLongPtr(hwnd, GWL_SORT), 0));
+   }
+}

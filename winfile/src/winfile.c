@@ -13,6 +13,7 @@
 #include "wfmark.h"
 #include "wfpair.h"
 #include "wfpictures.h"
+#include "wfsort.h"
 #include "wfup.h"
 #include "lfn.h"
 #include "wfa11y.h"
@@ -487,6 +488,7 @@ InitPopupMenus(UINT uMenus, HMENU hMenu, HWND hwndActive)
       EnableMenuItem(hMenu, IDM_BYDATE, uMenuFlags);
       EnableMenuItem(hMenu, IDM_BYFDATE, uMenuFlags);
       EnableMenuItem(hMenu, IDM_SORTALL, uMenuFlags);
+      CheckMenuItem(hMenu, IDM_FILESFIRST, MF_BYCOMMAND | (SortFilesFirst() ? MF_CHECKED : MF_UNCHECKED));
       ColumnsMenu(hMenu, hwndActive);
 
       if (IsIconic(hwndActive))

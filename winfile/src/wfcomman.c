@@ -2022,6 +2022,10 @@ ChangeDisplay:
           SortAll(hwndActive);
        break;
 
+    case IDM_FILESFIRST:
+       SortToggleFilesFirst();
+       break;
+
     case IDM_ADDRESSBAR:
        AddressToggle();
        break;

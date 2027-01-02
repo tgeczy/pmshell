@@ -35,3 +35,7 @@ VOID SortAll(HWND hwndChild);
  * is left alone. Call it before the title of the window is set.
  */
 VOID SortForFolder(HWND hwndChild, LPCWSTR pszPath, BOOL bNew);
+
+/* Files come before the folders in every list, if the user wants it so; the line for the folder above stays at the top. */
+BOOL SortFilesFirst(VOID);
+VOID SortToggleFilesFirst(VOID);

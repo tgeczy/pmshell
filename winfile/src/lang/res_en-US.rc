@@ -87,6 +87,7 @@ BEGIN
     MENUITEM "Sort by &Date\tCtrl+D",   IDM_BYDATE
     MENUITEM "Sort &forward Date\tCtrl+R",   IDM_BYFDATE
     MENUITEM "Sort All Folders Like T&his",   IDM_SORTALL
+    MENUITEM "Show F&iles First",       IDM_FILESFIRST
     MENUITEM    SEPARATOR
     MENUITEM    "Arran&ge Columns",     IDM_COLUMNSARRANGE
     MENUITEM    "&Usual Column Order",  IDM_COLUMNSUSUAL
@@ -633,6 +634,7 @@ BEGIN
     MH_MYITEMS+IDM_BYFDATE,     "Sorts files by forward date"
     MH_MYITEMS+IDM_ADDRESSBAR,  "Shows or hides the address bar, where you can type a path"
     MH_MYITEMS+IDM_SORTALL,     "Sorts every folder the way this one is sorted"
+    MH_MYITEMS+IDM_FILESFIRST,  "Lists the files before the folders"
     MH_MYITEMS+IDM_COLUMNSARRANGE, "Lets you put the size, date, time and attributes in another order"
     MH_MYITEMS+IDM_COLUMNSUSUAL, "Puts the columns back: name, size, date, time, attributes"
     MH_MYITEMS+IDM_VINCLUDE,    "Shows files of a specified type"

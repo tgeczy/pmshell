@@ -2295,6 +2295,49 @@ static void all_folders_can_be_sorted_like_this_one(void)
     CHECK(EnterFolder(L"Up one folder", L"second.txt"));
 }
 
+/* Both are in the list, and the first comes before the other. */
+static BOOL IsBefore(const WCHAR *pszFirst, const WCHAR *pszOther)
+{
+    int iFirst = LineNamed(FindList(IDC_FILELIST), pszFirst);
+
+    return iFirst > 0 && iFirst < LineNamed(FindList(IDC_FILELIST), pszOther);
+}
+
+static void files_can_come_before_folders(void)
+{
+    CreateDirectoryW(InRoot(L"files\\Zoo"), NULL);
+    CreateDirectoryW(InRoot(L"files\\Zoo\\Deep"), NULL);
+    MakeFile(L"files\\Zoo\\cage.txt", "");
+    Command(IDM_REFRESH);
+    GoTo(FindList(IDC_FILELIST));
+    Command(IDM_BYDATE);
+    CHECK(!IsSortedBy(IDM_FILESFIRST));
+    CHECK(IsBefore(L"Alpha, folder", L"second.txt"));
+
+    Command(IDM_FILESFIRST);
+    CHECK(IsSortedBy(IDM_FILESFIRST));
+    CHECK(IsBefore(L"second.txt", L"Alpha, folder"));
+    CHECK(GetPrivateProfileIntW(L"Settings", L"FilesFirst", 0, InRoot(L"settings\\Microsoft\\WinFile\\winfile.ini")) == 1);
+    Command(IDM_BYNAME);
+    CHECK(IsBefore(L"second.txt", L"Alpha, folder"));
+
+    /* In a folder opened after that as well, and the way up is still the first. */
+    CHECK(EnterFolder(L"Zoo, folder", L"Deep, folder"));
+    CHECK(LineNamed(FindList(IDC_FILELIST), L"Up one folder") == 1);
+    CHECK(LineNamed(FindList(IDC_FILELIST), L"cage.txt") == 2);
+    CHECK(EnterFolder(L"Up one folder", L"Zoo, folder"));
+    CHECK(IsBefore(L"second.txt", L"Alpha, folder"));
+
+    Command(IDM_FILESFIRST);
+    CHECK(!IsSortedBy(IDM_FILESFIRST));
+    CHECK(IsBefore(L"Alpha, folder", L"second.txt"));
+
+    DeleteFileW(InRoot(L"files\\Zoo\\cage.txt"));
+    RemoveDirectoryW(InRoot(L"files\\Zoo\\Deep"));
+    RemoveDirectoryW(InRoot(L"files\\Zoo"));
+    Command(IDM_REFRESH);
+}
+
 /* The second File Manager's message box, on the desktop of the tests. */
 static HWND FindBoxOf(DWORD idProcess)
 {
@@ -5045,6 +5088,7 @@ static void RunAll(void)
     RUN(the_labels_are_there_from_the_start);
     RUN(each_folder_keeps_the_order_it_was_sorted_in);
     RUN(all_folders_can_be_sorted_like_this_one);
+    RUN(files_can_come_before_folders);
     RUN(deleting_for_good_says_so);
     RUN(ctrl_space_marks_and_enter_opens_all);
     RUN(one_by_one_it_is_said_first_what_is_chosen);

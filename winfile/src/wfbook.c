@@ -71,6 +71,7 @@ PageOfCommand(UINT idm)
    case IDM_BYDATE:
    case IDM_BYFDATE:
    case IDM_SORTALL:
+   case IDM_FILESFIRST:
       return L"sort.htm";
 
    case IDM_COLUMNSARRANGE:

@@ -151,6 +151,7 @@
 #define IDM_COLUMNSARRANGE  416    // ours, see wfcolumns.h
 #define IDM_COLUMNSUSUAL    417
 #define IDM_ADDRESSBAR      418    // ours, see wfaddress.h
+#define IDM_FILESFIRST      419    // ours, see wfsort.h
 
 #define IDM_ESCAPE          420
 
