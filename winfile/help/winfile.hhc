@@ -19,6 +19,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Sort files"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Drives and the Disk menu"><param name="Local" value="disk.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="The Network window"><param name="Local" value="network.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="Phones, notetakers and media servers"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Folders on the web and WebDAV"><param name="Local" value="web.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="FTP servers"><param name="Local" value="ftp.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Transfers"><param name="Local" value="transfers.htm"></OBJECT>

@@ -125,8 +125,9 @@ legacy long forgotten, and it is still a good one to build on.
 
 If you have many groups, you can make sets of them with names, such as Work and
 Music, and see only one set at a time. Turn this on with Use workspaces, on the tab Groups of F3;
-it is off at first. Ctrl+1 is Home, with every group, and Ctrl+2 to Ctrl+9 are yours. A workspace only
-chooses what is shown: a group you take out of one is still there.
+it is off at first. Ctrl+1 is Home, with every group, and Ctrl+2 to Ctrl+9 and Ctrl+0 are yours. A workspace only
+chooses what is shown: a group you take out of one is still there. Order of Workspaces, on the Workspace menu,
+puts them in another order.
 
 ### The Desktop
 
@@ -201,7 +202,7 @@ Windows and other programs have for it: with 7-Zip installed, 7 opens its menu.
 
 ### Other computers, and servers
 
-Ctrl+Shift+K, or Network on the Disk menu, lists the computers on your own network and their shared folders.
+Ctrl+Shift+K, or Network and Devices on the Disk menu, lists the computers on your own network and their shared folders.
 Those without a password open at once, and a shared folder can have a drive letter. What is not
 found by itself you can add by its name or address, and F2 gives it a name of your own. These can be added too:
 
@@ -217,6 +218,11 @@ other, Ctrl+U sends what is selected there, and Ctrl+S saves into it.
 What you upload or save with Ctrl+S goes on while you do something else, one after the other. An icon beside the clock
 says how much is there, how fast it goes and about how long it will take. Enter on it, or Ctrl+J in the
 Network window, opens the list of transfers, with a bar that has the percentage on it, and with Pause and Cancel. You can close the Network window meanwhile.
+
+Devices that are plugged in but have no drive letter, such as a phone, a music player or a braille notetaker, come first
+in the same list. Enter opens their folders and files, Ctrl+S saves from them, Ctrl+U and Ctrl+V put files and folders on
+them (from Windows Vista on), and Alt+Enter has the properties. With a mark on F3, media servers, receivers and other DLNA and UPnP
+devices of your network are listed too; you can go through the servers, and open the page that many devices have about themselves.
 
 Ctrl+C and Ctrl+V copy files and whole folders between a server and File Manager, and Ctrl+S saves them where
 you say. Shift+F10 has a menu, with Open With for files. If a server wants a password, Windows asks for it.
@@ -253,7 +259,7 @@ Windows on the File menu and on Alt+F4, and does what Explorer did. In short:
 | Notifications | Windows+N |
 | The desktop | The Desktop window, Windows+D |
 | Folder windows | File Manager, Windows+E |
-| Shut down, restart, sign out | Exit Windows: Alt+F4 in PMShell. A list, or on F3 buttons with pictures as in Windows XP. When updates of Windows wait, also Update and shut down, and Update and restart |
+| Shut down, restart, sign out | Exit Windows: Alt+F4 in PMShell. A list, or on F3 buttons with pictures as in Windows XP, where the arrow keys go from one to the next. When updates of Windows wait, also Update and shut down, and Update and restart |
 
 ### Windows and desktops
 
@@ -430,8 +436,8 @@ a New Version on the Help menu, and PMShell asks whether to install it. In the
 same window you can read in short what is new since the version you have. While it
 comes, a bar shows how much is there, with the number on it.
 
-About PMShell on the Help menu has the version, which Windows you have and how much memory
-PMShell uses now, in a field to read line by line. Ctrl+A and Ctrl+C copy it, for when you write to us.
+About PMShell on the Help menu has the version, which Windows you have with its build, and how much memory
+there is and PMShell uses now. A screen reader reads it as it opens. Ctrl+C copies it, for when you write to us.
 
 It gets the same kind of zip as yours (32 bits, 64 bits or ARM), checks it against the
 checksum GitHub gives, and replaces all files or none. The files from before
@@ -481,7 +487,7 @@ The same list is in the program, on Shift+F1.
 
 In a group with no items, F2, Alt+Enter, Delete and Shift+Delete are for the group itself.
 
-The workspace shows the first nine groups, the same as the Window menu
+The workspace shows the first ten groups, the same as the Window menu
 (Alt+W). F3 sets how many, and whether they are in order of name, those you
 open most often first, or in your own order. "Manage groups" (F6) has every
 one, and that is where you make an order of your own. A group
@@ -501,7 +507,7 @@ that is not among the first is shown while it is open or you are on it.
 | Enter on a minimized group | Open it |
 | F2 or Alt+Enter on a minimized group | Give it another name. Main, Startup and the groups Windows names itself, such as Accessories, keep theirs |
 | Delete on a minimized group | Delete it and what is in it, to the Recycle Bin, after asking. If other users share it, the question says so |
-| Ctrl+1 to Ctrl+9 | Go to another workspace; 1 is Home, with every group. For those who have turned workspaces on in F3. The Workspace menu makes one, and says which groups it shows. In one with a name, Delete takes a group out of it and deletes nothing |
+| Ctrl+1 to Ctrl+9, Ctrl+0 | Go to another workspace; 1 is Home, with every group. For those who have turned workspaces on in F3. The Workspace menu makes one, and says which groups it shows. In one with a name, Delete takes a group out of it and deletes nothing |
 | Shift+Delete on a minimized group | The same, but for good: it does not go to the Recycle Bin |
 | Applications key, Shift+F10 on a minimized group | Menu of the group |
 | Ctrl+F4, Ctrl+W | Put the group away as an icon, and go back to the window you were in before. With no other open, you are on the icon |
@@ -582,7 +588,7 @@ Shift+F1 in File Manager lists all of them.
 | Right Arrow, Left Arrow, in the files | The next column of the details, the one before |
 | Ctrl+Shift+Enter | The folder in a new window |
 | Ctrl+Tab, Ctrl+W | The next window, close this one |
-| Ctrl+Shift+K | The Network window; in it, Ctrl+J shows what goes to or from a server |
+| Ctrl+Shift+K | The Network window, with computers, devices without a drive letter and servers; in it, Ctrl+J shows what goes to or from them, and Alt+Enter the properties |
 | F3 | Settings of File Manager |
 
 ## Building
@@ -726,7 +732,7 @@ thing:
 |---|---|
 | `dialogs.c` | The small dialogs |
 | `newitemdlg.c` | New Program Item |
-| `workspacedlg.c` | Which groups a workspace shows |
+| `workspacedlg.c` | Which groups a workspace shows, and their order |
 | `settingsdlg.c` | The Settings dialog |
 | `colordlg.c` | Choosing a colour: a list of colours with names, and the dialog of Windows |
 | `tabs.c` | A row of tabs in a dialog |
@@ -744,7 +750,7 @@ thing:
 | `rundlg.c` | The Run dialog of Windows |
 | `exitwin.c` | The Exit Windows dialog |
 | `exitbuttons.c` | The same with a button for each choice |
-| `exitpic.c` | Draws the pictures on them |
+| `exitpic.c` | Draws the pictures on them, and the flag |
 | `help.c` | The help file on F1, and the list of keys |
 | `viewer.c` | Shows a help file in the viewer of Windows; File Manager uses it too |
 
@@ -888,7 +894,7 @@ by Hermann Schinagl](https://github.com/schinagl/winfile). Added here are the fe
 | `wfpictures.c` | The pictures of drives, folders and files on a scaled screen |
 | `wfrecycle.c` | Has Delete use the Recycle Bin |
 | `wfshow.c` | "Show in folder" of other programs |
-| `wfsort.c` | Remembers the order of each folder |
+| `wfsort.c` | Remembers the order of each folder, and puts files first |
 | `wfsplit.c` | The slider for the width of the tree |
 | `wftoolpics.c` | The pictures of the toolbar on a scaled screen |
 | `wfup.c` | Alt+Up Arrow and Backspace |
@@ -900,6 +906,10 @@ The Network window, and servers:
 |---|---|
 | `wfnetwork.c` | The Network window |
 | `wfnetfind.c` | Finds the computers for it |
+| `wfnetcast.c` | Asks everybody on the network |
+| `wfnetupnp.c` | Finds media servers, receivers and other UPnP devices |
+| `wfnetdevice.c` | Folders of devices without a drive letter |
+| `wfnetdeviceput.c` | Puts files and folders on them |
 | `wfnetshare.c` | Reads their shared folders |
 | `wfnetdrive.c` | The drives you have mapped |
 | `wfnetplace.c` | The places you add |

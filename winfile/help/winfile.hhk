@@ -10,6 +10,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Arrange Columns"><param name="Local" value="columns.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="attributes, showing"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="back to the folder before"><param name="Local" value="windows.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="braille notetaker"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="branch"><param name="Local" value="tree.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="By File Type"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="cascade"><param name="Local" value="windows.htm"></OBJECT>
@@ -24,8 +25,10 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="date, sorting by"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="deleting files"><param name="Local" value="files.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="details of files"><param name="Local" value="view.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="devices without a drive letter"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Directory Only"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Disk menu"><param name="Local" value="disk.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="DLNA"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="dragging files"><param name="Local" value="copy.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="drive, choosing"><param name="Local" value="disk.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="drives, for Goto Directory"><param name="Local" value="goto.htm"></OBJECT>
@@ -35,6 +38,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="expanding folders"><param name="Local" value="tree.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="F4"><param name="Local" value="panes.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="File menu"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="files before folders"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="finding a folder"><param name="Local" value="goto.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="finding files"><param name="Local" value="search.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="folder tree"><param name="Local" value="tree.htm"></OBJECT>
@@ -53,9 +57,11 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="label of a drive"><param name="Local" value="disk.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="language"><param name="Local" value="options.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="links, making"><param name="Local" value="files.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="media servers"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="memory, used by Goto Directory"><param name="Local" value="goto.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="missing files"><param name="Local" value="trouble.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="moving files"><param name="Local" value="copy.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="music player"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="name, sorting by"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="network drives"><param name="Local" value="disk.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="network, computers on it"><param name="Local" value="network.htm"></OBJECT>
@@ -70,6 +76,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Partial Details"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="pasting files"><param name="Local" value="copy.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="path of the folder"><param name="Local" value="address.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="phone"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="pictures of Windows NT"><param name="Local" value="options.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="properties of a file"><param name="Local" value="files.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Recycle Bin"><param name="Local" value="files.htm"></OBJECT>
@@ -95,6 +102,7 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="symbolic link"><param name="Local" value="links.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="tile"><param name="Local" value="windows.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="toolbar"><param name="Local" value="options.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="transfers"><param name="Local" value="transfers.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Tree and Directory"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Tree menu"><param name="Local" value="tree.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="Tree Only"><param name="Local" value="view.htm"></OBJECT>
@@ -102,8 +110,8 @@
 <LI><OBJECT type="text/sitemap"><param name="Name" value="two folders side by side"><param name="Local" value="panes.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="type, sorting by"><param name="Local" value="sort.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="typing a path"><param name="Local" value="address.htm"></OBJECT>
-<LI><OBJECT type="text/sitemap"><param name="Name" value="transfers"><param name="Local" value="transfers.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="uploading files"><param name="Local" value="ftp.htm"></OBJECT>
+<LI><OBJECT type="text/sitemap"><param name="Name" value="UPnP"><param name="Local" value="devices.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="View menu"><param name="Local" value="view.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="web folders"><param name="Local" value="web.htm"></OBJECT>
 <LI><OBJECT type="text/sitemap"><param name="Name" value="WebDAV"><param name="Local" value="web.htm"></OBJECT>
