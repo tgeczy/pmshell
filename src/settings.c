@@ -682,9 +682,9 @@ void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut)
     GetPrivateProfileStringW(c_szIcons, GroupKey(pszRel), L"", pszOut, cchOut, s_szIniFile);
 }
 
-void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon)
+BOOL Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon)
 {
-    WritePrivateProfileStringW(c_szIcons, GroupKey(pszRel), pszIcon, s_szIniFile);
+    return WritePrivateProfileStringW(c_szIcons, GroupKey(pszRel), pszIcon, s_szIniFile);
 }
 
 COLORREF Settings_GetGroupColor(const WCHAR *pszRel)

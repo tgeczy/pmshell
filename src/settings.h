@@ -181,7 +181,7 @@ void Settings_SetOpened(const WCHAR *pszPath, UINT c);
 BOOL Settings_GetFolder(WCHAR *pszOut);
 
 void Settings_GetGroupIcon(const WCHAR *pszRel, WCHAR *pszOut, UINT cchOut);
-void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon);
+BOOL Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon);
 
 /* The colour the user has chosen for a group; CLR_DEFAULT for none. */
 COLORREF Settings_GetGroupColor(const WCHAR *pszRel);

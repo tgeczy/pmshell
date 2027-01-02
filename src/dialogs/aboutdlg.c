@@ -152,13 +152,22 @@ static HICON LoadPicture(int cx)
 static void CopyText(HWND hwndDlg)
 {
     HWND hwndText = GetDlgItem(hwndDlg, IDC_ABOUTTEXT);
-    int cch = GetWindowTextLengthW(hwndText) + 1;
-    HGLOBAL hText = GlobalAlloc(GMEM_MOVEABLE, (SIZE_T)cch * sizeof(WCHAR));
-    WCHAR *psz = hText != NULL ? GlobalLock(hText) : NULL;
+    WCHAR *pszText = Mem_Alloc(ABOUT_CCH * sizeof(WCHAR));
+    HGLOBAL hText = GlobalAlloc(GMEM_MOVEABLE, 2 * ABOUT_CCH * sizeof(WCHAR));
+    WCHAR *psz = hText != NULL && pszText != NULL ? GlobalLock(hText) : NULL;
+    UINT i;
 
     if (psz != NULL)
     {
-        GetWindowTextW(hwndText, psz, cch);
+        /* In what is copied, a line ends with two characters. */
+        GetWindowTextW(hwndText, pszText, ABOUT_CCH);
+        for (i = 0; pszText[i] != L'\0'; i++)
+        {
+            if (pszText[i] == L'\n')
+                *psz++ = L'\r';
+            *psz++ = pszText[i];
+        }
+        *psz = L'\0';
         GlobalUnlock(hText);
         if (OpenClipboard(hwndDlg))
         {
@@ -170,6 +179,7 @@ static void CopyText(HWND hwndDlg)
     }
     if (hText != NULL)
         GlobalFree(hText);
+    Mem_Free(pszText);
 }
 
 static WNDPROC s_pfnButton;

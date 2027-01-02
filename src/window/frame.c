@@ -367,7 +367,10 @@ static BOOL OnCommand(HWND hwnd, UINT id)
     /* While the box of one command is open another would take its items away from under it. */
     if (s_cCommands != 0 && !IsWindowEnabled(hwnd))
     {
-        SetForegroundWindow(GetLastActivePopup(hwnd));
+        if (id != IDM_WINDOW_GROUPS && Dlg_LeaveGroups())
+            PostMessageW(hwnd, WM_COMMAND, id, 0);
+        else
+            SetForegroundWindow(GetLastActivePopup(hwnd));
         return TRUE;
     }
 
@@ -502,6 +505,12 @@ static LRESULT CALLBACK FrameWndProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM
                 Items_SortOpened();
             WayBack_Forget();
         }
+        break;
+
+    case WM_SETCURSOR:
+        /* A click beside the list on F6, which Windows would only answer with a sound. */
+        if ((short)LOWORD(lParam) == HTERROR && HIWORD(lParam) == WM_LBUTTONDOWN && Dlg_LeaveGroups())
+            return TRUE;
         break;
 
     case WM_DISKCHANGED:

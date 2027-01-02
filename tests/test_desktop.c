@@ -13,9 +13,11 @@
 #include "appfiles.h"
 #include "apphost.h"
 #include "desktop.h"
+#include "dialogs.h"
 #include "group.h"
 #include "grouporder.h"
 #include "hotkeys.h"
+#include "search.h"
 #include "settings.h"
 #include "workspace.h"
 #include "util.h"
@@ -348,6 +350,27 @@ static void PressD(void)
 {
     SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_DESKTOP, 0);
     Pump();
+}
+
+static void PressDInTheList(HWND hwndDlg)
+{
+    (void)hwndDlg;
+    CHECK(!IsWindowEnabled(g_hwndFrame));
+    SendMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_DESKTOP, 0);
+}
+
+/* The list on F6 held all of PMShell until it was closed: no key led to another part. */
+static void windows_d_goes_there_from_the_list_of_groups_too(void)
+{
+    Begin();
+    OnNextDialog(PressDInTheList);
+    Key(VK_F6, 0);
+    Pump();
+    CHECK(DialogCameUp());
+    CHECK(IsWindowEnabled(g_hwndFrame));
+    CHECK_STR(ActiveGroup(), L"Desktop");
+    CHECK_STR(Focus(), L"list of Desktop");
+    End();
 }
 
 static void windows_d_goes_there_and_back(void)
@@ -686,6 +709,7 @@ void Tests_Desktop(void)
     RUN(windows_says_what_a_store_app_opens);
     RUN(it_is_not_renamed_or_deleted_itself);
     RUN(what_lands_there_is_found_and_disturbs_nobody);
+    RUN(windows_d_goes_there_from_the_list_of_groups_too);
     RUN(windows_d_goes_there_and_back);
     RUN(windows_d_takes_the_keyboard_only_in_front);
     RUN(windows_d_brings_a_minimized_pmshell_up);

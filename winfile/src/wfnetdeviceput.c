@@ -18,6 +18,8 @@
 #include <shlobj.h>
 #include <shlwapi.h>
 
+#define READ_AGAIN_MS   3000         /* somebody else may put something there while a large file is on its way */
+
 /* Not all headers have these as something to link with. */
 static const GUID c_clsidOperation = { 0x3ad05575, 0x8857, 0x4850, { 0x92, 0x77, 0x11, 0xb8, 0x5b, 0xdb, 0x8e, 0x09 } };
 static const GUID c_iidOperation = { 0x947aab5f, 0x0a5c, 0x4c13, { 0xb4, 0xd6, 0x4b, 0xf7, 0x83, 0x6f, 0xc9, 0xf8 } };
@@ -33,7 +35,8 @@ struct NETDEVICEPUT {
    ITEMOFIDPROC pfnItemOfId;
    ITEMOFPATHPROC pfnItemOfPath;
    WCHAR szFolder[NETPATH_CCH];
-   WCHAR szRead[NETPATH_CCH];          /* the folder that was last read to see what is in it */
+   WCHAR szRead[NETPATH_CCH];          /* the folder that was last read to see what is in it, */
+   DWORD dwRead;                       /* and when */
 };
 
 /* Who is told how it goes. It lives as long as one operation, on the stack. */
@@ -171,6 +174,10 @@ Do(NETDEVICEPUT *pPut, LPCITEMIDLIST pidlFolder, LPCWSTR pszName, LPCWSTR pszPat
    sink.cbFile = cb;
    sink.hrItem = E_FAIL;               /* until Windows says that it is there */
 
+   /* The user may have stopped or paused it while the folder was read. */
+   if (FAILED(Tell(&sink, 0)))
+      return sink.dwError;
+
    hr = CoCreateInstance(&c_clsidOperation, NULL, CLSCTX_ALL, &c_iidOperation, (VOID **)&pOperation);
    if (SUCCEEDED(hr))
       hr = IFileOperation_SetOperationFlags(pOperation,
@@ -225,19 +232,20 @@ FolderFor(NETDEVICEPUT *pPut, LPCWSTR pszName, LPWSTR pszFolder, LPWSTR pszStep,
    szUrl[i] = CHAR_NULL;
    lstrcpynW(pszFolder, szUrl, NETPATH_CCH);
 
-   /* Once for each folder, to know what is there. */
-   if (lstrcmpW(pPut->szRead, szUrl)) {
+   /* To know what is there. */
+   if (lstrcmpW(pPut->szRead, szUrl) || GetTickCount() - pPut->dwRead > READ_AGAIN_MS) {
       *pdwError = NetDeviceReadAgain(pPut->pWaiter, szUrl);
       if (*pdwError)
          return NULL;
       lstrcpynW(pPut->szRead, szUrl, COUNTOF(pPut->szRead));
+      pPut->dwRead = GetTickCount();
    }
    return NetDeviceId(pPut->pWaiter, szUrl, pdwError);
 }
 
-/* Whether it is there already. The user may have been in so many other folders meanwhile that this one is not kept. */
+/* What is there already. The user may have been in so many other folders meanwhile that this one is not kept. */
 static DWORD
-Has(NETDEVICEPUT *pPut, LPCWSTR pszFolder, LPCWSTR pszStep, BOOL *pbHas)
+Has(NETDEVICEPUT *pPut, LPCWSTR pszFolder, LPCWSTR pszStep, NETDEVICEHAS *pHas)
 {
    NETDEVICEHAS has = NetDeviceHas(pszFolder, pszStep);
    DWORD dwError = NO_ERROR;
@@ -248,7 +256,7 @@ Has(NETDEVICEPUT *pPut, LPCWSTR pszFolder, LPCWSTR pszStep, BOOL *pbHas)
       if (!dwError && has == NETDEVICE_UNKNOWN)
          dwError = ERROR_RETRY;
    }
-   *pbHas = has == NETDEVICE_HAS;
+   *pHas = has;
    return dwError;
 }
 
@@ -261,18 +269,20 @@ LastOf(LPCWSTR pszName)
 }
 
 DWORD
-NetDevicePutFolder(NETDEVICEPUT *pPut, LPCWSTR pszName)
+NetDevicePutFolder(NETDEVICEPUT *pPut, LPCWSTR pszName, NETPROGRESS *pWork)
 {
    WCHAR szFolder[NETPATH_CCH], szStep[NETPATH_CCH];
    DWORD dwError;
-   BOOL bHas;
+   NETDEVICEHAS has;
    LPITEMIDLIST pidl = FolderFor(pPut, pszName, szFolder, szStep, &dwError);
 
    if (!pidl)
       return dwError;
-   dwError = Has(pPut, szFolder, szStep, &bHas);
-   if (!dwError && !bHas) {
-      dwError = Do(pPut, pidl, LastOf(pszName), NULL, 0, NULL);
+   dwError = Has(pPut, szFolder, szStep, &has);
+   if (!dwError && has == NETDEVICE_HASFILE)
+      dwError = ERROR_FILE_EXISTS;
+   else if (!dwError && has == NETDEVICE_HASNOT) {
+      dwError = Do(pPut, pidl, LastOf(pszName), NULL, 0, pWork);
       pPut->szRead[0] = CHAR_NULL;     /* it is in there now */
    }
    CoTaskMemFree(pidl);
@@ -284,15 +294,14 @@ NetDevicePutFile(NETDEVICEPUT *pPut, LPCWSTR pszName, LPCWSTR pszPath, BOOL bRep
 {
    WCHAR szFolder[NETPATH_CCH], szStep[NETPATH_CCH];
    DWORD dwError = NO_ERROR;
-   BOOL bHas = FALSE;
+   NETDEVICEHAS has = NETDEVICE_HASNOT;
    LPITEMIDLIST pidl = FolderFor(pPut, pszName, szFolder, szStep, &dwError);
 
    if (!pidl)
       return dwError;
-   if (!bReplace)
-      dwError = Has(pPut, szFolder, szStep, &bHas);
+   dwError = Has(pPut, szFolder, szStep, &has);
    /* Somebody has put it there since the user was asked. */
-   if (!dwError && bHas)
+   if (!dwError && (has == NETDEVICE_HASFOLDER || (has == NETDEVICE_HASFILE && !bReplace)))
       dwError = ERROR_FILE_EXISTS;
    if (!dwError)
       dwError = Do(pPut, pidl, LastOf(pszName), pszPath, cb, pWork);

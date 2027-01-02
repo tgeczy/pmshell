@@ -54,8 +54,11 @@ DWORD NetDeviceGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, V
    read once more; and whether it has this step, as far as was seen then. */
 LPITEMIDLIST NetDeviceId(const NETWAITER *pWaiter, LPCWSTR pszUrl, DWORD *pdwError);
 DWORD NetDeviceReadAgain(const NETWAITER *pWaiter, LPCWSTR pszFolder);
-typedef enum { NETDEVICE_HASNOT, NETDEVICE_HAS, NETDEVICE_UNKNOWN } NETDEVICEHAS;    /* the last: it has to be read again */
+typedef enum { NETDEVICE_HASNOT, NETDEVICE_HASFILE, NETDEVICE_HASFOLDER, NETDEVICE_UNKNOWN } NETDEVICEHAS;    /* the last: it has to be read again */
 NETDEVICEHAS NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep);
+
+/* After a device has come or gone. */
+VOID NetDeviceForget(VOID);
 
 /* Whether what is at a device address comes from a media server of the network, or may do so, and not from a device that is
    connected here. */

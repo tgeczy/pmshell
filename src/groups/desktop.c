@@ -8,8 +8,10 @@
 
 #include "pmshell.h"
 #include "desktop.h"
+#include "dialogs.h"
 #include "itemorder.h"
 #include "frame.h"
+#include "hotkeys.h"
 #include "startmenu.h"
 #include "sysint.h"
 #include "util.h"
@@ -173,7 +175,10 @@ BOOL Desktop_Show(void)
     /* Behind a dialog of ours nothing can be opened. */
     if (!IsWindowEnabled(g_hwndFrame))
     {
-        g_sysint.SwitchTo(g_hwndFrame);
+        if (Dlg_LeaveGroups())
+            PostMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_DESKTOP, 0);
+        else
+            g_sysint.SwitchTo(g_hwndFrame);
         return TRUE;
     }
 

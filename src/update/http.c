@@ -71,17 +71,22 @@ static const char *const c_apszNames[] = {
 
 static BOOL Load(void)
 {
-    HMODULE hModule = LoadLibraryW(L"winhttp.dll");
+    static volatile LONG s_fLoaded;
+    HMODULE hModule;
     FARPROC *ppfn = (FARPROC *)&s_http;
     UINT i;
 
     C_ASSERT(sizeof(s_http) == sizeof(c_apszNames));
+    if (s_fLoaded)
+        return TRUE;
+    hModule = LoadLibraryW(L"winhttp.dll");
     for (i = 0; i < ARRAYSIZE(c_apszNames); i++)
     {
         ppfn[i] = hModule != NULL ? GetProcAddress(hModule, c_apszNames[i]) : NULL;
         if (ppfn[i] == NULL)
             return FALSE;
     }
+    InterlockedExchange(&s_fLoaded, TRUE);
     return TRUE;
 }
 

@@ -11,8 +11,10 @@
  */
 
 #include "pmshell.h"
+#include "dialogs.h"
 #include "winkey.h"
 #include "frame.h"
+#include "hotkeys.h"
 #include "search.h"
 #include "settings.h"
 #include "sysint.h"
@@ -231,7 +233,11 @@ void WinKey_On(void)
 {
     if (!IsHere())
     {
-        g_sysint.SwitchTo(g_hwndFrame);
+        /* From another program one comes back to the list; from the list, to the groups behind it. */
+        if (!IsWindowEnabled(g_hwndFrame) && g_sysint.IsInFront() && Dlg_LeaveGroups())
+            PostMessageW(g_hwndFrame, WM_HOTKEY, HOTKEY_PMSHELL, 0);
+        else
+            g_sysint.SwitchTo(g_hwndFrame);
         return;
     }
 
@@ -249,7 +255,10 @@ static void GoToPrograms(void)
     /* Behind a dialog of ours nothing can be opened. */
     if (pg == NULL || !IsWindowEnabled(g_hwndFrame))
     {
-        WinKey_On();
+        if (pg != NULL && Dlg_LeaveGroups())
+            PostMessageW(g_hwndFrame, WM_WINKEY, 0, 0);
+        else
+            g_sysint.SwitchTo(g_hwndFrame);
         return;
     }
 

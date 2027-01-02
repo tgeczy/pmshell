@@ -145,6 +145,7 @@ BOOL WorkspaceDlg_Show(HWND hwndOwner)
 typedef struct ORDERDATA {
     UINT    anOrder[WORKSPACES_MAX];
     UINT    c;
+    BOOL    fMoved;     /* without that, free places between them stay, and so do the keys */
     WNDPROC pfnList;
 } ORDERDATA;
 
@@ -174,6 +175,7 @@ static void MoveLine(HWND hwndDlg, ORDERDATA *pData, BOOL fUp)
         MessageBeep(MB_OK);
         return;
     }
+    pData->fMoved = TRUE;
     n = pData->anOrder[i];
     pData->anOrder[i] = pData->anOrder[iNew];
     pData->anOrder[iNew] = n;
@@ -223,7 +225,8 @@ static INT_PTR CALLBACK OrderDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
             return TRUE;
 
         case IDOK:
-            Workspaces_SetOrder(pData->anOrder, pData->c);
+            if (pData->fMoved)
+                Workspaces_SetOrder(pData->anOrder, pData->c);
             EndDialog(hwndDlg, TRUE);
             return TRUE;
 

@@ -29,6 +29,7 @@
 #include "search.h"
 #include "dpi.h"
 #include "a11y.h"
+#include "dialogs.h"
 #include "frame.h"
 #include "group.h"
 #include "itemops.h"
@@ -528,7 +529,7 @@ void Search_Show(void)
     g_sysint.SwitchTo(g_hwndFrame);
 
     /* Later: coming to the front, the frame first gives the keyboard back to where it was. */
-    if (IsWindowEnabled(g_hwndFrame))
+    if (IsWindowEnabled(g_hwndFrame) || Dlg_LeaveGroups())
         PostMessageW(g_hwndFrame, WM_COMMAND, IDM_FILE_FIND, 0);
 }
 

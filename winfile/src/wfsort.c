@@ -124,6 +124,36 @@ SortFilesFirst(VOID)
    return s_nFilesFirst;
 }
 
+static BOOL
+IsOnParent(HWND hwndList)
+{
+   INT i = (INT)SendMessage(hwndList, LB_GETCARETINDEX, 0, 0L);
+   LPXDTA lpxdta = NULL;
+
+   return i == 0 && SendMessage(hwndList, LB_GETTEXT, i, (LPARAM)&lpxdta) != LB_ERR && lpxdta &&
+      (lpxdta->dwAttrs & ATTR_PARENT);
+}
+
+static VOID
+SortAgain(HWND hwnd, HWND hwndDir)
+{
+   HWND hwndList = GetDlgItem(hwndDir, IDCW_LISTBOX);
+   BOOL bParent = IsOnParent(hwndList);
+   LONG_PTR bChanged = GetWindowLongPtr(hwnd, GWL_FSCFLAG);
+
+   SendMessage(hwndDir, FS_CHANGEDISPLAY, CD_SORT, MAKELONG((WORD)GetWindowLongPtr(hwnd, GWL_SORT), 0));
+
+   /* A change on the disk that has still to be shown is not forgotten for that. */
+   SetWindowLongPtr(hwnd, GWL_FSCFLAG, bChanged);
+
+   /* "Up one folder" is never kept as what was selected, and is the first in any order. */
+   if (bParent && SendMessage(hwndList, LB_GETCOUNT, 0, 0L) > 0) {
+      SendMessage(hwndList, LB_SETSEL, FALSE, -1);
+      SendMessage(hwndList, LB_SETSEL, TRUE, 0);
+      SendMessage(hwndList, LB_SETCARETINDEX, 0, 0L);
+   }
+}
+
 VOID
 SortToggleFilesFirst(VOID)
 {
@@ -135,7 +165,8 @@ SortToggleFilesFirst(VOID)
    /* Each list is put in order once more, as it is sorted now. */
    for (hwnd = GetWindow(hwndMDIClient, GW_CHILD); hwnd; hwnd = GetWindow(hwnd, GW_HWNDNEXT)) {
       hwndDir = HasDirWindow(hwnd);
-      if (hwndDir)
-         SendMessage(hwndDir, FS_CHANGEDISPLAY, CD_SORT, MAKELONG((WORD)GetWindowLongPtr(hwnd, GWL_SORT), 0));
+      /* One that is being read is put in order when it is there. */
+      if (hwndDir && GetWindowLongPtr(hwndDir, GWL_HDTA))
+         SortAgain(hwnd, hwndDir);
    }
 }

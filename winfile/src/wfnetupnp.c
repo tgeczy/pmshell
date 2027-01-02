@@ -183,7 +183,7 @@ ToName(LPCSTR psz, LPWSTR pszOut, INT cch)
 static VOID
 ReadPage(LPCSTR pszText, LPCWSTR pszUrl, LPWSTR pszPage)
 {
-   CHAR szPage[NETUPNP_PAGE_CCH], szBase[NETUPNP_PAGE_CCH], szSender[64];
+   CHAR szPage[NETUPNP_PAGE_CCH], szBase[NETUPNP_PAGE_CCH], szOther[NETUPNP_PAGE_CCH], szSender[64];
    LPCSTR pszHost;
    INT i, cchHost, cchBase;
 
@@ -197,6 +197,10 @@ ReadPage(LPCSTR pszText, LPCWSTR pszUrl, LPWSTR pszPage)
    for (pszHost += 3, i = 0; i < (INT)sizeof(szSender) - 1 && pszHost[i] && pszHost[i] != ':' && pszHost[i] != '/'; i++)
       szSender[i] = pszHost[i];
    szSender[i] = '\0';
+   /* It may name another place to begin from, on the same computer. */
+   if (ReadText(pszText, "URLBase", szOther, sizeof(szOther)) && IsClean(szOther, lstrlenA(szOther)) &&
+      HostIn(szOther, lstrlenA(szOther), szSender))
+      lstrcpynA(szBase, szOther, sizeof(szBase));
    cchHost = HostIn(szBase, lstrlenA(szBase), szSender);
 
    if (StrStrA(szPage, "://")) {

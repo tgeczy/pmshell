@@ -32,3 +32,11 @@ PMGROUP *Dlg_PickGroup(HWND hwndOwner, UINT idsTitle, const PMGROUP *pgExclude);
  * so no PMGROUP from before may be used after it. NULL if the user gave up.
  */
 PMGROUP *Dlg_ChooseGroup(HWND hwndOwner, const PMGROUP *pgCurrent);
+
+/*
+ * The user goes to another part of PMShell while that list is open, which
+ * holds all of it: it closes, and a new order in it is kept. FALSE if it is
+ * not open, or has a question of its own open. Nothing can be shown before
+ * it is gone, so what was asked for has to be posted again.
+ */
+BOOL Dlg_LeaveGroups(void);

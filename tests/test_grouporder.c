@@ -12,6 +12,7 @@
 #include "group.h"
 #include "groupicon.h"
 #include "grouporder.h"
+#include "search.h"
 #include "settings.h"
 #include "util.h"
 #include "workspace.h"
@@ -254,6 +255,31 @@ static void ResetWithoutOrder(void)
         g_model.ppGroups[i]->nPlace = 0;
     Fixture_Reset();
     Settings_SaveOptions();
+}
+
+static void MoveAndGoToFind(HWND hwndDlg)
+{
+    CHECK(Dialog_SelectEntry(hwndDlg, IDC_GROUPS, L"Games, minimized"));
+    PressInList(hwndDlg, VK_UP);
+    CHECK(IsWindowEnabled(GetDlgItem(hwndDlg, IDC_APPLY)));
+    Search_Show();
+}
+
+/* Who goes on to another part of PMShell from the list has not said Cancel. */
+static void leaving_the_list_for_find_keeps_the_new_order(void)
+{
+    WCHAR szPlaces[256];
+
+    ResetWithoutOrder();
+    OnNextDialog(MoveAndGoToFind);
+    Key(VK_F6, 0);
+    Pump();
+    CHECK(DialogCameUp());
+    CHECK(Search_HasFocus());
+    CHECK_INT(g_settings.nGroupOrder, GROUPS_BYHAND);
+    CHECK(GetPrivateProfileSectionW(L"Places", szPlaces, ARRAYSIZE(szPlaces), Fixture_Path(L"pmshell.ini")) != 0);
+    Search_Cancel();
+    ResetWithoutOrder();
 }
 
 static void MoveSome(HWND hwndDlg)
@@ -822,6 +848,7 @@ void Tests_GroupOrder(void)
     Test_Suite("The order of the groups");
 
     RUN(by_name_is_the_order_until_the_user_wants_another);
+    RUN(leaving_the_list_for_find_keeps_the_new_order);
     RUN(the_groups_opened_most_come_first_but_main_stays);
     RUN(passing_a_group_is_not_a_visit);
     RUN(a_group_with_a_new_name_keeps_its_visits);

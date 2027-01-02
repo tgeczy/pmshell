@@ -150,6 +150,20 @@ FindKept(LPCWSTR pszFolder, LPCWSTR pszStep)
    return pidl;
 }
 
+/* All but the devices themselves. Windows gives other ids when one is connected again. */
+VOID
+NetDeviceForget(VOID)
+{
+   INT i;
+
+   if (!Lock())
+      return;
+   for (i = 0; i < KEPT_MAX; i++)
+      if (lstrcmpW(s_aKept[i].szUrl, SCHEME))
+         FreeKept(&s_aKept[i]);
+   Unlock();
+}
+
 /* ---- Reading a folder ---- */
 
 static BOOL
@@ -315,10 +329,16 @@ ReadFolder(const NETWAITER *pWaiter, LPCWSTR pszUrl, INT nDepth, NETENTRY **ppEn
          pDetails = NULL;
    }
 
-   while (!dwError && pEnum && IEnumIDList_Next(pEnum, 1, &pidl, NULL) == S_OK) {
+   while (!dwError && pEnum) {
       SFGAOF fAttributes = SFGAO_FOLDER | SFGAO_STREAM | SFGAO_FILESYSTEM;
       BOOL bMedia = FALSE;
 
+      /* If the device is gone in the middle, a part of the folder is not the folder. */
+      hr = IEnumIDList_Next(pEnum, 1, &pidl, NULL);
+      if (FAILED(hr))
+         dwError = ErrorOf(hr);
+      if (hr != S_OK)
+         break;
       ZeroMemory(&entry, sizeof(entry));
       if (FAILED(IShellFolder_GetAttributesOf(pFolder, 1, (LPCITEMIDLIST *)&pidl, &fAttributes)))
          fAttributes = 0;
@@ -342,8 +362,13 @@ ReadFolder(const NETWAITER *pWaiter, LPCWSTR pszUrl, INT nDepth, NETENTRY **ppEn
             dwError = ERROR_NOT_ENOUGH_MEMORY;
          else {
             kept.pChildren = pNew;
-            if (StepFor(&kept, pnUsed, entry.szName, COUNTOF(entry.szName), entry.szUrl)) {
-               if (entry.bFolder)
+            BOOL bStep = StepFor(&kept, pnUsed, entry.szName, COUNTOF(entry.szName), entry.szUrl);
+
+            /* One without an address is shown all the same, and counted as left behind when its folder is saved. */
+            if (!bStep)
+               entry.szUrl[0] = CHAR_NULL;
+            if (bStep || (!bRoot && (kept.pChildren[kept.c].pszStep = StrDupW(L"")) != NULL)) {
+               if (entry.bFolder && bStep)
                   StrCatBuffW(entry.szUrl, L"/", COUNTOF(entry.szUrl));
                if (ppEntries)
                   ReadDetails(pDetails, pidl, &entry);
@@ -433,17 +458,20 @@ NetDeviceReadAgain(const NETWAITER *pWaiter, LPCWSTR pszFolder)
 NETDEVICEHAS
 NetDeviceHas(LPCWSTR pszFolder, LPCWSTR pszStep)
 {
-   LPITEMIDLIST pidl = FindKept(pszFolder, pszStep);
-   NETDEVICEHAS has = pidl ? NETDEVICE_HAS : NETDEVICE_UNKNOWN;
-   INT i;
+   NETDEVICEHAS has = NETDEVICE_UNKNOWN;
+   INT i, j;
 
-   CoTaskMemFree(pidl);
-   if (!pidl && Lock()) {
-      for (i = 0; i < KEPT_MAX; i++)
-         if (s_aKept[i].pidl && !lstrcmpW(s_aKept[i].szUrl, pszFolder))
-            has = NETDEVICE_HASNOT;
-      Unlock();
+   if (!Lock())
+      return has;
+   for (i = 0; i < KEPT_MAX; i++) {
+      if (!s_aKept[i].pidl || lstrcmpW(s_aKept[i].szUrl, pszFolder))
+         continue;
+      has = NETDEVICE_HASNOT;
+      for (j = 0; j < s_aKept[i].c; j++)
+         if (!lstrcmpW(s_aKept[i].pChildren[j].pszStep, pszStep))
+            has = s_aKept[i].pChildren[j].bFolder ? NETDEVICE_HASFOLDER : NETDEVICE_HASFILE;
    }
+   Unlock();
    return has;
 }
 
@@ -485,7 +513,7 @@ static DWORD
 PassOn(const NETWAITER *pWaiter, IStream *pStream, HTTPSINK pfnSink, VOID *pvSink)
 {
    BYTE *pb = LocalAlloc(LMEM_FIXED, PIECE_CB);
-   ULONGLONG cbAll = 0;
+   ULONGLONG cbAll = 0, cbCame = 0;
    DWORD dwError = pb ? NO_ERROR : ERROR_NOT_ENOUGH_MEMORY;
    STATSTG stat;
    HRESULT hr;
@@ -504,10 +532,15 @@ PassOn(const NETWAITER *pWaiter, IStream *pStream, HTTPSINK pfnSink, VOID *pvSin
          dwError = ErrorOf(hr);
       else if (cb > PIECE_CB)
          dwError = ERROR_INVALID_DATA;
-      else if (!cb)
+      else if (!cb) {
+         /* It ends before it is all there: no file, above all no empty one. */
+         if (cbCame < cbAll)
+            dwError = ERROR_HANDLE_EOF;
          break;
+      }
       else
          dwError = pfnSink(pvSink, pb, cb, cbAll);
+      cbCame += cb;
    }
    LocalFree(pb);
    return dwError;
@@ -603,7 +636,7 @@ FindThread(LPVOID pv)
       pDevices = LocalAlloc(LPTR, sizeof(*pDevices));
       if (pDevices) {
          if (ReadFolder(&waiter, SCHEME, 0, NULL, NULL, pDevices))
-            pDevices->c = 0;
+            pDevices->c = -1;
          if (!Parcel_Post(pAsked->hwnd, pAsked->uMsg, nFind, pDevices))
             LocalFree(pDevices);
       }

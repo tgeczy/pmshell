@@ -12,6 +12,7 @@
 #include "grouporder.h"
 #include "itemorder.h"
 #include "numberkeys.h"
+#include "photoicon.h"
 #include "settings.h"
 #include "startmenu.h"
 #include "sysint.h"
@@ -253,6 +254,7 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
 {
     WCHAR szFolder[2][MAX_PATH];
     WCHAR szNextRel[MAX_PATH];
+    WCHAR szIcon[MAX_PATH + 16];
     WCHAR szReach[256];
     BOOL fShared, fDone = TRUE;
     BOOL fCurrent = (pg == Workspace_GetActive());
@@ -303,7 +305,11 @@ void Groups_Delete(HWND hwndOwner, PMGROUP *pg, BOOL fForever)
     }
 
     if (fDone)
+    {
+        Settings_GetGroupIcon(pg->pszRel, szIcon, ARRAYSIZE(szIcon));
         Settings_ForgetGroup(pg->pszRel);
+        PhotoIcon_Forget(szIcon);
+    }
 
     Workspace_Reload(fDone && fCurrent ? szNextRel : NULL, FALSE);
 }

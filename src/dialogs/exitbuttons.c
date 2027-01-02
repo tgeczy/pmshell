@@ -91,8 +91,8 @@ static BOOL HandleArrows(HWND hwnd, UINT uMsg, WPARAM wParam)
 
     if (i < 0 || i > iLast)
         i = iLast;
-    i += fOn ? 1 : -1;
-    if (i >= 0 && i <= iLast)
+    /* One that could not be done any more when the buttons were made is missing. */
+    for (i += fOn ? 1 : -1; i >= 0 && i <= iLast && hwndNext == NULL; i += fOn ? 1 : -1)
         hwndNext = GetDlgItem(GetParent(hwnd), i == iLast ? IDCANCEL : IDC_EXITBUTTON + i);
     if (hwndNext != NULL)
         SendMessageW(GetParent(hwnd), WM_NEXTDLGCTL, (WPARAM)hwndNext, TRUE);

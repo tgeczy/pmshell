@@ -400,6 +400,8 @@ static void HideGroupButtons(HWND hwndDlg)
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+static HWND s_hwndChoose;       /* the list on F6, while it is open */
+
 static const int c_acxGroups[LINE_COLUMNS] = { 100, 0, 0 };
 
 static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -424,6 +426,7 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
         if (pData->fShowState)
             s_pfnGroupList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)GroupListProc);
         FillGroupList(hwndList, pData, pData->pgCurrent, 0);
+        s_hwndChoose = pData->fShowState ? hwndDlg : NULL;
         return TRUE;
 
     case WM_NOTIFY:
@@ -485,6 +488,15 @@ static INT_PTR CALLBACK PickGroupDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam,
     return FALSE;
 }
 
+BOOL Dlg_LeaveGroups(void)
+{
+    if (s_hwndChoose == NULL || !IsWindowEnabled(s_hwndChoose))
+        return FALSE;
+    EndMenu();                  /* that of Sort */
+    KeepNewOrder(s_hwndChoose, (PICKGROUPDATA *)GetWindowLongPtrW(s_hwndChoose, DWLP_USER));
+    return EndDialog(s_hwndChoose, FALSE);
+}
+
 static PMGROUP *ShowPickGroup(HWND hwndOwner, PICKGROUPDATA *pData)
 {
     INT_PTR nResult;
@@ -495,6 +507,7 @@ static PMGROUP *ShowPickGroup(HWND hwndOwner, PICKGROUPDATA *pData)
 
     nResult = DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_PICKGROUP), hwndOwner,
         PickGroupDlgProc, (LPARAM)pData);
+    s_hwndChoose = NULL;
 
     if (pData->fNewOrder && pData->pkoSaved != NULL)
         GroupOrder_PutBack(pData->pkoSaved, NULL, NULL);

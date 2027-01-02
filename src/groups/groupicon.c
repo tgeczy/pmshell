@@ -285,7 +285,7 @@ static void Browse(HWND hwndDlg, ICONDATA *pData)
     TakeFile(hwndDlg, pData, szPicked, NULL, 0);
 }
 
-/* FALSE if a photo could not be kept; then everything is as it was. */
+/* FALSE if it could not be kept; then everything is as it was. */
 static BOOL Keep(HWND hwndList, const ICONDATA *pData)
 {
     int iLine = ListView_GetNextItem(hwndList, -1, LVNI_FOCUSED);
@@ -302,7 +302,12 @@ static BOOL Keep(HWND hwndList, const ICONDATA *pData)
 
     /* Each group has a file of its own, so nobody else needs the one from before. */
     Settings_GetGroupIcon(pData->pg->pszRel, szBefore, ARRAYSIZE(szBefore));
-    Settings_SetGroupIcon(pData->pg->pszRel, pszNew);
+    if (!Settings_SetGroupIcon(pData->pg->pszRel, pszNew))
+    {
+        if (pszNew == szPhoto)
+            PhotoIcon_Forget(szPhoto);
+        return FALSE;
+    }
     if (pszNew == NULL || lstrcmpiW(pszNew, szBefore) != 0)
         PhotoIcon_Forget(szBefore);
     return TRUE;

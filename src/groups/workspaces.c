@@ -66,7 +66,7 @@ static void ReadPlaces(void)
         psz = StrChrW(psz, L' ');
         psz = psz != NULL ? psz + 1 : L"";
     }
-    if (fGood && s_anPlaces[1] == WORKSPACE_DEFAULT)
+    if (fGood && psz[0] == L'\0' && s_anPlaces[1] == WORKSPACE_DEFAULT)
         return;
     for (i = 1; i <= WORKSPACES_MAX; i++)
         s_anPlaces[i] = i;

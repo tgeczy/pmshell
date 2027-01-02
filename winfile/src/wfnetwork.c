@@ -82,6 +82,9 @@ static NETUPNP s_aUpnp[UPNP_MAX];
 static INT s_cUpnp;
 static WPARAM s_nSearch, s_nJob, s_nDevices, s_nProperties;
 static BOOL s_bSearching, s_bEntering;
+static BOOL s_bStale;                              /* devices came or went while a place was being opened */
+static WCHAR s_szWanted[NETPATH_CCH];              /* F5: the line to go back to as soon as it has been found again */
+static WCHAR s_szAsked[NETTITLE_CCH];              /* whose properties have been asked for */
 static BOOL s_bAsking;                             /* a computer has been asked for its folders */
 static BOOL s_bTouched;                            /* the user has begun: the line does not move by itself any more */
 static WCHAR s_szServer[NETPATH_CCH];              /* whose folders are shown; empty for the computers */
@@ -297,7 +300,7 @@ IsMediaServer(const NETUPNP *pUpnp)
    INT i;
 
    for (i = 0; i < s_devices.c; i++)
-      if (s_devices.a[i].bMedia && lstrcmpi(s_devices.a[i].szName, pUpnp->szName) == 0)
+      if (pUpnp->nKind == UPNP_SERVER && s_devices.a[i].bMedia && lstrcmpi(s_devices.a[i].szName, pUpnp->szName) == 0)
          return TRUE;
    return FALSE;
 }
@@ -360,7 +363,7 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
 
    s_nJob++;
    NetWebForget();
-   s_bEntering = s_bAsking = FALSE;
+   s_bEntering = s_bAsking = s_bStale = FALSE;
    KillTimer(hwnd, ID_WAITTIMER);
    s_szServer[0] = s_szServerName[0] = CHAR_NULL;
    ShowWords(hwnd);
@@ -395,13 +398,41 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
 static VOID
 Search(HWND hwnd)
 {
+   const ITEM *pItem = s_szServer[0] || Selected() <= 0 ? NULL : ItemAt(Selected());
+
+   lstrcpyn(s_szWanted, pItem ? pItem->szPath : L"", COUNTOF(s_szWanted));
    s_cComputers = 0;
    s_bTouched = FALSE;
    s_bSearching = NetFindBegin(hwnd, UM_FOUND, ++s_nSearch);
    NetDeviceFind(hwnd, UM_DEVICES, ++s_nDevices);
    s_cUpnp = 0;
    NetUpnpBegin(hwnd, UM_UPNP, s_nSearch);
-   ShowTop(hwnd, NULL);
+   ShowTop(hwnd, s_szWanted);
+}
+
+/* This line is new. */
+static VOID
+GoBackTo(INT i)
+{
+   const ITEM *pItem = ItemAt(i);
+
+   if (!s_bTouched && s_szWanted[0] && pItem && !lstrcmpi(pItem->szPath, s_szWanted))
+      Select(i);
+}
+
+/* A folder is shown of a device that was connected here and is not any more. */
+static BOOL
+IsUnplugged(const NETDEVICES *pNow)
+{
+   INT i, k;
+
+   for (i = 0; i < s_devices.c; i++)
+      if (!s_devices.a[i].bMedia && !StrCmpNW(s_devices.a[i].szUrl, s_szServer, lstrlen(s_devices.a[i].szUrl))) {
+         for (k = 0; k < pNow->c && lstrcmp(pNow->a[k].szUrl, s_devices.a[i].szUrl); k++)
+            ;
+         return k == pNow->c;
+      }
+   return FALSE;
 }
 
 /* The list of the top once more, with the line where it was. */
@@ -425,8 +456,11 @@ ShowTopAgain(HWND hwnd)
 static VOID
 OnDevices(HWND hwnd, NETDEVICES *pDevices)
 {
-   BOOL bFirst = !s_bTouched && !CountDevices();
+   BOOL bFirst = !s_bTouched && !s_szWanted[0] && !CountDevices(), bUnplugged;
    INT i, c = 0;
+
+   if (pDevices->c < 0)
+      return;                          /* Windows did not say */
 
    /* Media servers are on the network, and shown only if the user wants to see what is there. */
    pDevices->c = min(max(pDevices->c, 0), NETDEVICES_MAX);
@@ -437,8 +471,14 @@ OnDevices(HWND hwnd, NETDEVICES *pDevices)
    pDevices->c = c;
    if (!memcmp(pDevices, &s_devices, sizeof(s_devices)))
       return;
+   bUnplugged = s_szServer[0] && IsUnplugged(pDevices);
    s_devices = *pDevices;
-   if (bFirst && CountDevices() && !s_szServer[0])
+   NetDeviceForget();
+   if (s_bEntering)
+      s_bStale = TRUE;                 /* a new list would end that */
+   else if (bUnplugged)
+      ShowTop(hwnd, NULL);
+   else if (bFirst && CountDevices() && !s_szServer[0])
       ShowTop(hwnd, NULL);
    else
       ShowTopAgain(hwnd);
@@ -466,7 +506,8 @@ OnUpnp(const NETUPNP *pUpnp)
    for (i = 0; (pItem = ItemAt(i)) != NULL && (pItem->nKind == KIND_DEVICE || pItem->nKind == KIND_COMPUTER ||
       pItem->nKind == KIND_UPNP); i++)
       ;
-   AddUpnp(i, &s_aUpnp[s_cUpnp - 1]);
+   if (AddUpnp(i, &s_aUpnp[s_cUpnp - 1]))
+      GoBackTo(i);
 }
 
 static VOID
@@ -490,6 +531,7 @@ OnFound(HWND hwnd, NETCOMPUTER *pComputer)
       if (!s_szServer[0]) {
          pItem = ItemAt(Selected());
          AddComputer(iAt);
+         GoBackTo(CountDevices() + iAt);
          if (!s_bTouched && s_cComputers == 1 && pItem && pItem->nKind == KIND_ADD)
             Select(0);
       }
@@ -734,6 +776,8 @@ OnEntered(HWND hwnd, const NETANSWER *pAnswer)
       if (!Start(szQuoted))
          ShowError(hwnd, GetLastError(), s_entering.szName);
    }
+   if (s_bStale)
+      ShowTopAgain(hwnd);
 }
 
 /* The name goes with the address, until the user has written another one. */
@@ -1222,11 +1266,17 @@ Choose(HWND hwnd)
       break;
 
    case KIND_WEBFOLDER:
+      if (!pItem->szPath[0]) {
+         ShowError(hwnd, ERROR_FILENAME_EXCED_RANGE, pItem->szName);
+         break;
+      }
       OpenWebFolder(hwnd, pItem->szPath, L"");
       break;
 
    case KIND_WEBFILE:
-      if (NetDeviceIs(pItem->szPath) && IsOpened(pItem))
+      if (!pItem->szPath[0])
+         ShowError(hwnd, ERROR_FILENAME_EXCED_RANGE, pItem->szName);
+      else if (NetDeviceIs(pItem->szPath) && IsOpened(pItem))
          SaveFile(hwnd, VIEW_OPEN);
       else if (NetWebOnlySaves(pItem->szPath))
          SaveFile(hwnd, VIEW_NOT);
@@ -1352,6 +1402,18 @@ HasProperties(const ITEM *pItem)
 }
 
 static VOID
+OnProperties(HWND hwnd, const VOID *pv)
+{
+   WCHAR sz[TEXT_CCH], szCaption[64];
+
+   if (pv && NetDeviceShowProperties(hwnd, pv))
+      return;
+   Say(sz, COUNTOF(sz), IDS_NET_NOPROPERTIES, s_szAsked);
+   Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
+   MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
+}
+
+static VOID
 ShowProperties(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
@@ -1363,7 +1425,9 @@ ShowProperties(HWND hwnd)
       return;
    }
    if (NetDeviceIs(pItem->szPath)) {
-      NetDeviceAskProperties(hwnd, UM_PROPERTIES, ++s_nProperties, pItem->szPath);
+      lstrcpyn(s_szAsked, pItem->szName, COUNTOF(s_szAsked));
+      if (!NetDeviceAskProperties(hwnd, UM_PROPERTIES, ++s_nProperties, pItem->szPath))
+         OnProperties(hwnd, NULL);
       return;
    }
    lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
@@ -1377,20 +1441,6 @@ ShowProperties(HWND hwnd)
    sei.nShow = SW_SHOWNORMAL;
    if (!ShellExecuteEx(&sei))
       ShowError(hwnd, GetLastError(), szName);
-}
-
-static VOID
-OnProperties(HWND hwnd, const VOID *pv)
-{
-   const ITEM *pItem = ItemAt(Selected());
-   WCHAR sz[TEXT_CCH], szCaption[64], szName[NETTITLE_CCH];
-
-   lstrcpyn(szName, pItem ? pItem->szName : L"", COUNTOF(szName));
-   if (pv && NetDeviceShowProperties(hwnd, pv))
-      return;
-   Say(sz, COUNTOF(sz), IDS_NET_NOPROPERTIES, szName);
-   Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
-   MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
 }
 
 /* A button that goes off does not take the keyboard with it. */

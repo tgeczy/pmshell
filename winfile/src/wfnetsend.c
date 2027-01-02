@@ -74,6 +74,18 @@ Source(VOID *pv, BYTE *pb, DWORD cbMax, DWORD *pcb)
    return NetProgressStep(&pSend->progress, *pcb);
 }
 
+/* Files from several folders can be copied together, and two of them may have one name. */
+static BOOL
+IsSecondOfName(const NETTREE *pTree, INT i)
+{
+   INT k;
+
+   for (k = 0; pTree->pItems[i].bChosen && k < i; k++)
+      if (pTree->pItems[k].bChosen && lstrcmpiW(NetTreeName(pTree, k), NetTreeName(pTree, i)) == 0)
+         return TRUE;
+   return FALSE;
+}
+
 /* One file or one folder. */
 static DWORD
 SendOne(SEND *pSend, LINE *pLine, INT i, BOOL bReplace)
@@ -85,7 +97,7 @@ SendOne(SEND *pSend, LINE *pLine, INT i, BOOL bReplace)
 
    if (pItem->bFolder)
       return pLine->pFtp ? NetFtpFolder(pLine->pFtp, pszName) :
-         pLine->pDevice ? NetDevicePutFolder(pLine->pDevice, pszName) : NetDavFolder(&pLine->dav, pszName);
+         pLine->pDevice ? NetDevicePutFolder(pLine->pDevice, pszName, &pSend->progress) : NetDavFolder(&pLine->dav, pszName);
 
    pSend->hFile = CreateFileW(NetTreePath(pSend->pTree, i), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
       FILE_FLAG_SEQUENTIAL_SCAN, NULL);
@@ -95,10 +107,14 @@ SendOne(SEND *pSend, LINE *pLine, INT i, BOOL bReplace)
       dwError = GetLastError();
    else if (pLine->pFtp)
       dwError = NetFtpFile(pLine->pFtp, pszName, bReplace, Source, pSend);
-   else if (pLine->pDevice)
+   else if (pLine->pDevice && IsSecondOfName(pSend->pTree, i))
+      dwError = ERROR_FILE_EXISTS;
+   else if (pLine->pDevice) {
       /* Windows reads the file itself, while it is open here: nobody changes it meanwhile. */
+      pSend->progress.cbDone = pSend->cbBefore;
       dwError = NetDevicePutFile(pLine->pDevice, pszName, NetTreePath(pSend->pTree, i), bReplace, cb.QuadPart,
          &pSend->progress);
+   }
    else
       dwError = NetDavFile(&pLine->dav, pszName, bReplace, cb.QuadPart, Source, pSend);
    CloseHandle(pSend->hFile);
