@@ -38,6 +38,18 @@ static const struct {
     { IDI_PALETTE,   IDS_PIC_PALETTE,   L"palette" },
     { IDI_STAR,      IDS_PIC_STAR,      L"star" },
     { IDI_DESKTOP,   IDS_PIC_DESKTOP,   L"desktop" },
+    { IDI_TELEPHONE, IDS_PIC_TELEPHONE, L"telephone" },
+    { IDI_FLOPPY,    IDS_PIC_FLOPPY,    L"floppy" },
+    { IDI_GEAR,      IDS_PIC_GEAR,      L"gear" },
+    { IDI_BOOKMARK,  IDS_PIC_BOOKMARK,  L"bookmark" },
+    { IDI_YOYO,      IDS_PIC_YOYO,      L"yoyo" },
+    { IDI_LAMP,      IDS_PIC_LAMP,      L"lamp" },
+    { IDI_CDCASE,    IDS_PIC_CDCASE,    L"cdcase" },
+    { IDI_NEWSPAPER, IDS_PIC_NEWSPAPER, L"newspaper" },
+    { IDI_KEY,       IDS_PIC_KEY,       L"key" },
+    { IDI_CUP,       IDS_PIC_CUP,       L"cup" },
+    { IDI_CAMERA,    IDS_PIC_CAMERA,    L"camera" },
+    { IDI_NOTE,      IDS_PIC_NOTE,      L"note" },
 };
 
 /* Words in the name of a folder; the first that fits. Windows has its own in English on the disk, whatever it shows. */

@@ -36,6 +36,18 @@
 #define IDI_PALETTE             23
 #define IDI_STAR                24
 #define IDI_WIZARD              25
+#define IDI_TELEPHONE           26
+#define IDI_FLOPPY              27
+#define IDI_GEAR                28
+#define IDI_BOOKMARK            29
+#define IDI_YOYO                30
+#define IDI_LAMP                31
+#define IDI_CDCASE              32
+#define IDI_NEWSPAPER           33
+#define IDI_KEY                 34
+#define IDI_CUP                 35
+#define IDI_CAMERA              36
+#define IDI_NOTE                37
 
 /* Menus and accelerators */
 #define IDM_MAIN                100
@@ -729,6 +741,18 @@
 #define IDS_PIC_NOPHOTO         597
 #define IDS_PIC_NOTKEPT         598
 #define IDS_WS_PLACE            599
+#define IDS_PIC_TELEPHONE       600
+#define IDS_PIC_FLOPPY          601
+#define IDS_PIC_GEAR            602
+#define IDS_PIC_BOOKMARK        603
+#define IDS_PIC_YOYO            604
+#define IDS_PIC_LAMP            605
+#define IDS_PIC_CDCASE          606
+#define IDS_PIC_NEWSPAPER       607
+#define IDS_PIC_KEY             608
+#define IDS_PIC_CUP             609
+#define IDS_PIC_CAMERA          610
+#define IDS_PIC_NOTE            611
 
 /* What helps to see and to know: the kinds of notifications, and About PMShell */
 #define DLG_ABOUT               225
