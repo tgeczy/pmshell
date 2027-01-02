@@ -836,7 +836,8 @@ INT_PTR CALLBACK PrefDlgProc(HWND hDlg, UINT wMsg, WPARAM wParam, LPARAM lParam)
                     A11yTellPlaces(IsDlgButtonChecked(hDlg, IDC_PLACES));
                     MarkTurnOn(IsDlgButtonChecked(hDlg, IDC_SEVERAL));
                     WritePrivateProfileBool(szOldPictures, IsDlgButtonChecked(hDlg, IDC_OLDPICTURES));
-                    NetUpnpTurn(IsDlgButtonChecked(hDlg, IDC_FINDMEDIA));
+                    if (GetDlgItem(hDlg, IDC_FINDMEDIA))
+                       NetUpnpTurn(IsDlgButtonChecked(hDlg, IDC_FINDMEDIA));
                     PairSaveChoice(GetDlgItem(hDlg, IDC_PAIRCHOICE));
 
                     EndDialog(hDlg, TRUE);

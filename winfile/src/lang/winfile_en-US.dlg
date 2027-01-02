@@ -931,7 +931,7 @@ BEGIN
    CONTROL "&Number the items for screen readers, such as 3 of 20", IDC_PLACES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 62, 208, 14
    CONTROL "&Open several files at once: Ctrl+Space selects one more", IDC_SEVERAL, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 74, 208, 14
    CONTROL "File and folder pictures of &Windows NT", IDC_OLDPICTURES, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 86, 208, 14
-   CONTROL "&Look for DLNA and UPnP devices when searching for computers", IDC_FINDMEDIA, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 98, 208, 14
+   CONTROL "Look for DLNA and &UPnP devices on the network", IDC_FINDMEDIA, "button", BS_AUTOCHECKBOX | WS_CHILD | WS_VISIBLE | WS_TABSTOP, 16, 98, 208, 14
    CONTROL "Ctrl+&2 shows:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 16, 116, 64, 10
    CONTROL "", IDC_PAIRCHOICE, "combobox", CBS_DROPDOWNLIST | WS_BORDER | WS_VSCROLL | WS_TABSTOP | WS_CHILD | WS_VISIBLE, 82, 114, 133, 54
    CONTROL "Goto Directory looks in these &drives:", IDD_TEXT, "static", SS_LEFT | WS_CHILD | WS_VISIBLE | WS_GROUP, 15, 134, 200, 10

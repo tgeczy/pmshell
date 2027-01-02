@@ -167,3 +167,7 @@ function declared in `test.h` and called in `test_main.c`.
 
 When a fault is found by ear or by hand, write the test that would have
 caught it before fixing it, and watch it fail first.
+
+One test of File Manager, `devices_on_the_network_are_shown_if_wanted`, answers a search of the network as a device
+would. The firewall of Windows may show a box about `winfile_tests.exe` for that. It can be closed: the test does
+not need anything from outside.
