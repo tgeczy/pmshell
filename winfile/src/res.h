@@ -236,6 +236,8 @@
 #define IDC_NET_COPY        2125
 #define IDC_NET_PASTE       2126
 #define IDC_NET_LOCAL       2127
+#define IDC_NET_PROPERTIES  2130
+#define IDC_NET_PAGE        2131
 #define IDC_LOCAL_LABEL     2128
 #define IDC_LOCAL_LIST      2129
 
@@ -712,6 +714,14 @@
 #define IDS_JOB_MINUTES       3368
 #define IDS_JOB_HOUR          3369
 #define IDS_JOB_HOURS         3370
+#define IDS_NET_DEVICE             3378
+#define IDS_NET_MEDIASERVER        3379
+#define IDS_NET_ONLYREAD           3380
+#define IDS_NET_NOPROPERTIES       3381
+#define IDS_NET_RECEIVER           3382
+#define IDS_NET_ROUTER             3383
+#define IDS_NET_OTHERDEVICE        3384
+#define IDS_NET_NOPAGEOFITS        3385
 #define IDS_LOCAL_FOLDER      3371
 #define IDS_LOCAL_DRIVES      3372
 #define IDS_LOCAL_SAVE        3373

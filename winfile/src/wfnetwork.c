@@ -16,6 +16,8 @@
 ********************************************************************/
 
 #include "winfile.h"
+#include "wfnetdevice.h"
+#include "wfnetupnp.h"
 #include "wfnetwork.h"
 #include "wfnetfind.h"
 #include "wfnetshare.h"
@@ -47,17 +49,23 @@
 #define UM_PASTE        (WM_APP + 5)
 #define UM_SHOWN        (WM_APP + 6)
 #define UM_COMEBACK     (WM_APP + 7)
+#define UM_DEVICES      (WM_APP + 8)
+#define UM_PROPERTIES   (WM_APP + 9)
+#define UM_UPNP         (WM_APP + 10)
 
 #define COMPUTERS_MAX   256
+#define UPNP_MAX        64
 #define ID_WAITTIMER    1
 #define ID_FORGETTIMER     2
 #define FORGET_MS          15000
+#define ID_DEVICETIMER     3
+#define DEVICE_MS          1500        /* Windows tells of a new device several times, and is not ready at the first */
 #define WAIT_LINE_MS    500
 #define COMEBACK_MS     3000
 #define TEXT_CCH        (NETPATH_CCH + 256)
 
 enum { KIND_COMPUTER, KIND_DRIVE, KIND_PLACE, KIND_ADD, KIND_SHARE, KIND_NONE, KIND_WAIT, KIND_WEBFOLDER,
-   KIND_WEBFILE };
+   KIND_WEBFILE, KIND_DEVICE, KIND_UPNP };
 
 typedef struct {
    INT nKind;
@@ -68,7 +76,10 @@ typedef struct {
 static HWND s_hwndNetwork, s_hwndList;
 static NETCOMPUTER s_aComputers[COMPUTERS_MAX];    /* by name */
 static INT s_cComputers;
-static WPARAM s_nSearch, s_nJob;
+static NETDEVICES s_devices;
+static NETUPNP s_aUpnp[UPNP_MAX];
+static INT s_cUpnp;
+static WPARAM s_nSearch, s_nJob, s_nDevices, s_nProperties;
 static BOOL s_bSearching, s_bEntering;
 static BOOL s_bAsking;                             /* a computer has been asked for its folders */
 static BOOL s_bTouched;                            /* the user has begun: the line does not move by itself any more */
@@ -241,6 +252,30 @@ Add(INT i, INT nKind, LPCWSTR pszName, LPCWSTR pszPath, LPCWSTR pszAbout)
       ListView_SetItemText(s_hwndList, i, 1, (LPWSTR)pszAbout);
 }
 
+/* Those that are connected here come first, before all that is on the network. Returns how many. */
+static INT
+AddDevices(INT iAt, BOOL bMedia)
+{
+   WCHAR szAbout[64];
+   INT i, c = 0;
+
+   Say(szAbout, COUNTOF(szAbout), bMedia ? IDS_NET_MEDIASERVER : IDS_NET_DEVICE, NULL);
+   for (i = 0; i < s_devices.c; i++)
+      if (s_devices.a[i].bMedia == bMedia)
+         Add(iAt + c++, KIND_DEVICE, s_devices.a[i].szName, s_devices.a[i].szUrl, szAbout);
+   return c;
+}
+
+static INT
+CountDevices(VOID)
+{
+   INT i, c = 0;
+
+   for (i = 0; i < s_devices.c; i++)
+      c += !s_devices.a[i].bMedia;
+   return c;
+}
+
 static VOID
 AddComputer(INT i)
 {
@@ -251,7 +286,50 @@ AddComputer(INT i)
    /* Nearly every home is in "WORKGROUP": that tells nobody anything. */
    Say(szAbout, COUNTOF(szAbout), pComputer->szGroup[0] && lstrcmpi(pComputer->szGroup, L"WORKGROUP") ?
       IDS_NET_COMPUTERIN : IDS_NET_COMPUTER, pComputer->szGroup);
-   Add(i, KIND_COMPUTER, pComputer->szName, szPath, szAbout);
+   Add(CountDevices() + i, KIND_COMPUTER, pComputer->szName, szPath, szAbout);
+}
+
+/* One that Windows can go through is in the list as such, and only has its page from here. */
+static BOOL
+IsMediaServer(const NETUPNP *pUpnp)
+{
+   INT i;
+
+   for (i = 0; i < s_devices.c; i++)
+      if (s_devices.a[i].bMedia && lstrcmpi(s_devices.a[i].szName, pUpnp->szName) == 0)
+         return TRUE;
+   return FALSE;
+}
+
+static INT
+AddUpnp(INT iAt)
+{
+   static const UINT c_aids[] = { IDS_NET_OTHERDEVICE, IDS_NET_MEDIASERVER, IDS_NET_RECEIVER, IDS_NET_ROUTER };
+   WCHAR szAbout[64];
+   INT i, c = 0;
+
+   for (i = 0; i < s_cUpnp; i++) {
+      if (IsMediaServer(&s_aUpnp[i]))
+         continue;
+      Say(szAbout, COUNTOF(szAbout), c_aids[s_aUpnp[i].nKind], NULL);
+      Add(iAt + c++, KIND_UPNP, s_aUpnp[i].szName, s_aUpnp[i].szId, szAbout);
+   }
+   return c;
+}
+
+/* The page of a device on the network, or NULL. */
+static LPCWSTR
+PageOf(const ITEM *pItem)
+{
+   INT i;
+
+   if (!pItem || (pItem->nKind != KIND_UPNP && pItem->nKind != KIND_DEVICE))
+      return NULL;
+   for (i = 0; i < s_cUpnp; i++)
+      if (s_aUpnp[i].szPage[0] && (pItem->nKind == KIND_UPNP ? lstrcmp(s_aUpnp[i].szId, pItem->szPath) == 0 :
+         lstrcmpi(s_aUpnp[i].szName, pItem->szName) == 0 && IsMediaServer(&s_aUpnp[i])))
+         return s_aUpnp[i].szPage;
+   return NULL;
 }
 
 /* The drives that are shared folders: "Z: music". Returns how many. */
@@ -291,9 +369,13 @@ ShowTop(HWND hwnd, LPCWSTR pszPath)
 
    SendMessage(s_hwndList, WM_SETREDRAW, FALSE, 0);
    ListView_DeleteAllItems(s_hwndList);
+   cAbove = AddDevices(0, FALSE);
    for (i = 0; i < s_cComputers; i++)
       AddComputer(i);
-   cAbove = s_cComputers + AddDrives(s_cComputers);
+   cAbove += s_cComputers;
+   cAbove += AddDevices(cAbove, TRUE);
+   cAbove += AddUpnp(cAbove);
+   cAbove += AddDrives(cAbove);
    c = pPlaces ? NetPlacesLoad(pPlaces, NETPLACES_MAX) : 0;
    for (i = 0; i < c; i++) {
       Say(sz, COUNTOF(sz), IDS_NET_ADDED, NULL);
@@ -317,7 +399,65 @@ Search(HWND hwnd)
    s_cComputers = 0;
    s_bTouched = FALSE;
    s_bSearching = NetFindBegin(hwnd, UM_FOUND, ++s_nSearch);
+   NetDeviceFind(hwnd, UM_DEVICES, ++s_nDevices);
+   s_cUpnp = 0;
+   NetUpnpBegin(hwnd, UM_UPNP, s_nSearch);
    ShowTop(hwnd, NULL);
+}
+
+/* The list of the top once more, with the line where it was. */
+static VOID
+ShowTopAgain(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR szPath[NETPATH_CCH] = L"";
+
+   if (s_szServer[0])
+      return;
+   if (pItem)
+      lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
+   ShowTop(hwnd, szPath);
+}
+
+/* The devices there are now. What the user is on stays where it is, unless it is gone. */
+static VOID
+OnDevices(HWND hwnd, NETDEVICES *pDevices)
+{
+   BOOL bFirst = !s_bTouched && !CountDevices();
+   INT i, c = 0;
+
+   /* Media servers are on the network, and shown only if the user wants to see what is there. */
+   pDevices->c = min(max(pDevices->c, 0), NETDEVICES_MAX);
+   for (i = 0; i < pDevices->c; i++)
+      if (!pDevices->a[i].bMedia || NetUpnpIsOn())
+         pDevices->a[c++] = pDevices->a[i];
+   ZeroMemory(&pDevices->a[c], (NETDEVICES_MAX - c) * sizeof(NETDEVICE));
+   pDevices->c = c;
+   if (!memcmp(pDevices, &s_devices, sizeof(s_devices)))
+      return;
+   s_devices = *pDevices;
+   if (bFirst && CountDevices() && !s_szServer[0])
+      ShowTop(hwnd, NULL);
+   else
+      ShowTopAgain(hwnd);
+}
+
+static VOID
+OnUpnp(HWND hwnd, const NETUPNP *pUpnp)
+{
+   INT i;
+
+   if (s_cUpnp >= UPNP_MAX)
+      return;
+   for (i = 0; i < s_cUpnp; i++)
+      if (pUpnp->szId[0] && !lstrcmp(s_aUpnp[i].szId, pUpnp->szId))
+         return;
+   s_aUpnp[s_cUpnp] = *pUpnp;
+   if (!s_aUpnp[s_cUpnp].szId[0])
+      lstrcpyn(s_aUpnp[s_cUpnp].szId, pUpnp->szName, COUNTOF(s_aUpnp[s_cUpnp].szId));
+   s_cUpnp++;
+   if (!IsMediaServer(pUpnp))
+      ShowTopAgain(hwnd);
 }
 
 static VOID
@@ -849,7 +989,8 @@ SaveFile(HWND hwnd, NETVIEW nView)
 static BOOL
 CanUpload(VOID)
 {
-   return NetWebIs(s_szServer) && !s_bAsking && s_szServer[lstrlen(s_szServer) - 1] == L'/';
+   return NetWebIs(s_szServer) && !NetDeviceIs(s_szServer) && !s_bAsking &&
+      s_szServer[lstrlen(s_szServer) - 1] == L'/';
 }
 
 /* "Report.txt" and "report.txt" are the same file on many servers. */
@@ -865,6 +1006,16 @@ IsInList(LPCWSTR pszName)
    return NETTHERE_NOTHING;
 }
 
+static VOID
+TellOnlyRead(HWND hwnd)
+{
+   WCHAR sz[256], szCaption[64];
+
+   Say(sz, COUNTOF(sz), IDS_NET_ONLYREAD, NULL);
+   Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
+   MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
+}
+
 /* Files and folders of this PC, into the folder that is shown. pszPaths as for NetSendNew. */
 static VOID
 Upload(HWND hwnd, LPCWSTR pszPaths)
@@ -873,6 +1024,10 @@ Upload(HWND hwnd, LPCWSTR pszPaths)
    NETJOB *pJob;
    DWORD dwError;
 
+   if (NetDeviceIs(s_szServer)) {
+      TellOnlyRead(hwnd);
+      return;
+   }
    if (!CanUpload()) {
       MessageBeep(MB_OK);
       return;
@@ -921,7 +1076,7 @@ Copy(HWND hwnd)
       LocalFree(pszPaths);
       return;
    }
-   if (!pItem || !pItem->szPath[0] ||
+   if (!pItem || !pItem->szPath[0] || pItem->nKind == KIND_UPNP ||
       !NetClipCopy(hwnd, pItem->szPath, IsOnServer(pItem) ? pItem->szName : NULL))
       MessageBeep(MB_OK);
 }
@@ -947,7 +1102,7 @@ Paste(HWND hwnd)
       Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
       MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONEXCLAMATION);
    }
-   else if (pszPaths && CanUpload())
+   else if (pszPaths && (CanUpload() || NetDeviceIs(s_szServer)))
       Upload(hwnd, pszPaths);
    else
       MessageBeep(MB_OK);
@@ -971,6 +1126,30 @@ AskPlace(HWND hwnd, const ITEM *pItem)
 }
 
 static VOID
+OpenPage(HWND hwnd, const ITEM *pItem)
+{
+   LPCWSTR pszPage = PageOf(pItem);
+   WCHAR sz[TEXT_CCH], szCaption[64];
+
+   if (pszPage && NetWebOpen(hwnd, pszPage))
+      return;
+   Say(sz, COUNTOF(sz), IDS_NET_NOPAGEOFITS, pItem->szName);
+   Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
+   MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
+}
+
+/* What would run is not looked at: that is saved first. */
+static BOOL
+IsProgram(LPCWSTR pszName)
+{
+   static const WCHAR szTypes[] = L".exe.com.bat.cmd.msi.msp.scr.pif.lnk.url.cpl.hta.reg.vbs.vbe.js.jse.wsf.wsh.ps1.jar.";
+   WCHAR szType[16];
+
+   wnsprintfW(szType, COUNTOF(szType), L"%s.", PathFindExtension(pszName));
+   return lstrlen(szType) > 2 && StrStrI(szTypes, szType) != NULL;
+}
+
+static VOID
 Choose(HWND hwnd)
 {
    const ITEM *pItem = ItemAt(Selected());
@@ -990,7 +1169,12 @@ Choose(HWND hwnd)
       }
       /* fall through */
    case KIND_COMPUTER:
+   case KIND_DEVICE:
       OpenPlace(hwnd, pItem);
+      break;
+
+   case KIND_UPNP:
+      OpenPage(hwnd, pItem);
       break;
 
    case KIND_WEBFOLDER:
@@ -998,7 +1182,10 @@ Choose(HWND hwnd)
       break;
 
    case KIND_WEBFILE:
-      if (NetWebOnlySaves(pItem->szPath))
+      /* Nobody thinks of a device as something to save from: a file on it opens. */
+      if (NetDeviceIs(pItem->szPath) && !IsProgram(pItem->szName))
+         SaveFile(hwnd, VIEW_OPEN);
+      else if (NetWebOnlySaves(pItem->szPath))
          SaveFile(hwnd, VIEW_NOT);
       else if (!NetWebOpen(hwnd, pItem->szPath))
          ShowError(hwnd, GetLastError(), pItem->szName);
@@ -1113,6 +1300,55 @@ Refresh(HWND hwnd)
       Search(hwnd);
 }
 
+/* ---- Properties ---- */
+
+static BOOL
+HasProperties(const ITEM *pItem)
+{
+   return pItem && (NetDeviceIs(pItem->szPath) || pItem->nKind == KIND_SHARE || pItem->nKind == KIND_DRIVE);
+}
+
+static VOID
+ShowProperties(HWND hwnd)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   SHELLEXECUTEINFO sei;
+   WCHAR szPath[NETPATH_CCH], szName[NETTITLE_CCH];
+
+   if (!HasProperties(pItem)) {
+      MessageBeep(MB_OK);
+      return;
+   }
+   if (NetDeviceIs(pItem->szPath)) {
+      NetDeviceAskProperties(hwnd, UM_PROPERTIES, ++s_nProperties, pItem->szPath);
+      return;
+   }
+   lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
+   lstrcpyn(szName, pItem->szName, COUNTOF(szName));
+   ZeroMemory(&sei, sizeof(sei));
+   sei.cbSize = sizeof(sei);
+   sei.fMask = SEE_MASK_INVOKEIDLIST | SEE_MASK_FLAG_NO_UI;
+   sei.hwnd = hwnd;
+   sei.lpVerb = L"properties";
+   sei.lpFile = szPath;
+   sei.nShow = SW_SHOWNORMAL;
+   if (!ShellExecuteEx(&sei))
+      ShowError(hwnd, GetLastError(), szName);
+}
+
+static VOID
+OnProperties(HWND hwnd, const VOID *pv)
+{
+   const ITEM *pItem = ItemAt(Selected());
+   WCHAR sz[TEXT_CCH], szCaption[64];
+
+   if (pv && NetDeviceShowProperties(hwnd, pv))
+      return;
+   Say(sz, COUNTOF(sz), IDS_NET_NOPROPERTIES, pItem ? pItem->szName : L"");
+   Say(szCaption, COUNTOF(szCaption), IDS_NET_TITLE, NULL);
+   MessageBox(hwnd, sz, szCaption, MB_OK | MB_ICONINFORMATION);
+}
+
 /* A button that goes off does not take the keyboard with it. */
 static VOID
 EnableButton(HWND hwnd, INT id, BOOL bOn)
@@ -1195,17 +1431,6 @@ OnInit(HWND hwnd)
    ShowButtons(hwnd);
 }
 
-/* What would run is not looked at: that is saved first. */
-static BOOL
-IsProgram(LPCWSTR pszName)
-{
-   static const WCHAR szTypes[] = L".exe.com.bat.cmd.msi.msp.scr.pif.lnk.url.cpl.hta.reg.vbs.vbe.js.jse.wsf.wsh.ps1.jar.";
-   WCHAR szType[16];
-
-   wnsprintfW(szType, COUNTOF(szType), L"%s.", PathFindExtension(pszName));
-   return lstrlen(szType) > 2 && StrStrI(szTypes, szType) != NULL;
-}
-
 static VOID
 ShowLocalMenu(HWND hwnd, LPARAM lPoint)
 {
@@ -1231,7 +1456,7 @@ ShowMenu(HWND hwnd, LPARAM lPoint)
 {
    const ITEM *pItem = ItemAt(Selected());
    BOOL bFile = pItem && pItem->nKind == KIND_WEBFILE, bKept = bFile && NetWebOnlySaves(pItem->szPath);
-   UINT auFits[12], uId;
+   UINT auFits[16], uId;
    WCHAR szPath[NETPATH_CCH];
    INT i, c = 0;
 
@@ -1243,9 +1468,11 @@ ShowMenu(HWND hwnd, LPARAM lPoint)
       auFits[c++] = bKept && !IsProgram(pItem->szName) ? IDC_NET_VIEW : IDOK;
    if (bFile)
       auFits[c++] = IDC_NET_VIEWWITH;
+   if (PageOf(pItem) && pItem->nKind == KIND_DEVICE)
+      auFits[c++] = IDC_NET_PAGE;
    if (IsOnServer(pItem))
       auFits[c++] = IDC_NET_SAVE;
-   if (pItem->szPath[0])
+   if (pItem->szPath[0] && pItem->nKind != KIND_UPNP)
       auFits[c++] = IDC_NET_COPY;
    if (CanUpload()) {
       if (IsClipboardFormatAvailable(CF_HDROP))
@@ -1259,6 +1486,8 @@ ShowMenu(HWND hwnd, LPARAM lPoint)
    if (IsFolder(pItem))
       auFits[c++] = IDC_NET_DRIVE;
    auFits[c++] = IDC_NET_REFRESH;
+   if (HasProperties(pItem))
+      auFits[c++] = IDC_NET_PROPERTIES;
    lstrcpyn(szPath, pItem->szPath, COUNTOF(szPath));
    uId = NetMenuAsk(hwnd, s_hwndList, lPoint, auFits, c);
    if (!uId)
@@ -1414,7 +1643,17 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
             NetWhoForget();
          return TRUE;
       }
+      if (wParam == ID_DEVICETIMER) {
+         KillTimer(hwnd, ID_DEVICETIMER);
+         NetDeviceFind(hwnd, UM_DEVICES, ++s_nDevices);
+         return TRUE;
+      }
       ShowWaiting(hwnd);
+      return TRUE;
+
+   /* Something has been connected, or is gone. */
+   case WM_DEVICECHANGE:
+      SetTimer(hwnd, ID_DEVICETIMER, DEVICE_MS, NULL);
       return TRUE;
 
    /* Windows ends. What is half there on a server goes, if there is still time. */
@@ -1457,6 +1696,27 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       pv = Parcel_Take(hwnd, uMsg, lParam);
       if (wParam == s_nSearch && (pv || !lParam))         /* 0: that was all */
          OnFound(hwnd, (NETCOMPUTER *)pv);
+      LocalFree(pv);
+      return TRUE;
+
+   case UM_DEVICES:
+      pv = Parcel_Take(hwnd, uMsg, lParam);
+      if (wParam == s_nDevices && pv)
+         OnDevices(hwnd, (NETDEVICES *)pv);
+      LocalFree(pv);
+      return TRUE;
+
+   case UM_UPNP:
+      pv = Parcel_Take(hwnd, uMsg, lParam);
+      if (wParam == s_nSearch && pv)
+         OnUpnp(hwnd, (const NETUPNP *)pv);
+      LocalFree(pv);
+      return TRUE;
+
+   case UM_PROPERTIES:
+      pv = Parcel_Take(hwnd, uMsg, lParam);
+      if (wParam == s_nProperties && (pv || !lParam))
+         OnProperties(hwnd, pv);
       LocalFree(pv);
       return TRUE;
 
@@ -1531,6 +1791,13 @@ NetworkDlgProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
       case IDC_NET_REMOVE:
          Remove();
          break;
+      case IDC_NET_PAGE:
+         if (ItemAt(Selected()))
+            OpenPage(hwnd, ItemAt(Selected()));
+         return TRUE;
+      case IDC_NET_PROPERTIES:
+         ShowProperties(hwnd);
+         return TRUE;
       case IDC_NET_REFRESH:
          if (IsLocal())
             NetLocalRefresh();
@@ -1586,6 +1853,13 @@ IsKeyForJobs(const MSG *pMsg)
       GetKeyState(VK_MENU) >= 0 && IsHere();
 }
 
+/* Alt+Enter on a line of the list. */
+static BOOL
+IsKeyForProperties(const MSG *pMsg)
+{
+   return pMsg->message == WM_SYSKEYDOWN && pMsg->wParam == VK_RETURN && pMsg->hwnd == s_hwndList;
+}
+
 /* Ctrl+2, Ctrl+1 and F6, as in File Manager: two folders, one, and from one to the other. */
 static BOOL
 IsKeyForTwo(const MSG *pMsg)
@@ -1622,6 +1896,8 @@ NetworkRun(VOID)
    if (ShowOpenOne())
       return;
 
+   /* The properties of Windows want it. */
+   OleInitialize(NULL);
    icc.dwSize = sizeof(icc);
    icc.dwICC = ICC_LISTVIEW_CLASSES;
    InitCommonControlsEx(&icc);
@@ -1645,6 +1921,10 @@ NetworkRun(VOID)
          NetJobsShow(&c_owner);
          continue;
       }
+      if (IsKeyForProperties(&msg)) {
+         ShowProperties(s_hwndNetwork);
+         continue;
+      }
       if (IsKeyForTwo(&msg) || IsDialogMessage(s_hwndNetwork, &msg) || NetJobsKey(&msg))
          continue;
       TranslateMessage(&msg);
@@ -1653,4 +1933,5 @@ NetworkRun(VOID)
    NetJobsEnd();
    DestroyWindow(s_hwndNetwork);
    NetProgressWait();
+   OleUninitialize();
 }

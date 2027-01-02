@@ -18,6 +18,7 @@
 #include "wfnetfile.h"
 #include "wfnetweb.h"
 #include "wfnetfetch.h"
+#include "wfnetdevice.h"
 #include "../../src/safename.h"
 
 #include <shlwapi.h>
@@ -139,7 +140,8 @@ SaveOne(SAVE *pSave, const NETWAITER *pWaiter, NETFTPPUT **ppFtp, LPCWSTR pszUrl
    CloseHandle(pSave->hFile);
 
    if (!dwError && !pWork->bStopped) {
-      MarkAsFromElsewhere(pSave->szPart);
+      if (!NetDeviceIs(pSave->szUrl))
+         MarkAsFromElsewhere(pSave->szPart);
 
       /* Another one of that name may have come while this one was waiting or on its way: nobody was asked about that. */
       if (pSave->bReplace || pszPath != pSave->szPath) {

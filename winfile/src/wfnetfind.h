@@ -35,3 +35,6 @@ BOOL NetFindReadName(LPCSTR pszAnswer, NETCOMPUTER *pComputer);
 
 /* The port and the path of a web address in the answer, if it is one of the computer that sent it. */
 BOOL NetFindReadPlace(LPCSTR pszAnswer, LPCSTR pszSender, USHORT *pusPort, LPSTR pszPath, INT cchPath);
+
+/* The text of the first element of this name in XML, whatever its prefix. NULL if there is none. */
+LPCSTR NetFindElement(LPCSTR psz, LPCSTR pszName, INT *pcch);

@@ -23,13 +23,12 @@
 #include <shlwapi.h>
 
 #include "wfnetfind.h"
+#include "wfnetcast.h"
 #include "../../src/parcel.h"
 
 #define PORT_DISCOVERY  3702
-#define ASK_AGAIN_MS    700      /* a packet may get lost */
 #define LISTEN_MS       4000
 #define NAME_MS         3000
-#define NETWORKS_MAX    16
 #define ANSWERS_MAX     256
 #define ID_CCH          128
 #define PATH_CCH        256
@@ -40,6 +39,8 @@ typedef struct {
    UINT uMsg;
    WPARAM nSearch;
    LONG cBusy;                   /* threads that may still post; the last one says that it is over */
+   CHAR (*pszKnown)[ID_CCH];     /* who has answered, only for the thread that listens */
+   INT cKnown;
 } SEARCH;
 
 typedef struct {
@@ -73,9 +74,8 @@ static const CHAR s_szGet[] =
 
 /* ---- Reading the answers ---- */
 
-/* The text of the first element of this name, whatever its prefix. NULL if there is none. */
-static LPCSTR
-FindElement(LPCSTR psz, LPCSTR pszName, INT *pcch)
+LPCSTR
+NetFindElement(LPCSTR psz, LPCSTR pszName, INT *pcch)
 {
    INT cchName = lstrlenA(pszName);
    LPCSTR pszStart = psz, pszEnd;
@@ -125,7 +125,7 @@ BOOL
 NetFindReadName(LPCSTR pszAnswer, NETCOMPUTER *pComputer)
 {
    INT cch, cchName, i;
-   LPCSTR psz = FindElement(pszAnswer, "Computer", &cch);
+   LPCSTR psz = NetFindElement(pszAnswer, "Computer", &cch);
 
    if (!psz)
       return FALSE;
@@ -147,7 +147,7 @@ BOOL
 NetFindReadPlace(LPCSTR pszAnswer, LPCSTR pszSender, USHORT *pusPort, LPSTR pszPath, INT cchPath)
 {
    INT cch, cchSender = lstrlenA(pszSender);
-   LPCSTR psz = FindElement(pszAnswer, "XAddrs", &cch);
+   LPCSTR psz = NetFindElement(pszAnswer, "XAddrs", &cch);
    LPCSTR pszEnd = psz ? psz + cch : NULL;
 
    for (; psz && psz < pszEnd; psz++) {
@@ -182,7 +182,7 @@ ReadId(LPCSTR pszAnswer, LPSTR pszId)
    LPCSTR psz = StrStrA(pszAnswer, "EndpointReference");
    INT cch = 0, i;
 
-   psz = psz ? FindElement(psz, "Address", &cch) : NULL;
+   psz = psz ? NetFindElement(psz, "Address", &cch) : NULL;
    if (!psz || cch <= 0 || cch >= ID_CCH)
       return FALSE;
    for (i = 0; i < cch; i++)
@@ -308,14 +308,15 @@ NameThread(LPVOID pv)
 }
 
 static VOID
-TakeAnswer(SEARCH *pSearch, LPCSTR pszPacket, IN_ADDR addr, CHAR (*pszKnown)[ID_CCH], INT *pcKnown)
+TakeAnswer(VOID *pv, LPCSTR pszPacket, IN_ADDR addr)
 {
+   SEARCH *pSearch = pv;
    ANSWER *pAnswer;
    HANDLE hThread;
    INT i;
 
    /* Printers and televisions answer too. */
-   if (*pcKnown >= ANSWERS_MAX || !StrStrA(pszPacket, "ProbeMatch") || !StrStrA(pszPacket, ":Computer"))
+   if (pSearch->cKnown >= ANSWERS_MAX || !StrStrA(pszPacket, "ProbeMatch") || !StrStrA(pszPacket, ":Computer"))
       return;
 
    pAnswer = LocalAlloc(LPTR, sizeof(*pAnswer));
@@ -323,12 +324,12 @@ TakeAnswer(SEARCH *pSearch, LPCSTR pszPacket, IN_ADDR addr, CHAR (*pszKnown)[ID_
       return;
    if (!ReadId(pszPacket, pAnswer->szId))
       lstrcpynA(pAnswer->szId, inet_ntoa(addr), ID_CCH);
-   for (i = 0; i < *pcKnown; i++)
-      if (!lstrcmpiA(pszKnown[i], pAnswer->szId)) {
+   for (i = 0; i < pSearch->cKnown; i++)
+      if (!lstrcmpiA(pSearch->pszKnown[i], pAnswer->szId)) {
          LocalFree(pAnswer);
          return;
       }
-   lstrcpynA(pszKnown[(*pcKnown)++], pAnswer->szId, ID_CCH);
+   lstrcpynA(pSearch->pszKnown[pSearch->cKnown++], pAnswer->szId, ID_CCH);
 
    pAnswer->pSearch = pSearch;
    pAnswer->addr = addr;
@@ -345,94 +346,24 @@ TakeAnswer(SEARCH *pSearch, LPCSTR pszPacket, IN_ADDR addr, CHAR (*pszKnown)[ID_
    }
 }
 
-/* One for each network: Windows would send it into one of them only. */
-static INT
-OpenSockets(SOCKET *ps)
-{
-   CHAR szHost[256];
-   struct hostent *phe;
-   SOCKADDR_IN sin;
-   INT i, c = 0;
-
-   if (gethostname(szHost, sizeof(szHost)) || (phe = gethostbyname(szHost)) == NULL || phe->h_addrtype != AF_INET)
-      return 0;
-   for (i = 0; phe->h_addr_list[i] && c < NETWORKS_MAX; i++) {
-      ZeroMemory(&sin, sizeof(sin));
-      sin.sin_family = AF_INET;
-      CopyMemory(&sin.sin_addr, phe->h_addr_list[i], sizeof(sin.sin_addr));
-      ps[c] = socket(AF_INET, SOCK_DGRAM, 0);
-      if (ps[c] == INVALID_SOCKET)
-         continue;
-      /* 9 is IP_MULTICAST_IF of Winsock 2. */
-      if (bind(ps[c], (SOCKADDR *)&sin, sizeof(sin)) ||
-         setsockopt(ps[c], IPPROTO_IP, 9, (const CHAR *)&sin.sin_addr, sizeof(sin.sin_addr)))
-         closesocket(ps[c]);
-      else
-         c++;
-   }
-   return c;
-}
-
 static VOID
-SendProbe(const SOCKET *ps, INT c)
+MakeProbe(LPSTR pszPacket)
 {
-   CHAR szPacket[1024], szId[40];
-   SOCKADDR_IN sin;
-   INT i;
+   CHAR szId[40];
 
-   ZeroMemory(&sin, sizeof(sin));
-   sin.sin_family = AF_INET;
-   sin.sin_addr.s_addr = inet_addr("239.255.255.250");
-   sin.sin_port = htons(PORT_DISCOVERY);
-   for (i = 0; i < c; i++) {
-      MakeId(szId);
-      wsprintfA(szPacket, s_szProbe, szId);
-      sendto(ps[i], szPacket, lstrlenA(szPacket), 0, (SOCKADDR *)&sin, sizeof(sin));
-   }
+   MakeId(szId);
+   wsprintfA(pszPacket, s_szProbe, szId);
 }
 
 static DWORD WINAPI
 SearchThread(LPVOID pv)
 {
    SEARCH *pSearch = pv;
-   SOCKET as[NETWORKS_MAX];
-   INT c = OpenSockets(as), cKnown = 0, i;
-   LPSTR pszPacket = LocalAlloc(LPTR, PACKET_CB);
-   CHAR (*pszKnown)[ID_CCH] = LocalAlloc(LPTR, ANSWERS_MAX * ID_CCH);
-   DWORD dwStart = GetTickCount();
-   BOOL bAgain = FALSE;
 
-   if (c && pszPacket && pszKnown) {
-      SendProbe(as, c);
-      while (GetTickCount() - dwStart < LISTEN_MS) {
-         TIMEVAL tv = { 0, 100000 };
-         FD_SET set;
-
-         if (!bAgain && GetTickCount() - dwStart >= ASK_AGAIN_MS) {
-            SendProbe(as, c);
-            bAgain = TRUE;
-         }
-         set.fd_count = c;
-         CopyMemory(set.fd_array, as, c * sizeof(as[0]));
-         if (select(0, &set, NULL, NULL, &tv) <= 0)
-            continue;
-         for (i = 0; i < (INT)set.fd_count; i++) {
-            SOCKADDR_IN sin;
-            INT cbFrom = sizeof(sin);
-            INT cb = recvfrom(set.fd_array[i], pszPacket, PACKET_CB - 1, 0, (SOCKADDR *)&sin, &cbFrom);
-
-            if (cb > 0) {
-               pszPacket[cb] = '\0';
-               TakeAnswer(pSearch, pszPacket, sin.sin_addr, pszKnown, &cKnown);
-            }
-         }
-      }
-   }
-
-   for (i = 0; i < c; i++)
-      closesocket(as[i]);
-   LocalFree(pszPacket);
-   LocalFree(pszKnown);
+   pSearch->pszKnown = LocalAlloc(LPTR, ANSWERS_MAX * ID_CCH);
+   if (pSearch->pszKnown)
+      NetCastAsk(PORT_DISCOVERY, MakeProbe, TakeAnswer, pSearch, LISTEN_MS);
+   LocalFree(pSearch->pszKnown);
    Leave(pSearch);
    return 0;
 }

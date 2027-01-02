@@ -28,7 +28,7 @@ typedef struct {
    NETENTRY *pEntries;
 } NETPAGE;
 
-BOOL NetWebIs(LPCWSTR pszPath);  /* "http://...", "https://..." or "ftp://..." */
+BOOL NetWebIs(LPCWSTR pszPath);  /* "http://...", "https://...", "ftp://..." or a device, see wfnetdevice.h */
 
 /* Returns at once and asks in a thread. Then uMsg is posted to hwnd with nJob in wParam and in lParam a NETPAGE, for
    NetWebFree. The question for name and password is that of Windows, in front of hwnd, which can keep them. */

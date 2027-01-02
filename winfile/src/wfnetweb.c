@@ -13,6 +13,7 @@
 #include "wfnetweb.h"
 #include "wfnetftp.h"
 #include "wfnetdav.h"
+#include "wfnetdevice.h"
 #include "wfnetdavput.h"
 #include "../../src/version.h"
 #include "../../src/update/http.h"
@@ -40,7 +41,7 @@ BOOL
 NetWebIs(LPCWSTR pszPath)
 {
    return StrCmpNIW(pszPath, L"https://", 8) == 0 || StrCmpNIW(pszPath, L"http://", 7) == 0 ||
-      NetFtpIs(pszPath);
+      NetFtpIs(pszPath) || NetDeviceIs(pszPath);
 }
 
 /* ---- Getting a page or a file ---- */
@@ -50,7 +51,7 @@ NetWebIs(LPCWSTR pszPath)
 static BOOL
 MayGoOn(const HTTPGET *pGet, LPCWSTR pszFrom, LPCWSTR pszTo)
 {
-   return NetWebIs(pszTo) && !NetFtpIs(pszTo) &&
+   return NetWebIs(pszTo) && !NetFtpIs(pszTo) && !NetDeviceIs(pszTo) &&
       (!pGet->pszMethod || lstrcmpW(pGet->pszMethod, L"PROPFIND") == 0) &&
       (StrCmpNIW(pszFrom, L"https://", 8) != 0 || StrCmpNIW(pszTo, L"https://", 8) == 0);
 }
@@ -114,6 +115,8 @@ NetWebGet(const NETWAITER *pWaiter, LPCWSTR pszUrl, HTTPSINK pfnSink, VOID *pvSi
 
    if (NetFtpIs(pszUrl))
       return NetFtpGet(pWaiter, pszUrl, pfnSink, pvSink);
+   if (NetDeviceIs(pszUrl))
+      return NetDeviceGet(pWaiter, pszUrl, pfnSink, pvSink);
    lstrcpynW(szUrl, pszUrl, COUNTOF(szUrl));
    ZeroMemory(&get, sizeof(get));
    get.pfnSink = pfnSink;
@@ -183,6 +186,8 @@ NetWebRead(const NETWAITER *pWaiter, NETPAGE *pPage)
 {
    if (NetFtpIs(pPage->szUrl))
       pPage->dwError = NetFtpList(pWaiter, pPage->szUrl, &pPage->pEntries, &pPage->cEntries);
+   else if (NetDeviceIs(pPage->szUrl))
+      pPage->dwError = NetDeviceList(pWaiter, pPage->szUrl, &pPage->pEntries, &pPage->cEntries);
    else
       ReadPage(pWaiter, pPage);
 }
@@ -287,7 +292,7 @@ NetWebOnlySaves(LPCWSTR pszUrl)
    NetWhoOrigin(pszUrl, szOrigin);
    bKnown = NetWhoKnown(szOrigin, &who);
    NetWhoWipe(&who);
-   return bKnown || NetFtpIs(pszUrl);
+   return bKnown || NetFtpIs(pszUrl) || NetDeviceIs(pszUrl);
 }
 
 static BOOL
@@ -336,7 +341,7 @@ PlayIt(LPCWSTR pszUrl)
 BOOL
 NetWebOpen(HWND hwnd, LPCWSTR pszUrl)
 {
-   if (!NetWebIs(pszUrl) || NetFtpIs(pszUrl))
+   if (!NetWebIs(pszUrl) || NetFtpIs(pszUrl) || NetDeviceIs(pszUrl))
       return FALSE;
    FrontPass_Give();
    return (IsPlayed(pszUrl) && PlayIt(pszUrl)) ||

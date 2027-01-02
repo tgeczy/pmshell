@@ -56,7 +56,7 @@ BEGIN
     MENUITEM    "&Format Drive...",  IDM_FORMAT
     MENUITEM    SEPARATOR
     MENUITEM    "&Select Drive...", IDM_DRIVESMORE
-    MENUITEM    "&Network...\tCtrl+Shift+K", IDM_NETWORK
+    MENUITEM    "&Network and Devices...\tCtrl+Shift+K", IDM_NETWORK
     END
     POPUP       "&Tree"
     BEGIN
@@ -143,6 +143,7 @@ BEGIN
     MENUITEM    "&Open\tEnter",         IDOK
     MENUITEM    "&View",                IDC_NET_VIEW
     MENUITEM    "Open &With...",        IDC_NET_VIEWWITH
+    MENUITEM    "Open Its Pa&ge in the Browser", IDC_NET_PAGE
     MENUITEM    "&Save As...\tCtrl+S",  IDC_NET_SAVE
     MENUITEM    SEPARATOR
     MENUITEM    "&Copy\tCtrl+C",        IDC_NET_COPY
@@ -154,6 +155,7 @@ BEGIN
     MENUITEM    "&Drive Letter...",     IDC_NET_DRIVE
     MENUITEM    SEPARATOR
     MENUITEM    "&Refresh\tF5",         IDC_NET_REFRESH
+    MENUITEM    "Propert&ies\tAlt+Enter", IDC_NET_PROPERTIES
     END
 END
 
@@ -612,7 +614,7 @@ BEGIN
     MH_MYITEMS+IDM_STOPSHARE,   "Stops sharing a directory"
 
     MH_MYITEMS+IDM_DRIVESMORE,  "Selects a different drive"
-    MH_MYITEMS+IDM_NETWORK,     "Shows the computers and shared folders on your network"
+    MH_MYITEMS+IDM_NETWORK,     "Shows the computers on your network, and devices without a drive letter"
 
     MH_MYITEMS+IDM_EXPONE,      "Displays another level of a directory"
     MH_MYITEMS+IDM_EXPSUB,      "Displays all levels of a directory"
@@ -730,7 +732,7 @@ STRINGTABLE
 BEGIN
     IDS_NET_TITLE,                "Network"
     IDS_NET_TITLEOF,              "%s - Network"
-    IDS_NET_PLACES,               "&Computers and places:"
+    IDS_NET_PLACES,               "&Computers, devices and places:"
     IDS_NET_FOLDERSOF,            "&Shared folders of %s:"
     IDS_NET_LOOKING,              "Looking for computers..."
     IDS_NET_LOOKINGAT,            "Looking at %s..."
@@ -821,6 +823,14 @@ BEGIN
     IDS_JOB_MINUTES,              "about %d minutes left"
     IDS_JOB_HOUR,                 "about an hour and %d minutes left"
     IDS_JOB_HOURS,                "about %d hours and %d minutes left"
+    IDS_NET_DEVICE,               "Connected device"
+    IDS_NET_MEDIASERVER,          "Media server"
+    IDS_NET_ONLYREAD,             "Files can be copied from a device, but not to it."
+    IDS_NET_NOPROPERTIES,         "Windows has no properties for %s."
+    IDS_NET_RECEIVER,             "Media receiver"
+    IDS_NET_ROUTER,               "Router"
+    IDS_NET_OTHERDEVICE,          "Device on the network"
+    IDS_NET_NOPAGEOFITS,          "%s has no page of its own, and nothing that could be opened here."
     IDS_NET_MERGEMANY,            "%d of these files and folders are there already. Do you want to add to them? Files with the same names are replaced."
 END
 

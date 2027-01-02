@@ -220,6 +220,7 @@
 #define IDC_PLACES         398
 #define IDC_SEVERAL   399
 #define IDC_OLDPICTURES 396
+#define IDC_FINDMEDIA 400
 #define IDC_PAIRCHOICE  395
 
 #define IDD_ASSOCFIRST     100
