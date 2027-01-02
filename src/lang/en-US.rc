@@ -90,6 +90,7 @@ IDM_MAIN MENU
         MENUITEM "&Groups in This Workspace...",            IDM_WORKSPACE_GROUPS
         MENUITEM "&Rename This Workspace...",               IDM_WORKSPACE_RENAME
         MENUITEM "&Delete This Workspace...",               IDM_WORKSPACE_DELETE
+        MENUITEM "&Order of Workspaces...",                 IDM_WORKSPACE_ORDER
         MENUITEM SEPARATOR
     }
     POPUP "&Help"
@@ -440,6 +441,19 @@ FONT 8, "MS Shell Dlg"
     LISTBOX         IDC_EXITCHOICES, 7, 18, 186, 64, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
     DEFPUSHBUTTON   "OK", IDOK, 89, 89, 50, 14
     PUSHBUTTON      "Cancel", IDCANCEL, 143, 89, 50, 14
+}
+
+DLG_WSORDER DIALOGEX 0, 0, 200, 142
+STYLE DS_MODALFRAME | DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Order of Workspaces"
+FONT 8, "MS Shell Dlg"
+{
+    LTEXT           "&Workspaces, by the number of their key:", -1, 7, 7, 186, 8
+    LISTBOX         IDC_WSORDER, 7, 18, 128, 96, LBS_NOINTEGRALHEIGHT | LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "Move &Up", IDC_MOVEUP, 143, 18, 50, 14
+    PUSHBUTTON      "Move &Down", IDC_MOVEDOWN, 143, 36, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 89, 121, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 143, 121, 50, 14
 }
 
 /* The same with a button for each choice, as in Windows XP: the title and the flag are pictures with a name there, too.
@@ -1136,13 +1150,14 @@ STRINGTABLE
     IDS_WS_RENAMETITLE  "Rename Workspace"
     IDS_WS_NAMELABEL    "Workspace &name:"
     IDS_WS_EXISTS       "There is already a workspace named %s."
-    IDS_WS_FULL         "There are nine workspaces already, and that is the most there can be."
+    IDS_WS_FULL         "There are ten workspaces already, and that is the most there can be."
     IDS_WS_ALLHERE      "The %s workspace always has every group. To show only some of them, choose New Workspace on the Workspace menu."
     IDS_WS_DELETE       "Delete the workspace %s? Its groups and the programs in them stay: they are all in the workspace %s."
     IDS_WS_INALL        "%s is in every workspace, and cannot be taken out of one."
     IDS_WS_GROUPSTITLE  "Groups in %s"
     IDS_WS_VIEW         "%s workspace, visible groups"
     IDS_WS_ONLYVIEW     "Workspace, visible groups"
+    IDS_WS_PLACE        "%u  %s"
     IDS_TAKEOUT         "&Delete from This Workspace\tDel"
     IDS_TWIN            "%s in the group %s starts the same program already.\n\nCreate a duplicate?"
     IDS_TWINS           "%s of these files have an item already, such as %s in the group %s.\n\nCreate duplicates for them too? No creates only the others."

@@ -201,7 +201,7 @@ static void the_menu_shows_as_many_groups_as_the_user_wants(void)
 static void ChooseInSettings(HWND hwndDlg)
 {
     CHECK_INT(SendDlgItemMessageW(hwndDlg, IDC_GROUPORDER, CB_GETCURSEL, 0, 0), GROUPS_BYNAME);
-    CHECK_INT(GetDlgItemInt(hwndDlg, IDC_MENUGROUPS, NULL, FALSE), 9);
+    CHECK_INT(GetDlgItemInt(hwndDlg, IDC_MENUGROUPS, NULL, FALSE), 10);
     SendDlgItemMessageW(hwndDlg, IDC_GROUPORDER, CB_SETCURSEL, GROUPS_BYVISITS, 0);
     Dialog_SetText(hwndDlg, IDC_MENUGROUPS, L"3");
     Dialog_Press(hwndDlg, IDOK);

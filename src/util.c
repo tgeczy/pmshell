@@ -217,7 +217,10 @@ void Menu_FormatEntry(UINT nDigit, const WCHAR *pszName, WCHAR *pszOut, UINT cch
     UINT cch;
 
     pszOut[0] = L'\0';
-    if (nDigit != 0)
+    /* The tenth has the key 0, as on the keyboard. */
+    if (nDigit == 10)
+        Str_Copy(pszOut, cchOut, L"1&0 ");
+    else if (nDigit != 0)
         wnsprintfW(pszOut, (int)cchOut, L"&%u ", nDigit);
 
     for (cch = (UINT)lstrlenW(pszOut); *pszName != L'\0' && cch + 2 < cchOut; pszName++)

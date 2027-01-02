@@ -16,9 +16,15 @@
 
 #include "model.h"
 
-/* They are numbered from 1, which has every group and is Home unless the user calls it something else, and a number is free again when its workspace is deleted. */
+/*
+ * They are numbered from 1, which has every group and is Home unless the
+ * user calls it something else, and a number is free again when its
+ * workspace is deleted. The settings know each by this number, which it
+ * keeps. The user sees its place, which is that of the key with Ctrl and can
+ * be changed; Home always has the first.
+ */
 #define WORKSPACE_DEFAULT   1
-#define WORKSPACES_MAX      9
+#define WORKSPACES_MAX      10
 #define WORKSPACE_CCH       64
 
 /* At start: the one the user was in last. */
@@ -47,9 +53,14 @@ void Workspaces_New(HWND hwndOwner);
 void Workspaces_ChooseGroups(HWND hwndOwner);
 void Workspaces_Rename(HWND hwndOwner);
 void Workspaces_Delete(HWND hwndOwner);
+void Workspaces_ChooseOrder(HWND hwndOwner);
+
+/* All but Home, as they stand now, and how they are to stand. panOrder has WORKSPACES_MAX; returns how many there are. */
+UINT Workspaces_GetOrder(UINT *panOrder);
+void Workspaces_SetOrder(const UINT *panOrder, UINT c);
 
 /* To another workspace. The user is told where they are now, a few seconds later; or that there is none with this number. */
-void Workspaces_Go(UINT n);
+void Workspaces_Go(UINT nPlace);
 
 /* What the place with the minimized groups is called: "Work workspace, visible groups". */
 void Workspaces_GetViewName(WCHAR *pszOut, UINT cchOut);

@@ -316,6 +316,7 @@ static BOOL DoCommand(HWND hwnd, UINT id)
     case IDM_WORKSPACE_NEW:       Workspaces_New(hwnd);                                        break;
     case IDM_WORKSPACE_GROUPS:    Workspaces_ChooseGroups(hwnd);                               break;
     case IDM_WORKSPACE_RENAME:    Workspaces_Rename(hwnd);                                     break;
+    case IDM_WORKSPACE_ORDER:   Workspaces_ChooseOrder(hwnd);                       break;
     case IDM_WORKSPACE_DELETE:    Workspaces_Delete(hwnd);                                     break;
     case IDM_ACTION_TRAYICONS:    TrayDlg_ShowIcons(hwnd);                                     break;
     case IDM_ACTION_NOTES:        TrayDlg_ShowNotes(hwnd);                                     break;

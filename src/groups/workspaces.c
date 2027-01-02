@@ -38,6 +38,78 @@ static BOOL IsThere(UINT n)
     return szName[0] != L'\0';
 }
 
+/* ---- Their places ---- */
+
+static UINT s_anPlaces[WORKSPACES_MAX + 1];     /* which workspace each place has; 0 is not used */
+
+/* Anything but each number once, with Home first, is not believed: then they stand as they were made. */
+static void ReadPlaces(void)
+{
+    WCHAR szOrder[64];
+    const WCHAR *psz = szOrder;
+    BOOL afHas[WORKSPACES_MAX + 1];
+    BOOL fGood = TRUE;
+    UINT i;
+
+    ZeroMemory(afHas, sizeof(afHas));
+    Settings_GetWorkspaceOrder(szOrder, ARRAYSIZE(szOrder));
+    for (i = 1; fGood && i <= WORKSPACES_MAX; i++)
+    {
+        int n = StrToIntW(psz);
+
+        fGood = n >= 1 && n <= WORKSPACES_MAX && !afHas[n];
+        if (fGood)
+        {
+            afHas[n] = TRUE;
+            s_anPlaces[i] = (UINT)n;
+        }
+        psz = StrChrW(psz, L' ');
+        psz = psz != NULL ? psz + 1 : L"";
+    }
+    if (fGood && s_anPlaces[1] == WORKSPACE_DEFAULT)
+        return;
+    for (i = 1; i <= WORKSPACES_MAX; i++)
+        s_anPlaces[i] = i;
+}
+
+UINT Workspaces_GetOrder(UINT *panOrder)
+{
+    UINT i, c = 0;
+
+    ReadPlaces();
+    for (i = 2; i <= WORKSPACES_MAX; i++)
+        if (IsThere(s_anPlaces[i]))
+            panOrder[c++] = s_anPlaces[i];
+    return c;
+}
+
+void Workspaces_SetOrder(const UINT *panOrder, UINT c)
+{
+    WCHAR szOrder[64] = L"1";
+    BOOL afHas[WORKSPACES_MAX + 1];
+    UINT i;
+
+    ZeroMemory(afHas, sizeof(afHas));
+    afHas[WORKSPACE_DEFAULT] = TRUE;
+    for (i = 0; i < c; i++)
+    {
+        afHas[panOrder[i]] = TRUE;
+        wnsprintfW(szOrder + lstrlenW(szOrder), 8, L" %u", panOrder[i]);
+    }
+
+    /* The free ones come after them. */
+    for (i = 1; i <= WORKSPACES_MAX; i++)
+        if (!afHas[i])
+            wnsprintfW(szOrder + lstrlenW(szOrder), 8, L" %u", i);
+    Settings_SetWorkspaceOrder(szOrder);
+    ReadPlaces();
+}
+
+void Workspaces_ChooseOrder(HWND hwndOwner)
+{
+    WorkspaceDlg_Order(hwndOwner);
+}
+
 /* The menu is there only if the user wants workspaces. It is taken off the bar, and kept. */
 static void ShowMenu(void)
 {
@@ -187,19 +259,22 @@ static void Use(UINT n)
     NameFrame();
 }
 
-void Workspaces_Go(UINT n)
+void Workspaces_Go(UINT nPlace)
 {
     WCHAR szNumber[16];
     WCHAR szText[64];
+    UINT n;
 
     if (!g_settings.fWorkspaces)
     {
         Search_Tell(Str_Load(IDS_WS_OFF));
         return;
     }
+    ReadPlaces();
+    n = nPlace >= 1 && nPlace <= WORKSPACES_MAX ? s_anPlaces[nPlace] : 0;
     if (!IsThere(n))
     {
-        wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", n);
+        wnsprintfW(szNumber, ARRAYSIZE(szNumber), L"%u", nPlace);
         wnsprintfW(szText, ARRAYSIZE(szText), Str_Load(IDS_WS_NONE), szNumber);
         Search_Tell(szText);
         return;
@@ -242,12 +317,15 @@ static BOOL AskName(HWND hwndOwner, UINT idsTitle, WCHAR *pszName, UINT nOwn)
 void Workspaces_New(HWND hwndOwner)
 {
     WCHAR szName[WORKSPACE_CCH] = L"";
-    UINT n = WORKSPACE_DEFAULT + 1;
-    UINT i;
+    UINT nPlace = 2;
+    UINT i, n;
 
-    while (n <= WORKSPACES_MAX && IsThere(n))
-        n++;
-    if (n > WORKSPACES_MAX)
+    /* The first place that is free. */
+    ReadPlaces();
+    while (nPlace <= WORKSPACES_MAX && IsThere(s_anPlaces[nPlace]))
+        nPlace++;
+    n = nPlace <= WORKSPACES_MAX ? s_anPlaces[nPlace] : 0;
+    if (n == 0)
     {
         Msg_Show(hwndOwner, IDS_WS_FULL, NULL, NULL, MB_OK | MB_ICONINFORMATION);
         return;
@@ -345,20 +423,26 @@ void Workspaces_FillMenu(HMENU hMenu)
     WCHAR szName[WORKSPACE_CCH];
     WCHAR szEntry[2 * WORKSPACE_CCH + 16];
     BOOL fNamed = s_nCurrent != WORKSPACE_DEFAULT;
-    UINT n;
+    UINT c = 0;
+    UINT i;
 
-    for (n = WORKSPACE_DEFAULT; n <= WORKSPACES_MAX; n++)
+    ReadPlaces();
+    for (i = 1; i <= WORKSPACES_MAX; i++)
     {
-        DeleteMenu(hMenu, IDM_WORKSPACE_FIRST + n - 1, MF_BYCOMMAND);
+        UINT n = s_anPlaces[i];
+
+        DeleteMenu(hMenu, IDM_WORKSPACE_FIRST + i - 1, MF_BYCOMMAND);
         if (!IsThere(n))
             continue;
+        c++;
 
         Workspaces_GetName(n, szName, ARRAYSIZE(szName));
-        Menu_FormatEntry(n, szName, szEntry, ARRAYSIZE(szEntry));
-        wnsprintfW(szEntry + lstrlenW(szEntry), 16, L"\tCtrl+%u", n);
-        AppendMenuW(hMenu, MF_STRING | (n == s_nCurrent ? MF_CHECKED : MF_UNCHECKED), IDM_WORKSPACE_FIRST + n - 1, szEntry);
+        Menu_FormatEntry(i, szName, szEntry, ARRAYSIZE(szEntry));
+        wnsprintfW(szEntry + lstrlenW(szEntry), 16, L"\tCtrl+%u", i % 10);
+        AppendMenuW(hMenu, MF_STRING | (n == s_nCurrent ? MF_CHECKED : MF_UNCHECKED), IDM_WORKSPACE_FIRST + i - 1, szEntry);
     }
 
     EnableMenuItem(hMenu, IDM_WORKSPACE_GROUPS, MF_BYCOMMAND | (fNamed ? MF_ENABLED : MF_GRAYED));
+    EnableMenuItem(hMenu, IDM_WORKSPACE_ORDER, MF_BYCOMMAND | (c > 1 ? MF_ENABLED : MF_GRAYED));
     EnableMenuItem(hMenu, IDM_WORKSPACE_DELETE, MF_BYCOMMAND | (fNamed ? MF_ENABLED : MF_GRAYED));
 }

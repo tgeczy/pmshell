@@ -139,3 +139,109 @@ BOOL WorkspaceDlg_Show(HWND hwndOwner)
 {
     return DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_WSGROUPS), hwndOwner, WorkspaceDlgProc, 0) == TRUE;
 }
+
+/* ---- Their order ---- */
+
+typedef struct ORDERDATA {
+    UINT    anOrder[WORKSPACES_MAX];
+    UINT    c;
+    WNDPROC pfnList;
+} ORDERDATA;
+
+/* "3  Work": Home is always the first. */
+static void SetLine(HWND hwndList, const ORDERDATA *pData, UINT i, BOOL fReplace)
+{
+    WCHAR szName[WORKSPACE_CCH];
+    WCHAR szLine[WORKSPACE_CCH + 16];
+
+    Workspaces_GetName(pData->anOrder[i], szName, ARRAYSIZE(szName));
+    wnsprintfW(szLine, ARRAYSIZE(szLine), Str_Load(IDS_WS_PLACE), i + 2, szName);
+    if (fReplace)
+        SendMessageW(hwndList, LB_DELETESTRING, i, 0);
+    SendMessageW(hwndList, LB_INSERTSTRING, i, (LPARAM)szLine);
+}
+
+static void MoveLine(HWND hwndDlg, ORDERDATA *pData, BOOL fUp)
+{
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_WSORDER);
+    UINT i = (UINT)SendMessageW(hwndList, LB_GETCURSEL, 0, 0);
+    UINT iNew = fUp ? i - 1 : i + 1;
+    UINT n;
+
+    SetFocus(hwndList);
+    if (i >= pData->c || iNew >= pData->c)
+    {
+        MessageBeep(MB_OK);
+        return;
+    }
+    n = pData->anOrder[i];
+    pData->anOrder[i] = pData->anOrder[iNew];
+    pData->anOrder[iNew] = n;
+    SetLine(hwndList, pData, i, TRUE);
+    SetLine(hwndList, pData, iNew, TRUE);
+    SendMessageW(hwndList, LB_SETCURSEL, iNew, 0);
+}
+
+/* Ctrl+Up and Ctrl+Down, as for the items of a group and in the list on F6. */
+static LRESULT CALLBACK OrderListProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    ORDERDATA *pData = (ORDERDATA *)GetWindowLongPtrW(GetParent(hwnd), DWLP_USER);
+
+    if (uMsg == WM_KEYDOWN && (wParam == VK_UP || wParam == VK_DOWN) && GetKeyState(VK_CONTROL) < 0)
+    {
+        PostMessageW(GetParent(hwnd), WM_COMMAND, wParam == VK_UP ? IDC_MOVEUP : IDC_MOVEDOWN, 0);
+        return 0;
+    }
+    return CallWindowProcW(pData->pfnList, hwnd, uMsg, wParam, lParam);
+}
+
+static INT_PTR CALLBACK OrderDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    ORDERDATA *pData = (ORDERDATA *)GetWindowLongPtrW(hwndDlg, DWLP_USER);
+    HWND hwndList = GetDlgItem(hwndDlg, IDC_WSORDER);
+    UINT i;
+
+    switch (uMsg)
+    {
+    case WM_INITDIALOG:
+        if (pData != NULL)
+            return TRUE;        /* not from Windows */
+        pData = (ORDERDATA *)lParam;
+        SetWindowLongPtrW(hwndDlg, DWLP_USER, lParam);
+        for (i = 0; i < pData->c; i++)
+            SetLine(hwndList, pData, i, FALSE);
+        SendMessageW(hwndList, LB_SETCURSEL, 0, 0);
+        pData->pfnList = (WNDPROC)SetWindowLongPtrW(hwndList, GWLP_WNDPROC, (LONG_PTR)OrderListProc);
+        return TRUE;
+
+    case WM_COMMAND:
+        switch (LOWORD(wParam))
+        {
+        case IDC_MOVEUP:
+        case IDC_MOVEDOWN:
+            MoveLine(hwndDlg, pData, LOWORD(wParam) == IDC_MOVEUP);
+            return TRUE;
+
+        case IDOK:
+            Workspaces_SetOrder(pData->anOrder, pData->c);
+            EndDialog(hwndDlg, TRUE);
+            return TRUE;
+
+        case IDCANCEL:
+            EndDialog(hwndDlg, FALSE);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+void WorkspaceDlg_Order(HWND hwndOwner)
+{
+    ORDERDATA data;
+
+    ZeroMemory(&data, sizeof(data));
+    data.c = Workspaces_GetOrder(data.anOrder);
+    if (data.c > 0)
+        DialogBoxParamW(g_hInst, MAKEINTRESOURCEW(DLG_WSORDER), hwndOwner, OrderDlgProc, (LPARAM)&data);
+}

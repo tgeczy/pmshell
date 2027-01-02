@@ -13,8 +13,8 @@
 #include "model.h"
 #include "workspaces.h"
 
-/* Groups in the workspace and on the Window menu: as many as Windows itself would show there, and the most there may be. */
-#define MENUGROUPS_DEFAULT  9
+/* Groups in the workspace and on the Window menu: as many as have a key there, and the most there may be. */
+#define MENUGROUPS_DEFAULT  10
 #define MENUGROUPS_MAX      999
 
 #define UPDATEHOURS_DEFAULT 24
@@ -186,6 +186,10 @@ void Settings_SetGroupIcon(const WCHAR *pszRel, const WCHAR *pszIcon);
 /* The colour the user has chosen for a group; CLR_DEFAULT for none. */
 COLORREF Settings_GetGroupColor(const WCHAR *pszRel);
 void Settings_SetGroupColor(const WCHAR *pszRel, COLORREF cr);
+
+/* Which workspace is in which place, as a line of numbers; "" if they stand as they were made. */
+void Settings_GetWorkspaceOrder(WCHAR *pszOut, UINT cchOut);
+void Settings_SetWorkspaceOrder(const WCHAR *pszOrder);
 
 UINT Settings_GetWorkspace(void);
 void Settings_SetWorkspace(UINT n);

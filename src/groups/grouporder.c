@@ -211,8 +211,8 @@ void GroupOrder_FillMenu(HMENU hMenu, const PMGROUP *pgCurrent)
 
     for (i = 0; i < cShown; i++)
     {
-        /* The first nine have a digit to press. */
-        Menu_FormatEntry(i < 9 ? i + 1 : 0, ppGroups[i]->pszName, szEntry, ARRAYSIZE(szEntry));
+        /* The first ten have a digit to press. */
+        Menu_FormatEntry(i < 10 ? i + 1 : 0, ppGroups[i]->pszName, szEntry, ARRAYSIZE(szEntry));
         AppendMenuW(hMenu, MF_STRING | (ppGroups[i] == pgCurrent ? MF_CHECKED : MF_UNCHECKED),
             IDM_WINDOW_CHILDSTART + (UINT)Model_IndexOfGroup(&g_model, ppGroups[i]), szEntry);
     }

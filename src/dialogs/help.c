@@ -88,6 +88,7 @@ static const struct {
     { IDM_WORKSPACE_GROUPS,   L"workspaces.htm" },
     { IDM_WORKSPACE_RENAME,   L"workspaces.htm" },
     { IDM_WORKSPACE_DELETE,   L"workspaces.htm" },
+    { IDM_WORKSPACE_ORDER,    L"workspaces.htm" },
     { IDM_HELP_KEYS,          L"keys.htm" },
     { IDM_HELP_TOPICS,        L"welcome.htm" },
     { IDM_HELP_UPDATE,        L"update.htm" },

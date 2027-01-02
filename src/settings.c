@@ -198,6 +198,7 @@ void Settings_Load(void)
     WCHAR szDir[MAX_PATH];
     WCHAR szFile[MAX_PATH];
     RECT *prc = &g_settings.wpFrame.rcNormalPosition;
+    int nGroups;
 
     /* The user's own file, unless Settings_SetFile named another. */
     if (s_szIniFile[0] == L'\0' &&
@@ -268,7 +269,10 @@ void Settings_Load(void)
     g_settings.nGroupOrder = ReadInt(c_szSettings, L"GroupOrder", GROUPS_BYNAME);
     if (g_settings.nGroupOrder != GROUPS_BYVISITS && g_settings.nGroupOrder != GROUPS_BYHAND)
         g_settings.nGroupOrder = GROUPS_BYNAME;
-    g_settings.nMenuGroups = min(max(0, ReadInt(c_szSettings, L"GroupsOnMenu", MENUGROUPS_DEFAULT)), MENUGROUPS_MAX);
+    /* Up to 0.8.1 nine were shown at first, and that number was written down for everybody. */
+    nGroups = ReadInt(c_szSettings, L"GroupsOnMenu", MENUGROUPS_DEFAULT);
+    nGroups = ReadInt(c_szSettings, L"GroupsShown", nGroups == 9 ? MENUGROUPS_DEFAULT : nGroups);
+    g_settings.nMenuGroups = min(max(0, nGroups), MENUGROUPS_MAX);
 
     g_settings.nIconSize = ReadInt(c_szSettings, L"IconSize", ICONSIZE_NORMAL);
     if (g_settings.nIconSize < ICONSIZE_SMALL || g_settings.nIconSize >= ICONSIZE_COUNT)
@@ -318,7 +322,7 @@ BOOL Settings_SaveOptions(void)
         WriteInt(c_szSettings, L"NotificationMinutes", g_settings.nNoteMinutes) &&
         WriteInt(c_szSettings, L"UpdateHours", g_settings.nUpdateHours) &&
         WriteInt(c_szSettings, L"GroupOrder", g_settings.nGroupOrder) &&
-        WriteInt(c_szSettings, L"GroupsOnMenu", g_settings.nMenuGroups) &&
+        WriteInt(c_szSettings, L"GroupsShown", g_settings.nMenuGroups) &&
         WriteInt(c_szSettings, L"IconSize", g_settings.nIconSize) &&
         WriteInt(c_szSettings, L"Background", g_settings.nBackdrop) &&
         WritePrivateProfileStringW(c_szSettings, L"BackgroundPicture", g_settings.szBackPicture, s_szIniFile);
@@ -691,6 +695,16 @@ COLORREF Settings_GetGroupColor(const WCHAR *pszRel)
 void Settings_SetGroupColor(const WCHAR *pszRel, COLORREF cr)
 {
     WriteColor(c_szColors, GroupKey(pszRel), cr);
+}
+
+void Settings_GetWorkspaceOrder(WCHAR *pszOut, UINT cchOut)
+{
+    GetPrivateProfileStringW(c_szWorkspaces, L"Order", L"", pszOut, cchOut, s_szIniFile);
+}
+
+void Settings_SetWorkspaceOrder(const WCHAR *pszOrder)
+{
+    WritePrivateProfileStringW(c_szWorkspaces, L"Order", pszOrder, s_szIniFile);
 }
 
 UINT Settings_GetWorkspace(void)

@@ -225,6 +225,88 @@ static void the_groups_of_last_time_are_open_again(void)
     g_settings.nStartGroups = nBefore;
 }
 
+/* ---- Their order ---- */
+
+static WCHAR s_szMenu[512];
+
+/* The names on the Workspace menu with what is before them: "&1 Home|&2 Work". */
+static const WCHAR *NamesOnMenu(void)
+{
+    HMENU hMenu = CreatePopupMenu();
+    WCHAR szEntry[128];
+    int i;
+
+    Workspaces_FillMenu(hMenu);
+    s_szMenu[0] = L'\0';
+    for (i = 0; i < GetMenuItemCount(hMenu); i++)
+    {
+        GetMenuStringW(hMenu, (UINT)i, szEntry, ARRAYSIZE(szEntry), MF_BYPOSITION);
+        if (i > 0)
+            lstrcatW(s_szMenu, L"|");
+        lstrcatW(s_szMenu, szEntry);
+    }
+    DestroyMenu(hMenu);
+    return s_szMenu;
+}
+
+static void CtrlKeyInList(HWND hwndDlg, WPARAM wKey)
+{
+    BYTE abKeys[256], abBefore[256];
+
+    GetKeyboardState(abBefore);
+    CopyMemory(abKeys, abBefore, sizeof(abKeys));
+    abKeys[VK_CONTROL] = 0x80;
+    SetKeyboardState(abKeys);
+    SendDlgItemMessageW(hwndDlg, IDC_WSORDER, WM_KEYDOWN, wKey, 0);
+    SetKeyboardState(abBefore);
+    Pump();
+}
+
+static void PutLastFirst(HWND hwndDlg)
+{
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_WSORDER));
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WSORDER), L"2  Work");
+    SendDlgItemMessageW(hwndDlg, IDC_WSORDER, LB_SETCURSEL, 2, 0);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WSORDER), L"4  Late");
+    CtrlKeyInList(hwndDlg, VK_UP);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WSORDER), L"3  Late");
+    Dialog_Press(hwndDlg, IDC_MOVEUP);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WSORDER), L"2  Late");
+    CHECK(GetFocus() == GetDlgItem(hwndDlg, IDC_WSORDER));
+    Dialog_Press(hwndDlg, IDC_MOVEUP);
+    CHECK_STR(Dialog_SelectedEntry(hwndDlg, IDC_WSORDER), L"2  Late");
+    Dialog_Press(hwndDlg, IDOK);
+}
+
+static void workspaces_can_stand_in_another_order(void)
+{
+    Fixture_Reset();
+    MakeWork();
+    Settings_SetWorkspaceName(4, L"Music");
+    Settings_SetWorkspaceName(10, L"Late");
+    Settings_SetWorkspaceOrder(NULL);
+    CHECK_STR(NamesOnMenu(), L"&1 Home\tCtrl+1|&2 Work\tCtrl+2|&4 Music\tCtrl+4|1&0 Late\tCtrl+0");
+    Command(IDM_WORKSPACE_FIRST + 9);
+    CHECK_STR(Title(), L"PMShell - Late");
+
+    /* Those that are there come one after the other, and who is in one stays in it. */
+    OnNextDialog(PutLastFirst);
+    Command(IDM_WORKSPACE_ORDER);
+    CHECK(DialogCameUp());
+    CHECK_STR(Title(), L"PMShell - Late");
+    CHECK_STR(NamesOnMenu(), L"&1 Home\tCtrl+1|&2 Late\tCtrl+2|&3 Work\tCtrl+3|&4 Music\tCtrl+4");
+    Command(IDM_WORKSPACE_FIRST + 2);
+    CHECK_STR(Title(), L"PMShell - Work");
+    CHECK(Group(L"Games") == NULL || !Workspaces_Shows(Group(L"Games")));
+
+    /* What makes no sense is not believed. */
+    Settings_SetWorkspaceOrder(L"2 1 3 4 5 6 7 8 9 10");
+    CHECK_STR(NamesOnMenu(), L"&1 Home\tCtrl+1|&2 Work\tCtrl+2|&4 Music\tCtrl+4|1&0 Late\tCtrl+0");
+    Settings_SetWorkspaceOrder(L"1 2 2 4 99999999999 -3");
+    CHECK_STR(NamesOnMenu(), L"&1 Home\tCtrl+1|&2 Work\tCtrl+2|&4 Music\tCtrl+4|1&0 Late\tCtrl+0");
+    Settings_SetWorkspaceOrder(NULL);
+}
+
 void Tests_Workspaces(void)
 {
     Test_Suite("Workspaces");
@@ -235,4 +317,5 @@ void Tests_Workspaces(void)
     RUN(the_place_of_the_icons_has_the_name_of_the_workspace);
     RUN(the_groups_of_last_time_are_open_again);
     RUN(a_long_picture_path_stays_when_the_group_is_renamed);
+    RUN(workspaces_can_stand_in_another_order);
 }

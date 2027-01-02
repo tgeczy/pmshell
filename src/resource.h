@@ -100,7 +100,8 @@
 #define IDM_WORKSPACE_GROUPS    192
 #define IDM_WORKSPACE_RENAME    193
 #define IDM_WORKSPACE_DELETE    194
-#define IDM_WORKSPACE_FIRST     201     /* to 209 */
+#define IDM_WORKSPACE_ORDER     195
+#define IDM_WORKSPACE_FIRST     201     /* to 210 */
 
 /* The menu of the Task List */
 #define IDM_TASK_SWITCH         211
@@ -156,6 +157,7 @@
 #define DLG_WSGROUPS            214
 #define DLG_GROUPICON           215
 #define DLG_EXITBUTTONS         216
+#define DLG_WSORDER             242
 /* The pages of the wizards. 219 to 230 belong to others. */
 #define DLG_IMPORT_FROM         231
 #define DLG_IMPORT_GROUPS       232
@@ -267,6 +269,7 @@
 #define IDC_EXITBUTTON          1104    /* and the seven after it, see exitbuttons.h */
 #define IDC_EXITFLAG            1231
 #define IDC_EXITTITLE           1232
+#define IDC_WSORDER             1233
 #define IDC_IMPORT_GROUPS       1120
 #define IDC_IMPORT_ITEMS        1121
 #define IDC_IMPORT_ALL          1122
@@ -725,6 +728,7 @@
 #define IDS_PIC_PHOTO           596
 #define IDS_PIC_NOPHOTO         597
 #define IDS_PIC_NOTKEPT         598
+#define IDS_WS_PLACE            599
 
 /* What helps to see and to know: the kinds of notifications, and About PMShell */
 #define DLG_ABOUT               225
